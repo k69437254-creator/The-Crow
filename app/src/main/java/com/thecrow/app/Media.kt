@@ -399,9 +399,8 @@ object CrowMedia {
                 bmp.compress(Bitmap.CompressFormat.JPEG, 82, jpeg)
                 val dataUri = "data:image/jpeg;base64," +
                     Base64.encodeToString(jpeg.toByteArray(), Base64.NO_WRAP)
-                val base = if (provider.id == "azure") store.azureEndpoint.trimEnd('/') else provider.base
-                if (base.isNotBlank()) {
-                    val url = if (base.endsWith("/chat/completions")) base else "$base/chat/completions"
+                val url = chatUrlFor(store.azureEndpoint.trim().replace(Regex("\\s+"), ""))
+                if (url.isNotBlank()) {
                     val content = JSONArray()
                         .put(JSONObject().put("type", "text").put("text",
                             "حلّل هذه الصورة بدقة بالعربية: ماذا فيها، النصوص الظاهرة، والأخطاء أو المطلوب إن وجد. سؤال صاحبها: $question"))
@@ -410,9 +409,8 @@ object CrowMedia {
                     val body = JSONObject().put("model", store.azureModel)
                         .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", content)))
                         .put("max_tokens", 900)
-                    val headers = if (provider.id == "azure")
-                        mapOf("api-key" to key, "Authorization" to "Bearer $key", "Content-Type" to "application/json")
-                    else mapOf("Authorization" to "Bearer $key", "Content-Type" to "application/json")
+                    val headers = mapOf("api-key" to key, "Authorization" to "Bearer $key",
+                        "Content-Type" to "application/json")
                     val (code, resp) = Http.request(url, "POST", body.toString(), headers, 60000)
                     if (code in 200..299) {
                         parseAssistantText(resp)?.let {
