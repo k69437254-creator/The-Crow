@@ -969,3 +969,174 @@ const val GRADLEW_SCRIPT = """#!/bin/sh
 APP_HOME=$(cd "${'$'}(dirname "${'$'}0")" && pwd)
 exec java -classpath "${'$'}APP_HOME/gradle/wrapper/gradle-wrapper.jar" org.gradle.wrapper.GradleWrapperMain "${'$'}@"
 """
+
+// ---------- power tools: pure helpers (smart schedule, promise fallback,
+// identity masking, workflow sensitivity) — no Android UI, fully testable --
+
+/** Mask an email for model/logs: a***@example.com. Never the full value. */
+fun maskEmail(email: String): String {
+    val e = email.trim()
+    val at = e.indexOf('@')
+    if (at <= 0) return if (e.isBlank()) "(غير مدخل)" else "***"
+    return e.first() + "***" + e.substring(at)
+}
+
+/** Mask a phone for model/logs: keep country head + last two digits only. */
+fun maskPhone(phone: String): String {
+    val p = phone.trim().replace(Regex("[\\s-]"), "")
+    if (p.length < 5) return if (p.isBlank()) "(غير مدخل)" else "***"
+    return p.take(4) + "***" + p.takeLast(2)
+}
+
+/** Stable registry key for a site URL/host (host only, no path/query). */
+fun accountHostKey(urlOrHost: String): String {
+    val raw = urlOrHost.trim().lowercase()
+    val host = try { java.net.URL(if (raw.contains("://")) raw else "https://$raw").host }
+        catch (e: Throwable) { raw.substringBefore('/').substringBefore('?') }
+    return host.removePrefix("www.").ifBlank { raw.take(60) }
+}
+
+/** Keys that must never land in plain persistent storage / local DB notes. */
+fun isSensitiveStorageKey(key: String): Boolean {
+    val k = key.lowercase()
+    return listOf("password", "passwd", "باسورد", "كلمة السر", "token", "secret",
+        "api_key", "apikey", "private_key", "otp", "pin_code").any { k.contains(it) }
+}
+
+/**
+ * Which real verification tool answers a promise like «خليني أتأكد» when the
+ * model still refuses to call one: the loop executes this itself and returns
+ * the result, so a promise always ends in execution, never silence.
+ */
+fun verificationToolFor(text: String): String {
+    val t = text.lowercase()
+    return when {
+        listOf("github", "غيتهوب", "قيتهوب", "مستودع", "حساب مربوط", "الربط")
+            .any { t.contains(it) } -> "github_me"
+        listOf("إيميل", "ايميل", "باسورد", "حساب الغراب", "تسجيل دخول", "دخول الموقع")
+            .any { t.contains(it) } -> "account_status"
+        listOf("vpn", "في بي ان", "ip", "الأي بي", "الاي بي").any { t.contains(it) } -> "vpn_check"
+        listOf("tor", "تور").any { t.contains(it) } -> "tor_check"
+        listOf("وقت", "ساعة", "تاريخ", "اليوم").any { t.contains(it) } -> "current_time"
+        listOf("مجدول", "جدولة", "موعد").any { t.contains(it) } -> "schedule_list"
+        listOf("ملفات", "حاسوب", "مساحة", "تخزين").any { t.contains(it) } -> "computer_info"
+        else -> "computer_info"
+    }
+}
+
+/** Workflow steps that change the outside world / run code: one approval. */
+fun workflowSensitiveSteps(stepsJson: String): List<String> {
+    val sensitive = setOf("submit", "account_create", "site_login", "outreach",
+        "download", "run_file", "download_and_run", "tunnel", "web_server", "type_submit")
+    val out = mutableListOf<String>()
+    try {
+        val arr = org.json.JSONArray(stepsJson)
+        for (i in 0 until arr.length()) {
+            val step = arr.optJSONObject(i) ?: continue
+            val action = step.optString("action").lowercase()
+            if (action in sensitive) out += "${i + 1}:$action"
+            if (action == "type" && step.optBoolean("submit", false)) out += "${i + 1}:type+submit"
+        }
+    } catch (e: Throwable) { /* malformed JSON is reported by the runner */ }
+    return out
+}
+
+/** Outreach guard: one real recipient, real message, no bulk/spam shape. */
+fun outreachProblem(channel: String, to: String, message: String): String? {
+    if (message.isBlank()) return "الرسالة فارغة؛ اكتب نصاً حقيقياً قبل الإرسال."
+    if (message.length > 4000) return "الرسالة أطول من 4000 حرف؛ اختصرها."
+    val recipients = to.split(',', ';', '\n').map { it.trim() }.filter { it.isNotBlank() }
+    return when (channel.lowercase()) {
+        "email", "mail" -> when {
+            recipients.size != 1 -> "التواصل بالإيميل لمستلم واحد فقط بكل مرة (لا إرسال جماعي/سبام)."
+            !Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$").matches(recipients[0]) ->
+                "عنوان الإيميل غير صالح: ${recipients[0]}"
+            else -> null
+        }
+        "whatsapp" -> if (to.replace(Regex("[^0-9+]"), "").length < 8)
+            "رقم واتساب غير مكتمل؛ يحتاج رقماً حقيقياً مع رمز الدولة." else null
+        "telegram" -> if (to.isBlank()) "حدّد مستخدم/قناة تيليغرام." else null
+        "form", "web_form", "website" ->
+            if (!to.startsWith("http")) "تواصل النموذج يحتاج رابط صفحة التواصل الكامل." else null
+        else -> "قناة غير معروفة: $channel (email/whatsapp/telegram/form)."
+    }
+}
+
+data class SmartSchedule(val schedule: CrowSchedule, val repeat: String)
+
+/**
+ * Smarter Arabic scheduling on top of parseSchedule: «بعد ٣ أيام»، «باجر الصبح/
+ * المسا/الليل»، تاريخ صريح YYYY-MM-DD HH:mm، وتكرار «كل يوم/أسبوعياً/كل ساعة»
+ * (التكرار يُكتب داخل نص المهمة حتى يعيد الغراب جدولة نفسه عند التنفيذ).
+ */
+fun parseSmartSchedule(text: String, now: Long = System.currentTimeMillis()): SmartSchedule? {
+    val t = arabicDigits(text)
+    val lower = t.lowercase()
+    val repeat = when {
+        listOf("كل ساعة", "كل ساعه", "hourly").any { lower.contains(it) } -> "كل ساعة"
+        listOf("كل يوم", "يومياً", "يوميا", "daily").any { lower.contains(it) } -> "كل يوم"
+        listOf("كل أسبوع", "كل اسبوع", "أسبوعياً", "اسبوعيا", "weekly")
+            .any { lower.contains(it) } -> "كل أسبوع"
+        else -> ""
+    }
+    var at: Long? = null
+    // Explicit date: 2026-12-25 or 2026-12-25 18:30
+    Regex("(\\d{4})-(\\d{1,2})-(\\d{1,2})(?:[ T](\\d{1,2}):(\\d{2}))?").find(t)?.let { m ->
+        val cal = java.util.Calendar.getInstance().apply {
+            timeInMillis = now
+            set(java.util.Calendar.YEAR, m.groupValues[1].toInt())
+            set(java.util.Calendar.MONTH, m.groupValues[2].toInt() - 1)
+            set(java.util.Calendar.DAY_OF_MONTH, m.groupValues[3].toInt())
+            set(java.util.Calendar.HOUR_OF_DAY, m.groupValues[4].toIntOrNull() ?: 9)
+            set(java.util.Calendar.MINUTE, m.groupValues[5].toIntOrNull() ?: 0)
+            set(java.util.Calendar.SECOND, 0)
+        }
+        if (cal.timeInMillis > now) at = cal.timeInMillis
+    }
+    // Relative days: بعد 3 أيام / بعد يومين / بعد أسبوع
+    if (at == null) {
+        Regex("بعد\\s*(\\d+)\\s*(يوم|أيام|ايام)").find(lower)?.let { m ->
+            val days = m.groupValues[1].toLongOrNull() ?: 0
+            if (days in 1..365) at = now + days * 86_400_000L
+        }
+        if (at == null && listOf("بعد يومين").any { lower.contains(it) }) at = now + 2 * 86_400_000L
+        if (at == null && listOf("بعد أسبوع", "بعد اسبوع").any { lower.contains(it) })
+            at = now + 7 * 86_400_000L
+        if (at == null) Regex("بعد\\s*(\\d+)\\s*(ساعة|ساعات)").find(lower)?.let { m ->
+            val h = m.groupValues[1].toLongOrNull() ?: 0
+            if (h in 1..720) at = now + h * 3_600_000L
+        }
+    }
+    // «باجر الصبح/المسا/الليل» and bare repeat anchors fall back to parseSchedule
+    // with an explicit hour injected when only a daypart was said.
+    if (at == null) {
+        val daypartHour = when {
+            listOf("الصبح", "صباحاً", "صباحا").any { lower.contains(it) } -> 9
+            listOf("الظهر", "ظهراً", "ظهرا").any { lower.contains(it) } -> 13
+            listOf("المسا", "المساء", "مساءً", "مساءا").any { lower.contains(it) } -> 19
+            listOf("الليل", "ليلاً", "ليلا").any { lower.contains(it) } -> 22
+            else -> null
+        }
+        val base = if (daypartHour != null && !lower.contains("الساعة"))
+            parseSchedule("$t الساعة $daypartHour", now)
+        else parseSchedule(t, now)
+        if (base != null) at = base.atMillis
+        if (at == null && repeat.isNotBlank()) {
+            // «كل يوم» with no time: first run tomorrow 09:00, then it chains.
+            val cal = java.util.Calendar.getInstance().apply {
+                timeInMillis = now
+                add(java.util.Calendar.DAY_OF_YEAR, 1)
+                set(java.util.Calendar.HOUR_OF_DAY, daypartHour ?: 9)
+                set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0)
+            }
+            at = cal.timeInMillis
+        }
+    }
+    val whenMillis = at ?: return null
+    var task = t.replace(Regex("(?i)جدول|جدولة|ذكّرني|ذكرني|تذكير"), " ")
+        .replace(Regex("\\s+"), " ").trim(' ', ':', '،', '.')
+        .ifBlank { t }
+    if (repeat.isNotBlank() && !task.contains("أعد جدولة"))
+        task += " (تكرار $repeat: بعد التنفيذ أعد جدولة نفس المهمة بنفس التكرار بـsmart_scheduler)"
+    return SmartSchedule(CrowSchedule("sched_${now}_${whenMillis}", task.take(500), whenMillis), repeat)
+}

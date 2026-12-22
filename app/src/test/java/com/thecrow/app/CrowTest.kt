@@ -362,17 +362,32 @@ class CrowTest {
     @Test fun vpnIntentOnlyOnExplicitActivation() {
         assertNull(parseVpnIntent("شنو رأيك بالـvpn؟"))
         assertNull(parseVpnIntent("عندك vpn؟"))
+        assertNull(parseVpnIntent("هل VPN يعمل فعلياً؟"))
+        assertNull(parseVpnIntent("شلون اتصل بالـvpn؟"))
+        assertNull(parseVpnIntent("وصلني خبر عن vpn"))
+        assertNull(parseVpnIntent("تكلم عن VPN واليابان"))
         assertEquals("activate", parseVpnIntent("فعل vpn")?.action)
         val jp = parseVpnIntent("فعّل VPN واتصل باليابان")
         assertEquals("activate", jp?.action); assertEquals("Japan", jp?.countryEn)
+        val sw = parseVpnIntent("بدّل خادم VPN لليابان")
+        assertEquals("activate", sw?.action); assertEquals("Japan", sw?.countryEn)
         assertEquals("stop", parseVpnIntent("الغ vpn")?.action)
+        assertEquals("stop", parseVpnIntent("أوقف VPN فوراً")?.action)
         assertEquals("check", parseVpnIntent("تحقق من vpn")?.action)
+        assertEquals("check", parseVpnIntent("شنو ip الـvpn؟")?.action)
     }
     @Test fun vpnConfigAndVerification() {
-        val cfg = normaliseVpnConfig("client\nremote 1.2.3.4 1194\nauth-user-pass secret.txt")
+        val cfg = normaliseVpnConfig("client\nremote 1.2.3.4 1194\nauth-user-pass secret.txt\nblock-outside-dns\nup /tmp/x.sh")
         assertTrue(cfg.contains("redirect-gateway def1"))
         assertTrue(cfg.lines().contains("auth-user-pass"))
         assertFalse(cfg.contains("secret.txt"))
+        assertFalse(cfg.contains("block-outside-dns"))
+        assertFalse(cfg.contains("/tmp/x.sh"))
+        val gate = normaliseVpnConfig(
+            "client\nremote 1.2.3.4 1194\nauth-user-pass",
+            publicVpnGate = true)
+        assertTrue(gate.contains("<auth-user-pass>\nvpn\nvpn\n</auth-user-pass>"))
+        assertEquals("Japan", countryNameForCode("JP"))
         val before = IpInfo("1.1.1.1", "Iraq", "IQ", "Najaf", "Earthlink")
         assertFalse(vpnVerified(before, before, "Japan"))
         assertTrue(vpnVerified(before,
@@ -382,6 +397,13 @@ class CrowTest {
     }
     @Test fun embeddedTorAndLoginAndSocial() {
         assertTrue(embeddedTorrc().contains("SOCKSPort 127.0.0.1:9050"))
+        assertTrue(isTorUrlAllowed("https://example.com/"))
+        assertTrue(isTorUrlAllowed(
+            "http://" + "a".repeat(56) + ".onion/"))
+        assertFalse(isTorUrlAllowed("http://127.0.0.1/admin"))
+        assertFalse(isTorUrlAllowed("http://192.168.1.1/"))
+        assertFalse(isTorUrlAllowed("file:///etc/passwd"))
+        assertTrue(torStatusLabel().contains("Tor"))
         assertTrue(isLoginRequest("سجل بموقع اندرويد ستوديو بالايميل والباسورد"))
         assertEquals("https://github.com/login", loginUrlFor("سجل دخول github"))
         assertTrue(socialSearchUrl("instagram", "crow").contains("instagram.com"))
@@ -412,6 +434,30 @@ class CrowTest {
         assertTrue(tarEntrySafe("./bin/busybox"))
         assertFalse(tarEntrySafe("../etc/passwd"))
         assertFalse(tarEntrySafe("/etc/passwd"))
+        assertFalse(tarEntrySafe("bin\\busybox"))
+        assertFalse(tarEntrySafe("a/../b"))
+        assertTrue(linuxRequiredPaths("aarch64")
+            .contains("lib/ld-musl-aarch64.so.1"))
+        assertTrue(crowLinuxScripts().getValue("crow-browse")
+            .contains("wget"))
+        assertTrue(crowLinuxScripts().getValue("crow-db")
+            .contains("sqlite3"))
+        assertEquals("crow-web" to "start",
+            parseCrowServiceCommand("crow-web start"))
+        assertEquals("crow-db" to "SELECT 1",
+            parseCrowServiceCommand("crow-db \"SELECT 1\""))
+        assertNull(parseCrowServiceCommand("crow-web start && ls"))
+        assertNull(parseCrowServiceCommand("ls -la"))
+        assertTrue(validDbName("crow.db"))
+        assertFalse(validDbName("../crow.db"))
+        assertEquals("'a'\\''b'", shellQuote("a'b"))
+        val www = java.io.File.createTempFile("crow-www", "")
+        www.delete(); www.mkdirs()
+        java.io.File(www, "index.html").writeText("hi")
+        assertEquals("index.html", resolveWebFile(www, "/")?.name)
+        assertNull(resolveWebFile(www, "/../secret"))
+        assertNull(resolveWebFile(www, "/%2e%2e/secret"))
+        www.deleteRecursively()
         assertTrue(linuxHonestyNote().contains("ليس روت جهاز"))
         val names = (0 until crowTools().length()).map {
             crowTools().getJSONObject(it).getJSONObject("function")

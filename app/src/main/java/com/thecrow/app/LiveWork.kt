@@ -16,12 +16,16 @@ object LiveWork {
     val terminal = mutableStateOf("")
     val browserUrl = mutableStateOf("")
     val stopped = mutableStateOf(false)
+    /** True while a real Linux (Alpine/proot) command is the live activity,
+     *  so the computer card/screen shows the terminal strip. */
+    val linuxActive = mutableStateOf(false)
+    val lastCommand = mutableStateOf("")
 
     fun start(task: String) {
         steps.clear(); working.value = true
         currentTitle.value = "يبدأ العمل"; currentCode.value = ""
         currentFile.value = ""; terminal.value = ""; browserUrl.value = ""
-        stopped.value = false
+        stopped.value = false; linuxActive.value = false; lastCommand.value = ""
         log("بدأ المهمة", task.take(300), "task")
     }
     fun log(title: String, detail: String = "", kind: String = "step") {
@@ -40,20 +44,29 @@ object LiveWork {
         log("ملف: $path", preview.take(500), "file")
     }
     fun term(command: String, output: String = "") {
+        // Real Linux commands arrive as "[linux root] <cmd>" from CrowLinux.
+        val isLinux = command.startsWith("[linux")
+        if (isLinux) linuxActive.value = true
+        lastCommand.value = command.removePrefix("[linux root] ").trim()
         terminal.value = (terminal.value + "\n$ $command" +
             if (output.isNotBlank()) "\n$output" else "").takeLast(20000)
-        log("تيرمنال", "$ $command" + if (output.isNotBlank()) "\n${output.take(800)}" else "", "terminal")
+        log(if (isLinux) "لينكس يعمل" else "تيرمنال",
+            "$ $command" + if (output.isNotBlank()) "\n${output.take(800)}" else "", "terminal")
     }
     fun browser(url: String, via: String = "") {
+        // onPageStarted + onPageFinished fire for the same URL: update the
+        // live address every time, but log the step only once per address.
+        val same = browserUrl.value == url &&
+            steps.lastOrNull()?.let { it.kind == "browser" && it.detail == url } == true
         browserUrl.value = url
-        log("يتصفح فعلياً" + if (via.isNotBlank()) " عبر $via" else "", url, "browser")
+        if (!same) log("يتصفح فعلياً" + if (via.isNotBlank()) " عبر $via" else "", url, "browser")
     }
     fun stop() {
-        stopped.value = true; working.value = false
+        stopped.value = true; working.value = false; linuxActive.value = false
         log("أوقف آرام المهمة", "أُلغي العمل الجاري فوراً بأمان", "done")
     }
     fun done(summary: String) {
-        working.value = false
+        working.value = false; linuxActive.value = false
         log("انتهى", summary.take(300), "done")
     }
 }

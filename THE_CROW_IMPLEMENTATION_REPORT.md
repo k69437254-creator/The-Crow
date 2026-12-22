@@ -266,3 +266,42 @@
 - Publishing the signed APK on GitHub Releases needs the workflow and
   secrets step only the account owner can do (integration cannot add
   Actions secrets or push workflow files, and has no create-release tool).
+
+## 1.25.0 batch of 25 (2026-12-22, not published yet)
+
+Aram approved the safe form: no captcha solving/bypass, no fake/temp
+numbers, no temp email, no virtual cards/auto payment, no Metasploit.
+Identity is only his real phone and the crow's real email/password from
+encrypted settings; captcha/2FA/OTP is shown to Aram. Account creation,
+outreach, public tunnel and payment need his approval; final payment is
+his. Docker and phone root are impossible inside proot — Linux fake root
+(uid=0) inside its own environment only, never claimed otherwise.
+
+- Stop is a cancel icon in place of the send button; one small luxury
+  download button per file card, no overlap/duplication.
+- Live computer: one real WebView refreshing with the actual site/page,
+  smooth mouse to the real element clicked/filled, real load progress,
+  VPN/Tor badge inside, real Linux terminal commands visible, tiny
+  «التحكم» button handing touch control to Aram, sessions/cookies saved
+  in the agent browser. Login screen is computer-card sized, not white
+  full screen. Capabilities/system-status card with tool icons, active
+  VPN/Tor/Linux, agent email/phone (password state only). Small active
+  tool icons beside the crow's name; Tor card auto-hides after connect.
+- Linux root cause fixed: status self-installs, safe staging extraction
+  (hardlinks/symlinks/permissions), repair preserves user data, apk
+  main+community ready, persistent storage, local SQLite, internal web
+  server on 127.0.0.1:8765 while the app runs, text browser in Linux.
+- VPN root cause fixed: VPNGate public credentials included, strict
+  explicit intent only (mentioning VPN opens nothing), named country
+  self-connects with luxury status/IP card, server failover, badge only
+  after measured IP change to the requested country, direct cancel.
+- Tor embedded: onion browsing inside the app for lawful use, IsTor
+  verified before badge, direct cancel.
+- Promise guard: «سأتأكد/سأفحص» forces a real tool and returns result.
+- Real browser_type/account_create/site_login/full_browser/workflow,
+  visual memory, download-and-run, outreach with approval, smart
+  scheduler, file hosting, tunnel only if really installed + approval,
+  persistent_storage/database_local/headless_browser/visual_recognize.
+  119 tools total. Longer single messages (split at 6000 chars).
+- No GitHub Release published in this batch, per Aram: edits first,
+  publish later. CI success is not proof on his phone.

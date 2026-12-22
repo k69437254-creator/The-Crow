@@ -214,7 +214,8 @@ fun parseVpnGate(csv: String): List<VpnServer> {
         if (p.size < 15) return@forEach
         // HostName,IP,Score,Ping,Speed,CountryLong,CountryShort,...,OpenVPN_ConfigData_Base64
         val cfg = p.last().trim()
-        if (cfg.length < 100) return@forEach
+        if (cfg.length < 100 || p[0].isBlank() || p[5].isBlank() ||
+            !cfg.all { it.isLetterOrDigit() || it in "+/=_-" }) return@forEach
         out.add(VpnServer(p[5].trim(), p[6].trim(), p[0].trim(), p[1].trim(),
             p[4].toLongOrNull() ?: 0, cfg))
     }
@@ -222,51 +223,120 @@ fun parseVpnGate(csv: String): List<VpnServer> {
 }
 
 suspend fun fetchVpnServers(countryEn: String): List<VpnServer> {
-    val (code, body) = Http.request("https://www.vpngate.net/api/iphone/", timeoutMs = 45000)
+    val (code, body) = try {
+        Http.request("https://www.vpngate.net/api/iphone/", timeoutMs = 45000)
+    } catch (_: Throwable) { 0 to "" }
     if (code !in 200..299 || body.isBlank()) return emptyList()
-    val all = parseVpnGate(body)
-    // Exact country only: falling back to other countries made the badge lie.
-    return all.filter { it.country.equals(countryEn, true) ||
-        it.country.contains(countryEn, true) || countryEn.contains(it.country, true) }
+    // الدولة المطلوبة حصراً (مطابقة دقيقة/بادئة): الرجوع لدول أخرى أو
+    // مطابقة جزئية فضفاضة («United») يجعل الشارة تكذب.
+    return parseVpnGate(body)
+        .filter { it.country.equals(countryEn, true) ||
+            it.country.startsWith(countryEn, true) ||
+            countryEn.startsWith(it.country, true) }
+        .distinctBy { it.host.lowercase() + "|" + it.ip }
+        .sortedByDescending { it.speed }
 }
 
 object VpnState {
     val activeCountry = androidx.compose.runtime.mutableStateOf("")
+    val activeCountryEn = androidx.compose.runtime.mutableStateOf("")
+    val verifiedIp = androidx.compose.runtime.mutableStateOf("")
+    val serverHost = androidx.compose.runtime.mutableStateOf("")
     val status = androidx.compose.runtime.mutableStateOf("")
     val openCard = androidx.compose.runtime.mutableStateOf(0)
     val openTorCard = androidx.compose.runtime.mutableStateOf(0)
+
+    fun clearActive() {
+        activeCountry.value = ""; activeCountryEn.value = ""
+        verifiedIp.value = ""; serverHost.value = ""; status.value = ""
+    }
 }
 
-/** Start real OpenVPN (tim06/OpenVPN3 engine) with a VPNGate or own .ovpn config. */
-fun startCrowVpn(ctx: Context, countryAr: String, configText: String, verified: Boolean = true): String {
+fun vpnStatusLabel(): String = when {
+    VpnState.activeCountry.value.isNotBlank() ->
+        "🛡️ VPN ${VpnState.activeCountry.value} مفعّل ومتحقق" +
+            if (VpnState.verifiedIp.value.isNotBlank())
+                " (${VpnState.verifiedIp.value})" else ""
+    VpnState.status.value.isNotBlank() -> "🛡️ VPN ${VpnState.status.value}"
+    else -> "VPN متوقف"
+}
+
+/**
+ * بدء OpenVPN الحقيقي. لا تُرفع شارة «مفعّل» هنا أبداً إلا إذا أكّد
+ * المستدعي تحققاً فعلياً (verified=true بعد قياس IP)؛ الافتراضي صار
+ * false حتى لا يُدّعى اتصال قبل تغيّر IP.
+ */
+fun startCrowVpn(ctx: Context, countryAr: String, configText: String,
+                 verified: Boolean = false, countryEn: String = "",
+                 verifiedIp: String = "", serverHost: String = ""): String {
+    if (!configText.contains("remote") || !configText.contains("client"))
+        return "إعداد VPN غير صالح: ينقصه client/remote، فلم أبدأ شيئاً."
     return try {
         val cfg = com.tim.openvpn.configuration.OpenVPNConfig(
             "الغراب VPN — $countryAr", null, null, null, null, null,
             null, null, null, null, configText)
         com.tim.openvpn.service.OpenVPNService.startService(
             ctx, cfg, "com.thecrow.app.MainActivity", emptyArray())
-        if (verified) VpnState.activeCountry.value = countryAr
-        VpnState.status.value = "يتصل…"
+        if (verified) {
+            VpnState.activeCountry.value = countryAr
+            VpnState.activeCountryEn.value = countryEn
+            VpnState.verifiedIp.value = verifiedIp
+            VpnState.serverHost.value = serverHost
+            VpnState.status.value = "مفعّل ومتحقق"
+        } else {
+            VpnState.clearActive()
+            VpnState.status.value = "يتصل بـ$countryAr…"
+        }
         "بدأ اتصال VPN ($countryAr) عبر OpenVPN؛ لا أسمّيه مفعّلاً إلا بعد تحقق IP."
     } catch (e: Throwable) {
-        VpnState.activeCountry.value = ""
+        VpnState.clearActive()
         "تعذّر بدء VPN: ${e.message ?: e.javaClass.simpleName}"
     }
 }
 
-fun stopCrowVpn(ctx: Context): String {
+/**
+ * إلغاء مباشر: يوقف الخدمة ويلغي أي محاولة اتصال/تبديل جارية فوراً
+ * (جيل الاتصال في CrowVpnController) حتى لا تعود الشارة بعد الإلغاء.
+ * fromController=true لاستعمال المتحكم نفسه بين الخوادم دون إلغاء ذاته.
+ */
+fun stopCrowVpn(ctx: Context, fromController: Boolean = false): String {
+    if (!fromController) CrowVpnController.cancelInFlight()
     return try {
         com.tim.openvpn.service.OpenVPNService.stopService(ctx)
-        VpnState.activeCountry.value = ""; VpnState.status.value = ""
-        "أُلغي VPN ورجع اتصالك طبيعياً."
-    } catch (e: Throwable) { "تعذّر إيقاف VPN: ${e.message}" }
+        VpnState.clearActive()
+        "أُلغي VPN فوراً ورجع اتصالك طبيعياً."
+    } catch (e: Throwable) {
+        VpnState.clearActive()
+        "تعذّر إيقاف VPN: ${e.message}"
+    }
 }
 
+/**
+ * فحص صادق: الشارة القديمة لا تكفي؛ إن قيس IP الآن بدولة غير المتحقق
+ * منها أو عاد IP ما قبل VPN، تُسقط الشارة ويُقال إن الاتصال سقط.
+ */
 suspend fun vpnCheck(): String {
-    val info = currentIpInfo() ?: return "تعذّر فحص IP الآن."
-    val state = if (VpnState.activeCountry.value.isNotBlank())
-        "VPN مفعّل ومتحقق (${VpnState.activeCountry.value})" else "VPN غير مفعّل/غير متحقق"
-    return "$state\n${info.label()}"
+    val info = currentIpInfo() ?: return "تعذّر فحص IP الآن؛ " +
+        if (VpnState.activeCountry.value.isNotBlank())
+            "آخر تحقق كان ${VpnState.activeCountry.value} " +
+                "(${VpnState.verifiedIp.value}) ولا أؤكد بقاءه دون قياس."
+        else "VPN غير مفعّل/غير متحقق."
+    val activeAr = VpnState.activeCountry.value
+    val activeEn = VpnState.activeCountryEn.value
+    if (activeAr.isBlank())
+        return "VPN غير مفعّل/غير متحقق\n${info.label()}"
+    val countryOk = activeEn.isBlank() ||
+        info.country.equals(activeEn, true) ||
+        info.country.contains(activeEn, true)
+    val ipOk = VpnState.verifiedIp.value.isBlank() ||
+        info.ip == VpnState.verifiedIp.value
+    if (!countryOk || !ipOk) {
+        VpnState.clearActive()
+        return "سقط اتصال VPN أو تغيّر دون تحقق، فأسقطت الشارة ولم أعد " +
+            "أسمّيه مفعّلاً.\n${info.label()}"
+    }
+    VpnState.verifiedIp.value = info.ip
+    return "VPN مفعّل ومتحقق ($activeAr)\n${info.label()}"
 }
 
 // ---------- media provider registry (20+ free / free-tier tools) ----------

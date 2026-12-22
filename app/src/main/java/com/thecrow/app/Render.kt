@@ -155,8 +155,9 @@ fun extractLinks(text: String): List<LinkRef> {
 fun hostOf(url: String): String =
     url.removePrefix("https://").removePrefix("http://").substringBefore('/').removePrefix("www.")
 
-/** Split a long reply into several chat messages at paragraph boundaries. */
-fun splitReply(text: String, maxChars: Int = 1400): List<String> {
+/** Split a long reply into several chat messages at paragraph boundaries.
+ *  Limit is generous (6000) so a normal long answer stays one message. */
+fun splitReply(text: String, maxChars: Int = 6000): List<String> {
     val t = text.trim()
     if (t.length <= maxChars) return if (t.isEmpty()) emptyList() else listOf(t)
     val parts = mutableListOf<String>()

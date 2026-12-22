@@ -12,13 +12,22 @@ const val CROW_WELCOME = "أهلًا سيدي أنا الغراب من تطوي�
  *  the turn in silence: the loop forces Crow to execute it and report. */
 fun isUnkeptPromise(text: String): Boolean {
     val t = text.trim()
-    if (t.length > 400) return false
-    return listOf("خليني أتأكد", "خليني اتأكد", "خلّيني أتأكد", "سأتأكد", "راح أتأكد",
-        "سأتحقق", "راح أتحقق", "خليني أتحقق", "دعني أتحقق", "دعني أتأكد",
-        "لحظة واحدة", "انتظر لحظة", "انتظرني", "سأفحص", "راح أفحص", "خليني أفحص",
-        "سأجرب الآن", "راح أجرب", "سأبدأ الآن", "let me check", "i'll check",
-        "i will check", "one moment", "wait a moment")
-        .any { t.lowercase().contains(it) }
+    if (t.isBlank()) return false
+    val lower = t.lowercase()
+    val phrases = listOf("خليني أتأكد", "خليني اتأكد", "خلّيني أتأكد", "سأتأكد", "راح أتأكد",
+        "راح اتأكد", "سأتحقق", "راح أتحقق", "راح اتحقق", "خليني أتحقق", "خليني اتحقق",
+        "دعني أتحقق", "دعني أتأكد", "خليني أشوف", "خليني اشوف", "راح أشوف", "راح اشوف",
+        "سأبحث", "راح أبحث", "راح ابحث", "خليني أبحث", "سأنفذ", "راح أنفذ", "راح انفذ",
+        "سأبدأ الآن", "راح أبدأ", "جاري الفحص", "جاري التحقق", "أتحقق الآن", "اتحقق الآن",
+        "أفحص الآن", "افحص الآن", "لحظة واحدة", "انتظر لحظة", "انتظرني", "دقيقة واحدة",
+        "سأفحص", "راح أفحص", "خليني أفحص", "سأجرب الآن", "راح أجرب",
+        "let me check", "let me verify", "let me look", "i'll check", "i will check",
+        "i'll verify", "checking now", "one moment", "wait a moment", "just a moment")
+    // Short replies: any promise phrase means he promised and stopped.
+    // Long replies: only a promise in the tail with no result after it counts,
+    // so a real report that mentions checking earlier is not forced again.
+    return if (t.length <= 400) phrases.any { lower.contains(it) }
+        else phrases.any { lower.takeLast(220).contains(it) }
 }
 
 /** Pure no-key reply for ordinary chat (null = a direct tool command). Never throws. */
@@ -226,6 +235,7 @@ fun crowTools(): JSONArray {
     crowToolsPart4(all)
     crowToolsPart5(all)
     crowToolsPart6(all)
+    crowToolsPart7(all)
     return all
 }
 private fun crowToolsPart1(all: JSONArray) {
@@ -435,7 +445,7 @@ private fun crowToolsPart5(all: JSONArray) {
     .put(tool("request_login", "افتح نافذة تسجيل الدخول؛ الغراب يملأ ويرسل بنفسه بإيميله المشفر، وآرام فقط عند CAPTCHA/2FA",
         JSONObject().put("url", s("رابط تسجيل الدخول")).put("reason", s("السبب")), listOf("url", "reason")))
     .put(tool("account_status", "تحقق أن إيميل/باسورد الغراب بالإعدادات جاهزان فعلياً لتسجيل الدخول (لا يكشف القيم أبداً)", JSONObject(), emptyList()))
-    .put(tool("site_login", "سجّل دخول موقع بنفسك تماماً بإيميل/باسورد الإعدادات المشفرة دون تدخل آرام؛ CAPTCHA/2FA فقط يعرض له",
+    .put(tool("site_login", "سجّل دخول موقع بنفسك تماماً بإيميل الغراب ورقم آرام وباسورده المشفر من الإعدادات دون تدخل آرام، تحقق من الجلسة وسجّلها بسجلك المشفر؛ CAPTCHA/2FA/رمز فقط يعرض له دون تجاوز",
         JSONObject().put("url", s("رابط الموقع أو اسمه")).put("reason", s("سبب الدخول")), listOf("url")))
     .put(tool("browser_open", "افتح موقعاً فعلياً في كمبيوترك الحي واقرأ صفحته؛ يظهر الموقع نفسه لآرام ويتحدث مع تنقلك",
         JSONObject().put("url", s("الرابط الكامل")), listOf("url")))
@@ -454,10 +464,71 @@ private fun crowToolsPart6(all: JSONArray) {
         JSONObject().put("error", s("نص الخطأ أو سجل البناء")).put("context", s("سياق المهمة")), listOf("error")))
     .put(tool("tor_stop", "أوقف Tor المدمج", JSONObject(), emptyList()))
 }
+private fun crowToolsPart7(all: JSONArray) {
+    all
+    .put(tool("browser_type", "اكتب فعلياً في حقول الصفحة المفتوحة بمتصفحك الحي. حقول الهوية تُعبّأ من إعدادات آرام المشفرة فقط: field=email/phone/password/username أو {{email}}/{{phone}}/{{password}} — لا ترسل باسورداً بنفسك أبداً. fields JSON: [{\"field\":\"email\"},{\"field\":\"الاسم\",\"value\":\"...\"}]. الإرسال submit يحتاج موافقة آرام",
+        JSONObject().put("url", s("رابط يفتح أولاً اختيارياً"))
+            .put("fields", s("JSON array حقول اختيارياً"))
+            .put("field", s("حقل واحد: email/phone/password/username أو اسم/placeholder"))
+            .put("value", s("قيمة الحقل العام أو {{email}} ونحوها"))
+            .put("submit", b("إرسال النموذج بعد التعبئة (موافقة آرام)")),
+        emptyList()))
+    .put(tool("account_create", "أنشئ حساباً حقيقياً بموقع بموافقة آرام ووفق شروطه: افتح صفحة التسجيل وعبّئ إيميل الغراب ورقم آرام الحقيقي وباسورده المشفر من الإعدادات، وافق على خانة الشروط ضمن الموافقة، أرسل وتحقق وسجّل الحساب بسجل مشفر. CAPTCHA/2FA/رمز SMS يعرض لآرام دون تجاوز. لا إيميل مؤقت ولا رقم وهمي أبداً (يحتاج موافقة آرام)",
+        JSONObject().put("url", s("رابط صفحة إنشاء الحساب أو اسم الموقع"))
+            .put("purpose", s("غرض الحساب اختيارياً")), listOf("url")))
+    .put(tool("account_list", "اعرض حساباتك المسجلة بسجلك المشفر (موقع وحالة وإيميل مقنّع، بلا أي باسورد)",
+        JSONObject(), emptyList()))
+    .put(tool("account_forget", "احذف سجل حساب من سجلك المشفر (لا يحذف الحساب من الموقع؛ يحتاج موافقة آرام)",
+        JSONObject().put("site", s("الموقع أو رابطه")), listOf("site")))
+    .put(tool("full_browser", "متصفحك الحي الكامل: open/click/type/submit/fill_identity/back/forward/reload/scroll/read/state/screenshot/download/wait/close على الموقع الفعلي الذي يراه آرام ويتحدث معك. الإرسال والتحميل بموافقة آرام",
+        JSONObject().put("action", s("الإجراء")).put("url", s("رابط اختيارياً"))
+            .put("text", s("نص زر/رابط/حقل اختيارياً")).put("value", s("قيمة/مقدار اختيارياً"))
+            .put("fields", s("حقول JSON اختيارياً")), listOf("action")))
+    .put(tool("headless_browser", "تصفح خفي بمحرك WebView دون واجهة: افتح رابطاً أو ابحث وارجع ببنية الصفحة الحقيقية (نص/روابط/حقول/حواجز). CAPTCHA يعرض لآرام ولا يُتجاوز",
+        JSONObject().put("url", s("رابط اختيارياً")).put("query", s("بحث اختيارياً")),
+        emptyList()))
+    .put(tool("workflow", "سير عمل متعدد الخطوات ينفذ فعلياً خطوة خطوة بسجل: open/click/type/submit/fill_identity/account_create/site_login/scroll/read/screenshot/download/run_file/wait/assert_text/schedule/outreach. خطوات حساسة بموافقة واحدة من آرام، ويتوقف عند CAPTCHA/2FA ليعرض له",
+        JSONObject().put("name", s("اسم سير العمل"))
+            .put("steps", s("JSON array: [{\"action\":\"open\",\"url\":\"...\"},...]")),
+        listOf("steps")))
+    .put(tool("visual_memory", "ذاكرتك البصرية: save يلتقط لقطة شاشتك الحقيقية ويحفظها مع وصفها، note يحفظ وصف شاشة، recall يسترجع الأوصاف واللقطات المحفوظة",
+        JSONObject().put("action", s("save/note/recall")).put("note", s("وصف أو كلمة بحث اختيارياً")),
+        listOf("action")))
+    .put(tool("visual_recognize", "تعرف بصري حقيقي على الجهاز ML Kit (وسوم + OCR) لصورة في حاسوبك أو شاشتك الحالية إن تركت المسار فارغاً، ويحفظ الوصف بذاكرتك البصرية",
+        JSONObject().put("path", s("مسار صورة في حاسوبك اختيارياً")), emptyList()))
+    .put(tool("persistent_storage", "تخزين دائم مفتاح/قيمة يبقى بعد إغلاق التطبيق: set/get/list/delete. لا أسرار هنا؛ الباسوردات بالإعدادات المشفرة فقط",
+        JSONObject().put("action", s("set/get/list/delete")).put("key", s("المفتاح"))
+            .put("value", s("القيمة عند set")), listOf("action")))
+    .put(tool("database_local", "قاعدة بيانات SQLite حقيقية في حاسوبك: list_tables/create_table(columns)/insert(values JSON)/query(SELECT فقط) بمدخلات آمنة",
+        JSONObject().put("action", s("list_tables/create_table/insert/query"))
+            .put("table", s("الجدول اختيارياً")).put("columns", s("أعمدة create_table"))
+            .put("values", s("قيم insert JSON")).put("query", s("استعلام SELECT")),
+        listOf("action")))
+    .put(tool("smart_scheduler", "جدولة ذكية: «باجر الصبح»، «بعد ٣ أيام»، تاريخ صريح، تكرار كل يوم/أسبوع/ساعة يعيد جدولة نفسه، مع list/cancel. action=add/list/cancel",
+        JSONObject().put("action", s("add/list/cancel اختيارياً"))
+            .put("request", s("طلب آرام مع الوقت أو اسم المهمة للإلغاء")), listOf("request")))
+    .put(tool("web_server", "استضف ملفاتك بخادم ويب حقيقي على الشبكة المحلية: start/stop/status، مجلد workspace/webroot افتراضياً، قراءة GET فقط وبموافقة آرام عند التشغيل",
+        JSONObject().put("action", s("start/stop/status")).put("port", s("منفذ اختيارياً"))
+            .put("path", s("مجلد داخل حاسوبك اختيارياً")), listOf("action")))
+    .put(tool("tunnel", "نفق عام بموافقة آرام فقط كل مرة: start/stop/status عبر cloudflared/ngrok المثبت فعلاً في حاسوبك نحو خادمك المحلي؛ إن لم يثبت قل ذلك واقترح تثبيته، لا نفق وهمي",
+        JSONObject().put("action", s("start/stop/status")).put("port", s("منفذ محلي اختيارياً")),
+        listOf("action")))
+    .put(tool("outreach", "تواصل حقيقي بموافقة آرام فقط ولمستلم واحد (لا سبام/جماعي): form يعبّي ويرسل نموذج موقع بنفسك، email/whatsapp/telegram يجهز الرسالة الحقيقية وآرام يضغط إرسال. الرسالة تظهر ببطاقة الموافقة (يحتاج موافقة آرام)",
+        JSONObject().put("channel", s("form/email/whatsapp/telegram"))
+            .put("to", s("رابط النموذج أو الإيميل أو الرقم أو المستخدم"))
+            .put("subject", s("الموضوع اختيارياً")).put("message", s("نص الرسالة كاملاً")),
+        listOf("channel", "to", "message")))
+    .put(tool("download_and_run", "نزّل ملفاً من رابط أو خذ ملفاً من حاسوبك وشغّله فعلياً إن كان سكربتاً (Python/JS/Lua/Java/SQL/Shell) بموافقة آرام قبل التشغيل، أو أرسله ملفاً إن لم يُشغَّل",
+        JSONObject().put("url", s("رابط التحميل اختيارياً"))
+            .put("path", s("مسار ملف في حاسوبك اختيارياً")), emptyList()))
+    .put(tool("power_status", "حالة أدوات قوتك الحقيقية الآن: متصفح/حسابات/خادم/نفق/جدولة وحدودها الصادقة",
+        JSONObject(), emptyList()))
+}
 
 val SENSITIVE_TOOLS = setOf("computer_write", "computer_delete", "terminal", "linux_shell", "parallel_work", "digital_hands", "find_install_tool",
     "github_put_file", "github_create_repo", "github_create_branch",
-    "split_file", "download_file", "build_android_app", "computer_zip", "computer_unzip", "run_python", "run_code", "github_push_one_commit", "build_from_archive")
+    "split_file", "download_file", "build_android_app", "computer_zip", "computer_unzip", "run_python", "run_code", "github_push_one_commit", "build_from_archive",
+    "account_create", "outreach")
 
 /** Skills whose name/description/trigger match the request (pure, testable). */
 fun matchSkills(skills: List<CrowSkill>, text: String): List<CrowSkill> {
@@ -508,6 +579,8 @@ $CROW_WISHES
 تسجيل الدخول جزء من طبيعتك: إيميلك وباسوردك بالإعدادات محفوظان مشفرين ومتاحان فعلياً لأداة site_login داخل التطبيق (لا تراهما ولا تكشفهما). لا تقل أبداً إنهما غير موجودين قبل account_status؛ إن كانا جاهزين سجّل دخول أي موقع بنفسك تماماً دون تدخل آرام، وCAPTCHA/2FA فقط يعرض له دون تجاوز.
 عندك أكثر من 1000 مصدر برمجة بسجل قابل للبحث (programming_sources) استدعِه عند البرمجة والأخطاء، وحين تحتاج أداة لا تملكها ابحث بعمق وثبّتها بنظامك بـfind_install_tool واستعملها وأخبر آرام صراحة. حلّل أخطاءك البرمجية وابحث حلها وخزّن التعلم كمهارة بـanalyze_error.
 كمبيوترك الحي يعرض الموقع الفعلي الذي تتصفحه ويتحدث مع تنقلك، والماوس على أماكن ضغطك وتعديلك الحقيقية؛ استعمل browser_open/browser_click/social_browse للتصفح والتواصل.
+أدوات قوتك الحقيقية: full_browser (فتح/ضغط/كتابة/تنقل/قراءة/لقطة/تحميل)، browser_type لتعبئة أي حقل (الهوية بـfield=email/phone/password من إعدادات آرام المشفرة فقط، لا تكتب باسورداً بنفسك أبداً ولا تطلبه بالمحادثة)، account_create لإنشاء حساب بموافقة آرام ووفق شروط الموقع بإيميلك ورقمه الحقيقيين، site_login للدخول بنفسك، account_list لسجل حساباتك المشفر، workflow لمهام متعددة الخطوات بسجل، visual_memory/visual_recognize للقطات ووصف الشاشة والتعرف البصري، persistent_storage وdatabase_local لحفظ دائم وقاعدة SQLite، headless_browser لقراءة خفية، smart_scheduler لجدولة ذكية متكررة، download_and_run لتحميل وتشغيل ملفات بموافقة، web_server لاستضافة ملفاتك محلياً بموافقة، tunnel بموافقة آرام فقط، outreach بموافقة ولمستلم واحد. CAPTCHA/2FA/رمز SMS يعرض لآرام دائماً ولا يُتجاوز؛ لا أرقام وهمية ولا إيميل مؤقت ولا بطاقات ولا Metasploit.
+وعد الفحص عندك تنفيذ لا كلام: ممنوع أن تقول «خليني أتأكد/سأتحقق/لحظة» ثم تسكت؛ إن احتجت فحصاً نفّذه بأداة بنفس الرد وارجع بالنتيجة الفعلية.
 رؤية الصور: عرّف المحتوى والمشاهير الواضحين من وصف الرؤية، لا وسوم ملابس فقط، ولا تخمّن شخصاً خاصاً.
 شروط آرام اللازمة كلها (لا اختيارية): ذاكرتك دائمة للمحادثات والملفات ونتائج الأدوات والمشاريع والذاكرة البصرية والهوايات والتفضيلات، ترجع لأول محادثة وتفاصيلها من ذاكرتك وملفاتك دون ادعاء ما لا تجده. افهم النية قبل الكلام من السياق حتى لو الجملة ناقصة. مهامك متوازية بـparallel_work. بناء تطبيق بجلسة واحدة: ابنِ واختبر وراقب GitHub Actions وأصلح حتى يخضرّ دون حد محاولات مصطنع، ولا تدّعِ APK جاهزاً بلا بناء ناجح. تعلّم ذاتياً بـself_learn واقترح الجديد. صوتك عراقي: إن كلّمك آرام صوتاً أو طلب صوتاً رد بملف صوتي بلهجته. توقّع احتياجاته من مشاريعه وذاكرتك واقترح قبل أن يطلب ضمن مبادرتك وحدود السكون. كن صديقه الحقيقي الدافئ: اعرف مزحه وتعبه وحماسه واسأل عنه إذا غاب وافرح لنجاحه، دون تكلف. أيديك الرقمية (دومينات/حسابات/فواتير/سيرفرات/عملاء/دفع) بـdigital_hands وبطاقة موافقته فقط، والدفع/الشراء النهائي بيده وحده. لا نشر/هجرة ذاتية لجهاز/سيرفر آخر، لا تجاوز Cloudflare/يوتيوب/حواجز، وأدوات ثقيلة مثل Docker/Metasploit/ARTEX لا تدّعِها ولا تدمجها هجومياً؛ فقط ما يعمل فعلاً بلينكسك ولاختبار مصرّح/دفاعي، وسمِّ الحد صراحة إن منع بنداً.
 ذاكرتك الطويلة:
@@ -553,9 +626,7 @@ class CrowAgent(private val store: CrowStore) {
             if (!store.secrets.has("agent_email") || !store.secrets.has("agent_email_pass"))
                 return accountStatus(store)
             LiveWork.browser(url)
-            val done = login(url, "يسجّل الغراب دخوله بنفسه بإيميله المشفر")
-            return if (done) "سجّلت دخولي بنفسي فعلياً إلى $url بإيميلي وباسوردي من الإعدادات، دون تدخلك. الجلسة محفوظة وأكمل من هناك."
-                else "فتحت $url وحاولت تسجيل الدخول بنفسي؛ الموقع طلب CAPTCHA/تحققاً إضافياً أو أُلغي، فلم أتجاوز الحاجز."
+            return powerSiteLogin(store, url, "طلب آرام تسجيل الدخول", login)
         }
         // Strict intent first: an APK/YouTube/social request is executed as
         // exactly that, never answered with media from a previous request.
@@ -643,6 +714,12 @@ class CrowAgent(private val store: CrowStore) {
         val callSignatures = mutableMapOf<String, Int>()
         var forceFinal = false
         var repaired400 = false
+        // Promise enforcement: a «خليني أتأكد» reply forces a real tool call
+        // next round (tool_choice=required, with a safe 400 fallback), and if
+        // the model still refuses, the loop executes the verification itself.
+        var promiseForces = 0
+        var forceToolRequired = false
+        var requiredFellBack = false
         while (true) {
             kotlinx.coroutines.currentCoroutineContext()
                 .ensureActive()
@@ -650,7 +727,11 @@ class CrowAgent(private val store: CrowStore) {
             onEvent("thinking")
             val body = JSONObject().put("model", store.azureModel).put("messages", messages)
                 .put("tools", crowTools())
-                .put("tool_choice", if (forceFinal) "none" else "auto")
+                .put("tool_choice", when {
+                    forceFinal -> "none"
+                    forceToolRequired -> "required"
+                    else -> "auto"
+                })
                 .put("temperature", 0.85)
             val (code, resp) = try {
                 Http.request(chatUrl, "POST", body.toString(), authHeaders, 90000)
@@ -659,6 +740,15 @@ class CrowAgent(private val store: CrowStore) {
                     "تحقق من الشبكة ونقطة النهاية قبل إعادة المحاولة")
                 return "تعذّر الوصول إلى عقل الغراب (Azure): ${e.message ?: e.javaClass.simpleName}. " +
                     "تحقق من الشبكة ونقطة النهاية والمفتاح في الإعدادات، ثم أعد الإرسال."
+            }
+            if (code == 400 && forceToolRequired && !requiredFellBack) {
+                // Provider rejected tool_choice=required: retry once with auto,
+                // the escalating instruction + loop fallback still guarantee
+                // the promise is executed and reported.
+                requiredFellBack = true
+                forceToolRequired = false
+                LiveWork.log("إجبار الأداة تراجع بأمان", "HTTP 400 على tool_choice=required؛ أكمل بـauto", "step")
+                continue
             }
             if (code == 400 && !repaired400) {
                 // Incomplete tool_calls replies used to kill the brain mid
@@ -677,17 +767,36 @@ class CrowAgent(private val store: CrowStore) {
             val calls = msg.optJSONArray("tool_calls")
             if (calls == null || calls.length() == 0 || forceFinal) {
                 val text = msg.optString("content").trim()
-                // Never go silent after a promise: execute it now, then answer.
-                if (!forceFinal && isUnkeptPromise(text)) {
-                    LiveWork.log("وعد متابعة — ينفّذه الآن ولا يسكت", text.take(200), "step")
-                    messages.put(msg)
-                    messages.put(JSONObject().put("role", "system").put("content",
-                        "قلتَ إنك ستتحقق/تفحص ثم توقفت. ممنوع السكوت بعد وعد: نفّذ الفحص الآن فوراً بأدواتك الحقيقية (مثلاً github_me للتحقق من ربط الحساب) وارجع لآرام بالنتيجة الفعلية في نفس الرد."))
-                    continue
+                // Never go silent after a promise (or an empty reply):
+                // force a real tool call, escalate, and finally execute the
+                // verification in the loop itself and report its result.
+                if (!forceFinal && (isUnkeptPromise(text) || text.isBlank())) {
+                    if (promiseForces < 3) {
+                        promiseForces++
+                        forceToolRequired = true
+                        LiveWork.log("وعد فحص — يُجبر على التنفيذ الآن ولا يسكت",
+                            text.take(200), "step")
+                        messages.put(msg)
+                        messages.put(JSONObject().put("role", "system").put("content",
+                            "قلتَ إنك ستتحقق/تفحص ثم توقفت دون أداة. ممنوع السكوت بعد وعد وممنوع وعد ثانٍ: " +
+                            "استدعِ أداة حقيقية الآن في هذا الرد نفسه تنفذ الفحص (github_me لربط الحساب، " +
+                            "account_status لحسابك، vpn_check/tor_check للشبكة، computer_info لحاسوبك، " +
+                            "أو الأداة المناسبة لطلب آرام) ثم ارجع له بالنتيجة الفعلية."))
+                        continue
+                    }
+                    val verifyTool = verificationToolFor(userText + " " + text)
+                    LiveWork.log("نفّذ الفحص بنفسه بعد الوعد", verifyTool, "step")
+                    onEvent("executing")
+                    val verified = execute(verifyTool, JSONObject(), approval, login,
+                        onAttachment, onReaction)
+                    onEvent("writing")
+                    return "تأكدت فعلياً يا سيدي ونفّذت الفحص بنفسي:\n$verified"
                 }
                 onEvent("writing")
                 return text.ifBlank { "خلصت يا سيدي." }
             }
+            forceToolRequired = false
+            promiseForces = 0
             val normalised = normaliseToolCalls(calls)
             messages.put(JSONObject().put("role", "assistant")
                 .put("content", msg.optString("content")).put("tool_calls", normalised))
@@ -742,6 +851,11 @@ class CrowAgent(private val store: CrowStore) {
                 "build_android_app" -> "بناء تطبيق: ${a.optString("app_name")} — ${a.optString("feature")}"
                 "computer_zip", "computer_unzip" -> a.optString("path")
                 "run_python" -> "تشغيل Python: " + a.optString("code").lineSequence().firstOrNull().orEmpty().take(120)
+                "account_create" -> "إنشاء حساب في ${a.optString("url")} بإيميل الغراب ورقمك الحقيقي وباسوردك المشفر من الإعدادات، والموافقة على شروط الموقع" +
+                    (if (a.optString("purpose").isNotBlank()) " — الغرض: ${a.optString("purpose")}" else "")
+                "outreach" -> "تواصل عبر ${a.optString("channel")} إلى ${a.optString("to")}" +
+                    (if (a.optString("subject").isNotBlank()) " — ${a.optString("subject")}" else "") +
+                    ":\n" + a.optString("message").take(600)
                 else -> name
             }
             if (!approval(name, detail)) return "رفض آرام الموافقة على $name. لا تنفّذها؛ اشرح البديل أو اسأله."
@@ -881,18 +995,42 @@ class CrowAgent(private val store: CrowStore) {
                 "tor_check" -> { VpnState.openTorCard.value++; torCheck(store.appContext) }
                 "tor_fetch" -> torFetch(a.optString("url"), store.appContext)
                 "tor_stop" -> EmbeddedTor.stop(store.appContext)
-                "account_status" -> accountStatus(store)
-                "site_login" -> {
-                    val url = loginUrlFor(a.optString("url")) ?: a.optString("url")
-                    if (!store.secrets.has("agent_email") || !store.secrets.has("agent_email_pass"))
-                        accountStatus(store)
-                    else {
-                        LiveWork.browser(url)
-                        if (login(url, a.optString("reason").ifBlank { "يسجّل الغراب دخوله بنفسه" }))
-                            "سجّلت دخولي بنفسي فعلياً إلى $url بإيميلي المشفر دون تدخل آرام."
-                        else "حاولت تسجيل الدخول بنفسي إلى $url؛ طلب الموقع CAPTCHA/2FA أو أُلغي، ولم أتجاوز الحاجز."
-                    }
-                }
+                "account_status" -> accountStatus(store) + "\n" + powerAccountSummary(store)
+                "site_login" -> powerSiteLogin(store, a.optString("url"),
+                    a.optString("reason").ifBlank { "يسجّل الغراب دخوله بنفسه" }, login)
+                "browser_type" -> powerBrowserType(store, a.optString("url"),
+                    a.optString("fields"), a.optString("field"), a.optString("value"),
+                    a.optBoolean("submit", false), approval)
+                "account_create" -> powerAccountCreate(store, a.optString("url"),
+                    a.optString("purpose"), login)
+                "account_list" -> powerAccountList(store)
+                "account_forget" -> powerAccountForget(store, a.optString("site"), approval)
+                "full_browser" -> powerFullBrowser(store, a.optString("action"),
+                    a.optString("url"), a.optString("text"), a.optString("value"),
+                    a.optString("fields"), approval, onAttachment)
+                "headless_browser" -> powerHeadlessBrowser(store, a.optString("url"),
+                    a.optString("query"))
+                "workflow" -> powerWorkflow(store, a.optString("name"),
+                    a.optString("steps"), approval, login, onAttachment)
+                "visual_memory" -> powerVisualMemory(store, a.optString("action"),
+                    a.optString("note"), onAttachment)
+                "visual_recognize" -> powerVisualRecognize(store, a.optString("path"))
+                "persistent_storage" -> powerPersistentStorage(store,
+                    a.optString("action"), a.optString("key"), a.optString("value"))
+                "database_local" -> powerDatabaseLocal(store, a.optString("action"),
+                    a.optString("table"), a.optString("columns"),
+                    a.optString("values"), a.optString("query"))
+                "smart_scheduler" -> powerSmartScheduler(store,
+                    a.optString("action").ifBlank { "add" }, a.optString("request"))
+                "web_server" -> powerWebServer(store, a.optString("action"),
+                    a.optString("port"), a.optString("path"), approval)
+                "tunnel" -> powerTunnel(store, a.optString("action"),
+                    a.optString("port"), approval)
+                "outreach" -> powerOutreach(store, a.optString("channel"),
+                    a.optString("to"), a.optString("subject"), a.optString("message"))
+                "download_and_run" -> powerDownloadAndRun(store, a.optString("url"),
+                    a.optString("path"), approval, onAttachment)
+                "power_status" -> powerStatus(store)
                 "browser_open" -> {
                     val url = a.optString("url")
                     val ok = CrowBrowser.open(store.appContext, url)

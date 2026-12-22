@@ -35,6 +35,11 @@ object CrowBrowser {
     val mouseLabel = mutableStateOf("")
     val clickPulse = mutableStateOf(0)
     val lastError = mutableStateOf("")
+    /** Real page-load progress 0..100 from WebChromeClient. */
+    val progress = mutableStateOf(0)
+    /** Who drives the live WebView: false = Crow (default, touch blocked by
+     *  a transparent layer), true = آرام's own touch after «التحكم». */
+    val userControl = mutableStateOf(false)
 
     @Volatile private var view: WebView? = null
     @Volatile private var pageDone: CompletableDeferred<Boolean>? = null
@@ -50,6 +55,9 @@ object CrowBrowser {
         wv.settings.setSupportMultipleWindows(true)
         wv.settings.loadWithOverviewMode = true
         wv.settings.useWideViewPort = true
+        // Cookies/sessions persist in this one WebView across card, live
+        // screen and login screen; nothing here ever clears them.
+        wv.settings.cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
         wv.settings.userAgentString =
             "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 " +
             "(KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
@@ -60,15 +68,28 @@ object CrowBrowser {
             override fun onReceivedTitle(v: WebView?, t: String?) {
                 if (!t.isNullOrBlank()) title.value = t
             }
+            override fun onProgressChanged(v: WebView?, newProgress: Int) {
+                progress.value = newProgress
+                loading.value = newProgress in 1..99
+            }
         }
         wv.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(v: WebView?, req: WebResourceRequest?): Boolean {
+                // Let the same WebView follow every navigation (agent click,
+                // redirect, آرام's own tap in control mode) and mirror the
+                // new address live; never hand off to an external browser.
+                req?.url?.toString()?.takeIf { it.isNotBlank() }?.let {
+                    url.value = it; LiveWork.browser(it)
+                }
+                return false
+            }
             override fun onPageStarted(v: WebView?, u: String?, favicon: Bitmap?) {
-                loading.value = true
+                loading.value = true; progress.value = 5
                 if (!u.isNullOrBlank()) { url.value = u; LiveWork.browser(u) }
                 moveMouse(0.5f, 0.08f, "شريط العنوان")
             }
             override fun onPageFinished(v: WebView?, u: String?) {
-                loading.value = false
+                loading.value = false; progress.value = 100
                 if (!u.isNullOrBlank()) { url.value = u; LiveWork.browser(u) }
                 title.value = v?.title ?: title.value
                 CookieManager.getInstance().flush()
@@ -89,6 +110,9 @@ object CrowBrowser {
     }
 
     fun detach(v: WebView) {
+        // Keep the single WebView (and its cookies/session) alive for the
+        // next surface; only unparent it, and flush cookies to disk.
+        try { CookieManager.getInstance().flush() } catch (e: Throwable) { }
         (v.parent as? ViewGroup)?.removeView(v)
     }
 
@@ -103,6 +127,13 @@ object CrowBrowser {
         TorState.active.value -> "🧅 Tor مدمج مفعّل — خروج ${TorState.exitIp.value}"
         VpnState.activeCountry.value.isNotBlank() -> "🛡️ VPN ${VpnState.activeCountry.value} مفعّل ومتحقق"
         else -> "اتصال مباشر"
+    }
+
+    /** Tiny in-screen badge: only shown when VPN/Tor is really active. */
+    fun networkBadgeShort(): String = when {
+        TorState.active.value -> "🧅 Tor"
+        VpnState.activeCountry.value.isNotBlank() -> "🛡️ VPN ${VpnState.activeCountry.value}"
+        else -> ""
     }
 
     fun applyTorProxy(port: Int) {
@@ -129,12 +160,15 @@ object CrowBrowser {
 
     suspend fun open(ctx: Context, target: String): Boolean = withContext(Dispatchers.Main) {
         val wv = obtain(ctx)
+        userControl.value = false // Crow drives when he opens a page himself
         url.value = target
         LiveWork.browser(target)
         moveMouse(0.5f, 0.08f, "يفتح ${hostOf(target)}")
         val done = CompletableDeferred<Boolean>()
         pageDone = done
-        wv.loadUrl(target)
+        // Same address again = real reload of the one live WebView, so the
+        // card/screen visibly refreshes instead of showing a stale page.
+        if (wv.url == target) wv.reload() else wv.loadUrl(target)
         withTimeoutOrNull(45000) { done.await() } ?: false
     }
 

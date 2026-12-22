@@ -50,6 +50,8 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.zIndex
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.AnnotatedString
@@ -155,6 +157,7 @@ fun CrowApp() {
     var replyTo by remember { mutableStateOf<Msg?>(null) }
     var showVpn by remember { mutableStateOf(false) }
     var showTor by remember { mutableStateOf(false) }
+    var showCaps by remember { mutableStateOf(false) }
     var lastComputerTask by remember { mutableStateOf(false) }
     var workJob by remember { mutableStateOf<Job?>(null) }
     var pendingVpn by remember { mutableStateOf<Pair<String, String>?>(null) }
@@ -199,6 +202,7 @@ fun CrowApp() {
         approvalDeferred?.complete(false); approval = null
         loginDeferred?.complete(false); loginReq = null
         LiveWork.stop()
+        CrowBrowser.userControl.value = false
         busy = false; activities.clear(); status = "متصل"
         store.pendingTask = ""
         CrowWorkService.stop(ctx)
@@ -286,6 +290,15 @@ fun CrowApp() {
             } else showTor = true
             persist(); return
         }
+        // Capabilities / system-status showcase: a real luxury card with
+        // tool icons and live enabled state, not a text list from the model.
+        if (att == null && text.length <= 70 && listOf(
+                "قدراتك", "شنو تقدر", "ماذا تستطيع", "حالة النظام", "حالة الغراب",
+                "أدواتك المفعلة", "الادوات المفعلة", "استعرض قدرات", "عرض القدرات",
+                "شنو عندك أدوات", "system status", "your capabilities"
+            ).any { low.contains(it) }) {
+            messages.add(Msg("user", text)); persist(); showCaps = true; return
+        }
         if (att == null) parseSchedule(text)?.let { sched ->
             if (listOf("جدول", "جدولة", "ذكرني", "ذكّرني", "تذكير").any { low.contains(it) } ||
                 Regex("الساعة\\s*\\d").containsMatchIn(text)) {
@@ -302,6 +315,7 @@ fun CrowApp() {
             kind = if (att == null) "text" else "attachment",
             file = att?.absolutePath ?: "", mime = attMime)); persist()
         busy = true; activities.clear(); setActivity("thinking"); LiveWork.start(text)
+        CrowBrowser.userControl.value = false // Crow drives his computer by default
         store.pendingTask = text; store.recentRequests = (text + "\n" + store.recentRequests).take(2000); scheduleProactive(ctx)
         CrowWorkService.start(ctx)
         workJob = scope.launch {
@@ -389,26 +403,52 @@ fun CrowApp() {
                             Column(Modifier.weight(1f)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text("الغراب", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Bone)
+                                    // Tiny enabled-tool icons beside the name.
                                     if (VpnState.activeCountry.value.isNotBlank()) {
-                                        Spacer(Modifier.width(8.dp))
-                                        Row(Modifier.clip(RoundedCornerShape(10.dp))
+                                        Spacer(Modifier.width(7.dp))
+                                        Row(Modifier.clip(RoundedCornerShape(9.dp))
                                             .background(Color(0xFF0D2A18))
-                                            .border(1.dp, Color(0xFF2E7D4F), RoundedCornerShape(10.dp))
-                                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                                            .border(1.dp, Color(0xFF2E7D4F), RoundedCornerShape(9.dp))
+                                            .clickable { stopCrowVpn(ctx); store.vpnCountry = "" }
+                                            .padding(horizontal = 6.dp, vertical = 2.dp),
                                             verticalAlignment = Alignment.CenterVertically) {
-                                            Text("🛡️ VPN ${VpnState.activeCountry.value}",
-                                                color = Color(0xFF9BE7C4), fontSize = 11.sp,
-                                                fontWeight = FontWeight.Bold)
-                                            Spacer(Modifier.width(6.dp))
-                                            Text("إلغاء", color = Color(0xFFE8A0B0), fontSize = 11.sp,
-                                                modifier = Modifier.clickable {
-                                                    stopCrowVpn(ctx); store.vpnCountry = ""
-                                                })
+                                            Icon(Icons.Filled.Shield, "VPN مفعّل — اضغط للإلغاء",
+                                                tint = Color(0xFF9BE7C4), modifier = Modifier.size(13.dp))
+                                            Spacer(Modifier.width(3.dp))
+                                            Text(VpnState.activeCountry.value,
+                                                color = Color(0xFF9BE7C4), fontSize = 10.sp,
+                                                fontWeight = FontWeight.Bold, maxLines = 1)
+                                            Icon(Icons.Filled.Close, "إلغاء VPN",
+                                                tint = Color(0xFFE8A0B0), modifier = Modifier.size(11.dp))
                                         }
+                                    }
+                                    if (TorState.active.value) {
+                                        Spacer(Modifier.width(6.dp))
+                                        Row(Modifier.clip(RoundedCornerShape(9.dp))
+                                            .background(Color(0xFF1E0F2A))
+                                            .border(1.dp, Color(0xFF7D4698), RoundedCornerShape(9.dp))
+                                            .clickable { showTor = true }
+                                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                                            verticalAlignment = Alignment.CenterVertically) {
+                                            Text("🧅", fontSize = 11.sp)
+                                            Spacer(Modifier.width(3.dp))
+                                            Text("Tor", color = Color(0xFFD9B8F0), fontSize = 10.sp,
+                                                fontWeight = FontWeight.Bold, maxLines = 1)
+                                        }
+                                    }
+                                    if (LiveWork.linuxActive.value) {
+                                        Spacer(Modifier.width(6.dp))
+                                        Icon(Icons.Filled.Terminal, "لينكس يعمل",
+                                            tint = Color(0xFF9BE29B), modifier = Modifier.size(15.dp))
                                     }
                                 }
                                 Text(if (busy) status else "متصل", fontSize = 12.sp,
                                     color = if (busy) Blood else Dim)
+                            }
+                            IconButton(onClick = { showCaps = true },
+                                modifier = Modifier.size(34.dp).clip(CircleShape).background(Panel2)) {
+                                Icon(Icons.Filled.AutoAwesome, "قدرات الغراب وحالة النظام",
+                                    tint = Color(0xFFE8A0B0), modifier = Modifier.size(18.dp))
                             }
                         }
                         Spacer(Modifier.height(8.dp))
@@ -454,7 +494,9 @@ fun CrowApp() {
                             }
                         }
                     }
-                    if (busy && (lastComputerTask || LiveWork.browserUrl.value.isNotBlank())) LiveWorkCard { screen = "live" }
+                    if (busy && (lastComputerTask || LiveWork.browserUrl.value.isNotBlank() ||
+                            LiveWork.linuxActive.value || LiveWork.terminal.value.isNotBlank()))
+                        LiveWorkCard { screen = "live" }
                     Box(Modifier.weight(1f)) {
                         FeatherBackground()
                         val listState = rememberLazyListState()
@@ -525,15 +567,6 @@ fun CrowApp() {
                                 Icon(Icons.Filled.Close, "إلغاء الرد", tint = Dim) }
                         }
                     }
-                    if (busy) Button(onClick = { stopWork() },
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Blood),
-                        shape = RoundedCornerShape(16.dp)) {
-                        Icon(Icons.Filled.Stop, "إيقاف المهمة", tint = Color.White,
-                            modifier = Modifier.size(20.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("إيقاف المهمة الآن", color = Color.White, fontWeight = FontWeight.Bold)
-                    }
                     Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = { attachPicker.launch(arrayOf("*/*")) },
                             modifier = Modifier.size(46.dp).clip(CircleShape).background(Panel2)) {
@@ -552,12 +585,22 @@ fun CrowApp() {
                         val pulse = rememberInfiniteTransition(label = "sendPulse")
                         val sendScale by pulse.animateFloat(1f, if (busy) 1.14f else 1.04f,
                             infiniteRepeatable(tween(420), RepeatMode.Reverse), label = "sendScale")
-                        FloatingActionButton(onClick = { send() }, containerColor = Blood,
-                            shape = CircleShape, modifier = Modifier.size(52.dp).scale(sendScale)) {
-                            Icon(Icons.AutoMirrored.Filled.Send, "إرسال", tint = Color.White) }
+                        // While busy the send button itself becomes the stop
+                        // (cancel) icon — no wide stop bar above the input.
+                        FloatingActionButton(
+                            onClick = { if (busy) stopWork() else send() },
+                            containerColor = if (busy) Color(0xFF2A0E18) else Blood,
+                            shape = CircleShape,
+                            modifier = Modifier.size(52.dp).scale(sendScale)
+                                .border(1.dp, Blood, CircleShape)) {
+                            if (busy) Icon(Icons.Filled.Stop, "إيقاف المهمة",
+                                tint = Color(0xFFFF5C7A), modifier = Modifier.size(26.dp))
+                            else Icon(Icons.AutoMirrored.Filled.Send, "إرسال", tint = Color.White)
+                        }
                     }
                     if (showVpn) VpnCard(store, onConnect = { ar, en -> showVpn = false; connectVpn(ar, en) }) { showVpn = false }
                     if (showTor) TorCard { showTor = false }
+                    if (showCaps) CapabilitiesCard(store, busy) { showCaps = false }
                 }
             }
           }
@@ -871,37 +914,56 @@ fun LoginScreen(store: CrowStore, url: String, reason: String, onDone: (Boolean)
         scope.launch { CrowBrowser.open(ctx, url) }
         onDispose { CrowBrowser.onPageFinishedHook = null }
     }
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().background(Panel).padding(10.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("الغراب يسجّل دخوله بنفسه", fontWeight = FontWeight.Bold, color = Bone)
-                Text(reason + " — يملأ ويرسل تلقائياً بإيميله المشفر؛ تدخّلك فقط عند CAPTCHA/تحقق إضافي.",
-                    color = Dim, fontSize = 12.sp)
-                Text(CrowBrowser.networkBadge(), color = Color(0xFF9BE7C4), fontSize = 11.sp)
+    // Login lives in a normal computer-card-sized panel over the chat
+    // backdrop — never a full-screen white page.
+    LaunchedEffect(needsUser, blocked) {
+        // CAPTCHA / extra verification is آرام's own step: hand him touch.
+        if (needsUser || blocked) CrowBrowser.userControl.value = true
+    }
+    DisposableEffect(Unit) { onDispose { CrowBrowser.userControl.value = false } }
+    Box(Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 14.dp),
+        contentAlignment = Alignment.TopCenter) {
+        Column(Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp)).background(Panel)
+            .border(1.dp, Blood.copy(alpha = 0.65f), RoundedCornerShape(20.dp))
+            .padding(12.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("الغراب يسجّل دخوله بنفسه", fontWeight = FontWeight.Bold, color = Bone)
+                    Text(reason + " — يملأ ويرسل تلقائياً بإيميله المشفر؛ تدخّلك فقط عند CAPTCHA/تحقق إضافي.",
+                        color = Dim, fontSize = 12.sp)
+                    Text(CrowBrowser.networkBadge(), color = Color(0xFF9BE7C4), fontSize = 11.sp)
+                    Text(CrowBrowser.url.value.ifBlank { url }, color = Dim, fontSize = 10.sp,
+                        maxLines = 1, fontFamily = FontFamily.Monospace)
+                }
+                TextButton(onClick = { onDone(false) }) { Text("إلغاء", color = Dim) }
             }
-            TextButton(onClick = { onDone(false) }) { Text("إلغاء", color = Dim) }
+            if (needsUser) Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)
+                .clip(RoundedCornerShape(10.dp)).background(Color(0xFF2A0E18)).padding(10.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Text("الموقع طلب CAPTCHA أو تحققاً إضافياً — أكمله أنت هنا يا آرام، ولا أتجاوزه. بعدها أتابع وحدي.",
+                    color = Color(0xFFE8A0B0), fontSize = 12.sp, modifier = Modifier.weight(1f))
+            }
+            if (blocked) Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)
+                .clip(RoundedCornerShape(10.dp)).background(Panel2).padding(10.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Text("تعذّر إكمال الدخول تلقائياً هنا (رفض WebView أو لا نموذج دخول أو بيانات ناقصة بالإعدادات). " +
+                    "افتحه بمتصفحك العادي أو أكمل إيميل الغراب بالإعدادات.",
+                    color = Color(0xFFE8A0B0), fontSize = 12.sp, modifier = Modifier.weight(1f))
+                TextButton(onClick = {
+                    try { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(currentUrl))) }
+                    catch (e: Throwable) { }
+                }) { Text("فتح بالمتصفح") }
+            }
+            Spacer(Modifier.height(8.dp))
+            CrowBrowserBox(Modifier.fillMaxWidth().height(340.dp))
+            Spacer(Modifier.height(10.dp))
             Button(onClick = {
                 CookieManager.getInstance().flush(); onDone(true)
-            }, colors = ButtonDefaults.buttonColors(containerColor = Blood)) {
+            }, modifier = Modifier.align(Alignment.End),
+                colors = ButtonDefaults.buttonColors(containerColor = Blood)) {
                 Text("أكملت الدخول") }
         }
-        if (needsUser) Row(Modifier.fillMaxWidth().background(Color(0xFF2A0E18)).padding(10.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            Text("الموقع طلب CAPTCHA أو تحققاً إضافياً — أكمله أنت هنا يا آرام، ولا أتجاوزه. بعدها أتابع وحدي.",
-                color = Color(0xFFE8A0B0), fontSize = 12.sp, modifier = Modifier.weight(1f))
-        }
-        if (blocked) Row(Modifier.fillMaxWidth().background(Panel2).padding(10.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            Text("تعذّر إكمال الدخول تلقائياً هنا (رفض WebView أو لا نموذج دخول أو بيانات ناقصة بالإعدادات). " +
-                "افتحه بمتصفحك العادي أو أكمل إيميل الغراب بالإعدادات.",
-                color = Color(0xFFE8A0B0), fontSize = 12.sp, modifier = Modifier.weight(1f))
-            TextButton(onClick = {
-                try { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(currentUrl))) }
-                catch (e: Throwable) { }
-            }) { Text("فتح بالمتصفح") }
-        }
-        CrowBrowserBox(Modifier.fillMaxSize())
     }
 }
 
@@ -1500,15 +1562,11 @@ fun AttachmentView(m: Msg) {
     }
     var fullImage by remember { mutableStateOf(false) }
     Column(Modifier.padding(bottom = if (m.text.isBlank()) 0.dp else 6.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            IconButton(onClick = { saveFileToDownloads(ctx, f, m.mime) },
-                modifier = Modifier.size(34.dp).clip(CircleShape).background(Blood)) {
-                Icon(Icons.Filled.Download, "تنزيل على الهاتف",
-                    tint = Color.White, modifier = Modifier.size(17.dp))
-            }
-        }
+      // Exactly ONE small luxury download button per file, overlaid on the
+      // card itself — no duplicate buttons inside audio/file rows.
+      Box(Modifier.fillMaxWidth()) {
         when {
-            m.kind == "3d" || (m.mime == "text/html" && f.name.contains("3d")) -> {
+            m.kind == "3d" || (m.mime == "text/html" && f.name.contains("3d")) -> Column {
                 AndroidView(factory = { c ->
                     WebView(c).apply {
                         settings.javaScriptEnabled = true
@@ -1594,23 +1652,20 @@ fun AttachmentView(m: Msg) {
             m.mime.startsWith("audio/") -> {
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
                     .background(Panel2).clickable { openFile(ctx, f, m.mime) }
-                    .padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    .padding(start = 12.dp, top = 12.dp, bottom = 12.dp, end = 52.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Filled.PlayCircle, "تشغيل الصوت", tint = Blood,
                         modifier = Modifier.size(34.dp))
                     Spacer(Modifier.width(8.dp))
                     Text("رسالة صوتية من الغراب (${f.length() / 1024}KB)", color = Bone,
                         fontSize = 14.sp, modifier = Modifier.weight(1f))
-                    IconButton(onClick = { saveFileToDownloads(ctx, f, m.mime) },
-                        modifier = Modifier.size(38.dp).clip(CircleShape).background(Blood)) {
-                        Icon(Icons.Filled.Download, "تنزيل على الهاتف",
-                            tint = Color.White, modifier = Modifier.size(19.dp))
-                    }
-                }
+                                    }
             }
             else -> {
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
                     .background(Panel2).clickable { openFile(ctx, f, m.mime) }
-                    .padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    .padding(start = 12.dp, top = 12.dp, bottom = 12.dp, end = 52.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
                     Text("📄", fontSize = 26.sp)
                     Spacer(Modifier.width(8.dp))
                     Column(Modifier.weight(1f)) {
@@ -1618,14 +1673,17 @@ fun AttachmentView(m: Msg) {
                             fontWeight = FontWeight.Bold, maxLines = 2)
                         Text("${f.length() / 1024}KB — اضغط للفتح", color = Dim, fontSize = 11.sp)
                     }
-                    IconButton(onClick = { saveFileToDownloads(ctx, f, m.mime) },
-                        modifier = Modifier.size(38.dp).clip(CircleShape).background(Blood)) {
-                        Icon(Icons.Filled.Download, "تنزيل الملف على الهاتف",
-                            tint = Color.White, modifier = Modifier.size(19.dp))
-                    }
                 }
             }
         }
+        IconButton(onClick = { saveFileToDownloads(ctx, f, m.mime) },
+            modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(34.dp)
+                .clip(CircleShape).background(Blood.copy(alpha = 0.94f))
+                .border(1.dp, Color(0xFFFFD9E0).copy(alpha = 0.55f), CircleShape)) {
+            Icon(Icons.Filled.Download, "تنزيل على الهاتف",
+                tint = Color.White, modifier = Modifier.size(17.dp))
+        }
+      }
     }
 }
 
@@ -1657,31 +1715,89 @@ fun saveImageToGallery(ctx: android.content.Context, f: File) {
 }
 
 @Composable
-fun CrowBrowserBox(modifier: Modifier = Modifier) {
+fun CrowBrowserBox(modifier: Modifier = Modifier, showControl: Boolean = true,
+                    onTap: (() -> Unit)? = null) {
     val ctx = LocalContext.current
-    Box(modifier.clip(RoundedCornerShape(12.dp)).background(Color.White)) {
+    val userControl = CrowBrowser.userControl.value
+    Box(modifier.clip(RoundedCornerShape(12.dp)).background(Panel2)) {
+        // The ONE real shared WebView: same page/cookies in card, live
+        // screen and login card, renewing as Crow (or آرام) navigates.
         AndroidView(factory = { CrowBrowser.obtain(ctx) },
             onRelease = { CrowBrowser.detach(it) },
             modifier = Modifier.fillMaxSize())
-        // Real mouse: animated to the actual element Crow fills/clicks.
-        val mx by animateFloatAsState(CrowBrowser.mouseX.value, tween(650), label = "mouseX")
-        val my by animateFloatAsState(CrowBrowser.mouseY.value, tween(650), label = "mouseY")
+        // Default: Crow drives — a transparent layer swallows آرام's touch
+        // so the page never jumps under the agent. In the small card a tap
+        // instead opens the full live screen. «التحكم» hands touch over.
+        if (!userControl) {
+            if (onTap != null) Box(Modifier.fillMaxSize().clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null) { onTap() })
+            else Box(Modifier.fillMaxSize().pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) awaitPointerEvent().changes.forEach { it.consume() }
+                }
+            })
+        }
+        // Real mouse: glides smoothly to the actual element Crow fills/clicks.
+        val mx by animateFloatAsState(CrowBrowser.mouseX.value,
+            tween(850, easing = FastOutSlowInEasing), label = "mouseX")
+        val my by animateFloatAsState(CrowBrowser.mouseY.value,
+            tween(850, easing = FastOutSlowInEasing), label = "mouseY")
+        val pulse by animateFloatAsState(
+            if (CrowBrowser.clickPulse.value % 2 == 0) 1f else 1.45f,
+            tween(260), label = "clickPulse")
         BoxWithConstraints(Modifier.fillMaxSize()) {
             Column(Modifier.offset(x = maxWidth * mx, y = maxHeight * my)) {
                 Text("➤", color = Blood, fontSize = 20.sp, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.rotate(35f)
-                        .background(Color.White.copy(alpha = 0.75f), CircleShape)
+                    modifier = Modifier.rotate(35f).scale(pulse)
+                        .background(Color.White.copy(alpha = 0.78f), CircleShape)
                         .padding(2.dp))
-                if (CrowBrowser.mouseLabel.value.isNotBlank())
-                    Text(CrowBrowser.mouseLabel.value, color = Color.White, fontSize = 10.sp,
+                val label = if (userControl) "تحكم آرام" else CrowBrowser.mouseLabel.value
+                if (label.isNotBlank())
+                    Text(label, color = Color.White, fontSize = 10.sp, maxLines = 1,
                         modifier = Modifier.clip(RoundedCornerShape(8.dp))
                             .background(Blood.copy(alpha = 0.92f))
                             .padding(horizontal = 6.dp, vertical = 2.dp))
             }
         }
-        if (CrowBrowser.loading.value)
-            LinearProgressIndicator(Modifier.fillMaxWidth().align(Alignment.TopCenter),
-                color = Blood)
+        // VPN/Tor badge inside the screen itself, only when really active.
+        val badge = CrowBrowser.networkBadgeShort()
+        if (badge.isNotBlank()) Text(badge, color = Color(0xFF9BE7C4), fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.align(Alignment.TopStart).padding(6.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(Color(0xCC0A1410))
+                .border(1.dp, Color(0xFF2E7D4F), RoundedCornerShape(8.dp))
+                .padding(horizontal = 6.dp, vertical = 2.dp))
+        if (CrowBrowser.loading.value) {
+            val pct = CrowBrowser.progress.value
+            if (pct in 1..99) LinearProgressIndicator(
+                progress = { pct / 100f },
+                modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter),
+                color = Blood, trackColor = Color(0xFF2A0E18))
+            else LinearProgressIndicator(
+                Modifier.fillMaxWidth().align(Alignment.TopCenter), color = Blood)
+            Text(if (pct in 1..99) "يُحمّل… $pct%" else "يُحمّل…",
+                color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.align(Alignment.TopEnd).padding(6.dp)
+                    .clip(RoundedCornerShape(8.dp)).background(Blood.copy(alpha = 0.9f))
+                    .padding(horizontal = 6.dp, vertical = 2.dp))
+        }
+        // Tiny «التحكم» toggle at the bottom of the computer screen.
+        if (showControl) Row(
+            Modifier.align(Alignment.BottomEnd).padding(6.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(if (userControl) Blood else Color(0xCC111118))
+                .border(1.dp, Blood.copy(alpha = 0.8f), RoundedCornerShape(10.dp))
+                .clickable { CrowBrowser.userControl.value = !userControl }
+                .padding(horizontal = 8.dp, vertical = 3.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.TouchApp, "التحكم اللمسي",
+                tint = Color.White, modifier = Modifier.size(12.dp))
+            Spacer(Modifier.width(3.dp))
+            Text(if (userControl) "تحكمك ✓" else "التحكم",
+                color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        }
     }
 }
 
@@ -1726,8 +1842,9 @@ fun LiveWorkCard(onOpen: () -> Unit) {
                     color = Dim, fontSize = 11.sp, maxLines = 1)
             }
             if (LiveWork.browserUrl.value.isNotBlank() || CrowBrowser.url.value.isNotBlank()) {
-                CrowBrowserBox(Modifier.fillMaxWidth().height(190.dp).padding(6.dp))
-            } else {
+                CrowBrowserBox(Modifier.fillMaxWidth().height(190.dp).padding(6.dp),
+                    showControl = false, onTap = onOpen)
+            } else if (LiveWork.terminal.value.isBlank()) {
                 Column(Modifier.fillMaxWidth().height(118.dp)
                     .background(Brush.verticalGradient(listOf(Color(0xFF12060B), Color(0xFF0A0A10))))
                     .padding(12.dp)) {
@@ -1738,10 +1855,35 @@ fun LiveWorkCard(onOpen: () -> Unit) {
                     LiveWork.steps.takeLast(3).forEach { step ->
                         Text("▸ ${step.title}", color = Dim, fontSize = 11.sp, maxLines = 1)
                     }
-                    if (LiveWork.terminal.value.isNotBlank())
-                        Text(LiveWork.terminal.value.trim().lines().lastOrNull().orEmpty(),
-                            color = Color(0xFF9BE29B), fontSize = 11.sp, maxLines = 1,
-                            fontFamily = FontFamily.Monospace)
+                }
+            }
+            // Real Linux terminal inside the card while it works (and after,
+            // until the next task): actual commands + latest output lines.
+            if (LiveWork.terminal.value.isNotBlank()) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 6.dp)
+                    .padding(bottom = 6.dp).clip(RoundedCornerShape(10.dp))
+                    .background(Color(0xFF050505))
+                    .border(1.dp, Color(0xFF1E3A24), RoundedCornerShape(10.dp))
+                    .padding(horizontal = 10.dp, vertical = 7.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.Terminal, "تيرمنال لينكس",
+                            tint = Color(0xFF9BE29B), modifier = Modifier.size(14.dp))
+                        Spacer(Modifier.width(5.dp))
+                        Text(if (LiveWork.linuxActive.value) "🐧 لينكس يعمل الآن"
+                                else "⌨️ التيرمنال",
+                            color = Color(0xFF9BE29B), fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold)
+                        if (LiveWork.lastCommand.value.isNotBlank()) {
+                            Spacer(Modifier.width(6.dp))
+                            Text("$ " + LiveWork.lastCommand.value, color = Dim,
+                                fontSize = 10.sp, maxLines = 1,
+                                fontFamily = FontFamily.Monospace)
+                        }
+                    }
+                    Text(LiveWork.terminal.value.trim().lines().takeLast(4)
+                            .joinToString("\n"),
+                        color = Color(0xFF9BE29B), fontSize = 11.sp, maxLines = 4,
+                        fontFamily = FontFamily.Monospace, lineHeight = 15.sp)
                 }
             }
         }
@@ -1769,9 +1911,16 @@ fun LiveWorkScreen(back: () -> Unit) {
             fontSize = 12.sp, fontWeight = FontWeight.Bold)
         if (CrowBrowser.url.value.isNotBlank()) {
             Spacer(Modifier.height(6.dp))
+            if (CrowBrowser.title.value.isNotBlank())
+                Text(CrowBrowser.title.value, color = Bone, fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold, maxLines = 1)
             Text(CrowBrowser.url.value, color = Dim, fontSize = 11.sp, maxLines = 1,
                 fontFamily = FontFamily.Monospace)
             CrowBrowserBox(Modifier.fillMaxWidth().height(320.dp))
+            Text(if (CrowBrowser.userControl.value)
+                    "أنت تتحكم باللمس الآن — اضغط «تحكمك ✓» لإرجاع القيادة للغراب. جلستك وكوكيزك محفوظة."
+                else "الغراب يقود المتصفح — زر «التحكم» الصغير أسفل الشاشة يسلّمك اللمس متى أردت.",
+                color = Dim, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
         }
         if (LiveWork.currentCode.value.isNotBlank()) {
             Spacer(Modifier.height(8.dp))
@@ -1789,14 +1938,26 @@ fun LiveWorkScreen(back: () -> Unit) {
         }
         if (LiveWork.terminal.value.isNotBlank()) {
             Spacer(Modifier.height(8.dp))
-            Text("⌨️ التيرمنال", color = Color(0xFFE8A0B0), fontWeight = FontWeight.Bold, fontSize = 13.sp)
-            Card(Modifier.fillMaxWidth().heightIn(max = 150.dp),
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.Terminal, "تيرمنال لينكس", tint = Color(0xFF9BE29B),
+                    modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(5.dp))
+                Text(if (LiveWork.linuxActive.value) "🐧 لينكس يعمل الآن — أوامر حقيقية"
+                        else "⌨️ التيرمنال",
+                    color = Color(0xFF9BE29B), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            }
+            val termScroll = rememberScrollState()
+            LaunchedEffect(LiveWork.terminal.value) {
+                termScroll.animateScrollTo(termScroll.maxValue)
+            }
+            Card(Modifier.fillMaxWidth().heightIn(max = 190.dp),
                 colors = CardDefaults.cardColors(containerColor = Color(0xFF050505)),
-                shape = RoundedCornerShape(12.dp)) {
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, Color(0xFF1E3A24))) {
                 SelectionContainer {
                     Text(LiveWork.terminal.value.trim(), color = Color(0xFF9BE29B), fontSize = 12.sp,
-                        modifier = Modifier.padding(10.dp)
-                            .verticalScroll(rememberScrollState()))
+                        fontFamily = FontFamily.Monospace, lineHeight = 17.sp,
+                        modifier = Modifier.padding(10.dp).verticalScroll(termScroll))
                 }
             }
         }
@@ -1983,7 +2144,8 @@ fun VpnCard(store: CrowStore, onConnect: (String, String) -> Unit, onClose: () -
     }
 }
 
-/** Luxury embedded-Tor card: tor-android inside The Crow, no Orbot. */
+/** Compact embedded-Tor card: tor-android inside The Crow, no Orbot.
+ *  Auto-hides shortly after a verified connection. */
 @Composable
 fun TorCard(onClose: () -> Unit) {
     val ctx = LocalContext.current
@@ -1992,54 +2154,194 @@ fun TorCard(onClose: () -> Unit) {
     var checking by remember { mutableStateOf(true) }
     fun check() {
         checking = true
-        status = "أشغّل محرك Tor داخل الغراب نفسه وأتحقق عبر check.torproject.org…"
+        status = "أشغّل Tor داخل الغراب وأتحقق عبر check.torproject.org…"
         scope.launch {
             status = withContext(Dispatchers.IO) { torCheck(ctx) }
             checking = false
         }
     }
-    LaunchedEffect(Unit) { check() }
+    LaunchedEffect(Unit) {
+        if (TorState.active.value) {
+            checking = false
+            status = "✓ Tor متصل ومثبت" +
+                if (TorState.exitIp.value.isNotBlank()) " — خروج ${TorState.exitIp.value}" else ""
+        } else check()
+    }
+    // Short card, gone by itself once THIS opening connects (icon stays
+    // beside the name). If آرام opened it while already connected — e.g.
+    // to stop Tor — it stays until he closes it.
+    val wasActiveAtOpen = remember { TorState.active.value }
+    LaunchedEffect(checking, TorState.active.value) {
+        if (!wasActiveAtOpen && !checking && TorState.active.value) {
+            kotlinx.coroutines.delay(1600); onClose()
+        }
+    }
     Dialog(onDismissRequest = onClose) {
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
-            .background(Panel).border(1.dp, Color(0xFF7D4698), RoundedCornerShape(20.dp))
-            .padding(18.dp)) {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+            .background(Panel).border(1.dp, Color(0xFF7D4698), RoundedCornerShape(18.dp))
+            .padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("🧅", fontSize = 30.sp); Spacer(Modifier.width(8.dp))
+                Text("🧅", fontSize = 24.sp); Spacer(Modifier.width(8.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("Tor الحقيقي المدمج", fontSize = 20.sp,
+                    Text("Tor المدمج", fontSize = 17.sp,
                         fontWeight = FontWeight.Bold, color = Bone)
-                    Text("محرك Tor داخل الغراب نفسه، دون تثبيت Orbot. تصفح مشروع فقط؛ لا أسواق ولا محتوى غير مشروع ولا تجاوز حواجز.",
-                        color = Dim, fontSize = 12.sp)
+                    Text("داخل الغراب نفسه، دون Orbot — تصفح مشروع فقط.",
+                        color = Dim, fontSize = 11.sp)
+                }
+                IconButton(onClick = onClose, modifier = Modifier.size(32.dp)) {
+                    Icon(Icons.Filled.Close, "إغلاق", tint = Dim, modifier = Modifier.size(18.dp)) }
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(if (TorState.active.value) "✓ متصل ومثبت" else "حالة Tor",
+                color = if (TorState.active.value) Color(0xFF9BE7C4) else Color(0xFFE8A0B0),
+                fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Text(status, color = Bone, fontSize = 12.sp, maxLines = 3)
+            if (checking) LinearProgressIndicator(
+                Modifier.fillMaxWidth().padding(top = 8.dp), color = Color(0xFF7D4698))
+            Spacer(Modifier.height(10.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { check() }, enabled = !checking, modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7D4698)),
+                    contentPadding = PaddingValues(vertical = 6.dp)) {
+                    Text("تحقق من جديد", fontSize = 13.sp) }
+                OutlinedButton(onClick = { status = EmbeddedTor.stop(ctx) },
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(vertical = 6.dp)) {
+                    Text("إيقاف Tor", fontSize = 13.sp) }
+            }
+        }
+    }
+}
+
+/** Luxury capabilities / system-status showcase: tool icons, what is really
+ *  enabled right now (VPN/Tor/Linux/GitHub), and Crow's own email/phone from
+ *  Settings. The password value is never read or shown here. */
+@Composable
+fun CapabilitiesCard(store: CrowStore, busy: Boolean, onClose: () -> Unit) {
+    val ctx = LocalContext.current
+    val email = remember { store.secrets.get("agent_email") }
+    val skills = remember { store.loadSkills() }
+    val linuxInstalled = remember { CrowLinux.isInstalled(ctx) }
+    val vpnOn = VpnState.activeCountry.value.isNotBlank()
+    val torOn = TorState.active.value
+    Dialog(onDismissRequest = onClose) {
+        Column(Modifier.fillMaxWidth().heightIn(max = 640.dp)
+            .clip(RoundedCornerShape(22.dp)).background(Panel)
+            .border(1.dp, Blood.copy(alpha = 0.7f), RoundedCornerShape(22.dp))
+            .verticalScroll(rememberScrollState()).padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CrowAvatar(40); Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("قدرات الغراب وحالة النظام", fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold, color = Bone)
+                    Text(if (busy) "يعمل الآن: ${LiveWork.currentTitle.value.ifBlank { "مهمة جارية" }}"
+                        else "متصل وجاهز — كل ما تحت حقيقي ومفعّل كما هو مكتوب",
+                        color = if (busy) Color(0xFFE8A0B0) else Dim, fontSize = 12.sp)
                 }
                 IconButton(onClick = onClose) { Icon(Icons.Filled.Close, "إغلاق", tint = Dim) }
             }
             Spacer(Modifier.height(12.dp))
-            Card(Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF160A1E)),
-                shape = RoundedCornerShape(14.dp)) {
-                Column(Modifier.padding(14.dp)) {
-                    Text(if (TorState.active.value) "✓ Tor متصل ومثبت" else "حالة Tor",
-                        color = if (TorState.active.value) Color(0xFF9BE7C4)
-                            else Color(0xFFE8A0B0),
-                        fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                    Spacer(Modifier.height(6.dp))
-                    Text(status, color = Bone, fontSize = 13.sp)
-                    Text("المحرك: tor-android مدمج — SOCKS 127.0.0.1:${TorState.socksPort.value.takeIf { it > 0 } ?: 9050}",
-                        color = Dim, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
-                    if (checking) LinearProgressIndicator(
-                        Modifier.fillMaxWidth().padding(top = 8.dp), color = Color(0xFF7D4698))
+            Text("الأدوات المفعّلة الآن", color = Color(0xFFFFD9E0),
+                fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Spacer(Modifier.height(6.dp))
+            CapStatusRow(Icons.Filled.Shield, "VPN",
+                if (vpnOn) "مفعّل ومتحقق — ${VpnState.activeCountry.value}" else "غير مفعّل", vpnOn)
+            CapStatusRow(Icons.Filled.Language, "Tor المدمج",
+                if (torOn) "متصل ومثبت" +
+                    if (TorState.exitIp.value.isNotBlank()) " — خروج ${TorState.exitIp.value}" else ""
+                else "غير مفعّل", torOn)
+            CapStatusRow(Icons.Filled.Terminal, "لينكس (Alpine + proot)",
+                when {
+                    LiveWork.linuxActive.value -> "يعمل الآن: $ ${LiveWork.lastCommand.value}"
+                    linuxInstalled -> "مثبّت وجاهز (روت وهمي داخل الغراب فقط)"
+                    else -> "يُثبّت تلقائياً عند أول أمر"
+                }, linuxInstalled || LiveWork.linuxActive.value)
+            CapStatusRow(Icons.Filled.Computer, "المتصفح الحي",
+                if (CrowBrowser.url.value.isNotBlank()) CrowBrowser.url.value
+                else "جاهز — يفتح المواقع ويضغط ويسجّل دخوله بنفسه",
+                CrowBrowser.url.value.isNotBlank())
+            CapStatusRow(Icons.Filled.Code, "GitHub",
+                if (store.githubLogin.isNotBlank()) "مرتبط بحساب ${store.githubLogin}"
+                else "غير مرتبط بعد (من الإعدادات)", store.githubLogin.isNotBlank())
+            CapStatusRow(Icons.Filled.Build, "المهارات",
+                "${skills.count { it.enabled }} مفعّلة من ${skills.size}",
+                skills.any { it.enabled })
+            Spacer(Modifier.height(12.dp))
+            Text("هوية الغراب (من إعداداتك)", color = Color(0xFFFFD9E0),
+                fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Spacer(Modifier.height(6.dp))
+            CapStatusRow(Icons.Filled.Email, "إيميل الوكيل",
+                email.ifBlank { "غير مضاف بالإعدادات بعد" }, email.isNotBlank())
+            CapStatusRow(Icons.Filled.Phone, "رقم الوكيل",
+                store.agentPhone.ifBlank { "غير مضاف بالإعدادات بعد" },
+                store.agentPhone.isNotBlank())
+            CapStatusRow(Icons.Filled.Lock, "كلمة السر",
+                if (store.secrets.has("agent_email_pass"))
+                    "محفوظة مشفرة ✓ (لا تُعرض أبداً)" else "غير محفوظة",
+                store.secrets.has("agent_email_pass"))
+            CapStatusRow(Icons.Filled.Psychology, "العقل",
+                store.azureModel + if (store.azureEndpoint.isNotBlank()) " — مربوط" else " — أكمل الإعدادات",
+                store.azureEndpoint.isNotBlank())
+            Spacer(Modifier.height(12.dp))
+            Text("شنو يقدر يسوي", color = Color(0xFFFFD9E0),
+                fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Spacer(Modifier.height(6.dp))
+            val caps = listOf(
+                Icons.Filled.Search to "بحث عميق بالويب",
+                Icons.Filled.Language to "تصفح حي وماوس حقيقي",
+                Icons.Filled.Terminal to "لينكس وتثبيت أدوات",
+                Icons.Filled.Code to "برمجة وGitHub ورفع",
+                Icons.Filled.Shield to "VPN بتحقق IP",
+                Icons.Filled.Public to "Tor مدمج بلا Orbot",
+                Icons.Filled.Image to "توليد صور",
+                Icons.Filled.Movie to "توليد فيديو",
+                Icons.Filled.Mic to "صوت ورسائل صوتية",
+                Icons.Filled.ViewInAr to "نماذج 3D تفاعلية",
+                Icons.Filled.Folder to "ملفات وتحليل مرفقات",
+                Icons.Filled.Security to "فحص أمني مصرّح",
+                Icons.Filled.Schedule to "جدولة وتذكير وتنفيذ",
+                Icons.Filled.Psychology to "ذاكرة وتعلّم من الأخطاء",
+                Icons.Filled.AutoAwesome to "مهارات تُثبّت من GitHub"
+            )
+            caps.chunked(3).forEach { row ->
+                Row(Modifier.fillMaxWidth().padding(bottom = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    row.forEach { (icon, label) ->
+                        Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
+                            .background(Panel2)
+                            .border(1.dp, Color(0xFF3A1220), RoundedCornerShape(12.dp))
+                            .padding(horizontal = 6.dp, vertical = 9.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(icon, label, tint = Color(0xFFE8A0B0),
+                                modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.height(4.dp))
+                            Text(label, color = Bone, fontSize = 10.sp,
+                                textAlign = TextAlign.Center, lineHeight = 13.sp)
+                        }
+                    }
+                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
-            Spacer(Modifier.height(12.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { check() }, enabled = !checking, modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7D4698))) {
-                    Text("تحقق من جديد") }
-                OutlinedButton(onClick = { status = EmbeddedTor.stop(ctx) },
-                    modifier = Modifier.weight(1f)) { Text("إيقاف Tor") }
-            }
-            Text("بعد الاتصال قل: «افتح عبر Tor» + الرابط، وأجلب الصفحة العامة المشروعة من داخل الشبكة.",
-                color = Dim, fontSize = 11.sp, modifier = Modifier.padding(top = 10.dp))
+            Text("حدود صريحة: لا تجاوز CAPTCHA/تحقق، لا أرقام وهمية، وروت لينكس وهمي داخل الغراب فقط.",
+                color = Dim, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
         }
+    }
+}
+
+@Composable
+private fun CapStatusRow(icon: androidx.compose.ui.graphics.vector.ImageVector,
+                         title: String, detail: String, on: Boolean) {
+    Row(Modifier.fillMaxWidth().padding(bottom = 5.dp).clip(RoundedCornerShape(12.dp))
+        .background(Panel2).padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, title, tint = if (on) Color(0xFF9BE7C4) else Dim,
+            modifier = Modifier.size(19.dp))
+        Spacer(Modifier.width(9.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, color = Bone, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Text(detail, color = Dim, fontSize = 11.sp, maxLines = 2)
+        }
+        Box(Modifier.size(9.dp).clip(CircleShape)
+            .background(if (on) Color(0xFF2ECC71) else Color(0xFF4A4A5E)))
     }
 }
