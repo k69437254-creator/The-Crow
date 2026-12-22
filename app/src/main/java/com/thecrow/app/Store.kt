@@ -59,6 +59,13 @@ class CrowStore(ctx: Context) {
     }
     private val chatFile = File(ctx.filesDir, "chat.json")
     private val memoryFile = File(computer, "memory/memory.md")
+    /**
+     * Special permanent conversation-memory file in Crow's computer:
+     * every message ever (first one included), append-only JSONL,
+     * secrets redacted, searchable. Lives in filesDir so app updates
+     * (same signing key) never erase it; only uninstall/data-clear does.
+     */
+    val conversationMemoryFile = File(computer, "memory/conversation-memory.jsonl")
 
     /** Azure endpoint is entered by the owner himself; never hardcoded. */
     var azureEndpoint: String
@@ -82,12 +89,111 @@ class CrowStore(ctx: Context) {
     @Synchronized fun saveChat(msgs: List<Msg>) {
         try {
             val arr = JSONArray()
-            msgs.takeLast(500).forEach { arr.put(JSONObject().put("role", it.role).put("text", it.text).put("time", it.time).put("kind", it.kind).put("file", it.file).put("mime", it.mime)
+            // No cap: the first message and every request stay forever.
+            msgs.forEach { arr.put(JSONObject().put("role", it.role).put("text", it.text).put("time", it.time).put("kind", it.kind).put("file", it.file).put("mime", it.mime)
                     .put("reaction", it.reaction)) }
             val tmp = File(chatFile.parentFile, "chat.json.tmp")
             tmp.writeText(arr.toString())
             if (!tmp.renameTo(chatFile)) { chatFile.writeText(arr.toString()); tmp.delete() }
+            archiveConversation(msgs)
         } catch (e: Throwable) { /* chat persistence must never crash the UI */ }
+    }
+
+    /** Append only unseen messages to the permanent memory file. */
+    @Synchronized fun archiveConversation(msgs: List<Msg>) {
+        try {
+            conversationMemoryFile.parentFile?.mkdirs()
+            val seen = HashSet<String>()
+            if (conversationMemoryFile.exists())
+                conversationMemoryFile.forEachLine { line ->
+                    try {
+                        val o = JSONObject(line)
+                        seen += o.optLong("time").toString() + "|" +
+                            o.optString("role") + "|" +
+                            o.optString("text").hashCode()
+                    } catch (e: Throwable) { }
+                }
+            val fresh = msgs.filter { m ->
+                (m.time.toString() + "|" + m.role + "|" +
+                    redactSecrets(m.text).hashCode()) !in seen &&
+                    m.text.isNotBlank()
+            }
+            if (fresh.isEmpty()) return
+            conversationMemoryFile.appendText(fresh.joinToString("\n") { m ->
+                JSONObject().put("role", m.role)
+                    .put("text", redactSecrets(m.text))
+                    .put("time", m.time).put("kind", m.kind).toString()
+            } + "\n")
+        } catch (e: Throwable) { /* memory must never crash the UI */ }
+    }
+
+    /** Every remembered message, oldest first (first message included). */
+    fun loadConversationMemory(): List<Msg> {
+        val fromArchive = mutableListOf<Msg>()
+        try {
+            if (conversationMemoryFile.exists())
+                conversationMemoryFile.forEachLine { line ->
+                    try {
+                        val o = JSONObject(line)
+                        fromArchive += Msg(o.optString("role"),
+                            o.optString("text"), o.optLong("time"),
+                            o.optString("kind", "text"))
+                    } catch (e: Throwable) { }
+                }
+        } catch (e: Throwable) { }
+        // Merge chat file too (covers messages before this archive existed).
+        val merged = (fromArchive + loadChat())
+            .distinctBy { it.time.toString() + "|" + it.role + "|" + it.text.hashCode() }
+            .sortedBy { it.time }
+        return merged
+    }
+
+    fun firstUserMessage(): Msg? =
+        loadConversationMemory().firstOrNull { it.role == "user" }
+
+    /** Search the whole permanent memory; honest empty when nothing matches. */
+    fun searchConversationMemory(query: String, limit: Int = 8): List<Msg> {
+        val all = loadConversationMemory()
+        if (query.isBlank()) return all.takeLast(limit)
+        return all.map { it to memoryScore(query, it.text) }
+            .filter { it.second > 0 }
+            .sortedWith(compareByDescending<Pair<Msg, Int>> { it.second }
+                .thenByDescending { it.first.time })
+            .take(limit).map { it.first }.sortedBy { it.time }
+    }
+
+    /**
+     * Recall block injected before every reply: first message, relevant
+     * memories for the current request, and an honesty rule. Crow answers
+     * about the past from this record only — never invents a memory.
+     */
+    fun recallFor(userText: String): String {
+        val all = loadConversationMemory()
+        if (all.isEmpty()) return ""
+        val fmt = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm",
+            java.util.Locale.US)
+        fun line(m: Msg) = "- [${fmt.format(java.util.Date(m.time))}] " +
+            (if (m.role == "user") "آرام" else "الغراب") + ": " +
+            redactSecrets(m.text).replace("\n", " ").take(300)
+        val first = all.firstOrNull { it.role == "user" }
+        val hits = searchConversationMemory(userText, 8)
+            .filter { it.time != first?.time }
+        val sb = StringBuilder()
+        sb.append("\n\n[ذاكرة المحادثة الدائمة من ملف كمبيوترك ")
+        sb.append("memory/conversation-memory.jsonl — ${all.size} رسالة محفوظة، ")
+        sb.append("ارجع لها دائماً ولا تنساها]")
+        first?.let { sb.append("\nأول رسالة من آرام: ").append(line(it)) }
+        if (hits.isNotEmpty()) {
+            sb.append("\nذكريات ذات صلة بطلب آرام الحالي:")
+            hits.forEach { sb.append("\n").append(line(it)) }
+        } else if (isMemoryQuestion(userText)) {
+            sb.append("\nلا توجد ذكرى مطابقة في السجل لهذا السؤال؛ ")
+            sb.append("قل بصدق إنك لا تجدها في ذاكرتك ولا تختلق ذكرى أبداً.")
+        }
+        sb.append("\nقاعدة الذاكرة: ما يخص الماضي أجب عنه من هذا السجل ")
+        sb.append("فقط بدقة وتاريخه إن لزم، وإن لم توجد المعلومة قل إنها ")
+        sb.append("غير موجودة بذاكرتك بدل اختلاقها.")
+        return sb.toString()
     }
     private val skillsFile = File(computer, "memory/skills.json")
     fun loadSkills(): MutableList<CrowSkill> {
@@ -230,7 +336,7 @@ class CrowStore(ctx: Context) {
     fun readMemory(): String = if (memoryFile.exists()) memoryFile.readText().takeLast(6000) else ""
     fun appendMemory(note: String) {
         memoryFile.parentFile?.mkdirs()
-        memoryFile.appendText("\n- " + note.take(500) + "\n")
+        memoryFile.appendText("\n- " + redactSecrets(note).take(500) + "\n")
     }
 }
 

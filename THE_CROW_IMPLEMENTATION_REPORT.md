@@ -358,3 +358,11 @@ his. Docker and phone root are impossible inside proot — Linux fake root
   base64 asset, crop-filled, darkened with a crimson-black gradient
   (0.82/0.66/0.88 alpha) plus subtle splatter/drips so messages stay
   readable and the dark horror identity remains.
+- Permanent conversation memory: special file in Crow's computer
+  memory/conversation-memory.jsonl, append-only, every message/request
+  since the first (chat cap of 500 removed), secrets redacted before
+  archiving, searchable via memory_recall tool and recall injected
+  before every reply (first message + relevant memories + honesty rule:
+  answer the past from record only, say not-found instead of inventing).
+  Stored in filesDir, so app updates with the same signing key keep it;
+  only uninstall/data-clear erases it.

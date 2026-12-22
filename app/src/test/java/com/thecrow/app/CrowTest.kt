@@ -209,6 +209,18 @@ class CrowTest {
         assertFalse(isTransientNetworkError(IllegalArgumentException("bad input")))
         assertTrue(statusLine(listOf("waiting-network")).contains("يستأنف"))
     }
+    @Test fun permanentMemoryHelpers() {
+        assertTrue(redactSecrets("api_key: abc123456789").contains("[محذوف]"))
+        assertFalse(redactSecrets("password= hunter2secret").contains("hunter2"))
+        assertFalse(redactSecrets("key sk-abcdefghijklmnop").contains("sk-abc"))
+        assertEquals("كلام عادي", redactSecrets("كلام عادي"))
+        assertTrue(memoryScore("طلب بناء تطبيق الغراب",
+            "اريد بناء تطبيق الغراب هسه") > 0)
+        assertEquals(0, memoryScore("كرة قدم", "بناء تطبيق اندرويد"))
+        assertTrue(isMemoryQuestion("تتذكر شنو طلبت منك قبل؟"))
+        assertTrue(isMemoryQuestion("شنو أول رسالة كتبتها لك؟"))
+        assertFalse(isMemoryQuestion("ابنِ لي تطبيقاً"))
+    }
     @Test fun splitReplyAndStatus() {
         assertEquals(1, splitReply("جواب قصير").size)
         assertTrue(splitReply("").isEmpty())

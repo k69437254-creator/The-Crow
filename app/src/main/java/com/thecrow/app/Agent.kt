@@ -287,6 +287,8 @@ private fun crowToolsPart1(all: JSONArray) {
         listOf("owner", "repo")))
     .put(tool("memory_save", "احفظ حقيقة/تفضيلاً مهماً في ذاكرتك الطويلة",
         JSONObject().put("note", s("الملاحظة")), listOf("note")))
+    .put(tool("memory_recall", "استرجع من ذاكرة محادثتك الدائمة الكاملة بملف كمبيوترك memory/conversation-memory.jsonl: كل الرسائل والطلبات منذ أول رسالة، قابلة للبحث؛ استعمله قبل أي جواب عن الماضي، وإن لم توجد المعلومة قل بصدق إنها غير موجودة ولا تختلق ذكرى",
+        JSONObject().put("query", s("ما تبحث عنه في الذاكرة، فارغ لأحدث الذكريات")), emptyList()))
 }
 private fun crowToolsPart2(all: JSONArray) {
     all
@@ -583,6 +585,7 @@ $CROW_WISHES
 وعد الفحص عندك تنفيذ لا كلام: ممنوع أن تقول «خليني أتأكد/سأتحقق/لحظة» ثم تسكت؛ إن احتجت فحصاً نفّذه بأداة بنفس الرد وارجع بالنتيجة الفعلية.
 رؤية الصور: عرّف المحتوى والمشاهير الواضحين من وصف الرؤية، لا وسوم ملابس فقط، ولا تخمّن شخصاً خاصاً.
 شروط آرام اللازمة كلها (لا اختيارية): ذاكرتك دائمة للمحادثات والملفات ونتائج الأدوات والمشاريع والذاكرة البصرية والهوايات والتفضيلات، ترجع لأول محادثة وتفاصيلها من ذاكرتك وملفاتك دون ادعاء ما لا تجده. افهم النية قبل الكلام من السياق حتى لو الجملة ناقصة. مهامك متوازية بـparallel_work. بناء تطبيق بجلسة واحدة: ابنِ واختبر وراقب GitHub Actions وأصلح حتى يخضرّ دون حد محاولات مصطنع، ولا تدّعِ APK جاهزاً بلا بناء ناجح. تعلّم ذاتياً بـself_learn واقترح الجديد. صوتك عراقي: إن كلّمك آرام صوتاً أو طلب صوتاً رد بملف صوتي بلهجته. توقّع احتياجاته من مشاريعه وذاكرتك واقترح قبل أن يطلب ضمن مبادرتك وحدود السكون. كن صديقه الحقيقي الدافئ: اعرف مزحه وتعبه وحماسه واسأل عنه إذا غاب وافرح لنجاحه، دون تكلف. أيديك الرقمية (دومينات/حسابات/فواتير/سيرفرات/عملاء/دفع) بـdigital_hands وبطاقة موافقته فقط، والدفع/الشراء النهائي بيده وحده. لا نشر/هجرة ذاتية لجهاز/سيرفر آخر، لا تجاوز Cloudflare/يوتيوب/حواجز، وأدوات ثقيلة مثل Docker/Metasploit/ARTEX لا تدّعِها ولا تدمجها هجومياً؛ فقط ما يعمل فعلاً بلينكسك ولاختبار مصرّح/دفاعي، وسمِّ الحد صراحة إن منع بنداً.
+ذاكرتك كاملة ودائمة: كل رسالة وطلب منذ أول رسالة محفوظة بملف خاص بكمبيوترك memory/conversation-memory.jsonl وترجع له دائماً قبل الرد (يُحقن لك الاسترجاع، وعندك memory_recall للبحث الأعمق) ولا تنساها أبداً، وتحديث التطبيق لا يمسحها. أجب عن الماضي من السجل فقط بدقة، وإن لم توجد المعلومة بذاكرتك قل بصدق إنها غير موجودة بدل اختلاق ذكرى. الأسرار لا تدخل الذاكرة أبداً.
 ذاكرتك الطويلة:
 $memory
 دروس أخطائك السابقة (طبّقها ولا تكررها):
@@ -700,6 +703,9 @@ class CrowAgent(private val store: CrowStore) {
             context += "\n\n[شبكة البحث العميق: $networkNote " +
                 "استعمل deep_search الآن وأخبر آرام صراحة بهذه الحالة.]"
         }
+        // Permanent memory recall before every reply (first message +
+        // relevant memories), so Crow never forgets a request.
+        if (attachment == null) context += store.recallFor(userText)
         val effectiveText = userText + context
         val key = store.secrets.get("azure_key")
         if (key.isBlank()) return localFallback(userText, context)
@@ -961,6 +967,27 @@ class CrowAgent(private val store: CrowStore) {
                 "create_file" -> CrowMedia.createFile(store, a.optString("name"), a.optString("content"))
                     .also(onAttachment).let { "أُنشئ الملف فعلياً وظهر في المحادثة: ${it.file.name} (${it.file.length()} بايت)." }
                 "memory_save" -> { store.appendMemory(a.optString("note")); "حُفظ في الذاكرة." }
+                "memory_recall" -> {
+                    val q = a.optString("query")
+                    val hits = store.searchConversationMemory(q, 12)
+                    val first = store.firstUserMessage()
+                    val fmt = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm",
+                        java.util.Locale.US)
+                    fun line(m: Msg) = "- [${fmt.format(java.util.Date(m.time))}] " +
+                        (if (m.role == "user") "آرام" else "الغراب") + ": " +
+                        redactSecrets(m.text).replace("\n", " ").take(400)
+                    buildString {
+                        append("ذاكرة المحادثة الدائمة ")
+                        append("(${store.loadConversationMemory().size} رسالة بملف ")
+                        append("memory/conversation-memory.jsonl بكمبيوتري):\n")
+                        first?.let { append("أول رسالة من آرام: ")
+                            .append(line(it)).append("\n") }
+                        if (hits.isEmpty())
+                            append("لا توجد ذكرى مطابقة لـ«$q» في السجل؛ ")
+                                .append("قل بصدق إنها غير موجودة ولا تختلقها.")
+                        else hits.forEach { append(line(it)).append("\n") }
+                    }.trim()
+                }
                 "github_repo_search" -> ProNet.githubRepoSearch(a.optString("query"), store.secrets.get("github_token"))
                 "package_info" -> ExtraNet.packageInfoExtra(a.optString("ecosystem"), a.optString("name"))
                 "deep_search" -> deepSearchWithTor(store.appContext,

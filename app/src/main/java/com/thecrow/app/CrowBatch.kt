@@ -666,6 +666,39 @@ fun isTransientNetworkError(e: Throwable): Boolean {
     return false
 }
 
+// ---------- permanent conversation memory ----------
+/** Redact secrets before anything enters long-term memory/archive. */
+fun redactSecrets(text: String): String = text
+    .replace(Regex("(?i)(api[_-]?key|password|passwd|secret|token|باسورد|كلمة السر)\\s*[:=]\\s*\\S+"),
+        "$1: [محذوف]")
+    .replace(Regex("\\b(sk-[A-Za-z0-9_-]{12,}|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[A-Z0-9]{16})\\b"),
+        "[مفتاح محذوف]")
+    .replace(Regex("\\b[A-Za-z0-9_-]{32,}\\.eyJ[A-Za-z0-9_-]{10,}\\.?[A-Za-z0-9_-]*\\b"),
+        "[رمز محذوف]")
+
+fun memoryWords(text: String): List<String> =
+    normalizeArabic(text).split(Regex("[^\\p{L}\\p{N}]+"))
+        .filter { it.length >= 3 }.distinct()
+
+/** Relevance of a remembered message to a query (word overlap, exact boost). */
+fun memoryScore(query: String, text: String): Int {
+    val q = memoryWords(query); if (q.isEmpty()) return 0
+    val t = normalizeArabic(text)
+    var score = q.count { t.contains(it) } * 2
+    if (t.contains(normalizeArabic(query).trim()) &&
+        normalizeArabic(query).trim().length >= 6) score += 5
+    return score
+}
+
+/** Aram asking about the past: recall first, answer from record only. */
+fun isMemoryQuestion(text: String): Boolean {
+    val t = normalizeArabic(text)
+    return listOf("تذكر", "تتذكر", "اول رساله", "أول رساله", "اول طلب",
+        "شنو طلبت", "شنو قلت", "شنو كلت", "ماذا طلبت", "ماذا قلت",
+        "قبل شنو", "سابقا", "ذاكرتك", "ذكريات", "remember", "first message")
+        .any { t.contains(it) }
+}
+
 // ---------- account / login / social ----------
 fun accountStatus(store: CrowStore): String {
     val hasEmail = store.secrets.has("agent_email")
