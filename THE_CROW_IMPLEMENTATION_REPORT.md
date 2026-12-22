@@ -307,3 +307,33 @@ his. Docker and phone root are impossible inside proot — Linux fake root
   publish later. CI success is not proof on his phone.
 - CI build #61 on head `20a7fdd` completed (2m34s) with no failure
   annotations: https://github.com/k69437254-creator/The-Crow/actions/runs/51167436881
+
+## Tor/VPN autonomy batch (2026-12-23, on top of d32977d, v1.25.0)
+- Top banner shows explicitly «الوكيل يستخدم Tor» / «الوكيل يستخدم VPN —
+  country» only on verified connection; «الوكيل يفعّل Tor/VPN…» while
+  trying, never claiming use before verification.
+- Crow activates Tor/VPN by himself when needed, without Aram asking and
+  without opening any interface: deep-search requests switch Tor on first
+  (deterministic in Agent.run and in the deep_search tool), deep-search
+  sources (web, GitHub without token, Hacker News, Crossref, Wikipedia)
+  pass through Tor when IsTor is verified; failure is reported honestly
+  and the search continues direct with explicit disclosure.
+- System prompt + tool descriptions: autonomous Tor/VPN by need (deep/
+  sensitive search, country/region, blocked IP, privacy) even without a
+  deep-search/encryption request, always telling Aram explicitly with
+  verified data. No activation claim without real connection/IP check;
+  free VPN server failures reported honestly; Android VPN permission
+  once if needed; Tor lawful browsing only.
+- Mentioning Tor/VPN in speech opens nothing (strict parseTorIntent /
+  parseVpnIntent, questions go to the agent); interfaces open only on
+  explicit «فعّل Tor» / «فعّل VPN». Programmatic card triggers removed.
+  «فعّل VPN على دولة كذا» connects automatically to that country with no
+  window and reports «تم تفعيل VPN» with before/after IP and server.
+- Tor across all lawful public domains with all capabilities: web_search
+  and web_fetch pass through Tor automatically when it is verified
+  active, live-computer browser proxy already applied on Tor check,
+  tor_fetch for http/https/.onion, and Linux tools that respect proxy
+  env vars get socks5h proxy when Tor is active. No bypassing barriers,
+  logins or CAPTCHA; no claim for traffic that does not actually pass.
+- Tests: torIntentOnlyOnExplicitActivation, deepSearchAndNetworkBanner.
+- No GitHub Release published; CI success is not proof on Aram's phone.

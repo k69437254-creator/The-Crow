@@ -14,9 +14,13 @@ import java.util.concurrent.TimeUnit
 
 object Http {
     suspend fun request(url: String, method: String = "GET", body: String? = null,
-                        headers: Map<String, String> = emptyMap(), timeoutMs: Int = 30000): Pair<Int, String> =
+                        headers: Map<String, String> = emptyMap(), timeoutMs: Int = 30000,
+                        viaTor: Boolean = false): Pair<Int, String> =
         withContext(Dispatchers.IO) {
-            val conn = URL(url).openConnection() as HttpURLConnection
+            // عبر Tor فقط عند طلب صريح واتصال متحقق؛ غير ذلك مباشر.
+            val conn = (if (viaTor && TorState.active.value)
+                URL(url).openConnection(torProxy()) else URL(url).openConnection())
+                as HttpURLConnection
             conn.requestMethod = method
             conn.connectTimeout = timeoutMs; conn.readTimeout = timeoutMs
             conn.instanceFollowRedirects = true
@@ -96,11 +100,13 @@ fun stripHtml(html: String): String = html
     .replace(Regex("[ \\t]+"), " ").replace(Regex("\\n{3,}"), "\n\n").trim()
 
 object WebTools {
-    suspend fun search(query: String): String {
+    suspend fun search(query: String, viaTor: Boolean = false): String {
         val q = URLEncoder.encode(query, "UTF-8")
+        val timeout = if (viaTor) 60000 else 30000
         // DuckDuckGo HTML first, Bing fallback. No key needed.
         try {
-            val (code, html) = Http.request("https://html.duckduckgo.com/html/?q=$q")
+            val (code, html) = Http.request("https://html.duckduckgo.com/html/?q=$q",
+                timeoutMs = timeout, viaTor = viaTor)
             if (code == 200) {
                 val links = Regex("""<a[^>]+class="result__a"[^>]+href="([^"]+)"[^>]*>(.*?)</a>""", RegexOption.DOT_MATCHES_ALL)
                     .findAll(html).take(8).map { m ->
@@ -111,18 +117,23 @@ object WebTools {
                 if (links.isNotEmpty()) return "نتائج بحث عن «$query»:\n" + links.joinToString("\n")
             }
         } catch (e: Exception) { /* fall through */ }
-        val (code, html) = Http.request("https://www.bing.com/search?q=$q")
+        val (code, html) = Http.request("https://www.bing.com/search?q=$q",
+            timeoutMs = timeout, viaTor = viaTor)
         if (code != 200) return "فشل البحث (HTTP $code). جرّب صياغة أخرى."
         val items = Regex("""<li class="b_algo".*?<h2[^>]*><a[^>]+href="([^"]+)"[^>]*>(.*?)</a>""", RegexOption.DOT_MATCHES_ALL)
             .findAll(html).take(8).map { "- ${stripHtml(it.groupValues[2])}\n  ${it.groupValues[1]}" }.toList()
         return if (items.isEmpty()) "لا نتائج واضحة عن «$query»." else "نتائج بحث عن «$query»:\n" + items.joinToString("\n")
     }
 
-    suspend fun fetch(url: String): String {
+    suspend fun fetch(url: String, viaTor: Boolean = false): String {
         val u = try { URL(url) } catch (e: Exception) { return "رابط غير صالح." }
         if (u.protocol !in listOf("http", "https")) return "فقط http/https."
-        if (withContext(Dispatchers.IO) { isPrivateHost(u.host) }) return "محظور: عنوان داخلي/خاص."
-        val (code, body) = Http.request(url)
+        if (viaTor && !isTorUrlAllowed(url))
+            return "رابط غير مسموح عبر Tor: فقط النطاقات العامة المشروعة و.onion، لا شبكة محلية/خاصة."
+        if (!viaTor && withContext(Dispatchers.IO) { isPrivateHost(u.host) })
+            return "محظور: عنوان داخلي/خاص."
+        val (code, body) = Http.request(url,
+            timeoutMs = if (viaTor) 60000 else 30000, viaTor = viaTor)
         val lower = body.lowercase()
         if (lower.contains("captcha") || lower.contains("are you a robot") || code == 401 || code == 403)
             return "الصفحة محمية بتسجيل دخول/CAPTCHA/حاجز (HTTP $code). لا أتجاوز الحواجز؛ افتحها بنافذة تسجيل الدخول وسجّل بنفسك إن لزم.\nالمصدر: $url"

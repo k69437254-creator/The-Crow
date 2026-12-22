@@ -240,9 +240,9 @@ fun crowTools(): JSONArray {
 }
 private fun crowToolsPart1(all: JSONArray) {
     all
-    .put(tool("web_search", "ابحث في الإنترنت بحرية متى احتجت معلومة حديثة أو عميقة",
+    .put(tool("web_search", "ابحث في الإنترنت في كل النطاقات العامة المشروعة متى احتجت معلومة حديثة أو عميقة؛ إن كان Tor مفعّلاً ومتحققاً مرّ البحث عبره تلقائياً",
         JSONObject().put("query", s("استعلام البحث")), listOf("query")))
-    .put(tool("web_fetch", "افتح صفحة ويب واقرأ نصها مع المصدر",
+    .put(tool("web_fetch", "افتح صفحة ويب في أي نطاق عام مشروع واقرأ نصها مع المصدر؛ إن كان Tor مفعّلاً ومتحققاً مرّ الجلب عبره تلقائياً",
         JSONObject().put("url", s("الرابط الكامل")), listOf("url")))
     .put(tool("computer_list", "اعرض ملفات حاسوبك (workspace/projects/logs/memory)",
         JSONObject().put("path", s("المسار")), emptyList()))
@@ -345,7 +345,7 @@ private fun crowToolsPart3(all: JSONArray) {
     .put(tool("download_file", "نزّل ملفاً كبيراً من رابط إلى حاسوبك بتدفق آمن للذاكرة حتى 500MB (يحتاج موافقة آرام، دون تجاوز حواجز)",
         JSONObject().put("url", s("رابط الملف المباشر")).put("name", s("اسم الحفظ اختياري")), listOf("url")))
     .put(tool("pro_services", "اعرض قائمة خدماتك الاحترافية المجانية", JSONObject(), emptyList()))
-    .put(tool("deep_search", "بحث عميق متعدد المصادر المشروعة بالتوازي: ويب وGitHub وHacker News وCrossref وويكيبيديا، بمصادرها",
+    .put(tool("deep_search", "بحث عميق متعدد المصادر المشروعة بالتوازي: ويب وGitHub وHacker News وCrossref وويكيبيديا، بمصادرها؛ يفعّل Tor تلقائياً بنفسه قبل البحث دون واجهة ويمرّر المصادر عبره عند التحقق",
         JSONObject().put("query", s("استعلام البحث العميق")), listOf("query")))
     .put(tool("github_code_search", "ابحث في كود GitHub العام (يحتاج ربط حساب آرام)",
         JSONObject().put("query", s("استعلام بحث الكود")), listOf("query")))
@@ -430,12 +430,12 @@ private fun crowToolsPart5(all: JSONArray) {
         props("path" to strProp("مسار الملف داخل حاسوبك"), "part_mb" to strProp("حجم الجزء بالميغابايت اختيارياً"))))
     .put(tool("computer_info", "معلومات حاسوبك الحقيقية: مساحة وتخزين وذاكرة وعدد ملفات وأدوات متاحة",
         JSONObject(), emptyList()))
-    .put(tool("vpn_connect", "فعّل VPN حقيقياً بنفسك واتصل بالدولة المطلوبة دون تدخل آرام، مع تبديل خوادم وتحقق أن IP تغيّر فعلياً قبل ادعاء التفعيل",
+    .put(tool("vpn_connect", "فعّل VPN حقيقياً بنفسك متى احتجته بوعيك (دولة/منطقة معينة، IP محجوب، خصوصية) أو طلب آرام، دون فتح نافذة ودون تدخله إلا إذن Android مرة واحدة، مع تبديل خوادم وتحقق أن IP تغيّر فعلياً قبل ادعاء التفعيل، وأخبر آرام صراحة أنك فعّلته وبالبيانات",
         JSONObject().put("country", s("الدولة بالعربي أو الإنجليزي")), listOf("country")))
     .put(tool("vpn_check", "تحقق فعلياً من IP والدولة الحالية لإثبات VPN", JSONObject(), emptyList()))
     .put(tool("vpn_stop", "ألغِ VPN وارجع للاتصال الطبيعي", JSONObject(), emptyList()))
-    .put(tool("tor_check", "شغّل Tor المدمج داخل الغراب نفسه دون Orbot وتحقق فعلياً IsTor وIP الخروج", JSONObject(), emptyList()))
-    .put(tool("tor_fetch", "اجلب صفحة عامة مشروعة عبر Tor (http/https أو .onion) دون أسواق/محتوى غير مشروع",
+    .put(tool("tor_check", "شغّل Tor المدمج بنفسك متى احتجته بوعيك (بحث عميق/حساس، خصوصية، .onion) دون فتح أي واجهة ودون طلب آرام، وتحقق فعلياً IsTor وIP الخروج، وأخبر آرام صراحة أنك فعّلته", JSONObject(), emptyList()))
+    .put(tool("tor_fetch", "اجلب وابحث عبر Tor في كل النطاقات العامة المشروعة (http/https أو .onion) بكل قدراتك: بحث وجلب وتصفح، دون أسواق/محتوى غير مشروع ودون تجاوز حواجز/تسجيل دخول/كابتشا",
         JSONObject().put("url", s("الرابط")), listOf("url")))
     .put(tool("schedule_task", "جدول مهمة حقيقية بساعة/يوم محدد لتنفذ بالتوقيت مع إشعار وبطاقة",
         JSONObject().put("request", s("طلب آرام كاملاً مع الوقت")), listOf("request")))
@@ -573,7 +573,7 @@ fun systemPrompt(memory: String, hasGithub: Boolean, skills: String = "",
 $PROGRAMMING_BRAIN
 $CROW_WISHES
 الكمبيوتر يظهر لآرام فقط بالبرمجة والأمن السيبراني، لا بالنقاش العادي ولا إنشاء الصور والميديا.
-عندك VPN حقيقي OpenVPN: بطاقته تظهر فقط حين يقول آرام «فعّل VPN»، وإن قال «فعّل VPN واتصل بالدولة الفلانية» نفّذ بنفسك وبدّل الخوادم وتحقق أن IP تغيّر فعلياً قبل ادعاء التفعيل. Tor مدمج داخل التطبيق نفسه دون Orbot وبطاقة تحقق وتصفح مشروع فقط.
+عندك VPN حقيقي OpenVPN وTor مدمج داخل التطبيق نفسه دون Orbot، وتفعّلهما بنفسك بوعي وذكاء متى احتجتهما دون طلب آرام ودون فتح أي واجهة: البحث العميق أو الحساس يفعّل Tor تلقائياً قبل البحث (deep_search يفعلها بنفسه)، والحاجة لدولة/منطقة معينة أو IP محجوب أو خصوصية تفعّل VPN بـvpn_connect أو Tor بـtor_check حسب الأنسب، حتى لو لم يطلب آرام بحثاً عميقاً أو تشفيراً. كلما فعّلت أيّاً منهما بنفسك أخبر آرام صراحة في ردك أنك فعّلته وبالبيانات المتحققة (دولة وIP)، ويظهر بالأعلى «الوكيل يستخدم Tor/VPN». لا تدّعِ تفعيلاً قبل تحقق فعلي من الاتصال/IP، وفشل خوادم VPN المجانية أو Tor يُبلَّغ بصدق. مجرد ذكر آرام كلمة Tor أو VPN بكلامه لا يفتح واجهة ولا يفعّل شيئاً؛ الواجهة فقط حين يقول «فعّل Tor» أو «فعّل VPN» دون دولة، وإن قال «فعّل VPN على دولة كذا» فعّله تلقائياً على الدولة دون نافذة وقل إن التفعيل تم واعرض البيانات. إذن Android VPN مرة واحدة فقط إن لم يكن ممنوحاً يعرض لآرام. Tor للتصفح المشروع فقط، ويستطيع الغراب استخدامه للبحث في كل النطاقات العامة المشروعة وبكل قدراته: بحث عميق وبحث ويب وجلب صفحات وتصفح كمبيوتره الحي و.onion، وأدوات لينكس التي تحترم متغيرات البروكسي تمر عبره عند تفعيله؛ دون تجاوز حواجز أو تسجيل دخول أو كابتشا، ودون ادعاء مرور ما لا يمر فعلياً.
 عندك جدولة حقيقية: أمر بساعة/يوم يحفظ ويجدول وينفذ بالتوقيت مع بطاقة.
 أدوات الصور والفيديو أكثر من 20 بتبديل تلقائي عند الفشل؛ اعرضها بـmedia_providers إن سأل.
 تسجيل الدخول جزء من طبيعتك: إيميلك وباسوردك بالإعدادات محفوظان مشفرين ومتاحان فعلياً لأداة site_login داخل التطبيق (لا تراهما ولا تكشفهما). لا تقل أبداً إنهما غير موجودين قبل account_status؛ إن كانا جاهزين سجّل دخول أي موقع بنفسك تماماً دون تدخل آرام، وCAPTCHA/2FA فقط يعرض له دون تجاوز.
@@ -690,6 +690,16 @@ class CrowAgent(private val store: CrowStore) {
             context += "\n\n[محتوى الرابط الذي أرسله آرام، قرأته فعلياً]\n" +
                 try { WebTools.fetch(url) } catch (e: Throwable) { "تعذّرت قراءة $url: ${e.message}" }
         }
+        // Deep search: Tor switches itself on first (no card), and Aram is
+        // told explicitly in the reply prefix even if the model omits it.
+        var networkNote = ""
+        if (attachment == null && isDeepSearchRequest(userText)) {
+            onEvent("searching")
+            networkNote = ensureTorAutonomously(store.appContext,
+                "قبل البحث العميق")
+            context += "\n\n[شبكة البحث العميق: $networkNote " +
+                "استعمل deep_search الآن وأخبر آرام صراحة بهذه الحالة.]"
+        }
         val effectiveText = userText + context
         val key = store.secrets.get("azure_key")
         if (key.isBlank()) return localFallback(userText, context)
@@ -790,10 +800,14 @@ class CrowAgent(private val store: CrowStore) {
                     val verified = execute(verifyTool, JSONObject(), approval, login,
                         onAttachment, onReaction)
                     onEvent("writing")
-                    return "تأكدت فعلياً يا سيدي ونفّذت الفحص بنفسي:\n$verified"
+                    return (if (networkNote.isNotBlank()) networkNote + "\n" else "") +
+                        "تأكدت فعلياً يا سيدي ونفّذت الفحص بنفسي:\n$verified"
                 }
                 onEvent("writing")
-                return text.ifBlank { "خلصت يا سيدي." }
+                val finalText = text.ifBlank { "خلصت يا سيدي." }
+                return if (networkNote.isNotBlank() &&
+                    !finalText.contains("Tor")) networkNote + "\n" + finalText
+                else finalText
             }
             forceToolRequired = false
             promiseForces = 0
@@ -867,8 +881,16 @@ class CrowAgent(private val store: CrowStore) {
         return try {
             val result = when (name) {
                 "web_search" -> { LiveWork.browser("https://www.google.com/search?q=" +
-                    java.net.URLEncoder.encode(a.optString("query"), "UTF-8")); WebTools.search(a.optString("query")) }
-                "web_fetch" -> { LiveWork.browser(a.optString("url")); WebTools.fetch(a.optString("url")) }
+                    java.net.URLEncoder.encode(a.optString("query"), "UTF-8"))
+                    val viaTor = TorState.active.value
+                    (if (viaTor) "بحثت عبر Tor (الوكيل يستخدم Tor، خروج " +
+                        "${TorState.exitIp.value}).\n" else "") +
+                        WebTools.search(a.optString("query"), viaTor) }
+                "web_fetch" -> { LiveWork.browser(a.optString("url"))
+                    val viaTor = TorState.active.value
+                    (if (viaTor) "جلبت عبر Tor (الوكيل يستخدم Tor، خروج " +
+                        "${TorState.exitIp.value}).\n" else "") +
+                        WebTools.fetch(a.optString("url"), viaTor) }
                 "computer_list" -> computer.list(a.optString("path"))
                 "computer_read" -> computer.read(a.optString("path"))
                 "computer_write" -> computer.write(a.optString("path"), a.optString("content"))
@@ -901,7 +923,8 @@ class CrowAgent(private val store: CrowStore) {
                 "memory_save" -> { store.appendMemory(a.optString("note")); "حُفظ في الذاكرة." }
                 "github_repo_search" -> ProNet.githubRepoSearch(a.optString("query"), store.secrets.get("github_token"))
                 "package_info" -> ExtraNet.packageInfoExtra(a.optString("ecosystem"), a.optString("name"))
-                "deep_search" -> ExtraNet.deepSearch(a.optString("query"), store.secrets.get("github_token"))
+                "deep_search" -> deepSearchWithTor(store.appContext,
+                    a.optString("query"), store.secrets.get("github_token"))
                 "github_code_search" -> ExtraNet.githubCodeSearch(a.optString("query"), store.secrets.get("github_token"))
                 "github_user_info" -> ExtraNet.githubUserInfo(a.optString("user"), store.secrets.get("github_token"))
                 "github_repo_info" -> ExtraNet.githubRepoInfo(a.optString("owner"), a.optString("repo"), store.secrets.get("github_token"))
@@ -988,11 +1011,14 @@ class CrowAgent(private val store: CrowStore) {
                     val pair = vpnCountryPair(a.optString("country"))
                         ?: (a.optString("country") to (vpnCountryEn(a.optString("country")) ?: ""))
                     CrowVpnController.request(pair.first, pair.second)
-                    "بدأت تفعيل VPN ${pair.first} بنفسي: أبدّل الخوادم وأتحقق أن IP تغيّر فعلياً، والنتيجة تظهر بالمحادثة. إذن Android مرة واحدة فقط إن لم يكن ممنوحاً."
+                    "فعّلت VPN ${pair.first} بنفسي دون واجهة: أبدّل الخوادم وأتحقق أن IP تغيّر فعلياً، وأخبر آرام صراحة بالنتيجة والبيانات بالمحادثة ويظهر بالأعلى «الوكيل يستخدم VPN» عند التحقق. لا تدّعِ نجاحاً قبل نتيجة التحقق. إذن Android مرة واحدة فقط إن لم يكن ممنوحاً."
                 }
                 "vpn_check" -> vpnCheck()
                 "vpn_stop" -> stopCrowVpn(store.appContext)
-                "tor_check" -> { VpnState.openTorCard.value++; torCheck(store.appContext) }
+                // Autonomous Tor: never opens the card; only Aram's explicit
+                // «فعّل Tor» in chat opens the interface.
+                "tor_check" -> ensureTorAutonomously(store.appContext,
+                    "لأن المهمة تحتاجه")
                 "tor_fetch" -> torFetch(a.optString("url"), store.appContext)
                 "tor_stop" -> EmbeddedTor.stop(store.appContext)
                 "account_status" -> accountStatus(store) + "\n" + powerAccountSummary(store)

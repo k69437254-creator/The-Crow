@@ -376,6 +376,47 @@ class CrowTest {
         assertEquals("check", parseVpnIntent("تحقق من vpn")?.action)
         assertEquals("check", parseVpnIntent("شنو ip الـvpn؟")?.action)
     }
+    @Test fun torIntentOnlyOnExplicitActivation() {
+        // مجرد ذكر Tor/VPN بالكلام لا يفتح واجهة ولا يفعّل شيئاً.
+        assertNull(parseTorIntent("شنو رأيك بالتور؟"))
+        assertNull(parseTorIntent("عندك tor؟"))
+        assertNull(parseTorIntent("هل Tor يعمل فعلياً؟"))
+        assertNull(parseTorIntent("وصلني خبر عن tor"))
+        assertNull(parseTorIntent("تكلم عن Tor والخصوصية"))
+        assertNull(parseVpnIntent("ذكرت vpn بكلامي بس"))
+        assertEquals("activate", parseTorIntent("فعّل Tor")?.action)
+        assertEquals("activate", parseTorIntent("فعل تور")?.action)
+        assertEquals("activate", parseTorIntent("شغّل Tor")?.action)
+        assertEquals("stop", parseTorIntent("الغ tor")?.action)
+        assertEquals("stop", parseTorIntent("أوقف تور فوراً")?.action)
+        assertEquals("check", parseTorIntent("تحقق من tor")?.action)
+        // «فعّل VPN على دولة كذا»: تفعيل تلقائي بالدولة دون نافذة.
+        val jp = parseVpnIntent("فعّل VPN على اليابان")
+        assertEquals("activate", jp?.action); assertEquals("Japan", jp?.countryEn)
+        assertEquals("اليابان", jp?.countryAr)
+        val de = parseVpnIntent("فعل vpn على ألمانيا")
+        assertEquals("Germany", de?.countryEn)
+    }
+    @Test fun deepSearchAndNetworkBanner() {
+        assertTrue(isDeepSearchRequest("ابحث بحث عميق عن كذا"))
+        assertTrue(isDeepSearchRequest("اريد بحث عميق عن الموضوع"))
+        assertTrue(isDeepSearchRequest("deep search about kotlin"))
+        assertFalse(isDeepSearchRequest("شنو يعني بحث عميق؟"))
+        assertFalse(isDeepSearchRequest("سوالف عادية"))
+        assertEquals(listOf("الوكيل يستخدم Tor"),
+            networkBannerLabels(true, "متصل ومتحقق", "", ""))
+        assertEquals(listOf("الوكيل يستخدم VPN — اليابان"),
+            networkBannerLabels(false, "متوقف", "اليابان", "مفعّل ومتحقق"))
+        assertEquals(listOf("الوكيل يستخدم Tor", "الوكيل يستخدم VPN — فرنسا"),
+            networkBannerLabels(true, "", "فرنسا", ""))
+        // أثناء المحاولة لا ادعاء استخدام قبل التحقق.
+        assertEquals(listOf("الوكيل يفعّل Tor…"),
+            networkBannerLabels(false, "يشغّل Tor المدمج داخل الغراب…", "", ""))
+        assertEquals(listOf("الوكيل يفعّل VPN…"),
+            networkBannerLabels(false, "متوقف", "", "يتصل باليابان…"))
+        assertTrue(networkBannerLabels(false, "متوقف", "", "").isEmpty())
+        assertTrue(networkBannerLabels(false, "غير متصل", "", "").isEmpty())
+    }
     @Test fun vpnConfigAndVerification() {
         val cfg = normaliseVpnConfig("client\nremote 1.2.3.4 1194\nauth-user-pass secret.txt\nblock-outside-dns\nup /tmp/x.sh")
         assertTrue(cfg.contains("redirect-gateway def1"))

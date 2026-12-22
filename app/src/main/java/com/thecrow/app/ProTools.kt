@@ -335,13 +335,15 @@ object ProNet {
         }
     }
 
-    suspend fun githubRepoSearch(query: String, token: String): String {
+    suspend fun githubRepoSearch(query: String, token: String,
+                                 viaTor: Boolean = false): String {
         val headers = mutableMapOf("Accept" to "application/vnd.github+json",
             "X-GitHub-Api-Version" to "2022-11-28")
         if (token.isNotBlank()) headers["Authorization"] = "Bearer $token"
         val (code, body) = Http.request(
             "https://api.github.com/search/repositories?q=${enc(query)}&sort=stars&per_page=8",
-            headers = headers, timeoutMs = 25000)
+            headers = headers, timeoutMs = if (viaTor) 45000 else 25000,
+            viaTor = viaTor)
         if (code != 200) return "فشل بحث GitHub (HTTP $code): ${body.take(300)}"
         val items = JSONObject(body).optJSONArray("items")
         if (items == null || items.length() == 0) return "لا مستودعات مطابقة لـ«$query»."
@@ -351,11 +353,13 @@ object ProNet {
                 "  ${o.optString("description")}\n  ${o.optString("html_url")}" }
     }
 
-    suspend fun wikiSummary(title: String, lang: String): String {
+    suspend fun wikiSummary(title: String, lang: String,
+                            viaTor: Boolean = false): String {
         val l = lang.lowercase().ifBlank { "ar" }
         val (code, body) = Http.request(
             "https://$l.wikipedia.org/api/rest_v1/page/summary/${enc(title.replace(' ', '_'))}",
-            headers = mapOf("Accept" to "application/json"), timeoutMs = 20000)
+            headers = mapOf("Accept" to "application/json"),
+            timeoutMs = if (viaTor) 45000 else 20000, viaTor = viaTor)
         if (code != 200) return "لا ملخص ويكيبيديا ($l) عن «$title» (HTTP $code)."
         val o = JSONObject(body)
         return "${o.optString("title")}\n${o.optString("extract")}\n" +

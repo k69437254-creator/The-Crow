@@ -209,8 +209,8 @@ fun CrowApp() {
         messages.add(Msg("crow", "أوقفت المهمة فوراً يا آرام. المحادثة سليمة، وقلّي شنو تريد بعدها."))
         persist()
     }
-    LaunchedEffect(VpnState.openCard.value) { if (VpnState.openCard.value > 0) showVpn = true }
-    LaunchedEffect(VpnState.openTorCard.value) { if (VpnState.openTorCard.value > 0) showTor = true }
+    // No programmatic card opening: VPN/Tor interfaces open ONLY on
+    // Aram's explicit «فعّل VPN»/«فعّل Tor» in chat (see send()).
 
     var pendingFile by remember { mutableStateOf<File?>(null) }
     var pendingMime by remember { mutableStateOf("") }
@@ -278,16 +278,27 @@ fun CrowApp() {
             }
             persist(); return
         }
-        if (att == null && (low.contains("tor") || low.contains("تور") || low.contains(".onion")) &&
-            listOf("تحقق", "تأكد", "فعل", "فعّل", "شغل", "شغّل", "افتح", "اجلب", "تصفح", "check", "start")
-                .any { low.contains(it) }) {
+        // Tor interface ONLY on explicit «فعّل Tor»; mentioning Tor/tor in
+        // speech goes to the agent normally and opens nothing.
+        val torIntent = if (att == null) parseTorIntent(text) else null
+        val onionUrl = if (att == null) extractUrl(text) else null
+        if (torIntent != null || (onionUrl != null && onionUrl.contains(".onion") &&
+                listOf("افتح", "اجلب", "تصفح", "fetch").any { low.contains(it) })) {
             messages.add(Msg("user", text)); persist()
-            val url = extractUrl(text)
-            if (url != null && listOf("افتح", "اجلب", "تصفح", "fetch").any { low.contains(it) }) {
-                scope.launch {
-                    messages.add(Msg("crow", withContext(Dispatchers.IO) { torFetch(url, ctx) })); persist()
+            when {
+                onionUrl != null && listOf("افتح", "اجلب", "تصفح", "fetch")
+                    .any { low.contains(it) } -> scope.launch {
+                    messages.add(Msg("crow", withContext(Dispatchers.IO) {
+                        torFetch(onionUrl, ctx) })); persist()
                 }
-            } else showTor = true
+                torIntent?.action == "stop" ->
+                    messages.add(Msg("crow", EmbeddedTor.stop(ctx)))
+                torIntent?.action == "check" -> scope.launch {
+                    messages.add(Msg("crow", withContext(Dispatchers.IO) {
+                        ensureTorAutonomously(ctx, "للتحقق") })); persist()
+                }
+                else -> showTor = true // «فعّل Tor» الصريح وحده يفتح الواجهة
+            }
             persist(); return
         }
         // Capabilities / system-status showcase: a real luxury card with
@@ -449,6 +460,36 @@ fun CrowApp() {
                                 modifier = Modifier.size(34.dp).clip(CircleShape).background(Panel2)) {
                                 Icon(Icons.Filled.AutoAwesome, "قدرات الغراب وحالة النظام",
                                     tint = Color(0xFFE8A0B0), modifier = Modifier.size(18.dp))
+                            }
+                        }
+                        // Explicit top banner: «الوكيل يستخدم Tor/VPN» only
+                        // on verified connection; «يفعّل…» while trying.
+                        val netLabels = networkBannerLabels(
+                            TorState.active.value, TorState.status.value,
+                            VpnState.activeCountry.value, VpnState.status.value)
+                        if (netLabels.isNotEmpty()) {
+                            Spacer(Modifier.height(8.dp))
+                            Row(Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                netLabels.forEach { label ->
+                                    val isTor = label.contains("Tor")
+                                    Row(Modifier.clip(RoundedCornerShape(11.dp))
+                                        .background(if (isTor) Color(0xFF1E0F2A)
+                                            else Color(0xFF0D2A18))
+                                        .border(1.dp,
+                                            if (isTor) Color(0xFF7D4698)
+                                            else Color(0xFF2E7D4F),
+                                            RoundedCornerShape(11.dp))
+                                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                                        verticalAlignment = Alignment.CenterVertically) {
+                                        Text(if (isTor) "🧅" else "🛡️", fontSize = 12.sp)
+                                        Spacer(Modifier.width(5.dp))
+                                        Text(label, fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (isTor) Color(0xFFD9B8F0)
+                                                else Color(0xFF9BE7C4), maxLines = 1)
+                                    }
+                                }
                             }
                         }
                         Spacer(Modifier.height(8.dp))

@@ -509,6 +509,15 @@ object CrowLinux {
                     environment()["PATH"] =
                         "/usr/local/sbin:/usr/local/bin:/usr/sbin:" +
                         "/usr/bin:/sbin:/bin"
+                    // Tor مفعّل ومتحقق: أدوات لينكس التي تحترم البروكسي
+                    // (curl/wget وغيرها) تمر عبره؛ لا ادعاء لما لا يحترمه.
+                    if (TorState.active.value) {
+                        val proxy = "socks5h://127.0.0.1:" +
+                            (TorState.socksPort.value.takeIf { it > 0 } ?: 9050)
+                        environment()["all_proxy"] = proxy
+                        environment()["ALL_PROXY"] = proxy
+                        environment()["CROW_TOR_ACTIVE"] = "1"
+                    }
                 }.start()
         } catch (e: Throwable) {
             outFile.delete()

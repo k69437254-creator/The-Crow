@@ -31,22 +31,26 @@ object ExtraNet {
     }
 
     /** Deep search: several legitimate public sources in parallel, deduplicated. */
-    suspend fun deepSearch(query: String, token: String): String = coroutineScope {
+    suspend fun deepSearch(query: String, token: String,
+                           viaTor: Boolean = false): String = coroutineScope {
+        // عبر Tor: بلا توكن GitHub حتى لا يُربط الحساب ببحث Tor.
         val jobs = listOf(
-            async { runCatching { "【ويب】\n" + WebTools.search(query) }.getOrElse { "" } },
-            async { runCatching { "【GitHub】\n" + ProNet.githubRepoSearch(query, token) }.getOrElse { "" } },
-            async { runCatching { "【Hacker News】\n" + hackerNews(query) }.getOrElse { "" } },
-            async { runCatching { "【Crossref أكاديمي】\n" + crossref(query) }.getOrElse { "" } },
-            async { runCatching { "【ويكيبيديا】\n" + ProNet.wikiSummary(query, "ar") }.getOrElse { "" } }
+            async { runCatching { "【ويب】\n" + WebTools.search(query, viaTor) }.getOrElse { "" } },
+            async { runCatching { "【GitHub】\n" + ProNet.githubRepoSearch(query,
+                if (viaTor) "" else token, viaTor) }.getOrElse { "" } },
+            async { runCatching { "【Hacker News】\n" + hackerNews(query, viaTor) }.getOrElse { "" } },
+            async { runCatching { "【Crossref أكاديمي】\n" + crossref(query, viaTor) }.getOrElse { "" } },
+            async { runCatching { "【ويكيبيديا】\n" + ProNet.wikiSummary(query, "ar", viaTor) }.getOrElse { "" } }
         )
         val parts = jobs.map { it.await() }.filter { it.isNotBlank() && !it.contains("فشل") }
         if (parts.isEmpty()) "تعذّر البحث العميق عن «$query» من كل المصادر الآن؛ جرّب بعد قليل."
         else "بحث عميق متعدد المصادر عن «$query»:\n\n" + parts.joinToString("\n\n").take(16000)
     }
 
-    suspend fun hackerNews(query: String): String {
+    suspend fun hackerNews(query: String, viaTor: Boolean = false): String {
         val (code, body) = Http.request(
-            "https://hn.algolia.com/api/v1/search?query=${enc(query)}&hitsPerPage=6", timeoutMs = 20000)
+            "https://hn.algolia.com/api/v1/search?query=${enc(query)}&hitsPerPage=6",
+            timeoutMs = if (viaTor) 45000 else 20000, viaTor = viaTor)
         if (code != 200) return "فشل Hacker News (HTTP $code)"
         val hits = JSONObject(body).optJSONArray("hits") ?: return "لا نتائج Hacker News."
         if (hits.length() == 0) return "لا نتائج Hacker News عن «$query»."
@@ -57,10 +61,10 @@ object ExtraNet {
         }
     }
 
-    suspend fun crossref(query: String): String {
+    suspend fun crossref(query: String, viaTor: Boolean = false): String {
         val (code, body) = Http.request(
             "https://api.crossref.org/works?query=${enc(query)}&rows=5&select=title,DOI,published,container-title",
-            timeoutMs = 20000)
+            timeoutMs = if (viaTor) 45000 else 20000, viaTor = viaTor)
         if (code != 200) return "فشل Crossref (HTTP $code)"
         val items = JSONObject(body).optJSONObject("message")?.optJSONArray("items")
             ?: return "لا نتائج أكاديمية."

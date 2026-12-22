@@ -243,8 +243,6 @@ object VpnState {
     val verifiedIp = androidx.compose.runtime.mutableStateOf("")
     val serverHost = androidx.compose.runtime.mutableStateOf("")
     val status = androidx.compose.runtime.mutableStateOf("")
-    val openCard = androidx.compose.runtime.mutableStateOf(0)
-    val openTorCard = androidx.compose.runtime.mutableStateOf(0)
 
     fun clearActive() {
         activeCountry.value = ""; activeCountryEn.value = ""

@@ -74,6 +74,62 @@ fun parseVpnIntent(text: String): VpnIntent? {
     return VpnIntent("activate", country?.first ?: "", country?.second ?: "")
 }
 
+data class TorIntent(val action: String)
+
+/**
+ * قصد Tor صارم مثل VPN: مجرد ذكر Tor/تور بالكلام لا يفتح واجهة ولا
+ * يفعّل شيئاً. الواجهة فقط عند أمر صريح «فعّل Tor»/«شغّل تور»؛ الإلغاء
+ * والفحص الصريحان يعملان مباشرة دون واجهة، والسؤال يذهب للوكيل طبيعياً.
+ */
+fun parseTorIntent(text: String): TorIntent? {
+    val t = normalizeArabic(text)
+    val mentionsTor = Regex("(?<![a-z])tor(?![a-z])").containsMatchIn(t) ||
+        t.contains("تور")
+    if (!mentionsTor) return null
+    fun word(vararg words: String): Boolean = words.any { w ->
+        Regex("(?<![\\p{L}])" + Regex.escape(w) + "(?![\\p{L}])")
+            .containsMatchIn(t)
+    }
+    if (word("الغ", "الغي", "الغاء", "وقف", "اوقف", "اطفي", "افصل",
+            "stop", "cancel", "disconnect", "turn off"))
+        return TorIntent("stop")
+    if (word("تحقق", "تاكد", "فحص", "check")) return TorIntent("check")
+    val question = word("شنو", "هل", "شلون", "كيف", "ليش", "لماذا",
+        "رايك", "يعني", "ما هو", "شنهي")
+    if (question) return null
+    val activate = word("فعل", "شغل", "اتصل", "activate", "connect",
+        "start") || t.contains("turn on")
+    if (!activate) return null
+    return TorIntent("activate")
+}
+
+/** طلب بحث عميق صريح (لا سؤال عنه): يفعّل Tor تلقائياً قبل البحث. */
+fun isDeepSearchRequest(text: String): Boolean {
+    val t = normalizeArabic(text)
+    val deep = listOf("بحث عميق", "بحثا عميقا", "ابحث بعمق", "ابحث بحث عميق",
+        "deep search", "deep research").any { t.contains(it) }
+    if (!deep) return false
+    val questionOnly = listOf("شنو", "ما هو", "شلون", "كيف", "ليش", "لماذا",
+        "يعني").any { t.contains(it) } &&
+        listOf("ابحث", "بحث عن", "دور", "فتش", "search").none { t.contains(it) }
+    return !questionOnly
+}
+
+/**
+ * شريط الأعلى الصريح: «الوكيل يستخدم Tor/VPN» فقط عند اتصال متحقق،
+ * و«يفعّل…» أثناء المحاولة دون ادعاء استخدام قبل التحقق.
+ */
+fun networkBannerLabels(torActive: Boolean, torStatus: String,
+                        vpnCountry: String, vpnStatus: String): List<String> {
+    val out = mutableListOf<String>()
+    if (torActive) out += "الوكيل يستخدم Tor"
+    else if (torStatus.isNotBlank() && torStatus != "متوقف" &&
+        torStatus != "غير متصل") out += "الوكيل يفعّل Tor…"
+    if (vpnCountry.isNotBlank()) out += "الوكيل يستخدم VPN — $vpnCountry"
+    else if (vpnStatus.startsWith("يتصل")) out += "الوكيل يفعّل VPN…"
+    return out
+}
+
 fun vpnCountryPair(text: String): Pair<String, String>? =
     VPN_COUNTRIES.firstOrNull { text.contains(it.first) || text.contains("ل" + it.first) || text.contains(it.first.removePrefix("ال")) || text.contains(it.second, true) }
 
@@ -265,7 +321,8 @@ object CrowVpnController {
                     VpnState.verifiedIp.value = after!!.ip
                     VpnState.serverHost.value = server.host
                     VpnState.status.value = "مفعّل ومتحقق"
-                    val ok = "فعّلت VPN $countryAr بنفسي واتصلت فعلياً ✓" +
+                    val ok = "تم تفعيل VPN على $countryAr ✓ فعّلته بنفسي " +
+                        "واتصلت فعلياً والبيانات:" +
                         (if (previous.isNotBlank() && previous != countryAr)
                             " (بدّلت من $previous)" else "") +
                         "\nقبل: ${before.label()}\nبعد: ${after.label()}" +
@@ -550,6 +607,36 @@ suspend fun torFetch(url: String, ctx: Context? = null): String =
             "تعذّر الجلب عبر Tor المدمج: ${e.message ?: e.javaClass.simpleName}"
         }
     }
+
+/**
+ * تفعيل Tor ذاتياً عند الحاجة (بحث عميق/خصوصية) دون فتح أي واجهة،
+ * مع إخبار آرام صراحة. لا ادعاء إلا بعد تحقق IsTor فعلياً؛ الفشل
+ * يُبلَّغ بصدق ولا تُرفع شارة «يستخدم Tor».
+ */
+suspend fun ensureTorAutonomously(ctx: Context, reason: String): String {
+    if (TorState.active.value)
+        return "الوكيل يستخدم Tor أصلاً (مفعّل ومتحقق، خروج " +
+            "${TorState.exitIp.value}) — أكمل به $reason دون واجهة تفعيل."
+    val result = torCheck(ctx)
+    return if (TorState.active.value)
+        "فعّلت Tor بنفسي تلقائياً $reason دون أن تطلب ودون واجهة تفعيل، " +
+            "وتحقق فعلياً: الوكيل يستخدم Tor الآن، IP الخروج " +
+            "${TorState.exitIp.value}."
+    else "حاولت تفعيل Tor بنفسي $reason لكنه لم يتحقق فعلياً، فلا أدّعي " +
+        "استخدامه: $result"
+}
+
+/** بحث عميق يفعّل Tor أولاً تلقائياً ويمرّر مصادره عبره عند التحقق. */
+suspend fun deepSearchWithTor(ctx: Context, query: String,
+                              token: String): String {
+    val note = ensureTorAutonomously(ctx, "قبل البحث العميق")
+    val viaTor = TorState.active.value
+    val results = ExtraNet.deepSearch(query, token, viaTor = viaTor)
+    return note + "\n" +
+        (if (viaTor) "مصادر البحث العميق مرّت عبر Tor فعلياً.\n"
+         else "أكملت البحث العميق مباشرة لأن Tor لم يتحقق، وأخبرك صراحة.\n") +
+        results
+}
 
 // ---------- account / login / social ----------
 fun accountStatus(store: CrowStore): String {
