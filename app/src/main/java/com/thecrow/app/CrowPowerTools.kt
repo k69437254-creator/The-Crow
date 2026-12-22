@@ -1050,8 +1050,8 @@ fun powerDatabaseLocal(store: CrowStore, action: String, table: String,
 // -------------------------------------------------------- smart scheduling
 
 /** smart_scheduler: Arabic times, explicit dates, repeats that chain. */
-fun powerSmartScheduler(store: CrowStore, action: String, request: String): String =
-    when (action.lowercase()) {
+fun powerSmartScheduler(store: CrowStore, action: String, request: String): String {
+    return when (action.lowercase()) {
         "list" -> {
             val list = store.loadSchedules()
             if (list.isEmpty()) "لا مهام مجدولة قادمة."
@@ -1086,6 +1086,7 @@ fun powerSmartScheduler(store: CrowStore, action: String, request: String): Stri
                 ". سأنفذها بالتوقيت وأشعرك."
         }
     }
+}
 
 // ------------------------------------------------------------- web server
 
@@ -1193,8 +1194,8 @@ object CrowWebServer {
 
 suspend fun powerWebServer(store: CrowStore, action: String, portText: String,
                            path: String,
-                           approval: suspend (String, String) -> Boolean): String =
-    when (action.lowercase()) {
+                           approval: suspend (String, String) -> Boolean): String {
+    return when (action.lowercase()) {
         "status" -> if (CrowWebServer.running)
             "خادم الويب يعمل: http://${CrowWebServer.localIp()}:${CrowWebServer.port}/ " +
                 "من ${CrowWebServer.rootPath}، خدم ${CrowWebServer.requests} طلباً."
@@ -1224,6 +1225,7 @@ suspend fun powerWebServer(store: CrowStore, action: String, portText: String,
             }
         }
     }
+}
 
 // ------------------------------------------------------------------ tunnel
 
@@ -1275,8 +1277,8 @@ object CrowTunnel {
 }
 
 suspend fun powerTunnel(store: CrowStore, action: String, portText: String,
-                        approval: suspend (String, String) -> Boolean): String =
-    when (action.lowercase()) {
+                        approval: suspend (String, String) -> Boolean): String {
+    return when (action.lowercase()) {
         "status" -> when {
             CrowTunnel.running && CrowTunnel.publicUrl.isNotBlank() ->
                 "النفق العام يعمل: ${CrowTunnel.publicUrl} (بموافقتك فقط؛ أوقفه بـtunnel stop)"
@@ -1300,6 +1302,7 @@ suspend fun powerTunnel(store: CrowStore, action: String, portText: String,
             else withContext(Dispatchers.IO) { CrowTunnel.start(found.first, found.second, port) }
         }
     }
+}
 
 // ---------------------------------------------------------------- outreach
 
