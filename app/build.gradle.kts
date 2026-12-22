@@ -25,10 +25,6 @@ chaquopy {
     defaultConfig {
         version = "3.12"
         buildPython("python3.12")
-        pip {
-            install("requests")
-            install("beautifulsoup4")
-        }
     }
 }
 dependencies {
