@@ -47,7 +47,7 @@ dependencies {
 }
 
 // Surface unit-test failures as CI annotations (logs need admin rights).
-tasks.withType<Test>().configureEach {
+val printTestFailures by tasks.registering {
     doLast {
         val dir = layout.buildDirectory.dir("test-results").get().asFile
         dir.walkTopDown().filter { it.name.startsWith("TEST-") && it.extension == "xml" }
@@ -64,3 +64,4 @@ tasks.withType<Test>().configureEach {
             }
     }
 }
+tasks.withType<Test>().configureEach { finalizedBy(printTestFailures) }
