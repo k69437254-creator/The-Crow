@@ -262,7 +262,7 @@ fun CrowApp() {
         Surface(Modifier.fillMaxSize(), color = Bg) {
           Box(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
             when {
-                loginReq != null -> LoginScreen(loginReq!!.first, loginReq!!.second) { done ->
+                loginReq != null -> LoginScreen(store, loginReq!!.first, loginReq!!.second) { done ->
                     loginDeferred?.complete(done); loginReq = null
                 }
                 screen == "settings" -> SettingsScreen(store) { screen = "chat" }
@@ -649,7 +649,7 @@ fun TypingBubble(statusText: String = "الغراب يكتب…") {
 }
 
 @Composable
-fun LoginScreen(url: String, reason: String, onDone: (Boolean) -> Unit) {
+fun LoginScreen(store: CrowStore, url: String, reason: String, onDone: (Boolean) -> Unit) {
     val ctx = LocalContext.current
     var currentUrl by remember { mutableStateOf(url) }
     var blocked by remember { mutableStateOf(false) }
@@ -703,6 +703,21 @@ fun LoginScreen(url: String, reason: String, onDone: (Boolean) -> Unit) {
                                     pageUrl.contains("signin/rejected")) blocked = true
                             }
                             CookieManager.getInstance().flush()
+                            // Crow signs in himself with his own email when
+                            // آرام saved it: fill email/password fields only,
+                            // never bypass CAPTCHA or extra verification.
+                            val email = store.secrets.get("agent_email")
+                            val pass = store.secrets.get("agent_email_pass")
+                            if (email.isNotBlank() && view != null) {
+                                val jsEmail = org.json.JSONObject.quote(email)
+                                val jsPass = org.json.JSONObject.quote(pass)
+                                view.evaluateJavascript(
+                                    "(function(){var e=document.querySelector('input[type=email],input[name*=email i],input[id*=email i],input[autocomplete=username]');" +
+                                    "if(e&&!e.value){e.focus();e.value=" + jsEmail + ";e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));}" +
+                                    "var p=document.querySelector('input[type=password]');" +
+                                    "if(p&&!p.value&&" + jsPass + "){p.focus();p.value=" + jsPass + ";p.dispatchEvent(new Event('input',{bubbles:true}));p.dispatchEvent(new Event('change',{bubbles:true}));}})()",
+                                    null)
+                            }
                         }
                         override fun onReceivedError(view: WebView?,
                             request: android.webkit.WebResourceRequest?,
@@ -816,6 +831,26 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
         Button(onClick = { store.agentPhone = agentPhone; note = "حُفظ رقم الهاتف ✓" },
             colors = ButtonDefaults.buttonColors(containerColor = Blood),
             modifier = Modifier.padding(top = 8.dp)) { Text("حفظ الرقم") }
+        Spacer(Modifier.height(18.dp))
+        Text("إيميل الغراب الخاص", fontWeight = FontWeight.Bold, color = Bone)
+        Text("إيميل Google تصنعه أنت للغراب. كلمة السر تُحفظ مشفرة AndroidKeyStore ولا تظهر أبداً، ويستعمله الغراب لتسجيل الدخول للمواقع بنفسه؛ إن طلب موقع تحققاً إضافياً/CAPTCHA يعرض لك نافذة تكمله بنفسك دون تجاوز.",
+            color = Dim, fontSize = 12.sp)
+        var agentEmail by remember { mutableStateOf(store.secrets.get("agent_email")) }
+        var agentEmailPass by remember { mutableStateOf("") }
+        OutlinedTextField(agentEmail, { agentEmail = it }, Modifier.fillMaxWidth(),
+            placeholder = { Text("crow.agent@gmail.com", color = Dim) }, singleLine = true)
+        OutlinedTextField(agentEmailPass, { agentEmailPass = it }, Modifier.fillMaxWidth(),
+            placeholder = { Text(
+                if (store.secrets.has("agent_email_pass")) "كلمة السر محفوظة مشفرة — اكتب جديدة للتغيير"
+                else "كلمة سر الإيميل", color = Dim) },
+            singleLine = true,
+            visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
+        Button(onClick = {
+            store.secrets.put("agent_email", agentEmail.trim())
+            if (agentEmailPass.isNotBlank()) store.secrets.put("agent_email_pass", agentEmailPass)
+            agentEmailPass = ""; note = "حُفظ إيميل الغراب مشفراً ✓"
+        }, colors = ButtonDefaults.buttonColors(containerColor = Blood),
+            modifier = Modifier.padding(top = 8.dp)) { Text("حفظ الإيميل") }
         if (note.isNotBlank()) Text(note, color = Dim, modifier = Modifier.padding(top = 10.dp))
         if (crash.isNotBlank()) {
             Spacer(Modifier.height(18.dp))
