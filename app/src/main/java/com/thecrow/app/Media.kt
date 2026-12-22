@@ -63,31 +63,40 @@ object CrowMedia {
         File(outDir(store), "${base}_${System.currentTimeMillis()}.$ext")
 
     // ---------- image ----------
+    /**
+     * Real generated image only. No caption/name is drawn on it and no
+     * service description is attached; if the free service does not answer
+     * after retries this throws honestly instead of faking a local drawing.
+     */
     suspend fun createImage(store: CrowStore, prompt: String): CreatedMedia {
-        // Free no-key generation: Pollinations.
-        // Anonymous tier is rate-limited per IP, so one delayed retry on 429.
-        repeat(2) { attempt ->
+        val f = fetchGeneratedImage(store, prompt, 768)
+            ?: throw IllegalStateException(
+                "خدمة توليد الصور المجانية ما ردّت هسه رغم إعادة المحاولة. جرّب بعد شوية.")
+        return CreatedMedia(f, "image", "")
+    }
+
+    /** Fetch one AI-generated image file from the free no-key service, or null. */
+    suspend fun fetchGeneratedImage(store: CrowStore, prompt: String, size: Int): File? {
+        // Anonymous tier is rate-limited per IP: retry with fresh seeds.
+        repeat(3) { attempt ->
             try {
-                val (code, data) = Http.bytes(freeImageUrl(prompt, Random.nextInt(1, 1_000_000)), 120000)
+                val url = "https://image.pollinations.ai/prompt/" +
+                    URLEncoder.encode(prompt.ifBlank { "a black crow under a red moon" }, "UTF-8")
+                        .replace("+", "%20") +
+                    "?width=$size&height=$size&seed=${Random.nextInt(1, 1_000_000)}&nologo=true"
+                val (code, data) = Http.bytes(url, 120000)
                 val isJpeg = data.size > 3 && data[0] == 0xFF.toByte() && data[1] == 0xD8.toByte()
                 val isPng = data.size > 4 && data[0] == 0x89.toByte() && data[1] == 0x50.toByte()
                 if (code in 200..299 && (isJpeg || isPng) &&
                     BitmapFactory.decodeByteArray(data, 0, data.size) != null) {
                     val f = unique(store, "crow_image", if (isPng) "png" else "jpg")
                     withContext(Dispatchers.IO) { f.writeBytes(data) }
-                    if (f.length() > 0) return CreatedMedia(f, "image",
-                        "صورة مولّدة فعلياً بالذكاء الاصطناعي عبر خدمة Pollinations المجانية " +
-                        "(نموذج sana، 768×768، دون مفتاح) من وصفك. جودتها رهن الخدمة المجانية، " +
-                        "وحدّها صورة كل بضع عشرات الثوانٍ.")
+                    if (f.length() > 0) return f
                 }
-                if (code == 429 && attempt == 0) delay(20000)
-            } catch (e: Throwable) { /* fall through to local artwork */ }
+                if (attempt < 2) delay(if (code == 429) 20000 else 4000)
+            } catch (e: Throwable) { if (attempt < 2) delay(4000) }
         }
-        val f = unique(store, "crow_art", "png")
-        withContext(Dispatchers.IO) { drawArtwork(prompt, 1024).compress(Bitmap.CompressFormat.PNG, 100, FileOutputStream(f)) }
-        return CreatedMedia(f, "image",
-            "خدمة الصور المجانية ما ردّت هسه، فرسمت لك هذه الصورة محلياً على جهازك " +
-            "(فن دامي بأسلوب الغراب). جرّب بعد شوية وأولّدها لك بالذكاء الاصطناعي مجاناً.")
+        return null
     }
 
     /** Seeded bloody crow artwork; the prompt shapes colours/splatter and is captioned. */
@@ -119,10 +128,6 @@ object CrowMedia {
             c.drawCircle(x, len, 5f + rnd.nextFloat() * 6f, p)
         }
         drawCrow(c, size * 0.5f, size * 0.52f, size * 0.62f)
-        // caption
-        p.color = AColor.rgb(232, 228, 216); p.textSize = size * 0.038f; p.textAlign = Paint.Align.CENTER
-        val lines = wrap(prompt.take(140), 34).take(3)
-        lines.forEachIndexed { i, line -> c.drawText(line, size / 2f, size * 0.90f + i * size * 0.05f, p) }
         return bmp
     }
 
@@ -168,13 +173,35 @@ object CrowMedia {
         return out.ifEmpty { listOf("") }
     }
 
-    // ---------- video (real MP4 via MediaCodec) ----------
-    suspend fun createVideo(store: CrowStore, prompt: String): CreatedMedia = withContext(Dispatchers.IO) {
+    // ---------- video (real MP4 from AI-generated frames) ----------
+    /**
+     * Real video inside the chat: AI-generated keyframes of the requested
+     * subject (free no-key service) animated with pan/zoom and crossfades,
+     * encoded as MP4. If generation fails this throws honestly — no local
+     * crow drawing is passed off as the requested video.
+     */
+    suspend fun createVideo(store: CrowStore, prompt: String): CreatedMedia {
+        val scenes = listOf(
+            "$prompt, cinematic wide shot, dramatic lighting",
+            "$prompt, close-up detail, cinematic",
+            "$prompt, different angle, golden hour, cinematic")
+        val frames = mutableListOf<Bitmap>()
+        for (scene in scenes) {
+            val f = fetchGeneratedImage(store, scene, 640)
+            if (f != null) BitmapFactory.decodeFile(f.absolutePath)?.let { frames.add(it) }
+            if (frames.size >= 2 && f == null) break
+        }
+        if (frames.isEmpty()) throw IllegalStateException(
+            "خدمة توليد الصور المجانية ما ردّت حتى أصنع إطارات الفيديو. جرّب بعد شوية.")
+        return withContext(Dispatchers.IO) { encodeVideo(store, frames) }
+    }
+
+    private fun encodeVideo(store: CrowStore, frames: List<Bitmap>): CreatedMedia {
         val f = unique(store, "crow_video", "mp4")
-        val w = 640; val h = 640; val fps = 24; val seconds = 5
+        val w = 640; val h = 640; val fps = 24; val secondsPerScene = 2
         val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, w, h).apply {
             setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
-            setInteger(MediaFormat.KEY_BIT_RATE, 2_000_000)
+            setInteger(MediaFormat.KEY_BIT_RATE, 2_500_000)
             setInteger(MediaFormat.KEY_FRAME_RATE, fps)
             setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 2)
         }
@@ -206,13 +233,23 @@ object CrowMedia {
                 }
             }
         }
-        val rnd = Random(prompt.hashCode().toLong())
-        val drops = List(26) { Triple(rnd.nextFloat(), rnd.nextFloat(), 0.10f + rnd.nextFloat() * 0.25f) }
-        val total = fps * seconds
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        val total = fps * secondsPerScene * frames.size
+        val fadeFrames = fps / 2
         for (frame in 0 until total) {
-            val t = frame.toFloat() / total
+            val scene = minOf(frame / (fps * secondsPerScene), frames.size - 1)
+            val local = frame - scene * fps * secondsPerScene
+            val t = local.toFloat() / (fps * secondsPerScene)
             val canvas = surface.lockCanvas(null)
-            try { drawVideoFrame(canvas, w, h, t, prompt, drops) } finally { surface.unlockCanvasAndPost(canvas) }
+            try {
+                canvas.drawColor(AColor.BLACK)
+                drawKenBurns(canvas, frames[scene], w, h, t, paint, 255)
+                // crossfade into the next scene
+                if (scene + 1 < frames.size && local >= fps * secondsPerScene - fadeFrames) {
+                    val a = ((local - (fps * secondsPerScene - fadeFrames)).toFloat() / fadeFrames * 255).toInt()
+                    drawKenBurns(canvas, frames[scene + 1], w, h, 0f, paint, a.coerceIn(0, 255))
+                }
+            } finally { surface.unlockCanvasAndPost(canvas) }
             drain(false)
             Thread.sleep(1000L / fps / 2)
         }
@@ -221,40 +258,21 @@ object CrowMedia {
         codec.stop(); codec.release(); surface.release()
         if (muxerStarted) muxer.stop()
         muxer.release()
-        CreatedMedia(f, "video",
-            "فيديو MP4 حقيقي (${seconds} ثوانٍ) صُنع على جهازك من وصفك: مشهد دامي متحرك بنصّك. " +
-            "للتوليد السينمائي بالذكاء الاصطناعي يحتاج مزود فيديو بمفتاحك؛ هذا تجميع محلي فعلي لا ادعاء.")
+        if (!f.exists() || f.length() < 1000)
+            throw IllegalStateException("تعذّر ترميز الفيديو على هذا الجهاز.")
+        return CreatedMedia(f, "video", "")
     }
 
-    private fun drawVideoFrame(c: Canvas, w: Int, h: Int, t: Float, prompt: String,
-                               drops: List<Triple<Float, Float, Float>>) {
-        val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        for (y in 0 until h step 4) {
-            val k = y.toFloat() / h
-            p.color = AColor.rgb((11 + 26 * k).toInt(), 5, (7 + 8 * k).toInt())
-            c.drawRect(0f, y.toFloat(), w.toFloat(), y + 4f, p)
-        }
-        // rising blood moon
-        val moonY = h * (0.42f - 0.18f * t)
-        p.color = AColor.rgb(196, 15, 49)
-        c.drawCircle(w * 0.72f, moonY, w * 0.15f, p)
-        // falling blood drops
-        drops.forEach { (x, phase, speed) ->
-            val y = ((phase + t * speed * 4f) % 1f) * h
-            p.color = AColor.argb(200, 180, 12, 40)
-            c.drawCircle(x * w, y, 4f, p)
-            c.drawLine(x * w, y - 16f, x * w, y, p.apply { strokeWidth = 2.5f })
-        }
-        // crow gliding across
-        val cx = w * (0.18f + 0.55f * t)
-        val cy = h * (0.58f + 0.05f * sin(t * PI * 4).toFloat())
-        drawCrow(c, cx, cy, w * 0.52f)
-        // caption fading in
-        p.color = AColor.argb((255 * minOf(1f, t * 3f)).toInt(), 232, 228, 216)
-        p.textSize = w * 0.042f; p.textAlign = Paint.Align.CENTER
-        wrap(prompt.take(120), 30).take(3).forEachIndexed { i, line ->
-            c.drawText(line, w / 2f, h * 0.88f + i * w * 0.055f, p)
-        }
+    private fun drawKenBurns(c: Canvas, bmp: Bitmap, w: Int, h: Int, t: Float,
+                             paint: Paint, alpha: Int) {
+        val zoom = 1.08f + 0.14f * t
+        val scale = maxOf(w.toFloat() / bmp.width, h.toFloat() / bmp.height) * zoom
+        val dw = bmp.width * scale; val dh = bmp.height * scale
+        val dx = (w - dw) / 2f + (t - 0.5f) * w * 0.05f
+        val dy = (h - dh) / 2f
+        paint.alpha = alpha
+        c.drawBitmap(bmp, null, RectF(dx, dy, dx + dw, dy + dh), paint)
+        paint.alpha = 255
     }
 
     // ---------- audio (real TTS file, synth fallback) ----------
@@ -324,11 +342,8 @@ object CrowMedia {
             val viewer = unique(store, "crow_3d_viewer", "html")
             viewer.writeText(meshViewerHtml(mesh, prompt), Charsets.UTF_8)
             listOf(
-                CreatedMedia(viewer, "file",
-                    "نموذج 3D حقيقي (${mesh.name}: ${mesh.vertices.size} رأساً و${mesh.faces.size} وجهاً) " +
-                    "مولّد محلياً مجاناً دون مفتاح. افتح هذا العارض ودوّره بيدك."),
-                CreatedMedia(obj, "file",
-                    "ملف النموذج OBJ للتنزيل والاستعمال في Blender وغيره: ${obj.name} (${obj.length()} بايت)."))
+                CreatedMedia(viewer, "3d", ""),
+                CreatedMedia(obj, "file", ""))
         }
 
     // ---------- files ----------
@@ -355,6 +370,8 @@ object CrowMedia {
         return try {
             when {
                 mime.startsWith("image/") -> analyzeImage(store, file, question)
+                mime.startsWith("video/") -> analyzeVideo(store, file, question)
+                mime.startsWith("audio/") -> analyzeAudio(file)
                 mime == "application/pdf" || name.endsWith(".pdf", true) -> analyzePdf(file)
                 isTextLike(name, mime) -> {
                     val text = withContext(Dispatchers.IO) {
@@ -372,6 +389,58 @@ object CrowMedia {
         } catch (e: Throwable) {
             "تعذّر تحليل «$name»: ${e.message ?: e.javaClass.simpleName}"
         }
+    }
+
+    /** Video understanding: metadata + real frames (vision/OCR per frame). */
+    private suspend fun analyzeVideo(store: CrowStore, file: File, question: String): String =
+        withContext(Dispatchers.IO) {
+            val retriever = android.media.MediaMetadataRetriever()
+            try {
+                retriever.setDataSource(file.absolutePath)
+                val durationMs = retriever.extractMetadata(
+                    android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+                val width = retriever.extractMetadata(
+                    android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH) ?: "?"
+                val height = retriever.extractMetadata(
+                    android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT) ?: "?"
+                val sb = StringBuilder(
+                    "فيديو «${file.name}» (${file.length() / 1024}KB، ${durationMs / 1000} ثانية، ${width}×$height).\n")
+                val stamps = if (durationMs > 0)
+                    listOf(0.1, 0.5, 0.9).map { (durationMs * 1000 * it).toLong() } else listOf(0L)
+                var frameNo = 0
+                for (us in stamps) {
+                    val bmp = retriever.getFrameAtTime(us,
+                        android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC) ?: continue
+                    frameNo++
+                    val tmp = File(file.parentFile, "frame_${System.currentTimeMillis()}_$frameNo.jpg")
+                    tmp.outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 82, it) }
+                    val analysis = try { analyzeImage(store, tmp, question) }
+                        catch (e: Throwable) { "تعذّر تحليل الإطار." }
+                    tmp.delete()
+                    sb.append("\n[إطار $frameNo عند ${us / 1_000_000} ثانية]\n").append(analysis).append("\n")
+                }
+                if (frameNo == 0) sb.append("تعذّر استخراج إطارات من الفيديو على هذا الجهاز.")
+                sb.toString()
+            } finally { try { retriever.release() } catch (e: Throwable) {} }
+        }
+
+    private fun analyzeAudio(file: File): String {
+        val retriever = android.media.MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(file.absolutePath)
+            val durationMs = retriever.extractMetadata(
+                android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+            val title = retriever.extractMetadata(
+                android.media.MediaMetadataRetriever.METADATA_KEY_TITLE) ?: ""
+            val artist = retriever.extractMetadata(
+                android.media.MediaMetadataRetriever.METADATA_KEY_ARTIST) ?: ""
+            "ملف صوتي «${file.name}» (${file.length() / 1024}KB، ${durationMs / 1000} ثانية)" +
+                (if (title.isNotBlank()) "، العنوان: $title" else "") +
+                (if (artist.isNotBlank()) "، الفنان: $artist" else "") +
+                ". لا تفريغ صوتي محلي متاح؛ اسألني عن محتواه إن وصفته."
+        } catch (e: Throwable) {
+            "ملف صوتي «${file.name}» (${file.length() / 1024}KB). تعذّرت قراءة بياناته."
+        } finally { try { retriever.release() } catch (e: Throwable) {} }
     }
 
     private fun isTextLike(name: String, mime: String): Boolean {

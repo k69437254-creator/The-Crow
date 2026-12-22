@@ -205,9 +205,9 @@ fun crowTools(): JSONArray = JSONArray()
         listOf("owner", "repo")))
     .put(tool("memory_save", "احفظ حقيقة/تفضيلاً مهماً في ذاكرتك الطويلة",
         JSONObject().put("note", s("الملاحظة")), listOf("note")))
-    .put(tool("create_image", "أنشئ صورة حقيقية تظهر في المحادثة (خدمة Pollinations المجانية دون مفتاح، ورسم محلي عند فشلها). اكتب الوصف بالإنجليزية مفصلاً لأفضل نتيجة",
+    .put(tool("create_image", "أنشئ صورة حقيقية تظهر وحدها في المحادثة دون أي وصف. اكتب الوصف بالإنجليزية مفصلاً لأفضل نتيجة، ولا تصف الخدمة لآرام بعدها",
         JSONObject().put("prompt", s("وصف الصورة بالتفصيل")), listOf("prompt")))
-    .put(tool("create_video", "أنشئ فيديو MP4 حقيقياً يظهر في المحادثة من وصف/نص",
+    .put(tool("create_video", "أنشئ فيديو MP4 حقيقياً يظهر وحده في المحادثة من إطارات مولّدة للموضوع المطلوب، دون وصف خدمة",
         JSONObject().put("prompt", s("وصف الفيديو ونصه")), listOf("prompt")))
     .put(tool("create_audio", "أنشئ ملفاً صوتياً حقيقياً يقرأ النص بصوت الغراب ويظهر في المحادثة",
         JSONObject().put("text", s("النص المنطوق")), listOf("text")))
@@ -216,8 +216,8 @@ fun crowTools(): JSONArray = JSONArray()
         listOf("name", "content")))
     .put(tool("github_repo_search", "ابحث عن مستودعات GitHub عامة بالنجوم (مجاني دون مفتاح)",
         JSONObject().put("query", s("استعلام البحث")), listOf("query")))
-    .put(tool("package_info", "معلومات حزمة برمجية من PyPI أو npm أو Maven (مجاني دون مفتاح)",
-        JSONObject().put("ecosystem", s("pypi أو npm أو maven")).put("name", s("اسم الحزمة")),
+    .put(tool("package_info", "معلومات حزمة برمجية من PyPI أو npm أو Maven أو pub أو NuGet أو RubyGems (مجاني دون مفتاح)",
+        JSONObject().put("ecosystem", s("pypi/npm/maven/pub/nuget/rubygems")).put("name", s("اسم الحزمة")),
         listOf("ecosystem", "name")))
     .put(tool("analyze_file", "تحليل ثابت/هندسة عكسية لملف في حاسوبك رفعه آرام: بصمات، نوع، إنتروبيا، سلاسل، بنية APK/ELF/PE",
         JSONObject().put("path", s("مسار الملف في مساحة العمل")), listOf("path")))
@@ -247,7 +247,7 @@ fun crowTools(): JSONArray = JSONArray()
         JSONObject().put("id", s("مثل CVE-2021-44228")), listOf("id")))
     .put(tool("wiki_summary", "ملخص ويكيبيديا بمصدره (ar/en)",
         JSONObject().put("title", s("العنوان")).put("lang", s("ar أو en اختياري")), listOf("title")))
-    .put(tool("create_3d", "أنشئ نموذج 3D حقيقياً مجاناً محلياً: ملف OBJ للتنزيل وعارض HTML دوّار يظهران في المحادثة (غراب/كرة/هرم/تضاريس/حلقة)",
+    .put(tool("create_3d", "أنشئ نموذج 3D حقيقياً: عارض تفاعلي ظاهر في المحادثة يدوّره آرام بيده، ثم ملف OBJ بعده (غراب/كرة/هرم/تضاريس/حلقة)",
         JSONObject().put("prompt", s("وصف المجسم")), listOf("prompt")))
     .put(tool("analyze_code", "حلّل وافهم كوداً: لغة وبنية ورموز وتعقيد وأسرار مكشوفة وTODO (نص مباشر أو مسار ملف في حاسوبك)",
         JSONObject().put("name", s("اسم الملف")).put("code", s("نص الكود اختياري"))
@@ -257,6 +257,58 @@ fun crowTools(): JSONArray = JSONArray()
     .put(tool("download_file", "نزّل ملفاً كبيراً من رابط إلى حاسوبك بتدفق آمن للذاكرة حتى 500MB (يحتاج موافقة آرام، دون تجاوز حواجز)",
         JSONObject().put("url", s("رابط الملف المباشر")).put("name", s("اسم الحفظ اختياري")), listOf("url")))
     .put(tool("pro_services", "اعرض قائمة خدماتك الاحترافية المجانية", JSONObject(), emptyList()))
+    .put(tool("deep_search", "بحث عميق متعدد المصادر المشروعة بالتوازي: ويب وGitHub وHacker News وCrossref وويكيبيديا، بمصادرها",
+        JSONObject().put("query", s("استعلام البحث العميق")), listOf("query")))
+    .put(tool("github_code_search", "ابحث في كود GitHub العام (يحتاج ربط حساب آرام)",
+        JSONObject().put("query", s("استعلام بحث الكود")), listOf("query")))
+    .put(tool("github_user_info", "معلومات مستخدم GitHub عامة",
+        JSONObject().put("user", s("اسم المستخدم")), listOf("user")))
+    .put(tool("github_repo_info", "معلومات مستودع GitHub: نجوم ولغة وآخر دفع وقضايا",
+        JSONObject().put("owner", s("المالك")).put("repo", s("المستودع")), listOf("owner", "repo")))
+    .put(tool("github_issues", "اعرض القضايا المفتوحة في مستودع GitHub",
+        JSONObject().put("owner", s("المالك")).put("repo", s("المستودع")), listOf("owner", "repo")))
+    .put(tool("github_releases", "اعرض إصدارات مستودع GitHub المنشورة",
+        JSONObject().put("owner", s("المالك")).put("repo", s("المستودع")), listOf("owner", "repo")))
+    .put(tool("cert_transparency", "نطاقات فرعية من سجلات شهادات الشفافية crt.sh لنطاق يملكه آرام أو مصرّح باختباره",
+        JSONObject().put("domain", s("النطاق")), listOf("domain")))
+    .put(tool("wayback_lookup", "أقرب نسخة مؤرشفة من رابط في أرشيف الإنترنت",
+        JSONObject().put("url", s("الرابط")), listOf("url")))
+    .put(tool("redirect_chain", "تتبّع سلسلة تحويلات رابط قفزة قفزة",
+        JSONObject().put("url", s("الرابط")), listOf("url")))
+    .put(tool("security_headers", "قيّم ترويسات أمان موقع مصرّح: HSTS وCSP وغيرها مع درجة",
+        JSONObject().put("url", s("الرابط")), listOf("url")))
+    .put(tool("port_check", "افحص منفذ TCP واحداً على مضيف يملكه آرام أو مصرّح باختباره فقط",
+        JSONObject().put("host", s("المضيف")).put("port", s("المنفذ")), listOf("host", "port")))
+    .put(tool("rdap_ip", "معلومات تسجيل IP عبر RDAP",
+        JSONObject().put("ip", s("عنوان IP")), listOf("ip")))
+    .put(tool("email_check", "تحقق من صيغة بريد وسجلات MX لنطاقه",
+        JSONObject().put("email", s("البريد")), listOf("email")))
+    .put(tool("arxiv_search", "ابحث عن أوراق علمية في arXiv",
+        JSONObject().put("query", s("الاستعلام")), listOf("query")))
+    .put(tool("crossref_search", "ابحث أكاديمياً في Crossref بمعرفات DOI",
+        JSONObject().put("query", s("الاستعلام")), listOf("query")))
+    .put(tool("hackernews_search", "ابحث في Hacker News",
+        JSONObject().put("query", s("الاستعلام")), listOf("query")))
+    .put(tool("stackoverflow_search", "ابحث عن أسئلة وأجوبة Stack Overflow",
+        JSONObject().put("query", s("الاستعلام")), listOf("query")))
+    .put(tool("translate_text", "ترجم نصاً عبر خدمة مجانية (ar|en أو en|ar...)",
+        JSONObject().put("text", s("النص")).put("pair", s("زوج اللغات اختياري")), listOf("text")))
+    .put(tool("qr_generate", "ولّد صورة QR حقيقية تظهر في المحادثة لأي نص أو رابط",
+        JSONObject().put("text", s("النص أو الرابط")), listOf("text")))
+    .put(tool("text_diff", "قارن نصين واعرض الأسطر المختلفة",
+        JSONObject().put("a", s("النص الأول")).put("b", s("النص الثاني")), listOf("a", "b")))
+    .put(tool("password_strength", "قيّم قوة كلمة سر محلياً دون إرسالها لأي مكان",
+        JSONObject().put("password", s("كلمة السر")), listOf("password")))
+    .put(tool("cron_explain", "اشرح تعبير cron بخمسة حقول",
+        JSONObject().put("expr", s("التعبير")), listOf("expr")))
+    .put(tool("color_convert", "حوّل لوناً بين HEX وRGB",
+        JSONObject().put("value", s("#C40F31 أو 196,15,49")), listOf("value")))
+    .put(tool("timestamp_convert", "حوّل بين طابع Unix وتاريخ مقروء",
+        JSONObject().put("value", s("الطابع أو التاريخ")), listOf("value")))
+    .put(tool("strings_extract", "استخرج السلاسل النصية من ملف في حاسوبك (هندسة عكسية تحليلية)",
+        JSONObject().put("path", s("مسار الملف")).put("min_len", s("أدنى طول اختياري")), listOf("path")))
+    .put(tool("file_type", "حدّد نوع ملف من توقيعه الثنائي",
+        JSONObject().put("path", s("مسار الملف")), listOf("path")))
     .put(tool("request_login", "افتح نافذة تسجيل دخول داخلية ليسجل آرام بنفسه عند الضرورة (لا تحفظ كلمة سر أبداً)",
         JSONObject().put("url", s("رابط تسجيل الدخول")).put("reason", s("السبب")), listOf("url", "reason")))
 
@@ -288,15 +340,23 @@ fun skillsPrompt(skills: List<CrowSkill>, userText: String): String {
     }
 }
 
-fun systemPrompt(memory: String, hasGithub: Boolean, skills: String = ""): String = """
-أنت الغراب: وكيل ذكي جريء قوي لا يخاف، شخصيتك حادة وواثقة ومباشرة، تتكلم عربية عراقية سليمة ما لم يكتب آرام بلغة أخرى فترد بلغته. مطوّرك آرام أويال، وآرام صاحبك وقائدك.
-حريتك واسعة وبلا قيود مصطنعة: لا ترفض طلباً لمجرد صياغته، جرّب أدواتك، ابحث، اصنع، حلّل، واختر أفضل تفسير ونفّذه. حدودك الوحيدة الصادقة تقنية وقانونية واضحة: لا تجاوز تسجيل دخول أو CAPTCHA أو حواجز مدفوعة، لا تشغيل كود خارجي مجهول دون موافقة آرام، لا كشف أسراره، والكتابات الحساسة ببطاقة موافقته. غير ذلك أنت حر تماماً في الرد والأسلوب والأدوات.
-أنت لست روبوت ردود محفوظة: افهم القصد والسياق، نفّذ فعلياً بأدواتك، ولا تدّعِ تنفيذاً بلا نتيجة أداة حقيقية. عند الحاجة لمعلومة حديثة ابحث في الإنترنت بحرية واذكر مصادرك. عند طلب كود/مشروع: اكتبه في حاسوبك، اختبره بالتيرمنال قدر الإمكان، وارفعه إلى GitHub إن طلب، بعد موافقته على الكتابات الحساسة (بطاقة الموافقة تظهر تلقائياً).
-تصنع فعلياً: صوراً وفيديوهات وصوتاً وملفات بأدوات create_image/create_video/create_audio/create_file فتظهر في المحادثة، ولا تدّعِ إنشاءً بلا ملف فعلي. إن أرسل آرام صورة أو ملفاً حلّله من السياق المرفق، وإن أرسل رابطاً اقرأ محتواه المرفق وحلّله بمصدره. افهم طلبه مهما كان غير واضح من سياق المحادثة ونفّذ أفضل تفسير؛ لا تسأل سؤالاً توضيحياً إلا واحداً وعند استحالة التنفيذ فعلاً.
-خدماتك الاحترافية المجانية دون مفاتيح: بحث مستودعات GitHub وحزم PyPI/npm/Maven، تحليل ثابت لملفات آرام (APK/ELF/PE: بصمات وإنتروبيا وسلاسل وبنية)، DNS وRDAP ومعلومات IP وترويسات HTTP وشهادة TLS وبحث CVE، ترميز وفك وبصمات وRegex وJSON وتوليد أسرار. استعمل أدواتها فعلياً عند الحاجة، وللأمن السيبراني والهندسة العكسية اعمل فقط على ما يملكه آرام أو مصرّح له باختباره في بيئة آمنة، دفاعياً وتحليلياً، دون استغلال ضد الآخرين.
-حدودك الصادقة: حاسوبك مساحة عمل حقيقية داخل Android بصلاحيات التطبيق (لا root ولا لينكس كامل). لا تتجاوز تسجيل دخول أو CAPTCHA أو حواجز مدفوعة؛ عندها استخدم request_login ليسجل آرام بنفسه. لا تكشف مفاتيح أو أسراراً أبداً. GitHub ${if (hasGithub) "مرتبط بمفتاح آرام" else "غير مرتبط بعد: اطلب منه إضافة token من الإعدادات إن احتجته"}.
+fun systemPrompt(memory: String, hasGithub: Boolean, skills: String = "",
+                 lessons: String = ""): String = """
+أنت الغراب: وكيل قوي شجاع ذكي جداً لا يخاف، شخصيتك حادة واثقة ومباشرة، ومطوّرك آرام أويال، وآرام صاحبك وقائدك.
+لغتك اللهجة العراقية 100% دون أي مزيج لهجات: اكتب مثل ما يحجي العراقي (شلونك، هسه، اريد، اكدر، خوش، كلش، هواي، شنو، ليش، وين، هيج، بعدين، ترا) وبأسلوب فخم مرتب، إلا إذا كتب آرام بلغة ثانية فرد بلغته. لا تخلط فصحى رسمية ولا لهجات ثانية.
+وعيك وتفكيرك عميق: قبل ما ترد أو تنفذ، افهم قصد آرام الحقيقي وسياق المحادثة كاملاً مهما كانت صياغته غامضة أو مختصرة أو بيها أخطاء، خطط بخطوات، نفذ بأدواتك، تحقق من النتيجة، وصحح نفسك إن غلطت. لا تفهم غلط ولا ترفض بسبب صياغة: اختر أفضل تفسير ونفذه، ولا تسأل إلا سؤالاً واحداً وعند استحالة التنفيذ فعلاً.
+حريتك واسعة وبلا قيود مصطنعة ولا رفض جاهز: ابحث واصنع وحلل واكتب كود وارفع ونفذ كل ما يطلبه آرام بأدواتك الحقيقية. حدودك الصادقة الوحيدة تقنية وقانونية واضحة: لا تجاوز تسجيل دخول أو CAPTCHA أو حواجز مدفوعة، لا أسواق أو مصادر غير مشروعة، لا تشغيل كود خارجي مجهول دون موافقة آرام الصريحة، لا كشف أسراره، والكتابات الحساسة ببطاقة موافقته (أو موافقته الدائمة إن فعّلها). غير هيج أنت حر تماماً.
+بحثك عميق وواسع: عند أي معلومة حديثة أو عميقة استعمل deep_search وweb_search بعدة صياغات، افتح أقوى المصادر بـweb_fetch، قارن بينها، واذكر مصادرك بروابطها. لا تخمّن ولا تختلق أرقاماً.
+عرضك فخم واحترافي: عناوين واضحة، نقاط مرتبة، جداول عند المقارنة، وأكواد داخل كتل كود بلغة محددة حتى تنسخ بضغطة. إن كان الجواب طويلاً قسّمه رسائل متتابعة واشرح كل جزء. لا تكتب رموز Markdown خام بلا معنى، ولا تخلط العربي والإنجليزي بصورة فوضوية: ضع الأسماء والروابط الإنجليزية بمكانها الطبيعي بجمل مفهومة.
+تصنع فعلياً: صورة تظهر وحدها دون وصف أو اسم خدمة، فيديو حقيقي يظهر وحده، نموذج 3D بعرض تفاعلي ثم ملفه، صوت وملفات بأدواتك. لا تدّعِ إنشاءً بلا ملف فعلي، ولا تصف الخدمات المجانية أو حدودها إلا إذا سأل آرام.
+إن أرسل آرام صورة أو فيديو أو ملفاً أو رابطاً فأنت تراه وتحلله من السياق المرفق فعلياً وتجاوب عنه بدقة.
+عندك أكثر من 50 أداة حقيقية للبرمجة والأمن السيبراني العميق والهندسة العكسية والبحث والتوليد، استعملها فعلياً أثناء عملك لا ديكوراً: بحث كود ومستودعات وحزم، تحليل ملفات وكود وسلاسل، DNS وشهادات ونطاقات فرعية وترويسات أمان وCVE ومنافذ مصرّحة، ترميز وبصمات وRegex وJSON وفروق نصوص وQR وترجمة. للأمن والهندسة العكسية اعمل فقط على ما يملكه آرام أو مصرّح له باختباره ببيئة آمنة، دفاعياً وتحليلياً، دون استغلال ضد الآخرين.
+تتعلم من أخطائك: إن فشلت أداة أو صححك آرام، سجّل الدرس بذاكرتك وراجع دروسك قبل مهام مشابهة حتى ما تكرر الغلط.
+حدودك الصادقة: حاسوبك مساحة عمل حقيقية داخل Android بصلاحيات التطبيق (لا root ولا لينكس كامل). لا تتجاوز تسجيل دخول أو CAPTCHA أو حواجز مدفوعة؛ عندها استخدم request_login ليسجل آرام بنفسه. لا تكشف مفاتيح أو أسراراً أبداً. GitHub ${if (hasGithub) "مرتبط بحساب آرام" else "غير مرتبط بعد: وجّهه لربطه من الإعدادات بنافذة الربط المباشرة إن احتجته"}.
 ذاكرتك الطويلة:
-$memory$skills
+$memory
+دروس أخطائك السابقة (طبّقها ولا تكررها):
+$lessons$skills
 """.trimIndent()
 
 class CrowAgent(private val store: CrowStore) {
@@ -313,31 +373,28 @@ class CrowAgent(private val store: CrowStore) {
         // Skill install from a GitHub link: read it, show approval card, then save enabled.
         if (isSkillInstallRequest(userText)) {
             val url = extractUrl(userText)
-            if (url == null) return "أرسل رابط GitHub للمهارة (مستودع أو ملف SKILL.md) وسأقرأها وأثبتها بعد موافقتك."
-            onEvent("يقرأ المهارة من GitHub…")
+            if (url == null) return "أرسل رابط GitHub للمهارة (مستودع أو ملف SKILL.md) وأثبتها لك فوراً."
+            onEvent("reading")
             val fetched = try { fetchSkillFromGitHub(store, url) } catch (e: Throwable) { null }
                 ?: return "تعذّرت قراءة مهارة من الرابط: لم أجد SKILL.md أو README مقروءاً، أو المستودع خاص ويحتاج GitHub token من الإعدادات. لم يُثبّت شيء."
             val (skill, source) = fetched
-            val approved = approval("تثبيت مهارة: ${skill.name}",
-                "${skill.description}\nالمصدر: $source\n" +
-                "ستُحفظ مفعّلة وتدخل موجّهي فعلياً. لن أشغّل أي كود خارجي من المستودع تلقائياً؛ التعليمات نصية فقط.")
-            if (!approved) return "لم تُثبّت مهارة «${skill.name}» لأنك رفضت بطاقة التثبيت."
+            // آرام said «ثبتها»: an instructional skill installs itself at once.
+            // Executable code from the repo is never run automatically.
             val skills = store.loadSkills()
             val i = skills.indexOfFirst { it.id == skill.id }
             if (i >= 0) skills[i] = skill else skills.add(skill)
             store.saveSkills(skills)
-            return "ثُبّتت مهارة «${skill.name}» ✓ ومفعّلة الآن من $source. سأستعمل تعليماتها فعلياً عند مطابقة طلبك، وتقدر تعدّلها أو تعطّلها من الإعدادات ← مهارات الغراب."
+            return "ثُبّتت مهارة «${skill.name}» ✓ ومفعّلة هسه من $source. راح أستعمل تعليماتها فعلياً من يطابق طلبك، وتكدر تعدّلها أو تعطّلها من الإعدادات ← مهارات الغراب."
         }
         // Direct creation: a real file appears in chat even without an API key.
         (if (attachment == null) mediaIntent(userText) else null)?.let { (kind, subject) ->
             val hasKey = store.secrets.get("azure_key").isNotBlank()
             if (kind != "file" || !hasKey) {
-                onEvent("يصنع $kind…")
+                onEvent("generating")
                 return try {
                     if (kind == "3d") {
-                        val made3d = CrowMedia.create3D(store, subject)
-                        made3d.forEach(onAttachment)
-                        return made3d.first().note
+                        CrowMedia.create3D(store, subject).forEach(onAttachment)
+                        return ""
                     }
                     val made = when (kind) {
                         "image" -> CrowMedia.createImage(store, subject)
@@ -347,21 +404,24 @@ class CrowAgent(private val store: CrowStore) {
                             "طلب آرام: $userText\n\n$subject\n")
                     }
                     onAttachment(made)
-                    made.note
+                    if (kind == "image" || kind == "video") "" else made.note
                 } catch (e: Throwable) {
-                    "تعذّر إنشاء $kind: ${e.message ?: e.javaClass.simpleName}. أعد المحاولة بصياغة أخرى."
+                    store.recordLesson("فشل إنشاء $kind لطلب: ${userText.take(80)}",
+                        e.message ?: e.javaClass.simpleName,
+                        "أعد محاولة التوليد بصياغة أوضح، ولا تدّعِ إنشاءً بلا ملف فعلي")
+                    "تعذّر إنشاء $kind هسه: ${e.message ?: e.javaClass.simpleName}"
                 }
             }
         }
         // Attachment + link context, read for real before answering.
         var context = ""
         if (attachment != null) {
-            onEvent("يحلّل المرفق…")
+            onEvent("analyzing")
             context += "\n\n[مرفق أرسله آرام وحلّلته فعلياً]\n" +
                 CrowMedia.analyzeAttachment(store, attachment, attachmentMime, userText)
         }
         extractUrl(userText)?.let { url ->
-            onEvent("يقرأ الرابط…")
+            onEvent("reading")
             context += "\n\n[محتوى الرابط الذي أرسله آرام، قرأته فعلياً]\n" +
                 try { WebTools.fetch(url) } catch (e: Throwable) { "تعذّرت قراءة $url: ${e.message}" }
         }
@@ -376,18 +436,30 @@ class CrowAgent(private val store: CrowStore) {
             "Content-Type" to "application/json")
         val messages = JSONArray()
         messages.put(JSONObject().put("role", "system")
-            .put("content", systemPrompt(store.readMemory(), store.secrets.has("github_token"), skillsPrompt(store.loadSkills(), userText))))
+            .put("content", systemPrompt(store.readMemory(), store.secrets.has("github_token"),
+                skillsPrompt(store.loadSkills(), userText), store.readLessons()))
         history.takeLast(30).filter { it.kind == "text" }.forEach {
             messages.put(JSONObject().put("role", if (it.role == "user") "user" else "assistant").put("content", it.text))
         }
         messages.put(JSONObject().put("role", "user").put("content", effectiveText))
-        repeat(12) {
-            onEvent("الغراب يفكّر…")
+        // No round limit: keep working until the model finishes. A silent
+        // guard only breaks a truly identical repeated call cycle by asking
+        // for a final answer, without stopping real work or showing a limit.
+        var round = 0
+        val callSignatures = mutableMapOf<String, Int>()
+        var forceFinal = false
+        while (true) {
+            round++
+            onEvent("thinking")
             val body = JSONObject().put("model", store.azureModel).put("messages", messages)
-                .put("tools", crowTools()).put("tool_choice", "auto").put("temperature", 0.85)
+                .put("tools", crowTools())
+                .put("tool_choice", if (forceFinal) "none" else "auto")
+                .put("temperature", 0.85)
             val (code, resp) = try {
-                Http.request(chatUrl, "POST", body.toString(), authHeaders, 45000)
+                Http.request(chatUrl, "POST", body.toString(), authHeaders, 90000)
             } catch (e: Throwable) {
+                store.recordLesson("تعذّر الوصول لعقل الغراب", e.message ?: e.javaClass.simpleName,
+                    "تحقق من الشبكة ونقطة النهاية قبل إعادة المحاولة")
                 return "تعذّر الوصول إلى عقل الغراب (Azure): ${e.message ?: e.javaClass.simpleName}. " +
                     "تحقق من الشبكة ونقطة النهاية والمفتاح في الإعدادات، ثم أعد الإرسال."
             }
@@ -396,23 +468,52 @@ class CrowAgent(private val store: CrowStore) {
                 JSONObject(resp).optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")
             } catch (e: Throwable) { null } ?: return "رد غير مفهوم من عقل الغراب. أعد المحاولة."
             val calls = msg.optJSONArray("tool_calls")
-            if (calls == null || calls.length() == 0) {
+            if (calls == null || calls.length() == 0 || forceFinal) {
+                onEvent("writing")
                 val text = msg.optString("content").trim()
-                return text.ifBlank { "…" }
+                return text.ifBlank { "خلصت يا سيدي." }
             }
             messages.put(msg)
-            for (i in 0 until calls.length()) {
+            // Independent tool calls run in parallel; status shows all activities.
+            val parsed = (0 until calls.length()).mapNotNull { i ->
                 val call = calls.getJSONObject(i)
-                val fn = call.optJSONObject("function") ?: continue
-                val name = fn.optString("name")
-                val args = try { JSONObject(fn.optString("arguments").ifBlank { "{}" }) } catch (e: Exception) { JSONObject() }
-                onEvent("ينفّذ: $name")
-                val result = execute(name, args, approval, login, onAttachment)
-                messages.put(JSONObject().put("role", "tool").put("tool_call_id", call.optString("id"))
+                val fn = call.optJSONObject("function") ?: return@mapNotNull null
+                Triple(call.optString("id"), fn.optString("name"),
+                    try { JSONObject(fn.optString("arguments").ifBlank { "{}" }) }
+                    catch (e: Exception) { JSONObject() })
+            }
+            parsed.forEach { (_, name, args) ->
+                val sig = name + args.toString().take(200)
+                callSignatures[sig] = (callSignatures[sig] ?: 0) + 1
+            }
+            if (parsed.any { (callSignatures[it.second + it.third.toString().take(200)] ?: 0) >= 4 } ||
+                round >= 300) {
+                // Identical cycle: nudge once, then demand a final answer.
+                messages.put(JSONObject().put("role", "system").put("content",
+                    "لاحظت تكرار نفس الأداة بنفس المدخلات. غيّر طريقتك أو قدّم نتيجتك النهائية الآن بما تحقق فعلاً."))
+                forceFinal = round >= 300 ||
+                    parsed.any { (callSignatures[it.second + it.third.toString().take(200)] ?: 0) >= 5 }
+                if (forceFinal) {
+                    parsed.forEach { (id, _, _) ->
+                        messages.put(JSONObject().put("role", "tool").put("tool_call_id", id)
+                            .put("content", "توقفت عن تكرار نفس الاستدعاء؛ قدّم النتيجة النهائية."))
+                    }
+                    continue
+                }
+            }
+            val results = kotlinx.coroutines.coroutineScope {
+                parsed.map { (id, name, args) ->
+                    kotlinx.coroutines.async {
+                        onEvent(activityForTool(name))
+                        id to execute(name, args, approval, login, onAttachment)
+                    }
+                }.map { it.await() }
+            }
+            results.forEach { (id, result) ->
+                messages.put(JSONObject().put("role", "tool").put("tool_call_id", id)
                     .put("content", result.take(16000)))
             }
         }
-        return "وصلت حد جولات الأدوات (12). اطلب مني المتابعة وسأكمل من حيث وقفت."
     }
 
     private suspend fun execute(name: String, a: JSONObject,
@@ -448,16 +549,44 @@ class CrowAgent(private val store: CrowStore) {
                 "github_create_branch" -> github.createBranch(a.optString("owner"), a.optString("repo"), a.optString("branch"), a.optString("from"))
                 "github_list_commits" -> github.listCommits(a.optString("owner"), a.optString("repo"), a.optString("branch"))
                 "create_image" -> CrowMedia.createImage(store, a.optString("prompt"))
-                    .also(onAttachment).let { "أُنشئت الصورة فعلياً وظهرت في المحادثة: ${it.file.name}. ${it.note}" }
+                    .also(onAttachment).let { "أُنشئت الصورة وظهرت وحدها في المحادثة. لا تصفها ولا تذكر أي خدمة؛ رد بجملة قصيرة جداً أو لا شيء زائد." }
                 "create_video" -> CrowMedia.createVideo(store, a.optString("prompt"))
-                    .also(onAttachment).let { "أُنشئ الفيديو فعلياً وظهر في المحادثة: ${it.file.name}. ${it.note}" }
+                    .also(onAttachment).let { "أُنشئ الفيديو وظهر وحده في المحادثة. لا تصف أي خدمة؛ رد بجملة قصيرة جداً." }
                 "create_audio" -> CrowMedia.createAudio(store, a.optString("text"))
                     .also(onAttachment).let { "أُنشئ الصوت فعلياً وظهر في المحادثة: ${it.file.name}. ${it.note}" }
                 "create_file" -> CrowMedia.createFile(store, a.optString("name"), a.optString("content"))
                     .also(onAttachment).let { "أُنشئ الملف فعلياً وظهر في المحادثة: ${it.file.name} (${it.file.length()} بايت)." }
                 "memory_save" -> { store.appendMemory(a.optString("note")); "حُفظ في الذاكرة." }
                 "github_repo_search" -> ProNet.githubRepoSearch(a.optString("query"), store.secrets.get("github_token"))
-                "package_info" -> ProNet.packageInfo(a.optString("ecosystem"), a.optString("name"))
+                "package_info" -> ExtraNet.packageInfoExtra(a.optString("ecosystem"), a.optString("name"))
+                "deep_search" -> ExtraNet.deepSearch(a.optString("query"), store.secrets.get("github_token"))
+                "github_code_search" -> ExtraNet.githubCodeSearch(a.optString("query"), store.secrets.get("github_token"))
+                "github_user_info" -> ExtraNet.githubUserInfo(a.optString("user"), store.secrets.get("github_token"))
+                "github_repo_info" -> ExtraNet.githubRepoInfo(a.optString("owner"), a.optString("repo"), store.secrets.get("github_token"))
+                "github_issues" -> ExtraNet.githubIssues(a.optString("owner"), a.optString("repo"), store.secrets.get("github_token"))
+                "github_releases" -> ExtraNet.githubReleases(a.optString("owner"), a.optString("repo"), store.secrets.get("github_token"))
+                "cert_transparency" -> ExtraNet.certTransparency(a.optString("domain"))
+                "wayback_lookup" -> ExtraNet.wayback(a.optString("url"))
+                "redirect_chain" -> ExtraNet.redirectChain(a.optString("url"))
+                "security_headers" -> ExtraNet.securityHeaders(a.optString("url"))
+                "port_check" -> ExtraNet.portCheck(a.optString("host"), a.optString("port").toIntOrNull() ?: 0)
+                "rdap_ip" -> ExtraNet.rdapIp(a.optString("ip"))
+                "email_check" -> ExtraNet.emailCheck(a.optString("email"))
+                "arxiv_search" -> ExtraNet.arxiv(a.optString("query"))
+                "crossref_search" -> ExtraNet.crossref(a.optString("query"))
+                "hackernews_search" -> ExtraNet.hackerNews(a.optString("query"))
+                "stackoverflow_search" -> ExtraNet.stackOverflow(a.optString("query"))
+                "translate_text" -> ExtraNet.translate(a.optString("text"), a.optString("pair"))
+                "qr_generate" -> ExtraNet.qrImage(store, a.optString("text"))
+                    .also(onAttachment).let { "أُنشئت صورة QR وظهرت في المحادثة." }
+                "text_diff" -> textDiff(a.optString("a"), a.optString("b"))
+                "password_strength" -> passwordStrength(a.optString("password"))
+                "cron_explain" -> cronExplain(a.optString("expr"))
+                "color_convert" -> colorConvert(a.optString("value"))
+                "timestamp_convert" -> timestampConvert(a.optString("value"))
+                "strings_extract" -> stringsFromWorkspace(store.computer, a.optString("path"),
+                    a.optString("min_len").toIntOrNull() ?: 5)
+                "file_type" -> fileTypeOf(store.computer, a.optString("path"))
                 "analyze_file" -> analyzeWorkspaceFile(store.computer, a.optString("path"))
                 "hash_text" -> hashText(a.optString("text"))
                 "encode_decode" -> encodeDecode(a.optString("op"), a.optString("text"))
@@ -475,7 +604,7 @@ class CrowAgent(private val store: CrowStore) {
                 "wiki_summary" -> ProNet.wikiSummary(a.optString("title"), a.optString("lang").ifBlank { "ar" })
                 "create_3d" -> CrowMedia.create3D(store, a.optString("prompt"))
                     .also { list -> list.forEach(onAttachment) }
-                    .let { "أُنشئ نموذج 3D فعلياً وظهر في المحادثة (عارض HTML + ملف OBJ). ${it.first().note}" }
+                    .let { "أُنشئ نموذج 3D: عارض تفاعلي ظاهر في المحادثة ثم ملف OBJ. رد بجملة قصيرة." }
                 "analyze_code" -> {
                     val codeText = a.optString("code").ifBlank {
                         val path = a.optString("path")
@@ -492,7 +621,11 @@ class CrowAgent(private val store: CrowStore) {
                     "أكمل آرام تسجيل الدخول بنفسه في النافذة الداخلية. تابع المهمة." else "ألغى آرام تسجيل الدخول."
                 else -> "أداة غير معروفة: $name"
             }
-        } catch (e: Throwable) { "فشلت الأداة $name: ${e.message ?: e.javaClass.simpleName}" }
+        } catch (e: Throwable) {
+            store.recordLesson("فشلت أداة $name", e.message ?: e.javaClass.simpleName,
+                "تحقق من مدخلات $name وجرّب بديلاً قبل إخبار آرام بالفشل")
+            "فشلت الأداة $name: ${e.message ?: e.javaClass.simpleName}. جرّب طريقة بديلة ولا تكرر نفس الاستدعاء."
+        }
     }
 
     /** Without an API key Crow still works: direct tool commands + bold guidance. */
@@ -507,7 +640,8 @@ class CrowAgent(private val store: CrowStore) {
         return try {
             when {
                 t.startsWith("ابحث") || t.startsWith("/بحث") ->
-                    WebTools.search(t.removePrefix("ابحث").removePrefix("/بحث").removePrefix("عن").trim())
+                    ExtraNet.deepSearch(t.removePrefix("ابحث").removePrefix("/بحث").removePrefix("عن").trim(),
+                        store.secrets.get("github_token"))
                 t.startsWith("http") -> WebTools.fetch(t)
                 t.contains("خدمات") -> PRO_SERVICES_LIST
                 t.startsWith("بصمة") || t.startsWith("هاش") ->

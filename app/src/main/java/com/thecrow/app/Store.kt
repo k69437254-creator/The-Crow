@@ -117,6 +117,34 @@ class CrowStore(ctx: Context) {
             if (!tmp.renameTo(skillsFile)) { skillsFile.writeText(arr.toString()); tmp.delete() }
         } catch (e: Throwable) { /* skills persistence must never crash the UI */ }
     }
+    /** «الموافقة دائماً»: آرام chose to stop repeated approval cards. */
+    var approveAlways: Boolean
+        get() = prefs.getBoolean("approve_always", false)
+        set(v) = prefs.edit().putBoolean("approve_always", v).apply()
+    /** GitHub OAuth app client id آرام created once (not a secret). */
+    var githubClientId: String
+        get() = prefs.getString("github_client_id", "") ?: ""
+        set(v) = prefs.edit().putString("github_client_id", v.trim()).apply()
+    var githubLogin: String
+        get() = prefs.getString("github_login", "") ?: ""
+        set(v) = prefs.edit().putString("github_login", v.trim()).apply()
+
+    private val lessonsFile = File(computer, "memory/lessons.md")
+    /** Error learning: error + cause + future rule, retrieved before similar work. */
+    fun recordLesson(error: String, cause: String, rule: String) {
+        try {
+            lessonsFile.parentFile?.mkdirs()
+            val entry = "- خطأ: ${error.take(220)} | السبب: ${cause.take(220)} | قاعدة: ${rule.take(280)}\n"
+            val old = if (lessonsFile.exists()) lessonsFile.readText() else ""
+            if (!old.contains(entry.trim())) {
+                val kept = (old.lines().filter { it.isNotBlank() }.takeLast(59) + entry.trim())
+                lessonsFile.writeText(kept.joinToString("\n") + "\n")
+            }
+        } catch (e: Throwable) { /* learning must never crash the app */ }
+    }
+    fun readLessons(): String =
+        if (lessonsFile.exists()) lessonsFile.readText().takeLast(5000) else ""
+
     fun readMemory(): String = if (memoryFile.exists()) memoryFile.readText().takeLast(6000) else ""
     fun appendMemory(note: String) {
         memoryFile.parentFile?.mkdirs()

@@ -142,6 +142,68 @@ class CrowTest {
         assertTrue(split.contains("3 جزءاً"))
         assertTrue(File(root, "workspace/big.bin.parts/manifest.txt").exists())
     }
+    @Test fun richBlocksParseMarkdown() {
+        val blocks = parseBlocks("## عنوان\nنص **مهم** و`كود`\n- نقطة\n1. أول\n" +
+            "| أ | ب |\n|---|---|\n| 1 | 2 |\n```kotlin\nval x = 1\n```\n---\n> اقتباس")
+        assertTrue(blocks.any { it is Block.Heading && it.text == "عنوان" })
+        assertTrue(blocks.any { it is Block.Bullet && !it.ordered })
+        assertTrue(blocks.any { it is Block.Bullet && it.ordered && it.index == 1 })
+        val table = blocks.filterIsInstance<Block.Table>().single()
+        assertEquals(listOf("أ", "ب"), table.header)
+        assertEquals(listOf("1", "2"), table.rows.single())
+        val code = blocks.filterIsInstance<Block.Code>().single()
+        assertEquals("kotlin", code.lang); assertEquals("val x = 1", code.code)
+        assertTrue(blocks.any { it is Block.Divider })
+        assertTrue(blocks.any { it is Block.Quote })
+        assertFalse(blocks.toString().contains("##"))
+    }
+    @Test fun bidiIsolationAndDirection() {
+        assertTrue(isArabicDominant("ابحث عن مستودع Aram tv في GitHub"))
+        assertFalse(isArabicDominant("search GitHub for Aram tv repository"))
+        val isolated = bidiIsolate("ابحث عن Aram-Tv في GitHub هسه")
+        assertTrue(isolated.contains("\u2068Aram-Tv\u2069"))
+        assertTrue(isolated.contains("\u2068GitHub\u2069"))
+        assertEquals("مهم وكود", stripInline("**مهم** و`كود`"))
+    }
+    @Test fun linkCardsExtract() {
+        val links = extractLinks("شوف [مستودع آرام](https://github.com/k69437254-creator/Aram-Tv) " +
+            "و https://example.com/page.")
+        assertEquals(2, links.size)
+        assertEquals("مستودع آرام", links[0].label)
+        assertEquals("github.com", links[0].host)
+        assertEquals("example.com", links[1].host)
+    }
+    @Test fun splitReplyAndStatus() {
+        assertEquals(1, splitReply("جواب قصير").size)
+        assertTrue(splitReply("").isEmpty())
+        val long = (1..8).joinToString("\n\n") { "فقرة رقم $it " + "كلمة ".repeat(60) }
+        assertTrue(splitReply(long).size > 1)
+        assertEquals("متصل", statusLine(emptyList()))
+        assertEquals("الغراب يفحص ويحلل ويُولّد…",
+            statusLine(listOf("checking", "analyzing", "generating")))
+        assertEquals("generating", activityForTool("create_video"))
+        assertEquals("analyzing", activityForTool("analyze_file"))
+        assertEquals("searching", activityForTool("deep_search"))
+    }
+    @Test fun fiftyPlusRealTools() {
+        val tools = crowTools()
+        val names = (0 until tools.length()).map {
+            tools.getJSONObject(it).getJSONObject("function").getString("name") }
+        assertTrue("tools=${names.size}", names.size >= 50)
+        assertEquals(names.size, names.distinct().size)
+        listOf("deep_search", "github_code_search", "cert_transparency", "security_headers",
+            "port_check", "arxiv_search", "qr_generate", "strings_extract", "create_3d",
+            "create_video", "create_image").forEach { assertTrue(it, it in names) }
+        assertTrue(PRO_SERVICES_LIST.contains("66 أداة"))
+    }
+    @Test fun extraLocalTools() {
+        assertTrue(textDiff("أ\nب", "أ\nج").contains("+ ج"))
+        assertTrue(passwordStrength("Str0ng!Passw0rd#2026").contains("ممتازة"))
+        assertTrue(cronExplain("*/5 * * * *").contains("كل 5"))
+        assertTrue(colorConvert("#C40F31").contains("rgb(196, 15, 49)"))
+        assertTrue(timestampConvert("0").contains("1970"))
+        assertTrue(hostOf("https://www.github.com/x") == "github.com")
+    }
     @Test fun azureBrainOnlyDefaults() {
         assertEquals("https://example.services.ai.azure.com/openai/v1/chat/completions",
             chatUrlFor("https://example.services.ai.azure.com/openai/v1/chat/completions"))

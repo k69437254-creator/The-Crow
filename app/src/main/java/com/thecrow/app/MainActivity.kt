@@ -43,6 +43,21 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.window.Dialog
+import android.widget.MediaController
+import android.widget.VideoView
+import android.content.ContentValues
+import android.provider.MediaStore
+import android.os.Environment
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
@@ -106,7 +121,9 @@ fun CrowApp() {
     val ctx = LocalContext.current
     val store = remember { CrowStore(ctx) }
     val agent = remember { CrowAgent(store) }
-    val scope = rememberCoroutineScope()
+    // Application-level scope: work survives leaving the chat/screen.
+    val scope = remember { kotlinx.coroutines.CoroutineScope(
+        kotlinx.coroutines.SupervisorJob() + Dispatchers.Main) }
     var screen by remember { mutableStateOf("chat") }
     val messages = remember { mutableStateListOf<Msg>().apply {
         addAll(store.loadChat().map { m ->
@@ -118,6 +135,11 @@ fun CrowApp() {
     var input by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("متصل") }
+    val activities = remember { mutableStateListOf<String>() }
+    fun setActivity(key: String) {
+        if (key !in activities) activities.add(key)
+        status = statusLine(activities)
+    }
     var approval by remember { mutableStateOf<Pair<String, String>?>(null) }
     var approvalDeferred by remember { mutableStateOf<CompletableDeferred<Boolean>?>(null) }
     var loginReq by remember { mutableStateOf<Pair<String, String>?>(null) }
@@ -174,20 +196,24 @@ fun CrowApp() {
         messages.add(Msg("user", text.ifBlank { "حلّل هذا المرفق" },
             kind = if (att == null) "text" else "attachment",
             file = att?.absolutePath ?: "", mime = attMime)); persist()
-        busy = true; status = "الغراب يكتب…"
+        busy = true; activities.clear(); setActivity("thinking")
+        CrowWorkService.start(ctx)
         scope.launch {
             var reply = "تعثّرت لحظة. أعد الإرسال يا سيدي."
             try {
                 val history = messages.dropLast(1)
                 reply = withContext(Dispatchers.IO) {
                     agent.run(history, text,
-                        approval = { title, detail -> withContext(Dispatchers.Main) {
-                            val d = CompletableDeferred<Boolean>(); approvalDeferred = d
-                            approval = title to detail; d.await() } },
+                        approval = { title, detail ->
+                            if (store.approveAlways) true
+                            else withContext(Dispatchers.Main) {
+                                CrowNotify.done(ctx, "قرار يحتاج موافقتك: $title")
+                                val d = CompletableDeferred<Boolean>(); approvalDeferred = d
+                                approval = title to detail; d.await() } },
                         login = { url, reason -> withContext(Dispatchers.Main) {
                             val d = CompletableDeferred<Boolean>(); loginDeferred = d
                             loginReq = url to reason; d.await() } },
-                        onEvent = { ev -> scope.launch(Dispatchers.Main) { status = ev } },
+                        onEvent = { ev -> scope.launch(Dispatchers.Main) { setActivity(ev) } },
                         attachment = att, attachmentMime = attMime,
                         onAttachment = { made -> scope.launch(Dispatchers.Main) {
                             messages.add(Msg("crow", made.note, kind = made.kind,
@@ -198,9 +224,13 @@ fun CrowApp() {
             } catch (e: Throwable) {
                 reply = "تعثّرت: ${e.message ?: e.javaClass.simpleName}. أعد الإرسال يا سيدي."
             } finally {
-                messages.add(Msg("crow", reply)); persist()
-                busy = false; status = "متصل"
-                CrowNotify.done(ctx, reply)
+                // Long replies arrive as several messages; media-only replies
+                // (blank) add no text bubble at all.
+                splitReply(reply).forEach { part -> messages.add(Msg("crow", part)) }
+                persist()
+                busy = false; activities.clear(); status = "متصل"
+                CrowWorkService.stop(ctx)
+                CrowNotify.done(ctx, reply.ifBlank { "خلصت يا سيدي 🐦‍⬛" })
             }
         }
     }
@@ -289,7 +319,7 @@ fun CrowApp() {
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                             contentPadding = PaddingValues(vertical = 10.dp)) {
                             items(messages) { m -> MessageBubble(m) }
-                            if (busy) item { TypingBubble() }
+                            if (busy) item { TypingBubble(status) }
                         }
                     }
                     approval?.let { (title, detail) ->
@@ -299,9 +329,14 @@ fun CrowApp() {
                             Column(Modifier.padding(14.dp)) {
                                 Text("🩸 قرار يحتاج موافقتك يا آرام", fontWeight = FontWeight.Bold, color = Bone)
                                 Text("$title\n$detail", color = Dim, fontSize = 13.sp)
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End,
+                                    verticalAlignment = Alignment.CenterVertically) {
                                     TextButton(onClick = { approvalDeferred?.complete(false); approval = null }) {
                                         Text("رفض", color = Dim) }
+                                    TextButton(onClick = {
+                                        store.approveAlways = true
+                                        approvalDeferred?.complete(true); approval = null }) {
+                                        Text("الموافقة دائماً", color = Color(0xFFE8A0B0)) }
                                     Button(onClick = { approvalDeferred?.complete(true); approval = null },
                                         colors = ButtonDefaults.buttonColors(containerColor = Blood)) { Text("موافق، نفّذ") }
                                 }
@@ -399,23 +434,153 @@ fun MessageBubble(m: Msg) {
     LaunchedEffect(m.time, m.text) { shown = true }
     val enter by animateFloatAsState(if (shown) 1f else 0f, tween(320), label = "enter")
     val time = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(m.time))
+    val mediaOnly = m.file.isNotBlank() && m.text.isBlank()
     Row(Modifier.fillMaxWidth().scale(0.92f + 0.08f * enter),
         horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
         if (!mine) { CrowAvatar(28); Spacer(Modifier.width(4.dp)) }
-        Column(Modifier.widthIn(max = 300.dp)
+        Column(Modifier.widthIn(max = 320.dp)
             .clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp,
                 bottomStart = if (mine) 14.dp else 2.dp, bottomEnd = if (mine) 2.dp else 14.dp))
-            .background(if (mine) Brush.horizontalGradient(listOf(Color(0xFF3D0A18), UserBubble)) else Brush.horizontalGradient(listOf(CrowBubble, Color(0xFF1E0A12)))).border(1.dp, if (mine) Blood.copy(alpha = 0.55f) else Color(0xFF3A1220), RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp, bottomStart = if (mine) 14.dp else 2.dp, bottomEnd = if (mine) 2.dp else 14.dp)).padding(10.dp)) {
+            .background(if (mine) Brush.horizontalGradient(listOf(Color(0xFF3D0A18), UserBubble)) else Brush.horizontalGradient(listOf(CrowBubble, Color(0xFF1E0A12)))).border(1.dp, if (mine) Blood.copy(alpha = 0.55f) else Color(0xFF3A1220), RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp, bottomStart = if (mine) 14.dp else 2.dp, bottomEnd = if (mine) 2.dp else 14.dp)).padding(if (mediaOnly) 4.dp else 10.dp)) {
             if (m.file.isNotBlank()) AttachmentView(m)
-            Text(m.text, color = Bone, fontSize = 15.sp, lineHeight = 21.sp)
+            if (m.text.isNotBlank()) RichText(m.text)
             Text(if (mine) "$time ✓✓" else time, color = Dim, fontSize = 10.sp,
                 modifier = Modifier.align(Alignment.End))
         }
     }
 }
 
+/** Inline **bold** and `code` spans, bidi-isolated. */
+fun inlineAnnotated(text: String): AnnotatedString = buildAnnotatedString {
+    val pattern = Regex("\\*\\*(.+?)\\*\\*|`([^`]+)`")
+    var last = 0
+    for (m in pattern.findAll(text)) {
+        append(bidiIsolate(stripInline(text.substring(last, m.range.first))))
+        if (m.groupValues[1].isNotEmpty()) {
+            withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = Color(0xFFFFD9E0))) {
+                append(bidiIsolate(m.groupValues[1]))
+            }
+        } else {
+            withStyle(SpanStyle(fontFamily = FontFamily.Monospace, color = Color(0xFF9BE7C4),
+                background = Color(0xFF0D1F16))) { append(m.groupValues[2]) }
+        }
+        last = m.range.last + 1
+    }
+    append(bidiIsolate(stripInline(text.substring(last))))
+}
+
+/**
+ * Luxury message rendering: headings, bullets, tables, quotes, copyable code
+ * cards and tappable link cards. Arabic text is RTL (caption on the right);
+ * English runs are bidi-isolated so mixed sentences stay readable.
+ */
 @Composable
-fun TypingBubble() {
+fun RichText(raw: String) {
+    val ctx = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    val rtl = isArabicDominant(raw)
+    CompositionLocalProvider(
+        LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            parseBlocks(raw).forEach { block ->
+                when (block) {
+                    is Block.Heading -> Text(inlineAnnotated(block.text), color = Color(0xFFE01B3C),
+                        fontSize = when (block.level) { 1 -> 19.sp; 2 -> 17.sp; else -> 15.sp },
+                        fontWeight = FontWeight.Bold, lineHeight = 23.sp,
+                        textAlign = TextAlign.Start, modifier = Modifier.fillMaxWidth())
+                    is Block.Para -> Text(inlineAnnotated(block.text), color = Bone,
+                        fontSize = 15.sp, lineHeight = 22.sp,
+                        textAlign = TextAlign.Start, modifier = Modifier.fillMaxWidth())
+                    is Block.Bullet -> Row(Modifier.fillMaxWidth()) {
+                        Text(if (block.ordered) "${block.index}." else "🩸",
+                            color = Blood, fontSize = 13.sp)
+                        Spacer(Modifier.width(6.dp))
+                        Text(inlineAnnotated(block.text), color = Bone, fontSize = 15.sp,
+                            lineHeight = 22.sp, textAlign = TextAlign.Start,
+                            modifier = Modifier.weight(1f))
+                    }
+                    is Block.Quote -> Row(Modifier.fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp)).background(Color(0xFF1E0A12))
+                        .padding(8.dp)) {
+                        Text(inlineAnnotated(block.text), color = Dim, fontSize = 14.sp,
+                            lineHeight = 20.sp, textAlign = TextAlign.Start)
+                    }
+                    is Block.Divider -> HorizontalDivider(color = Color(0xFF3A1220))
+                    is Block.Code -> Column(Modifier.fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp)).background(Color(0xFF0A0A10))
+                        .border(1.dp, Color(0xFF2A2A3A), RoundedCornerShape(10.dp))) {
+                        Row(Modifier.fillMaxWidth().background(Color(0xFF14141F))
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Text(block.lang.ifBlank { "code" }, color = Dim, fontSize = 11.sp,
+                                fontFamily = FontFamily.Monospace, modifier = Modifier.weight(1f))
+                            TextButton(onClick = {
+                                clipboard.setText(AnnotatedString(block.code))
+                            }, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)) {
+                                Icon(Icons.Filled.ContentCopy, "نسخ الكود",
+                                    tint = Color(0xFFE8A0B0), modifier = Modifier.size(15.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("نسخ", color = Color(0xFFE8A0B0), fontSize = 12.sp)
+                            }
+                        }
+                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                            Text(block.code, color = Color(0xFFD6E4D0), fontSize = 13.sp,
+                                fontFamily = FontFamily.Monospace, lineHeight = 18.sp,
+                                modifier = Modifier.fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()).padding(10.dp))
+                        }
+                    }
+                    is Block.Table -> Column(Modifier.fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .border(1.dp, Color(0xFF3A1220), RoundedCornerShape(10.dp))) {
+                        Row(Modifier.fillMaxWidth().background(Color(0xFF2A0E18))
+                            .padding(horizontal = 8.dp, vertical = 6.dp)) {
+                            block.header.forEach { cell ->
+                                Text(inlineAnnotated(cell), color = Color(0xFFFFD9E0),
+                                    fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.weight(1f), textAlign = TextAlign.Start)
+                            }
+                        }
+                        block.rows.forEachIndexed { ri, row ->
+                            Row(Modifier.fillMaxWidth()
+                                .background(if (ri % 2 == 0) Color.Transparent else Color(0xFF140810))
+                                .padding(horizontal = 8.dp, vertical = 5.dp)) {
+                                block.header.indices.forEach { ci ->
+                                    Text(inlineAnnotated(row.getOrElse(ci) { "" }), color = Bone,
+                                        fontSize = 13.sp, lineHeight = 18.sp,
+                                        modifier = Modifier.weight(1f), textAlign = TextAlign.Start)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            // Link cards: tap to open.
+            extractLinks(raw).take(4).forEach { link ->
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                    .background(Color(0xFF14141F))
+                    .border(1.dp, Color(0xFF3A1220), RoundedCornerShape(12.dp))
+                    .clickable {
+                        try { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link.url))) }
+                        catch (e: Throwable) { /* no browser */ }
+                    }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.Link, "رابط", tint = Blood, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(bidiIsolate(link.label), color = Bone, fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold, maxLines = 1)
+                        Text(link.host, color = Dim, fontSize = 11.sp, maxLines = 1)
+                    }
+                    Icon(Icons.Filled.OpenInNew, "فتح الرابط", tint = Dim,
+                        modifier = Modifier.size(16.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun TypingBubble(statusText: String = "الغراب يكتب…") {
     val transition = rememberInfiniteTransition(label = "typing")
     Row(verticalAlignment = Alignment.CenterVertically) {
         CrowAvatar(28); Spacer(Modifier.width(4.dp))
@@ -434,7 +599,7 @@ fun TypingBubble() {
                     }
                     Spacer(Modifier.width(6.dp))
                 }
-                Text("الغراب يكتب…", color = Color(0xFFE8A0B0), fontSize = 13.sp)
+                Text(statusText, color = Color(0xFFE8A0B0), fontSize = 13.sp)
             }
         }
     }
@@ -474,7 +639,9 @@ fun LoginScreen(url: String, reason: String, onDone: (Boolean) -> Unit) {
 
 @Composable
 fun SettingsScreen(store: CrowStore, back: () -> Unit) {
-    val scope = rememberCoroutineScope()
+    // Application-level scope: work survives leaving the chat/screen.
+    val scope = remember { kotlinx.coroutines.CoroutineScope(
+        kotlinx.coroutines.SupervisorJob() + Dispatchers.Main) }
     var azureEndpoint by remember { mutableStateOf(store.azureEndpoint) }
     var model by remember { mutableStateOf(store.azureModel) }
     var azureKey by remember { mutableStateOf("") }
@@ -527,33 +694,18 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
             }
         }) { Text("اختبار الاتصال") }
         Spacer(Modifier.height(22.dp))
-        Text("🐙 GitHub (اختياري)", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Bone)
-        Text("فقط إن أردت أن يكتب الغراب في مستودعاتك ويرفع إليها.",
-            color = Dim, fontSize = 13.sp)
-        Spacer(Modifier.height(8.dp))
-        OutlinedTextField(githubToken, { githubToken = it }, Modifier.fillMaxWidth(),
-            label = { Text(if (store.secrets.has("github_token"))
-                "GitHub Token (محفوظ ✓ — اتركه فارغاً للإبقاء)" else "GitHub Token") },
-            singleLine = true, visualTransformation = PasswordVisualTransformation())
-        Spacer(Modifier.height(8.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = {
-                try {
-                    if (githubToken.isNotBlank()) store.secrets.put("github_token", githubToken.trim())
-                    githubToken = ""; note = "حُفظ GitHub Token مشفراً ✓"
-                } catch (e: Throwable) {
-                    logHandledError(store.appContext, "github-save", e)
-                    note = "تعذّر الحفظ: ${e.message ?: e.javaClass.simpleName}."
-                }
-            }, modifier = Modifier.weight(1f),
-                colors = ButtonDefaults.buttonColors(containerColor = Blood)) { Text("حفظ") }
-            OutlinedButton(modifier = Modifier.weight(1f), onClick = {
-                scope.launch {
-                    note = "يختبر GitHub…"
-                    note = testConnection("github", "",
-                        githubToken.ifBlank { store.secrets.get("github_token") }, "")
-                }
-            }) { Text("اختبار GitHub") }
+        GithubConnectCard(store) { note = it }
+        Spacer(Modifier.height(18.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("الموافقة دائماً", fontWeight = FontWeight.Bold, color = Bone)
+                Text("من تفعّلها ما يطلب الغراب موافقتك كل مرة قبل الكتابات الحساسة.",
+                    color = Dim, fontSize = 12.sp)
+            }
+            var approveAlways by remember { mutableStateOf(store.approveAlways) }
+            Switch(checked = approveAlways, onCheckedChange = {
+                approveAlways = it; store.approveAlways = it
+            })
         }
         if (note.isNotBlank()) Text(note, color = Dim, modifier = Modifier.padding(top = 10.dp))
         if (crash.isNotBlank()) {
@@ -566,6 +718,189 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
     }
 }
 
+
+/**
+ * Direct GitHub connect window, Muse-style: OAuth device flow with a code
+ * آرام approves in his own GitHub session — no token to paste. GitHub
+ * requires an OAuth app client_id; آرام creates it once (one guided step,
+ * saved forever), after that connecting is one tap + code approval.
+ * A manual token stays as a collapsed fallback.
+ */
+@Composable
+fun GithubConnectCard(store: CrowStore, onNote: (String) -> Unit) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var clientId by remember { mutableStateOf(store.githubClientId) }
+    var userCode by remember { mutableStateOf("") }
+    var verifyUrl by remember { mutableStateOf("") }
+    var connecting by remember { mutableStateOf(false) }
+    var login by remember { mutableStateOf(store.githubLogin) }
+    var manualToken by remember { mutableStateOf("") }
+    var showManual by remember { mutableStateOf(false) }
+    val clipboard = LocalClipboardManager.current
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel2),
+        shape = RoundedCornerShape(18.dp)) {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("🐙", fontSize = 26.sp)
+                Spacer(Modifier.width(8.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("ربط GitHub", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Bone)
+                    Text(if (login.isNotBlank()) "مرتبط بحساب $login ✓"
+                        else "اربط حسابك مباشرة حتى يكتب الغراب بمستودعاتك ويرفع إليها.",
+                        color = Dim, fontSize = 12.sp)
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            if (login.isNotBlank()) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(modifier = Modifier.weight(1f), onClick = {
+                        scope.launch {
+                            onNote("يختبر GitHub…")
+                            onNote(testConnection("github", "",
+                                store.secrets.get("github_token"), ""))
+                        }
+                    }) { Text("اختبار الاتصال") }
+                    OutlinedButton(modifier = Modifier.weight(1f), onClick = {
+                        store.secrets.put("github_token", ""); store.githubLogin = ""
+                        login = ""; onNote("انفصل GitHub.")
+                    }) { Text("فصل الحساب") }
+                }
+            } else if (userCode.isNotBlank()) {
+                Text("افتح صفحة GitHub واكتب هذا الرمز ووافق:", color = Bone, fontSize = 14.sp)
+                Spacer(Modifier.height(8.dp))
+                Text(userCode, color = Color(0xFFE01B3C), fontSize = 30.sp,
+                    fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace,
+                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                        .clickable { clipboard.setText(AnnotatedString(userCode)) }
+                        .clip(RoundedCornerShape(12.dp)).background(Color(0xFF0A0A10))
+                        .padding(horizontal = 18.dp, vertical = 10.dp))
+                Text("اضغط الرمز لنسخه", color = Dim, fontSize = 11.sp,
+                    modifier = Modifier.align(Alignment.CenterHorizontally))
+                Spacer(Modifier.height(10.dp))
+                Button(onClick = {
+                    try { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(verifyUrl))) }
+                    catch (e: Throwable) { /* ignore */ }
+                }, modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = Blood)) {
+                    Text("فتح GitHub للموافقة") }
+                if (connecting) Text("بانتظار موافقتك على GitHub…", color = Dim,
+                    fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+            } else {
+                if (clientId.isBlank()) {
+                    Text("خطوة واحدة بس أول مرة: أنشئ تطبيق ربط بسيط بحسابك على GitHub " +
+                        "(New OAuth App، أي اسم، وHomepage أي رابط)، انسخ Client ID والصقه هنا. " +
+                        "ينحفظ للأبد وبعدها الربط بضغطة ورمز موافقة، دون أي توكن.",
+                        color = Dim, fontSize = 12.sp, lineHeight = 18.sp)
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(onClick = {
+                        try { ctx.startActivity(Intent(Intent.ACTION_VIEW,
+                            Uri.parse("https://github.com/settings/applications/new"))) }
+                        catch (e: Throwable) { /* ignore */ }
+                    }, modifier = Modifier.fillMaxWidth()) { Text("فتح صفحة إنشاء تطبيق الربط") }
+                    Spacer(Modifier.height(8.dp))
+                }
+                OutlinedTextField(clientId, { clientId = it }, Modifier.fillMaxWidth(),
+                    label = { Text("Client ID (مرة واحدة)") }, singleLine = true)
+                Spacer(Modifier.height(10.dp))
+                Button(onClick = {
+                    store.githubClientId = clientId.trim()
+                    connecting = true
+                    scope.launch {
+                        val started = githubDeviceStart(clientId.trim())
+                        if (started == null) {
+                            connecting = false
+                            onNote("تعذّر بدء ربط GitHub: تأكد من Client ID والشبكة.")
+                        } else {
+                            userCode = started.first; verifyUrl = started.second
+                            val token = githubDevicePoll(clientId.trim(), started.third)
+                            connecting = false
+                            if (token.isBlank()) {
+                                userCode = ""
+                                onNote("ما اكتملت الموافقة على GitHub؛ جرّب مرة ثانية.")
+                            } else {
+                                store.secrets.put("github_token", token)
+                                val who = testConnection("github", "", token, "")
+                                login = who.substringAfter("الحساب: ").trim()
+                                store.githubLogin = login
+                                userCode = ""
+                                onNote("ارتبط GitHub بحساب $login ✓")
+                            }
+                        }
+                    }
+                }, modifier = Modifier.fillMaxWidth(), enabled = !connecting,
+                    colors = ButtonDefaults.buttonColors(containerColor = Blood)) {
+                    Text(if (connecting) "يتصل…" else "اربط حسابي على GitHub") }
+            }
+            Spacer(Modifier.height(10.dp))
+            TextButton(onClick = { showManual = !showManual }) {
+                Text(if (showManual) "إخفاء الطريقة البديلة" else "طريقة بديلة: توكن يدوي",
+                    color = Dim, fontSize = 12.sp) }
+            if (showManual) {
+                OutlinedTextField(manualToken, { manualToken = it }, Modifier.fillMaxWidth(),
+                    label = { Text("GitHub Token") }, singleLine = true,
+                    visualTransformation = PasswordVisualTransformation())
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(onClick = {
+                    if (manualToken.isNotBlank()) {
+                        store.secrets.put("github_token", manualToken.trim())
+                        manualToken = ""; onNote("حُفظ التوكن مشفراً ✓")
+                        scope.launch {
+                            val who = testConnection("github", "",
+                                store.secrets.get("github_token"), "")
+                            if (who.contains("الحساب:")) {
+                                login = who.substringAfter("الحساب: ").trim()
+                                store.githubLogin = login
+                            }
+                            onNote(who)
+                        }
+                    }
+                }, modifier = Modifier.fillMaxWidth()) { Text("حفظ التوكن واختباره") }
+            }
+        }
+    }
+}
+
+/** Start GitHub OAuth device flow; returns user_code, verification_uri, device_code. */
+suspend fun githubDeviceStart(clientId: String): Triple<String, String, String>? {
+    if (clientId.isBlank()) return null
+    return try {
+        val (code, body) = Http.request("https://github.com/login/device/code", "POST",
+            "client_id=" + java.net.URLEncoder.encode(clientId, "UTF-8") + "&scope=repo",
+            mapOf("Accept" to "application/json",
+                "Content-Type" to "application/x-www-form-urlencoded"), 25000)
+        if (code !in 200..299) return null
+        val o = org.json.JSONObject(body)
+        val user = o.optString("user_code"); val uri = o.optString("verification_uri")
+        val device = o.optString("device_code")
+        if (user.isBlank() || device.isBlank()) null
+        else Triple(user, uri.ifBlank { "https://github.com/login/device" }, device)
+    } catch (e: Throwable) { null }
+}
+
+/** Poll GitHub until آرام approves the device code (max ~5 minutes). */
+suspend fun githubDevicePoll(clientId: String, deviceCode: String): String {
+    repeat(60) {
+        kotlinx.coroutines.delay(5000)
+        try {
+            val (code, body) = Http.request("https://github.com/login/oauth/access_token", "POST",
+                "client_id=" + java.net.URLEncoder.encode(clientId, "UTF-8") +
+                    "&device_code=" + java.net.URLEncoder.encode(deviceCode, "UTF-8") +
+                    "&grant_type=urn:ietf:params:oauth:grant-type:device_code",
+                mapOf("Accept" to "application/json",
+                    "Content-Type" to "application/x-www-form-urlencoded"), 25000)
+            if (code in 200..299) {
+                val o = org.json.JSONObject(body)
+                val token = o.optString("access_token")
+                if (token.isNotBlank()) return token
+                if (o.optString("error") == "access_denied" ||
+                    o.optString("error") == "expired_token") return ""
+            }
+        } catch (e: Throwable) { /* keep polling */ }
+    }
+    return ""
+}
+
 @Composable
 fun SkillsSection(store: CrowStore) {
     val skills = remember { mutableStateListOf<CrowSkill>().apply { addAll(store.loadSkills()) } }
@@ -575,7 +910,9 @@ fun SkillsSection(store: CrowStore) {
     var instructions by remember { mutableStateOf("") }
     var whenToUse by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
-    val scope = rememberCoroutineScope()
+    // Application-level scope: work survives leaving the chat/screen.
+    val scope = remember { kotlinx.coroutines.CoroutineScope(
+        kotlinx.coroutines.SupervisorJob() + Dispatchers.Main) }
     var skillUrl by remember { mutableStateOf("") }
     var pendingSkill by remember { mutableStateOf<Pair<CrowSkill, String>?>(null) }
     fun persist() { store.saveSkills(skills.toList()) }
@@ -698,7 +1035,9 @@ fun ComputerScreen(store: CrowStore, back: () -> Unit) {
         catch (e: Throwable) { "تعذّرت قراءة المجلد: ${e.message}" }) }
     var command by remember { mutableStateOf("") }
     var output by remember { mutableStateOf("") }
-    val scope = rememberCoroutineScope()
+    // Application-level scope: work survives leaving the chat/screen.
+    val scope = remember { kotlinx.coroutines.CoroutineScope(
+        kotlinx.coroutines.SupervisorJob() + Dispatchers.Main) }
     Column(Modifier.fillMaxSize().padding(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = back) { Icon(Icons.Filled.ArrowBack, "رجوع", tint = Bone) }
@@ -742,6 +1081,11 @@ fun mimeFor(f: File, kind: String): String = when (f.extension.lowercase()) {
         else -> "application/octet-stream" }
 }
 
+/**
+ * Media inside the chat with no open/share buttons: an image opens full
+ * screen on tap (and can be saved there), a video plays inline, a 3D model
+ * is an interactive viewer you rotate by hand, and a file opens on tap.
+ */
 @Composable
 fun AttachmentView(m: Msg) {
     val ctx = LocalContext.current
@@ -750,46 +1094,135 @@ fun AttachmentView(m: Msg) {
         Text("📎 ملف لم يعد موجوداً على الجهاز", color = Dim, fontSize = 12.sp)
         return
     }
-    Column(Modifier.padding(bottom = 6.dp)) {
-        if (m.mime.startsWith("image/")) {
-            val bmp = remember(m.file) {
-                try {
-                    val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                    BitmapFactory.decodeFile(m.file, opts)
-                    opts.inSampleSize = maxOf(1, maxOf(opts.outWidth, opts.outHeight) / 720)
-                    opts.inJustDecodeBounds = false
-                    BitmapFactory.decodeFile(m.file, opts)
-                } catch (e: Throwable) { null }
+    var fullImage by remember { mutableStateOf(false) }
+    Column(Modifier.padding(bottom = if (m.text.isBlank()) 0.dp else 6.dp)) {
+        when {
+            m.kind == "3d" || (m.mime == "text/html" && f.name.contains("3d")) -> {
+                AndroidView(factory = { c ->
+                    WebView(c).apply {
+                        settings.javaScriptEnabled = true
+                        setBackgroundColor(android.graphics.Color.parseColor("#0B0507"))
+                        loadUrl("file://" + f.absolutePath)
+                    }
+                }, modifier = Modifier.fillMaxWidth().height(300.dp)
+                    .clip(RoundedCornerShape(12.dp)))
+                Text("🩸 اسحب لتدوير النموذج", color = Dim, fontSize = 11.sp,
+                    modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp))
             }
-            if (bmp != null) Image(bmp.asImageBitmap(), f.name,
-                Modifier.fillMaxWidth().heightIn(max = 280.dp).clip(RoundedCornerShape(10.dp)),
-                contentScale = ContentScale.FillWidth)
-        } else {
-            val icon = when {
-                m.mime.startsWith("video/") -> "🎬"
-                m.mime.startsWith("audio/") -> "🎧"
-                else -> "📄"
+            m.mime.startsWith("image/") -> {
+                val bmp = remember(m.file) {
+                    try {
+                        val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                        BitmapFactory.decodeFile(m.file, opts)
+                        opts.inSampleSize = maxOf(1, maxOf(opts.outWidth, opts.outHeight) / 720)
+                        opts.inJustDecodeBounds = false
+                        BitmapFactory.decodeFile(m.file, opts)
+                    } catch (e: Throwable) { null }
+                }
+                if (bmp != null) Image(bmp.asImageBitmap(), f.name,
+                    Modifier.fillMaxWidth().heightIn(max = 320.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { fullImage = true },
+                    contentScale = ContentScale.FillWidth)
+                if (fullImage) {
+                    Dialog(onDismissRequest = { fullImage = false }) {
+                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                            .background(Color.Black).padding(8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally) {
+                            val full = remember(m.file) {
+                                try { BitmapFactory.decodeFile(m.file) }
+                                catch (e: Throwable) { null }
+                            }
+                            if (full != null) Image(full.asImageBitmap(), f.name,
+                                Modifier.fillMaxWidth().heightIn(max = 520.dp)
+                                    .clip(RoundedCornerShape(12.dp)),
+                                contentScale = ContentScale.Fit)
+                            Row(Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceEvenly) {
+                                TextButton(onClick = { saveImageToGallery(ctx, f) }) {
+                                    Icon(Icons.Filled.Download, "حفظ", tint = Color(0xFFE8A0B0),
+                                        modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("حفظ بالمعرض", color = Color(0xFFE8A0B0)) }
+                                TextButton(onClick = {
+                                    try {
+                                        val uri = FileProvider.getUriForFile(
+                                            ctx, "com.thecrow.app.files", f)
+                                        ctx.startActivity(Intent.createChooser(
+                                            Intent(Intent.ACTION_SEND).setType(m.mime)
+                                                .putExtra(Intent.EXTRA_STREAM, uri)
+                                                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
+                                            "مشاركة"))
+                                    } catch (e: Throwable) { /* ignore */ }
+                                }) { Text("مشاركة", color = Dim) }
+                                TextButton(onClick = { fullImage = false }) {
+                                    Text("إغلاق", color = Dim) }
+                            }
+                        }
+                    }
+                }
             }
-            Text("$icon ${f.name} (${f.length() / 1024}KB)", color = Bone,
-                fontSize = 13.sp, fontWeight = FontWeight.Bold)
-        }
-        Row {
-            TextButton(onClick = {
-                try {
-                    val uri = FileProvider.getUriForFile(ctx, "com.thecrow.app.files", f)
-                    ctx.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, m.mime)
-                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
-                } catch (e: Throwable) { /* no viewer installed */ }
-            }) { Text("فتح", color = Color(0xFFE8A0B0)) }
-            TextButton(onClick = {
-                try {
-                    val uri = FileProvider.getUriForFile(ctx, "com.thecrow.app.files", f)
-                    ctx.startActivity(Intent.createChooser(
-                        Intent(Intent.ACTION_SEND).setType(m.mime)
-                            .putExtra(Intent.EXTRA_STREAM, uri)
-                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "مشاركة"))
-                } catch (e: Throwable) { /* ignore */ }
-            }) { Text("مشاركة", color = Color(0xFFE8A0B0)) }
+            m.mime.startsWith("video/") -> {
+                AndroidView(factory = { c ->
+                    VideoView(c).apply {
+                        setVideoPath(f.absolutePath)
+                        setMediaController(MediaController(c).also { it.setAnchorView(this) })
+                        setOnPreparedListener { it.isLooping = true; start() }
+                    }
+                }, modifier = Modifier.fillMaxWidth().height(300.dp)
+                    .clip(RoundedCornerShape(12.dp)))
+            }
+            m.mime.startsWith("audio/") -> {
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                    .background(Panel2).clickable { openFile(ctx, f, m.mime) }
+                    .padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.PlayCircle, "تشغيل الصوت", tint = Blood,
+                        modifier = Modifier.size(34.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("رسالة صوتية من الغراب (${f.length() / 1024}KB)", color = Bone,
+                        fontSize = 14.sp)
+                }
+            }
+            else -> {
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                    .background(Panel2).clickable { openFile(ctx, f, m.mime) }
+                    .padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("📄", fontSize = 26.sp)
+                    Spacer(Modifier.width(8.dp))
+                    Column {
+                        Text(f.name, color = Bone, fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold, maxLines = 2)
+                        Text("${f.length() / 1024}KB — اضغط للفتح", color = Dim, fontSize = 11.sp)
+                    }
+                }
+            }
         }
     }
+}
+
+fun openFile(ctx: android.content.Context, f: File, mime: String) {
+    try {
+        val uri = FileProvider.getUriForFile(ctx, "com.thecrow.app.files", f)
+        ctx.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+    } catch (e: Throwable) { /* no viewer installed */ }
+}
+
+/** Save a chat image into the phone gallery (MediaStore, no permission needed). */
+fun saveImageToGallery(ctx: android.content.Context, f: File) {
+    try {
+        val values = ContentValues().apply {
+            put(MediaStore.Images.Media.DISPLAY_NAME, f.name)
+            put(MediaStore.Images.Media.MIME_TYPE,
+                if (f.extension.lowercase() == "png") "image/png" else "image/jpeg")
+            if (Build.VERSION.SDK_INT >= 29)
+                put(MediaStore.Images.Media.RELATIVE_PATH,
+                    Environment.DIRECTORY_PICTURES + "/الغراب")
+        }
+        val uri = ctx.contentResolver.insert(
+            MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return
+        ctx.contentResolver.openOutputStream(uri)?.use { out ->
+            f.inputStream().use { it.copyTo(out) }
+        }
+    } catch (e: Throwable) { logHandledError(ctx, "save-image", e) }
 }

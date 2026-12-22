@@ -10,8 +10,8 @@ android {
         applicationId = "com.thecrow.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 8
-        versionName = "1.5.0"
+        versionCode = 9
+        versionName = "1.6.0"
     }
     buildTypes { getByName("release") { isMinifyEnabled = false } }
     buildFeatures { compose = true }

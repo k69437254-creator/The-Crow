@@ -1,0 +1,214 @@
+package com.thecrow.app
+
+/**
+ * Pure message-rendering model: Markdown-ish model output (headings, bold,
+ * code fences, tables, lists, links) becomes real display blocks instead of
+ * raw ## / ** / | | characters, and Arabic/English mixing is bidi-isolated
+ * so sentences stay readable in either direction.
+ */
+sealed class Block {
+    data class Heading(val level: Int, val text: String) : Block()
+    data class Para(val text: String) : Block()
+    data class Bullet(val text: String, val ordered: Boolean, val index: Int) : Block()
+    data class Code(val lang: String, val code: String) : Block()
+    data class Table(val header: List<String>, val rows: List<List<String>>) : Block()
+    data class Quote(val text: String) : Block()
+    object Divider : Block()
+}
+
+fun isArabicDominant(text: String): Boolean {
+    var ar = 0; var lat = 0
+    for (c in text) when {
+        c in '\u0600'..'\u06FF' -> ar++
+        c in 'a'..'z' || c in 'A'..'Z' -> lat++
+    }
+    return ar >= lat
+}
+
+/**
+ * Wrap opposite-direction runs in Unicode bidi isolates (FSI..PDI) so an
+ * English name/number inside Arabic (or Arabic inside English) cannot flip
+ * the order of the whole sentence.
+ */
+fun bidiIsolate(text: String): String {
+    val arabic = isArabicDominant(text)
+    val sb = StringBuilder()
+    var i = 0
+    while (i < text.length) {
+        val c = text[i]
+        val isLat = c in 'a'..'z' || c in 'A'..'Z' || c in '0'..'9'
+        val isAr = c in '\u0600'..'\u06FF'
+        if ((arabic && isLat) || (!arabic && isAr)) {
+            var j = i
+            while (j < text.length) {
+                val d = text[j]
+                val lat = d in 'a'..'z' || d in 'A'..'Z' || d in '0'..'9' ||
+                    d in "._-/@:#%+()[]"
+                val ar = d in '\u0600'..'\u06FF' || d == ' '
+                if (if (arabic) lat else ar) j++ else break
+            }
+            val run = text.substring(i, j).trimEnd()
+            val tail = text.substring(i + run.length, j)
+            sb.append('\u2068').append(run).append('\u2069').append(tail)
+            i = j
+        } else { sb.append(c); i++ }
+    }
+    return sb.toString()
+}
+
+private fun splitTableRow(line: String): List<String> =
+    line.trim().trim('|').split('|').map { it.trim() }
+
+private fun isTableSeparator(line: String): Boolean =
+    line.contains('-') && line.all { it in "|-: " } && line.contains('|')
+
+fun parseBlocks(raw: String): List<Block> {
+    val blocks = mutableListOf<Block>()
+    val lines = raw.replace("\r\n", "\n").lines()
+    var i = 0
+    val para = mutableListOf<String>()
+    fun flushPara() {
+        if (para.isNotEmpty()) {
+            blocks.add(Block.Para(para.joinToString("\n").trim()))
+            para.clear()
+        }
+    }
+    while (i < lines.size) {
+        val line = lines[i]
+        val t = line.trim()
+        when {
+            t.startsWith("```") -> {
+                flushPara()
+                val lang = t.removePrefix("```").trim()
+                val code = mutableListOf<String>()
+                i++
+                while (i < lines.size && !lines[i].trim().startsWith("```")) {
+                    code.add(lines[i]); i++
+                }
+                blocks.add(Block.Code(lang, code.joinToString("\n")))
+            }
+            t.matches(Regex("#{1,6}\\s+.*")) -> {
+                flushPara()
+                val level = t.takeWhile { it == '#' }.length
+                blocks.add(Block.Heading(level, t.drop(level).trim()))
+            }
+            t == "---" || t == "***" || t == "___" -> { flushPara(); blocks.add(Block.Divider) }
+            t.startsWith("|") && i + 1 < lines.size && isTableSeparator(lines[i + 1].trim()) -> {
+                flushPara()
+                val header = splitTableRow(t)
+                val rows = mutableListOf<List<String>>()
+                i += 2
+                while (i < lines.size && lines[i].trim().startsWith("|")) {
+                    rows.add(splitTableRow(lines[i])); i++
+                }
+                blocks.add(Block.Table(header, rows))
+                continue
+            }
+            t.startsWith("> ") -> { flushPara(); blocks.add(Block.Quote(t.removePrefix("> ").trim())) }
+            t.matches(Regex("[-*•]\\s+.*")) -> {
+                flushPara()
+                blocks.add(Block.Bullet(t.replace(Regex("^[-*•]\\s+"), ""), false, 0))
+            }
+            t.matches(Regex("\\d+[.)]\\s+.*")) -> {
+                flushPara()
+                val n = t.takeWhile { it.isDigit() }.toIntOrNull() ?: 1
+                blocks.add(Block.Bullet(t.replace(Regex("^\\d+[.)]\\s+"), ""), true, n))
+            }
+            t.isEmpty() -> flushPara()
+            else -> para.add(line)
+        }
+        i++
+    }
+    flushPara()
+    return blocks.ifEmpty { listOf(Block.Para(raw.trim())) }
+}
+
+/** Strip inline markdown markers for plain display; bold/code handled by UI spans. */
+fun stripInline(text: String): String = text
+    .replace(Regex("\\*\\*(.+?)\\*\\*"), "$1")
+    .replace(Regex("__(.+?)__"), "$1")
+    .replace(Regex("(?<!\\*)\\*([^*]+)\\*(?!\\*)"), "$1")
+    .replace(Regex("`([^`]+)`"), "$1")
+    .replace(Regex("\\[([^\\]]+)]\\((https?://[^)]+)\\)"), "$1")
+
+data class LinkRef(val url: String, val label: String, val host: String)
+
+fun extractLinks(text: String): List<LinkRef> {
+    val out = linkedMapOf<String, LinkRef>()
+    Regex("\\[([^\\]]+)]\\((https?://[^)\\s]+)\\)").findAll(text).forEach { m ->
+        val url = m.groupValues[2].trimEnd('.', '،', ')')
+        out[url] = LinkRef(url, m.groupValues[1], hostOf(url))
+    }
+    Regex("https?://[^\\s<>\"'()\\[\\]]+").findAll(text).forEach { m ->
+        val url = m.value.trimEnd('.', '،', ')', ']')
+        if (url !in out) out[url] = LinkRef(url, hostOf(url), hostOf(url))
+    }
+    return out.values.toList()
+}
+
+fun hostOf(url: String): String =
+    url.removePrefix("https://").removePrefix("http://").substringBefore('/').removePrefix("www.")
+
+/** Split a long reply into several chat messages at paragraph boundaries. */
+fun splitReply(text: String, maxChars: Int = 1400): List<String> {
+    val t = text.trim()
+    if (t.length <= maxChars) return if (t.isEmpty()) emptyList() else listOf(t)
+    val parts = mutableListOf<String>()
+    var current = StringBuilder()
+    for (para in t.split(Regex("\n{2,}"))) {
+        if (current.isNotEmpty() && current.length + para.length > maxChars) {
+            parts.add(current.toString().trim()); current = StringBuilder()
+        }
+        if (para.length > maxChars && current.isEmpty()) {
+            var rest = para
+            while (rest.length > maxChars) {
+                var cut = rest.lastIndexOf('\n', maxChars)
+                if (cut < maxChars / 2) cut = rest.lastIndexOf(' ', maxChars)
+                if (cut < maxChars / 2) cut = maxChars
+                parts.add(rest.substring(0, cut).trim()); rest = rest.substring(cut).trim()
+            }
+            current.append(rest)
+        } else {
+            if (current.isNotEmpty()) current.append("\n\n")
+            current.append(para)
+        }
+    }
+    if (current.isNotBlank()) parts.add(current.toString().trim())
+    return parts.filter { it.isNotBlank() }
+}
+
+/** Activity label for the smart status line; several can be active at once. */
+fun activityLabel(key: String): String = when (key) {
+    "writing" -> "يكتب"
+    "checking" -> "يفحص"
+    "analyzing" -> "يحلل"
+    "generating" -> "يُولّد"
+    "searching" -> "يبحث"
+    "thinking" -> "يفكّر"
+    "reading" -> "يقرأ"
+    "executing" -> "ينفّذ"
+    else -> key
+}
+
+fun statusLine(active: Collection<String>): String {
+    if (active.isEmpty()) return "متصل"
+    val labels = active.map { activityLabel(it) }.distinct()
+    return "الغراب " + labels.joinToString(" و") + "…"
+}
+
+/** Which activity a tool belongs to (for the smart status line). */
+fun activityForTool(name: String): String = when {
+    name.startsWith("create_") -> "generating"
+    name in setOf("web_search", "deep_search", "github_repo_search", "github_code_search",
+        "arxiv_search", "crossref_search", "hackernews_search", "stackoverflow_search",
+        "wiki_summary", "cve_lookup", "package_info") -> "searching"
+    name in setOf("analyze_file", "analyze_code", "strings_extract", "file_type",
+        "security_headers", "password_strength", "text_diff") -> "analyzing"
+    name in setOf("web_fetch", "computer_read", "github_get_file", "wayback_lookup",
+        "redirect_chain", "github_repo_info", "github_user_info", "github_issues",
+        "github_releases") -> "reading"
+    name in setOf("dns_lookup", "rdap_domain", "rdap_ip", "ip_info", "http_headers",
+        "tls_check", "port_check", "cert_transparency", "email_check", "github_me",
+        "github_list_repos", "github_list_commits") -> "checking"
+    else -> "executing"
+}
