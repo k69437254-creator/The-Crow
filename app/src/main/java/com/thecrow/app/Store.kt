@@ -17,7 +17,8 @@ data class CrowSkill(val id: String, val name: String, val description: String,
                      val instructions: String, val whenToUse: String, val enabled: Boolean = true)
 
 data class Msg(val role: String, val text: String, val time: Long = System.currentTimeMillis(),
-               val kind: String = "text", val file: String = "", val mime: String = "")
+               val kind: String = "text", val file: String = "", val mime: String = "",
+               val reaction: String = "")
 
 /** Secrets are encrypted with an AndroidKeyStore AES-GCM key; never written in code or plain prefs. */
 class SecretStore(ctx: Context) {
@@ -75,13 +76,14 @@ class CrowStore(ctx: Context) {
             val arr = JSONArray(chatFile.readText())
             MutableList(arr.length()) { i -> val o = arr.getJSONObject(i)
                 Msg(o.optString("role"), o.optString("text"), o.optLong("time"), o.optString("kind", "text"),
-                    o.optString("file"), o.optString("mime")) }
+                    o.optString("file"), o.optString("mime"), o.optString("reaction")) }
         } catch (e: Exception) { mutableListOf() }
     }
     @Synchronized fun saveChat(msgs: List<Msg>) {
         try {
             val arr = JSONArray()
-            msgs.takeLast(500).forEach { arr.put(JSONObject().put("role", it.role).put("text", it.text).put("time", it.time).put("kind", it.kind).put("file", it.file).put("mime", it.mime)) }
+            msgs.takeLast(500).forEach { arr.put(JSONObject().put("role", it.role).put("text", it.text).put("time", it.time).put("kind", it.kind).put("file", it.file).put("mime", it.mime)
+                    .put("reaction", it.reaction)) }
             val tmp = File(chatFile.parentFile, "chat.json.tmp")
             tmp.writeText(arr.toString())
             if (!tmp.renameTo(chatFile)) { chatFile.writeText(arr.toString()); tmp.delete() }

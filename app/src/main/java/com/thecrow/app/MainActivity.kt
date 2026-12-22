@@ -215,6 +215,10 @@ fun CrowApp() {
                             loginReq = url to reason; d.await() } },
                         onEvent = { ev -> scope.launch(Dispatchers.Main) { setActivity(ev) } },
                         attachment = att, attachmentMime = attMime,
+                        onReaction = { emoji -> scope.launch(Dispatchers.Main) {
+                            val i = messages.indexOfLast { it.role == "user" }
+                            if (i >= 0) { messages[i] = messages[i].copy(reaction = emoji); persist() }
+                        } },
                         onAttachment = { made -> scope.launch(Dispatchers.Main) {
                             messages.add(Msg("crow", made.note, kind = made.kind,
                                 file = made.file.absolutePath,
@@ -444,8 +448,21 @@ fun MessageBubble(m: Msg) {
             .background(if (mine) Brush.horizontalGradient(listOf(Color(0xFF3D0A18), UserBubble)) else Brush.horizontalGradient(listOf(CrowBubble, Color(0xFF1E0A12)))).border(1.dp, if (mine) Blood.copy(alpha = 0.55f) else Color(0xFF3A1220), RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp, bottomStart = if (mine) 14.dp else 2.dp, bottomEnd = if (mine) 2.dp else 14.dp)).padding(if (mediaOnly) 4.dp else 10.dp)) {
             if (m.file.isNotBlank()) AttachmentView(m)
             if (m.text.isNotBlank()) RichText(m.text)
-            Text(if (mine) "$time ✓✓" else time, color = Dim, fontSize = 10.sp,
-                modifier = Modifier.align(Alignment.End))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                if (m.reaction.isNotBlank()) {
+                    // iPhone-style reaction chip; glyphs come from the system
+                    // emoji font (no Apple assets copied).
+                    val pop by animateFloatAsState(1f, tween(280), label = "reactionPop")
+                    Box(Modifier.scale(pop).clip(CircleShape)
+                        .background(Color(0xFF2A2A3A))
+                        .border(1.dp, Color(0xFF4A4A5E), CircleShape)
+                        .padding(horizontal = 7.dp, vertical = 2.dp)) {
+                        Text(m.reaction, fontSize = 16.sp)
+                    }
+                }
+                Spacer(Modifier.weight(1f))
+                Text(if (mine) "$time ✓✓" else time, color = Dim, fontSize = 10.sp)
+            }
         }
     }
 }

@@ -17,12 +17,13 @@ sealed class Block {
 }
 
 fun isArabicDominant(text: String): Boolean {
-    var ar = 0; var lat = 0
+    // Paragraph direction follows the first strong character (bidi rule),
+    // so an Arabic sentence full of English names stays RTL.
     for (c in text) when {
-        c in '\u0600'..'\u06FF' -> ar++
-        c in 'a'..'z' || c in 'A'..'Z' -> lat++
+        c in '\u0600'..'\u06FF' -> return true
+        c in 'a'..'z' || c in 'A'..'Z' -> return false
     }
-    return ar >= lat
+    return true
 }
 
 /**

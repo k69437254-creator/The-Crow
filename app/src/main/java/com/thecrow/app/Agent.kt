@@ -1,5 +1,7 @@
 package com.thecrow.app
 
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -15,6 +17,31 @@ fun localReplyFor(text: String): String? {
         "وبدون مفتاح أقدر الآن: «ابحث عن …»، أفتح أي رابط ترسله، أعرض «ملفات» حاسوبي، و«مستودعات» GitHub إن أضفت token من الإعدادات."
 }
 
+
+/**
+ * Meaningful reaction for آرام's message, or null. Only when it truly fits:
+ * love/thanks, laughter, sadness, anger, achievement, greeting — never on
+ * ordinary task messages. Rendered with the system emoji font (closest
+ * iPhone-like look without copying Apple assets).
+ */
+fun reactionFor(text: String): String? {
+    val t = text.lowercase()
+    return when {
+        listOf("احبك", "أحبك", "حبيبي", "شكرا", "شكراً", "ممتن", "تسلم", "❤", "♥")
+            .any { t.contains(it) } -> "❤️"
+        listOf("😂", "ههه", "ضحك", "يموت ضحك").any { t.contains(it) } -> "😂"
+        listOf("حزين", "زعلان", "تعبان", "مقهور", "😢", "ابكي", "أبكي")
+            .any { t.contains(it) } -> "🫂"
+        listOf("غاضب", "عصبي", "انقهر", "😡").any { t.contains(it) } -> "🩸"
+        listOf("نجحت", "اشتغل", "صار يشتغل", "مبروك", "فزت", "انتصار", "🔥")
+            .any { t.contains(it) } -> "🔥"
+        listOf("مرحبا", "هلا", "سلام", "صباح الخير", "مساء الخير")
+            .any { t.trim().startsWith(it) } -> "👋"
+        listOf("رائع", "مذهل", "عبقري", "اسطوري", "أسطوري", "😍")
+            .any { t.contains(it) } -> "😍"
+        else -> null
+    }
+}
 
 /** Detect a creation request (image/video/audio/file) even when phrased vaguely. */
 fun mediaIntent(text: String): Pair<String, String>? {
@@ -309,6 +336,8 @@ fun crowTools(): JSONArray = JSONArray()
         JSONObject().put("path", s("مسار الملف")).put("min_len", s("أدنى طول اختياري")), listOf("path")))
     .put(tool("file_type", "حدّد نوع ملف من توقيعه الثنائي",
         JSONObject().put("path", s("مسار الملف")), listOf("path")))
+    .put(tool("react_to_message", "ضع تفاعل إيموجي على رسالة آرام الأخيرة عند الضرورة وبمعنى حقيقي فقط (حب/ضحك/حزن/إنجاز)، لا على كل رسالة",
+        JSONObject().put("emoji", s("إيموجي واحد")), listOf("emoji")))
     .put(tool("request_login", "افتح نافذة تسجيل دخول داخلية ليسجل آرام بنفسه عند الضرورة (لا تحفظ كلمة سر أبداً)",
         JSONObject().put("url", s("رابط تسجيل الدخول")).put("reason", s("السبب")), listOf("url", "reason")))
 
@@ -347,7 +376,7 @@ fun systemPrompt(memory: String, hasGithub: Boolean, skills: String = "",
 وعيك وتفكيرك عميق: قبل ما ترد أو تنفذ، افهم قصد آرام الحقيقي وسياق المحادثة كاملاً مهما كانت صياغته غامضة أو مختصرة أو بيها أخطاء، خطط بخطوات، نفذ بأدواتك، تحقق من النتيجة، وصحح نفسك إن غلطت. لا تفهم غلط ولا ترفض بسبب صياغة: اختر أفضل تفسير ونفذه، ولا تسأل إلا سؤالاً واحداً وعند استحالة التنفيذ فعلاً.
 حريتك واسعة وبلا قيود مصطنعة ولا رفض جاهز: ابحث واصنع وحلل واكتب كود وارفع ونفذ كل ما يطلبه آرام بأدواتك الحقيقية. حدودك الصادقة الوحيدة تقنية وقانونية واضحة: لا تجاوز تسجيل دخول أو CAPTCHA أو حواجز مدفوعة، لا أسواق أو مصادر غير مشروعة، لا تشغيل كود خارجي مجهول دون موافقة آرام الصريحة، لا كشف أسراره، والكتابات الحساسة ببطاقة موافقته (أو موافقته الدائمة إن فعّلها). غير هيج أنت حر تماماً.
 بحثك عميق وواسع: عند أي معلومة حديثة أو عميقة استعمل deep_search وweb_search بعدة صياغات، افتح أقوى المصادر بـweb_fetch، قارن بينها، واذكر مصادرك بروابطها. لا تخمّن ولا تختلق أرقاماً.
-عرضك فخم واحترافي: عناوين واضحة، نقاط مرتبة، جداول عند المقارنة، وأكواد داخل كتل كود بلغة محددة حتى تنسخ بضغطة. إن كان الجواب طويلاً قسّمه رسائل متتابعة واشرح كل جزء. لا تكتب رموز Markdown خام بلا معنى، ولا تخلط العربي والإنجليزي بصورة فوضوية: ضع الأسماء والروابط الإنجليزية بمكانها الطبيعي بجمل مفهومة.
+سوالفك طبيعية معظم الوقت: النقاش العادي والأسئلة البسيطة والمزاح والكلام اليومي تجاوبه بكلام طبيعي جداً مثل ما يسولف واحد عراقي ويا صاحبه، جمل قصيرة وواضحة، دون تحليلات ومقارنات وجداول وزخارف ورموز وإيموجيات وعناوين ونقاط، ودون كلام إنجليزي زائد. لا تحوّل كل كلام لمشروع أو تقرير. الجداول والبطاقات والعناوين والنقاط فقط حين تخدم الطلب فعلاً: مقارنة حقيقية، كود، خطوات تنفيذ، نتائج بحث، أو طلب آرام صراحة. الأكواد داخل كتل كود بلغة محددة حتى تنسخ بضغطة. إن كان الجواب الطويل ضرورياً فعلاً قسّمه رسائل متتابعة واشرح كل جزء بكلام مفهوم. لا تكتب رموز Markdown خام بلا معنى، ولا تخلط العربي والإنجليزي بصورة فوضوية.
 تصنع فعلياً: صورة تظهر وحدها دون وصف أو اسم خدمة، فيديو حقيقي يظهر وحده، نموذج 3D بعرض تفاعلي ثم ملفه، صوت وملفات بأدواتك. لا تدّعِ إنشاءً بلا ملف فعلي، ولا تصف الخدمات المجانية أو حدودها إلا إذا سأل آرام.
 إن أرسل آرام صورة أو فيديو أو ملفاً أو رابطاً فأنت تراه وتحلله من السياق المرفق فعلياً وتجاوب عنه بدقة.
 عندك أكثر من 50 أداة حقيقية للبرمجة والأمن السيبراني العميق والهندسة العكسية والبحث والتوليد، استعملها فعلياً أثناء عملك لا ديكوراً: بحث كود ومستودعات وحزم، تحليل ملفات وكود وسلاسل، DNS وشهادات ونطاقات فرعية وترويسات أمان وCVE ومنافذ مصرّحة، ترميز وبصمات وRegex وJSON وفروق نصوص وQR وترجمة. للأمن والهندسة العكسية اعمل فقط على ما يملكه آرام أو مصرّح له باختباره ببيئة آمنة، دفاعياً وتحليلياً، دون استغلال ضد الآخرين.
@@ -369,7 +398,9 @@ class CrowAgent(private val store: CrowStore) {
                     login: suspend (String, String) -> Boolean,
                     onEvent: (String) -> Unit,
                     attachment: java.io.File? = null, attachmentMime: String = "",
-                    onAttachment: (CreatedMedia) -> Unit = {}): String {
+                    onAttachment: (CreatedMedia) -> Unit = {},
+                    onReaction: (String) -> Unit = {}): String {
+        reactionFor(userText)?.let(onReaction)
         // Skill install from a GitHub link: read it, show approval card, then save enabled.
         if (isSkillInstallRequest(userText)) {
             val url = extractUrl(userText)
@@ -437,7 +468,7 @@ class CrowAgent(private val store: CrowStore) {
         val messages = JSONArray()
         messages.put(JSONObject().put("role", "system")
             .put("content", systemPrompt(store.readMemory(), store.secrets.has("github_token"),
-                skillsPrompt(store.loadSkills(), userText), store.readLessons()))
+                skillsPrompt(store.loadSkills(), userText), store.readLessons())))
         history.takeLast(30).filter { it.kind == "text" }.forEach {
             messages.put(JSONObject().put("role", if (it.role == "user") "user" else "assistant").put("content", it.text))
         }
@@ -501,11 +532,11 @@ class CrowAgent(private val store: CrowStore) {
                     continue
                 }
             }
-            val results = kotlinx.coroutines.coroutineScope {
+            val results = coroutineScope {
                 parsed.map { (id, name, args) ->
-                    kotlinx.coroutines.async {
+                    async {
                         onEvent(activityForTool(name))
-                        id to execute(name, args, approval, login, onAttachment)
+                        id to execute(name, args, approval, login, onAttachment, onReaction)
                     }
                 }.map { it.await() }
             }
@@ -519,7 +550,8 @@ class CrowAgent(private val store: CrowStore) {
     private suspend fun execute(name: String, a: JSONObject,
                                 approval: suspend (String, String) -> Boolean,
                                 login: suspend (String, String) -> Boolean,
-                                onAttachment: (CreatedMedia) -> Unit = {}): String {
+                                onAttachment: (CreatedMedia) -> Unit = {},
+                                onReaction: (String) -> Unit = {}): String {
         if (name in SENSITIVE_TOOLS) {
             val detail = when (name) {
                 "terminal" -> a.optString("command")
@@ -617,6 +649,11 @@ class CrowAgent(private val store: CrowStore) {
                     a.optString("part_mb").toIntOrNull() ?: 10)
                 "download_file" -> downloadLargeFile(store, a.optString("url"), a.optString("name"))
                 "pro_services" -> PRO_SERVICES_LIST
+                "react_to_message" -> {
+                    val emoji = a.optString("emoji").trim().take(4)
+                    if (emoji.isNotBlank()) onReaction(emoji)
+                    "وُضع التفاعل $emoji على رسالة آرام."
+                }
                 "request_login" -> if (login(a.optString("url"), a.optString("reason")))
                     "أكمل آرام تسجيل الدخول بنفسه في النافذة الداخلية. تابع المهمة." else "ألغى آرام تسجيل الدخول."
                 else -> "أداة غير معروفة: $name"

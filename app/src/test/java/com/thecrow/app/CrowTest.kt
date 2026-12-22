@@ -194,7 +194,7 @@ class CrowTest {
         listOf("deep_search", "github_code_search", "cert_transparency", "security_headers",
             "port_check", "arxiv_search", "qr_generate", "strings_extract", "create_3d",
             "create_video", "create_image").forEach { assertTrue(it, it in names) }
-        assertTrue(PRO_SERVICES_LIST.contains("66 أداة"))
+        assertTrue(PRO_SERVICES_LIST.contains("67 أداة"))
     }
     @Test fun extraLocalTools() {
         assertTrue(textDiff("أ\nب", "أ\nج").contains("+ ج"))
@@ -203,6 +203,13 @@ class CrowTest {
         assertTrue(colorConvert("#C40F31").contains("rgb(196, 15, 49)"))
         assertTrue(timestampConvert("0").contains("1970"))
         assertTrue(hostOf("https://www.github.com/x") == "github.com")
+    }
+    @Test fun meaningfulReactionsOnly() {
+        assertEquals("❤️", reactionFor("شكرا حبيبي"))
+        assertEquals("😂", reactionFor("هههه هذا يموت ضحك"))
+        assertEquals("🔥", reactionFor("نجحت واشتغل التطبيق"))
+        assertNull(reactionFor("ابحث عن مستودع Aram tv"))
+        assertNull(reactionFor("اصنع لي صورة غراب"))
     }
     @Test fun azureBrainOnlyDefaults() {
         assertEquals("https://example.services.ai.azure.com/openai/v1/chat/completions",

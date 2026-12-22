@@ -387,7 +387,7 @@ fun analyzeWorkspaceFile(root: File, path: String): String {
 }
 
 val PRO_SERVICES_LIST = """
-عندي 66 أداة حقيقية شغالة أستعملها فعلياً أثناء عملي، مو ديكور:
+عندي 67 أداة حقيقية شغالة أستعملها فعلياً أثناء عملي، مو ديكور:
 • بحث عميق: بحث متعدد المصادر، ويب، GitHub مستودعات وكود ومستخدمين وقضايا وإصدارات، Hacker News، arXiv، Crossref، Stack Overflow، ويكيبيديا، أرشيف الإنترنت، سلسلة تحويلات.
 • كود: حزم PyPI/npm/Maven/pub/NuGet/RubyGems، تحليل وفهم كود، Regex، JSON، فروق نصوص، cron، ألوان، طوابع زمنية، ترجمة، QR، توليد أسرار وUUID، ترميز وفك Base64/Hex/URL/ROT13/JWT، بصمات MD5/SHA، قوة كلمة سر.
 • هندسة عكسية: تحليل ثابت لملفاتك (APK/ELF/PE/DEX/ZIP): بصمات، إنتروبيا، سلاسل نصية، نوع من التوقيع، بنية APK وDEX والمكتبات والشهادات، معمارية ELF وأقسام PE.
