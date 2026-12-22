@@ -86,8 +86,8 @@ fun vpnVerified(before: IpInfo?, after: IpInfo?, countryEn: String): Boolean {
     if (before == null || after == null || after.ip.isBlank()) return false
     if (after.ip == before.ip) return false
     if (countryEn.isBlank()) return true
-    return after.country.contains(countryEn, true) || countryEn.contains(after.country, true) ||
-        (after.code.isNotBlank() && after.code != before.code)
+    return after.country.equals(countryEn, true) ||
+        after.country.contains(countryEn, true)
 }
 
 object CrowVpnController {
@@ -308,7 +308,7 @@ fun loginUrlFor(text: String): String? {
 
 fun isLoginRequest(text: String): Boolean {
     val t = text.lowercase()
-    return listOf("سجل دخول", "سجّل دخول", "تسجيل دخول", "ادخل حساب", "login", "sign in")
+    return listOf("سجل دخول", "سجّل دخول", "تسجيل دخول", "ادخل حساب", "login", "sign in", "سجل بموقع", "سجل بالموقع", "بالايميل والباسورد", "بالإيميل والباسورد", "سجل بنفسك")
         .any { t.contains(it) } && loginUrlFor(text) != null
 }
 
