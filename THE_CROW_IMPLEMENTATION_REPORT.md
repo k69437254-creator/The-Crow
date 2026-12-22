@@ -409,3 +409,11 @@ his. Docker and phone root are impossible inside proot — Linux fake root
   in the app, stored encrypted), account check, repo list, file read,
   latest commits; sensitive writes (file upload/update, repo creation)
   wait for Aram's explicit approval dialog naming repo/path/message.
+- Desktop batch CI: #70 c0a8de9 (report) green; #71 a82aa61 failed
+  compile (AnimatedVisibility receiver ambiguity + pair precedence in
+  Home rows), fixed with the GitHub app in 3efeb85; #72 failed one
+  desktop-clock test assertion, fixed in 64d31bb; CI #73 green:
+  https://github.com/k69437254-creator/The-Crow/actions/runs/51176839469
+  artifact the-crow-debug-apk 85,928,638 bytes (~85.9 MB). Signed
+  Release still awaits Aram's one-time secrets/workflow step above;
+  CI green is not proof on his phone.
