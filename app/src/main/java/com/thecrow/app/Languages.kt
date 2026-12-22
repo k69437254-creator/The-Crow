@@ -2,9 +2,8 @@ package com.thecrow.app
 
 import android.database.sqlite.SQLiteDatabase
 import bsh.Interpreter
-import com.dokar.quickjs.quickJs
-import com.dokar.quickjs.binding.define
-import com.dokar.quickjs.binding.function
+import org.mozilla.javascript.Context
+import org.mozilla.javascript.ScriptableObject
 import kotlinx.coroutines.runBlocking
 import org.luaj.vm2.Globals
 import org.luaj.vm2.LuaValue
@@ -24,7 +23,7 @@ fun kindFor(name: String): String = when (name.substringAfterLast('.', "").lower
     else -> "file"
 }
 
-fun runCode(store: CrowStore, language: String, code: String, filename: String,
+suspend fun runCode(store: CrowStore, language: String, code: String, filename: String,
             onAttachment: (CreatedMedia) -> Unit): String {
     val lang = language.lowercase().trim()
     if (code.isBlank()) return "أرسل الكود لأشغّله فعلياً."
@@ -44,18 +43,29 @@ fun runCode(store: CrowStore, language: String, code: String, filename: String,
         .associate { it.absolutePath to it.lastModified() }
     val result = try {
         when (ext) {
-            "js" -> runBlocking {
-                quickJs {
+            "js" -> {
+                val cx = Context.enter()
+                try {
+                    cx.optimizationLevel = -1
+                    val scope = cx.initStandardObjects()
                     val logs = mutableListOf<String>()
-                    define("console") {
-                        function("log") { args: Array<Any?> ->
-                            logs += args.joinToString(" ") { it?.toString() ?: "null" }; null
-                        }
-                    }
-                    val value = evaluate<Any?>(code)
-                    (logs + listOfNotNull(value?.toString()?.takeIf { it != "undefined" }))
+                    val console = cx.newObject(scope)
+                    ScriptableObject.putProperty(console, "log",
+                        object : org.mozilla.javascript.BaseFunction() {
+                            override fun call(c: Context, sc: org.mozilla.javascript.Scriptable,
+                                              thisObj: org.mozilla.javascript.Scriptable,
+                                              args: Array<Any>): Any {
+                                logs += args.joinToString(" ") { Context.toString(it) }
+                                return org.mozilla.javascript.Undefined.instance
+                            }
+                        })
+                    ScriptableObject.putProperty(scope, "console", console)
+                    val value = cx.evaluateString(scope, code, name, 1, null)
+                    (logs + listOfNotNull(
+                        if (value is org.mozilla.javascript.Undefined) null
+                        else Context.toString(value)))
                         .joinToString("\n").ifBlank { "(بلا مخرجات)" }
-                }
+                } finally { Context.exit() }
             }
             "lua" -> {
                 val globals: Globals = JsePlatform.standardGlobals()

@@ -650,28 +650,71 @@ fun TypingBubble(statusText: String = "الغراب يكتب…") {
 
 @Composable
 fun LoginScreen(url: String, reason: String, onDone: (Boolean) -> Unit) {
+    val ctx = LocalContext.current
+    var currentUrl by remember { mutableStateOf(url) }
+    var blocked by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().background(Panel).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("تسجيل دخول بيدك يا آرام", fontWeight = FontWeight.Bold, color = Bone)
-                Text(reason, color = Dim, fontSize = 12.sp)
+                Text(reason + " — جلسة تبقى محفوظة بالكوكيز، ولا تُحفظ كلمة سر أبداً.",
+                    color = Dim, fontSize = 12.sp)
             }
             TextButton(onClick = { onDone(false) }) { Text("إلغاء", color = Dim) }
-            Button(onClick = { onDone(true) }, colors = ButtonDefaults.buttonColors(containerColor = Blood)) {
+            Button(onClick = {
+                CookieManager.getInstance().flush(); onDone(true)
+            }, colors = ButtonDefaults.buttonColors(containerColor = Blood)) {
                 Text("أكملت الدخول") }
         }
-        AndroidView(factory = { ctx ->
+        if (blocked) Row(Modifier.fillMaxWidth().background(Panel2).padding(10.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Text("هذا الموقع رفض الدخول داخل نافذة التطبيق (بعض المواقع مثل Google تمنع WebView). " +
+                "افتحه بمتصفحك العادي وسجّل هناك، أو جرّب من جديد هنا.",
+                color = Color(0xFFE8A0B0), fontSize = 12.sp, modifier = Modifier.weight(1f))
+            TextButton(onClick = {
+                try { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(currentUrl))) }
+                catch (e: Throwable) { }
+            }) { Text("فتح بالمتصفح") }
+        }
+        AndroidView(factory = { c ->
             try {
-                WebView(ctx).apply {
+                WebView(c).apply {
                     settings.javaScriptEnabled = true
                     settings.domStorageEnabled = true
-                    CookieManager.getInstance().setAcceptCookie(true)
-                    webViewClient = WebViewClient()
+                    settings.databaseEnabled = true
+                    settings.javaScriptCanOpenWindowsAutomatically = true
+                    settings.setSupportMultipleWindows(true)
+                    settings.loadWithOverviewMode = true
+                    settings.useWideViewPort = true
+                    // A current Chrome user-agent: many login pages (Google
+                    // included) reject the default WebView agent outright.
+                    settings.userAgentString =
+                        "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 " +
+                        "(KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
+                    val cookies = CookieManager.getInstance()
+                    cookies.setAcceptCookie(true)
+                    cookies.setAcceptThirdPartyCookies(this, true)
+                    webChromeClient = android.webkit.WebChromeClient()
+                    webViewClient = object : WebViewClient() {
+                        override fun onPageFinished(view: WebView?, pageUrl: String?) {
+                            if (pageUrl != null) {
+                                currentUrl = pageUrl
+                                if (pageUrl.contains("disallowed_useragent") ||
+                                    pageUrl.contains("signin/rejected")) blocked = true
+                            }
+                            CookieManager.getInstance().flush()
+                        }
+                        override fun onReceivedError(view: WebView?,
+                            request: android.webkit.WebResourceRequest?,
+                            error: android.webkit.WebResourceError?) {
+                            if (request?.isForMainFrame == true) blocked = true
+                        }
+                    }
                     loadUrl(url)
                 }
             } catch (e: Throwable) {
-                logHandledError(ctx, "webview", e)
-                android.widget.TextView(ctx).apply {
+                logHandledError(c, "webview", e)
+                android.widget.TextView(c).apply {
                     text = "تعذّر فتح نافذة تسجيل الدخول على هذا الجهاز: ${e.message}"
                     setTextColor(android.graphics.Color.WHITE); setPadding(40, 40, 40, 40)
                 }

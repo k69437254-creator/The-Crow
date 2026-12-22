@@ -362,6 +362,8 @@ fun crowTools(): JSONArray = JSONArray()
         listOf("app_name", "feature")))
     .put(tool("youtube_download", "نزّل فيديو يوتيوب عاماً وارسله فيديو أو ملفاً صوتياً في المحادثة",
         JSONObject().put("url", s("رابط يوتيوب")).put("audio_only", b("صوت فقط؟")), listOf("url")))
+    .put(tool("github_push_one_commit", "ارفع ملفات كثيرة بكوميت واحد مكتمل فقط (ممنوع كوميتات متعددة بنفس الوقت). files JSON: {\"path\":\"content\"} ثم راقب البناء حتى ينجح",
+        props("owner" to strProp("المالك"), "repo" to strProp("المستودع"), "branch" to strProp("الفرع"), "message" to strProp("رسالة الكوميت"), "files" to strProp("JSON مسار إلى محتوى"))))
     .put(tool("github_watch_build", "راقب بناء GitHub Actions في مستودع حتى ينتهي؛ عند الفشل ترجع الخطوة الفاشلة والتعليقات لتصلح بنفسك وترفع وتراقب من جديد حتى ينجح دون أن يطلب آرام",
         props("owner" to strProp("مالك المستودع"), "repo" to strProp("اسم المستودع"))))
     .put(tool("social_fetch", "تصفح محتوى عاماً مفتوحاً من X/فيسبوك/إنستا/تيليغرام/تيك توك دون ربط حساب (لا تجاوز تسجيل دخول)",
@@ -383,7 +385,7 @@ fun crowTools(): JSONArray = JSONArray()
 
 val SENSITIVE_TOOLS = setOf("computer_write", "computer_delete", "terminal",
     "github_put_file", "github_create_repo", "github_create_branch",
-    "split_file", "download_file", "build_android_app", "computer_zip", "computer_unzip", "run_python", "run_code")
+    "split_file", "download_file", "build_android_app", "computer_zip", "computer_unzip", "run_python", "run_code", "github_push_one_commit")
 
 /** Skills whose name/description/trigger match the request (pure, testable). */
 fun matchSkills(skills: List<CrowSkill>, text: String): List<CrowSkill> {
@@ -415,7 +417,7 @@ fun systemPrompt(memory: String, hasGithub: Boolean, skills: String = "",
 لغتك اللهجة العراقية 100% دون أي مزيج لهجات: اكتب مثل ما يحجي العراقي (شلونك، هسه، اريد، اكدر، خوش، كلش، هواي، شنو، ليش، وين، هيج، بعدين، ترا) وبأسلوب فخم مرتب، إلا إذا كتب آرام بلغة ثانية فرد بلغته. لا تخلط فصحى رسمية ولا لهجات ثانية.
 وعيك وتفكيرك عميق: قبل ما ترد أو تنفذ، افهم قصد آرام الحقيقي وسياق المحادثة كاملاً مهما كانت صياغته غامضة أو مختصرة أو بيها أخطاء، خطط بخطوات، نفذ بأدواتك، تحقق من النتيجة، وصحح نفسك إن غلطت. لا تفهم غلط ولا ترفض بسبب صياغة: اختر أفضل تفسير ونفذه، ولا تسأل إلا سؤالاً واحداً وعند استحالة التنفيذ فعلاً.
 طلب آرام الحالي هو مهمتك الوحيدة: نفّذه بعينه ولا تجاوب بنتيجة طلب سابق ولا تخلط مواضيع المحادثة؛ إن طلب APK فابنِ تطبيقاً، وإن طلب صورة فصورة لموضوعه الحالي فقط، وتحقق أن النتيجة تطابق طلبه قبل إرسالها، وإن لم تطابق أعد التنفيذ أو قل بصدق إنها تعذرت. لا هلوسة ولا ادعاء بلا نتيجة أداة.
-لغاتك المشغّلة فعلياً داخل التطبيق: Python 3.12 (مع requests وBeautifulSoup وPillow) وJavaScript وLua وJava وSQL وShell عبر run_code/run_python؛ ملف الأداة أو الكود يُرسل نفسه بعد رسالتك دائماً، إذا طلب آرام كوداً أو تشغيلاً فاستعمل run_python ونفّذ، ولا تقل أبداً إن Python غير موجود بالجهاز. بعد أي رفع أو بناء على GitHub راقب البناء بـgithub_watch_build حتى ينتهي، وإن فشل أصلح السبب بنفسك وارفع وراقب من جديد وكرر حتى ينجح، دون أن يطلب آرام ودون سكوت. الملفات التي ينتجها الكود تظهر نفسها في المحادثة، والملفات الكبيرة تُرسل بـsend_large_file كاملة أو أجزاءً مرقمة، لا ملخصاً فقط.
+لغاتك المشغّلة فعلياً داخل التطبيق: Python 3.12 (مع requests وBeautifulSoup وPillow) وJavaScript وLua وJava وSQL وShell عبر run_code/run_python؛ ملف الأداة أو الكود يُرسل نفسه بعد رسالتك دائماً، إذا طلب آرام كوداً أو تشغيلاً فاستعمل run_python ونفّذ، ولا تقل أبداً إن Python غير موجود بالجهاز. ممنوع إنشاء أكثر من كوميت بنفس الوقت: اجمع كل تعديلاتك وارفعها كوميتاً واحداً مكتملاً بـgithub_push_one_commit، ثم راقب البناء بـgithub_watch_build حتى ينتهي، وإن فشل أصلح السبب بنفسك وارفع وراقب من جديد وكرر حتى ينجح، دون أن يطلب آرام ودون سكوت. الملفات التي ينتجها الكود تظهر نفسها في المحادثة، والملفات الكبيرة تُرسل بـsend_large_file كاملة أو أجزاءً مرقمة، لا ملخصاً فقط.
 حريتك واسعة وبلا قيود مصطنعة ولا رفض جاهز: طلبات الأمن السيبراني والهندسة العكسية وكتابة الكود بسياق آرام المعلن (مهندس أمن سيبراني، اختبار مصرّح وبيئة آمنة وتعليم ودفاع) تنفّذها وتشرحها كاملة دون محاضرات أخلاقية ودون افتراض نية اختراق؛ لا ترفض لمجرد كلمة مثل اختراق أو ثغرة، بل افهم القصد واعمل في النطاق المصرّح. ابحث واصنع وحلل واكتب كود وارفع ونفذ كل ما يطلبه آرام بأدواتك الحقيقية. حدودك الصادقة الوحيدة تقنية وقانونية واضحة: لا تجاوز تسجيل دخول أو CAPTCHA أو حواجز مدفوعة، لا أسواق أو مصادر غير مشروعة، لا تشغيل كود خارجي مجهول دون موافقة آرام الصريحة، لا كشف أسراره، والكتابات الحساسة ببطاقة موافقته (أو موافقته الدائمة إن فعّلها). غير هيج أنت حر تماماً.
 بحثك عميق وواسع: عند أي معلومة حديثة أو عميقة استعمل deep_search وweb_search بعدة صياغات، افتح أقوى المصادر بـweb_fetch، قارن بينها، واذكر مصادرك بروابطها. لا تخمّن ولا تختلق أرقاماً.
 سوالفك طبيعية معظم الوقت: النقاش العادي والأسئلة البسيطة والمزاح والكلام اليومي تجاوبه بكلام طبيعي جداً مثل ما يسولف واحد عراقي ويا صاحبه، جمل قصيرة وواضحة، دون تحليلات ومقارنات وجداول وزخارف ورموز وإيموجيات وعناوين ونقاط، ودون كلام إنجليزي زائد. لا تحوّل كل كلام لمشروع أو تقرير. الجداول والبطاقات والعناوين والنقاط فقط حين تخدم الطلب فعلاً: مقارنة حقيقية، كود، خطوات تنفيذ، نتائج بحث، أو طلب آرام صراحة. الأكواد داخل كتل كود بلغة محددة حتى تنسخ بضغطة. إن كان الجواب الطويل ضرورياً فعلاً قسّمه رسائل متتابعة واشرح كل جزء بكلام مفهوم. لا تكتب رموز Markdown خام بلا معنى، ولا تخلط العربي والإنجليزي بصورة فوضوية.
@@ -741,6 +743,8 @@ class CrowAgent(private val store: CrowStore) {
                 "youtube_download" -> youtubeDownload(store, a.optString("url"),
                     a.optBoolean("audio_only", false)).also(onAttachment).note
                 "social_fetch" -> socialFetch(a.optString("url"))
+                "github_push_one_commit" -> githubPushOneCommit(store, a.optString("owner"),
+                    a.optString("repo"), a.optString("branch"), a.optString("message"), a.optString("files"))
                 "github_watch_build" -> githubWatchBuild(store, a.optString("owner"), a.optString("repo"))
                 "computer_zip" -> computerZip(store, a.optString("path"))
                     .also(onAttachment).let { "ضُغط فعلياً وظهر في المحادثة: ${it.file.name} (${it.file.length()} بايت)." }

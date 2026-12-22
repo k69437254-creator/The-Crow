@@ -1,4 +1,284 @@
 package com.thecrow.app
+
+import org.junit.Assert.*
 import org.junit.Test
-import org.junit.Assert.assertTrue
-class CrowTest { @Test fun probe() { assertTrue(true) } }
+import java.io.File
+import java.nio.file.Files
+
+class CrowTest {
+    @Test fun stripHtmlRemovesScriptsAndTags() {
+        assertEquals("Hello world", stripHtml("<script>x()</script><p>Hello <b>world</b></p>"))
+    }
+    @Test fun privateHostsBlocked() {
+        assertTrue(isPrivateHost("localhost"))
+        assertTrue(isPrivateHost("127.0.0.1"))
+        assertTrue(isPrivateHost("192.168.1.1"))
+    }
+    @Test fun computerWorkspaceRoundTripAndTraversalGuard() {
+        val root = Files.createTempDirectory("crow").toFile()
+        val c = Computer(root)
+        assertTrue(c.write("workspace/a.txt", "غراب").contains("كُتب"))
+        assertEquals("غراب", c.read("workspace/a.txt"))
+        assertTrue(c.list("workspace").contains("a.txt"))
+        try { c.read("../escape.txt"); fail("traversal must throw") } catch (e: Exception) { /* expected */ }
+        assertTrue(c.delete("workspace/a.txt").contains("حُذف"))
+    }
+    @Test fun sensitiveToolsNeedApproval() {
+        assertTrue("github_put_file" in SENSITIVE_TOOLS)
+        assertTrue("terminal" in SENSITIVE_TOOLS)
+        assertFalse("web_search" in SENSITIVE_TOOLS)
+    }
+    @Test fun welcomeIsExact() {
+        assertEquals("أهلًا سيدي أنا الغراب من تطوير آرام أويال أنا وكيل ذكاء اصطناعي متطور جدًا، صُمِمَت للمهمات الحساسة والكبيرة، يمكنك ربطي بحسابك على Github من خلال الاعدادات، كذلك قم بربط Api key الخاص بنموذجك العقل الذي سأعمل من خلاله لتلبية رغباتك.", CROW_WELCOME)
+    }
+    @Test fun mediaIntentDetectsCreation() {
+        assertEquals("image", mediaIntent("اصنع لي صورة غراب دامي")?.first)
+        assertEquals("video", mediaIntent("سوّي فيديو عن القمر الأحمر")?.first)
+        assertEquals("audio", mediaIntent("اقرأ بصوت: أنا الغراب")?.first)
+        assertEquals("file", mediaIntent("أنشئ ملف تقرير")?.first)
+        assertNull(mediaIntent("هلا شلونك"))
+        assertNull(mediaIntent("ما هذه الصورة؟"))
+        assertNull(mediaIntent("ملفات"))
+    }
+    @Test fun extractUrlFindsLink() {
+        assertEquals("https://example.com/a?b=1", extractUrl("شوف https://example.com/a?b=1 وحلله"))
+        assertNull(extractUrl("لا رابط هنا"))
+    }
+    @Test fun noKeyReplyNeverThrows() {
+        assertTrue(localReplyFor("هلا")!!.contains("الإعدادات"))
+        assertNull(localReplyFor("ابحث عن الغربان"))
+    }
+    @Test fun skillsMatchAndPrompt() {
+        val skills = defaultSkills()
+        assertTrue(skills.size >= 5)
+        assertTrue(matchSkills(skills, "اصنع لي صورة غراب").any { it.id == "media-creation" })
+        assertTrue(skillsPrompt(skills, "ابحث عن خبر حديث").contains("بحث عميق"))
+        val off = skills.map { if (it.id == "media-creation") it.copy(enabled = false) else it }
+        assertFalse(matchSkills(off, "اصنع لي صورة غراب").any { it.id == "media-creation" })
+    }
+    @Test fun skillInstallParsing() {
+        assertTrue(isSkillInstallRequest("ثبّت هذه المهارة https://github.com/a/b"))
+        assertFalse(isSkillInstallRequest("شوف https://github.com/a/b"))
+        val ref = parseGithubUrl("https://github.com/owner/repo/blob/main/skills/x/SKILL.md")
+        assertEquals("owner", ref?.owner); assertEquals("skills/x/SKILL.md", ref?.path)
+        val (name, desc, ins) = parseSkillMarkdown(
+            "---\nname: My Skill\ndescription: Does things\n---\n# My Skill\nFollow these steps.", "repo")
+        assertEquals("My Skill", name); assertEquals("Does things", desc)
+        assertTrue(ins.contains("Follow these steps"))
+    }
+    @Test fun freeImageUrlIsNoKeyPollinations() {
+        val u = freeImageUrl("black crow & red moon", 42)
+        assertTrue(u.startsWith("https://image.pollinations.ai/prompt/black%20crow"))
+        assertTrue(u.contains("width=768")); assertTrue(u.contains("seed=42"))
+        assertFalse(u.contains("key")); assertFalse(u.contains(" "))
+    }
+    @Test fun proToolsHashEncodeJwt() {
+        assertTrue(hashText("abc").contains(
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"))
+        assertEquals("غراب", encodeDecode("base64_decode", encodeDecode("base64_encode", "غراب")))
+        assertEquals("abc", encodeDecode("hex_decode", encodeDecode("hex_encode", "abc")))
+        assertEquals("hello", encodeDecode("rot13", encodeDecode("rot13", "hello")))
+        val jwt = encodeDecode("base64_encode", "{\"alg\":\"none\"}")
+            .replace("=", "") + "." +
+            encodeDecode("base64_encode", "{\"sub\":\"aram\"}").replace("=", "") + ".sig"
+        assertTrue(encodeDecode("jwt_decode", jwt).contains("aram"))
+    }
+    @Test fun proToolsAnalyzeElfAndApk() {
+        val elf = ByteArray(64); elf[0] = 0x7F; elf[1] = 'E'.code.toByte()
+        elf[2] = 'L'.code.toByte(); elf[3] = 'F'.code.toByte(); elf[4] = 2; elf[5] = 1
+        elf[18] = 0xB7.toByte()
+        "hello-crow-string".toByteArray().copyInto(elf, 32)
+        val elfReport = analyzeBytes("libx.so", elf)
+        assertTrue(elfReport.contains("ELF")); assertTrue(elfReport.contains("AArch64"))
+        assertTrue(elfReport.contains("hello-crow-string"))
+        val baos = java.io.ByteArrayOutputStream()
+        java.util.zip.ZipOutputStream(baos).use { zip ->
+            zip.putNextEntry(java.util.zip.ZipEntry("AndroidManifest.xml")); zip.write(byteArrayOf(1,2,3)); zip.closeEntry()
+            zip.putNextEntry(java.util.zip.ZipEntry("classes.dex")); zip.write(byteArrayOf(4,5)); zip.closeEntry()
+            zip.putNextEntry(java.util.zip.ZipEntry("lib/arm64-v8a/libx.so")); zip.write(elf); zip.closeEntry()
+        }
+        val apkReport = analyzeBytes("app.apk", baos.toByteArray())
+        assertTrue(apkReport.contains("APK")); assertTrue(apkReport.contains("DEX: 1"))
+        assertTrue(entropyOf(ByteArray(256) { it.toByte() }) > 7.9)
+    }
+    @Test fun proToolsRegexJsonSecret() {
+        assertTrue(regexTest("\\d+", "a12 b345").contains("345"))
+        assertTrue(jsonTool("validate", "{\"a\":1}").contains("صالح"))
+        assertTrue(jsonTool("format", "{\"a\":1}").contains("\"a\""))
+        assertTrue(jsonTool("validate", "{bad").contains("غير صالح"))
+        assertEquals(20, generateSecret("password", 20).length)
+        assertEquals(36, generateSecret("uuid", 0).length)
+        assertTrue(PRO_SERVICES_LIST.contains("هندسة عكسية"))
+    }
+    @Test fun crashLogFormat() {
+        val text = formatCrash("main", IllegalStateException("boom"), 0L)
+        assertTrue(text.contains("IllegalStateException")); assertTrue(text.contains("boom"))
+    }
+    @Test fun newDefaultSkillsPresent() {
+        val ids = defaultSkills().map { it.id }
+        assertTrue("code-engineering" in ids)
+        assertTrue("reverse-engineering" in ids)
+        assertTrue("cybersecurity" in ids)
+    }
+    @Test fun mesh3dObjAndViewer() {
+        val crow = generateMesh("غراب دامي")
+        assertTrue(crow.vertices.size > 500); assertTrue(crow.faces.isNotEmpty())
+        assertTrue(crow.faces.all { f -> f.all { it in crow.vertices.indices } })
+        val obj = meshToObj(crow, "غراب")
+        assertTrue(obj.contains("\nv ")); assertTrue(obj.contains("\nf "))
+        assertTrue(meshViewerHtml(crow, "غراب").contains("canvas"))
+        assertEquals("sphere", generateMesh("كرة حمراء").name)
+        assertEquals("terrain", generateMesh("جبال وادي").name)
+        assertEquals("3d", mediaIntent("اصنع مجسم 3d لغراب")?.first)
+    }
+    @Test fun analyzeCodeAndSplit() {
+        val report = analyzeCode("Main.kt",
+            "import x.Y\nclass A { fun run() { if (true) println(1) } }\n// TODO fix")
+        assertTrue(report.contains("Kotlin")); assertTrue(report.contains("TODO"))
+        val root = Files.createTempDirectory("crow3").toFile()
+        val big = File(root, "workspace/big.bin").apply { parentFile.mkdirs() }
+        big.writeBytes(ByteArray(2_500_000) { (it % 251).toByte() })
+        val split = splitWorkspaceFile(root, "workspace/big.bin", 1)
+        assertTrue(split.contains("3 جزءاً"))
+        assertTrue(File(root, "workspace/big.bin.parts/manifest.txt").exists())
+    }
+    @Test fun richBlocksParseMarkdown() {
+        val blocks = parseBlocks("## عنوان\nنص **مهم** و`كود`\n- نقطة\n1. أول\n" +
+            "| أ | ب |\n|---|---|\n| 1 | 2 |\n```kotlin\nval x = 1\n```\n---\n> اقتباس")
+        assertTrue(blocks.any { it is Block.Heading && it.text == "عنوان" })
+        assertTrue(blocks.any { it is Block.Bullet && !it.ordered })
+        assertTrue(blocks.any { it is Block.Bullet && it.ordered && it.index == 1 })
+        val table = blocks.filterIsInstance<Block.Table>().single()
+        assertEquals(listOf("أ", "ب"), table.header)
+        assertEquals(listOf("1", "2"), table.rows.single())
+        val code = blocks.filterIsInstance<Block.Code>().single()
+        assertEquals("kotlin", code.lang); assertEquals("val x = 1", code.code)
+        assertTrue(blocks.any { it is Block.Divider })
+        assertTrue(blocks.any { it is Block.Quote })
+        assertFalse(blocks.toString().contains("##"))
+    }
+    @Test fun bidiIsolationAndDirection() {
+        assertTrue(isArabicDominant("ابحث عن مستودع Aram tv في GitHub"))
+        assertFalse(isArabicDominant("search GitHub for Aram tv repository"))
+        val isolated = bidiIsolate("ابحث عن Aram-Tv في GitHub هسه")
+        assertTrue(isolated.contains("\u2068Aram-Tv\u2069"))
+        assertTrue(isolated.contains("\u2068GitHub\u2069"))
+        assertEquals("مهم وكود", stripInline("**مهم** و`كود`"))
+    }
+    @Test fun linkCardsExtract() {
+        val links = extractLinks("شوف [مستودع آرام](https://github.com/k69437254-creator/Aram-Tv) " +
+            "و https://example.com/page.")
+        assertEquals(2, links.size)
+        assertEquals("مستودع آرام", links[0].label)
+        assertEquals("github.com", links[0].host)
+        assertEquals("example.com", links[1].host)
+    }
+    @Test fun splitReplyAndStatus() {
+        assertEquals(1, splitReply("جواب قصير").size)
+        assertTrue(splitReply("").isEmpty())
+        val long = (1..8).joinToString("\n\n") { "فقرة رقم $it " + "كلمة ".repeat(60) }
+        assertTrue(splitReply(long).size > 1)
+        assertEquals("متصل", statusLine(emptyList()))
+        assertEquals("الغراب يفحص ويحلل ويُولّد…",
+            statusLine(listOf("checking", "analyzing", "generating")))
+        assertEquals("generating", activityForTool("create_video"))
+        assertEquals("analyzing", activityForTool("analyze_file"))
+        assertEquals("searching", activityForTool("deep_search"))
+    }
+    @Test fun fiftyPlusRealTools() {
+        val tools = crowTools()
+        val names = (0 until tools.length()).map {
+            tools.getJSONObject(it).getJSONObject("function").getString("name") }
+        assertTrue("tools=${names.size}", names.size >= 50)
+        assertEquals(names.size, names.distinct().size)
+        listOf("deep_search", "github_code_search", "cert_transparency", "security_headers",
+            "port_check", "arxiv_search", "qr_generate", "strings_extract", "create_3d",
+            "create_video", "create_image").forEach { assertTrue(it, it in names) }
+        assertTrue(PRO_SERVICES_LIST.contains("67 أداة"))
+    }
+    @Test fun extraLocalTools() {
+        assertTrue(textDiff("أ\nب", "أ\nج").contains("+ ج"))
+        assertTrue(passwordStrength("Str0ng!Passw0rd#2026").contains("ممتازة"))
+        assertTrue(cronExplain("*/5 * * * *").contains("كل 5"))
+        assertTrue(colorConvert("#C40F31").contains("rgb(196, 15, 49)"))
+        assertTrue(timestampConvert("0").contains("1970"))
+        assertTrue(hostOf("https://www.github.com/x") == "github.com")
+    }
+    @Test fun meaningfulReactionsOnly() {
+        assertEquals("❤️", reactionFor("شكرا حبيبي"))
+        assertEquals("😂", reactionFor("هههه هذا يموت ضحك"))
+        assertEquals("🔥", reactionFor("نجحت واشتغل التطبيق"))
+        assertNull(reactionFor("ابحث عن مستودع Aram tv"))
+        assertNull(reactionFor("اصنع لي صورة غراب"))
+    }
+    @Test fun azureBrainOnlyDefaults() {
+        assertEquals("https://example.services.ai.azure.com/openai/v1/chat/completions",
+            chatUrlFor("https://example.services.ai.azure.com/openai/v1/chat/completions"))
+        assertEquals("https://example.services.ai.azure.com/models/chat/completions",
+            chatUrlFor("https://example.services.ai.azure.com/models/"))
+        assertTrue(localReplyFor("هلا")!!.contains("DeepSeek-V4-Pro"))
+        assertFalse(localReplyFor("هلا")!!.contains("OpenAI"))
+    }
+
+    @Test fun strictIntentNeverAnswersWithOldMedia() {
+        assertEquals("build_apk", strictIntent("اصنع لي ملف Apk عن تطبيق حاسبة صغير الحجم"))
+        assertEquals("youtube", strictIntent("نزّل هذا https://youtu.be/dQw4w9WgXcQ صوت"))
+        assertEquals("social", strictIntent("شوف https://t.me/telegram"))
+        assertNull(strictIntent("اصنع لي صورة بقرة"))
+        assertEquals("dQw4w9WgXcQ", youtubeId("https://www.youtube.com/watch?v=dQw4w9WgXcQ"))
+        assertEquals("telegram", socialPlatform("https://t.me/telegram"))
+        assertEquals("tiktok", socialPlatform("https://www.tiktok.com/@x/video/1"))
+    }
+    @Test fun subjectPipelineAndVerification() {
+        assertEquals("cow", knownSubjectEn("بقرة"))
+        assertEquals("chicken", knownSubjectEn("دجاجة"))
+        assertTrue(labelsMatchSubject(listOf("Cow 92%", "Grass 80%"), "a single cow"))
+        assertFalse(labelsMatchSubject(listOf("Woman 95%", "Person 90%"), "a single cow"))
+        assertFalse(labelsMatchSubject(listOf("Sunset 90%", "Sky 85%"), "a single chicken"))
+        assertTrue(labelsMatchSubject(listOf("Chicken 88%"), "a single chicken"))
+    }
+    @Test fun bidiKeepsEnglishPhraseTogether() {
+        val out = bidiIsolate("استعمل Android Studio للبناء")
+        assertTrue(out.contains("Android Studio"))
+        assertEquals(1, out.count { it == '\u2068' })
+    }
+    @Test fun androidProjectIsCompleteAndBuildable() {
+        val files = androidProjectFiles("حاسبة الغراب", "تطبيق حاسبة صغير")
+        assertTrue(files.containsKey(".github/workflows/android.yml"))
+        assertTrue(files["app/src/main/java/com/crowbuilt/app/MainActivity.kt"]!!.contains("class MainActivity"))
+        assertTrue(files["app/build.gradle.kts"]!!.contains("com.crowbuilt.app"))
+        assertTrue(files[".github/workflows/android.yml"]!!.contains("assembleDebug"))
+    }
+    @Test fun chickenMeshIsChicken() {
+        val mesh = generateMesh("دجاجة")
+        assertEquals("chicken", mesh.name)
+        assertTrue(mesh.vertices.size > 500); assertTrue(mesh.faces.isNotEmpty())
+        assertEquals("cow", generateMesh("cow").name)
+    }
+    @Test fun youtubeFormatsParse() {
+        val json = """{"videoDetails":{"title":"T"},"streamingData":{
+          "formats":[{"url":"https://x/v.mp4","mimeType":"video/mp4","qualityLabel":"360p"}],
+          "adaptiveFormats":[{"url":"https://x/a.m4a","mimeType":"audio/mp4","bitrate":128000}]}}"""
+        val (title, formats) = parseYoutubeFormats(json)
+        assertEquals("T", title); assertEquals(2, formats.size)
+        assertTrue(formats.any { it.audioOnly }); assertTrue(formats.any { !it.audioOnly })
+    }
+    @Test fun unkeptPromiseNeverEndsTurn() {
+        assertTrue(isUnkeptPromise("خليني أتأكد إذا صار الحساب مربوط فعلاً..."))
+        assertTrue(isUnkeptPromise("سأتحقق الآن وأرجع لك"))
+        assertFalse(isUnkeptPromise("تأكدت: حسابك مربوط فعلاً باسم k69437254-creator ✓"))
+        assertFalse(isUnkeptPromise("هلا بيك يا سيدي، شلونك اليوم؟"))
+    }
+    @Test fun newToolsRegistered() {
+        val names = (0 until crowTools().length()).map {
+            crowTools().getJSONObject(it).getJSONObject("function").getString("name") }
+        assertTrue("build_android_app" in names)
+        assertTrue("youtube_download" in names)
+        assertTrue("run_python" in names)
+        assertTrue("send_large_file" in names)
+        assertTrue("run_code" in names)
+        assertTrue("social_fetch" in names)
+        assertTrue("computer_zip" in names)
+        assertTrue("build_android_app" in SENSITIVE_TOOLS)
+    }
+}

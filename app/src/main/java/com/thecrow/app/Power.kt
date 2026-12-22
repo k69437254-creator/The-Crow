@@ -733,3 +733,43 @@ suspend fun githubWatchBuild(store: CrowStore, owner: String, repo: String,
     }
     return "ما زال البناء يعمل بعد $maxMinutes دقيقة في $owner/$repo؛ تابع مراقبته بـgithub_watch_build ولا تسكت."
 }
+
+/** ONE complete commit for many files (Git Trees API), never a stream of
+ *  small commits. Then Crow watches the build and fixes failures himself. */
+suspend fun githubPushOneCommit(store: CrowStore, owner: String, repo: String,
+                                branch: String, message: String,
+                                filesJson: String): String {
+    val github = GitHub { store.secrets.get("github_token") }
+    val files = try { JSONObject(filesJson) } catch (e: Throwable) {
+        return "files يجب أن يكون JSON: {\"path\": \"content\", ...}" }
+    if (files.length() == 0) return "لا ملفات للرفع."
+    val ref = branch.ifBlank { "main" }
+    val (rc, rb) = github.apiRaw("GET", "/repos/$owner/$repo/git/ref/heads/$ref")
+    if (rc != 200) return "تعذّرت قراءة فرع $ref (HTTP $rc): ${rb.take(250)}"
+    val headSha = JSONObject(rb).optJSONObject("object")?.optString("sha")
+        ?: return "لا SHA لرأس الفرع."
+    val (cc, cb) = github.apiRaw("GET", "/repos/$owner/$repo/git/commits/$headSha")
+    val baseTree = if (cc == 200) JSONObject(cb).optJSONObject("tree")?.optString("sha") else null
+    val tree = org.json.JSONArray()
+    files.keys().forEach { path ->
+        tree.put(JSONObject().put("path", path).put("mode", "100644")
+            .put("type", "blob").put("content", files.optString(path)))
+    }
+    val treeBody = JSONObject().put("tree", tree)
+    if (!baseTree.isNullOrBlank()) treeBody.put("base_tree", baseTree)
+    val (tc, tb) = github.apiRaw("POST", "/repos/$owner/$repo/git/trees", treeBody)
+    if (tc !in 200..201) return "فشل إنشاء شجرة الكوميت الواحد (HTTP $tc): ${tb.take(300)}"
+    val treeSha = JSONObject(tb).optString("sha")
+    val (mc, mb) = github.apiRaw("POST", "/repos/$owner/$repo/git/commits",
+        JSONObject().put("message", message).put("tree", treeSha)
+            .put("parents", org.json.JSONArray().put(headSha)))
+    if (mc !in 200..201) return "فشل إنشاء الكوميت (HTTP $mc): ${mb.take(300)}"
+    val commitSha = JSONObject(mb).optString("sha")
+    val (uc, ub) = github.apiRaw("PATCH", "/repos/$owner/$repo/git/refs/heads/$ref",
+        JSONObject().put("sha", commitSha))
+    if (uc != 200) return "أُنشئ الكوميت $commitSha لكن تحديث الفرع فشل (HTTP $uc): ${ub.take(250)}"
+    LiveWork.log("كوميت واحد مكتمل", "$message — ${files.length()} ملفاً في كوميت واحد $commitSha", "step")
+    return "رفعت كوميتاً واحداً مكتملاً ✓ ${files.length()} ملفاً دفعة واحدة: " +
+        "https://github.com/$owner/$repo/commit/$commitSha\n" +
+        "الآن راقب البناء بـgithub_watch_build حتى ينجح، وإن فشل أصلحه وارفعه بكوميت واحد جديد."
+}
