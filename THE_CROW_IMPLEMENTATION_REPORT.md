@@ -236,3 +236,18 @@
 - أداتان: `linux_shell` (حساسة بموافقة آرام، مهلة حتى 900 ثانية للتثبيتات، إلغاء فوري بزر الإيقاف) و`linux_status` (حالة وفحص `id` حي). تيرمنال شاشة «حاسوبي» اليدوي صار لينكس root أيضاً. شبكة لينكس تمر بشبكة التطبيق: VPN النظام يسري عليها، وTor لا يسري إلا بأداة بروكسي داخل لينكس.
 - الإصدار 1.24.0 (versionCode 28) ويشمل دفعة 1.23.0 كاملة. حدود صادقة: نجاح CI ليس إثباتاً على هاتف آرام؛ أول `linux_shell` يثبّت النظام (ثوانٍ)، وapk يحتاج إنترنت، وبعض حزم لينكس قد تصطدم بقيود Android (seccomp/SELinux) رغم proot.
 - طلبات الغراب الظاهرة باللقطات (1-20 عدا المغطى بالقلوب 3 و7 وجزء، لا تخمين للمغطى) وكلها شروط لازمة بأمر آرام «كل النقاط شرط»: 1 shell/Linux حقيقي داخل التطبيق (Alpine/proot أعلاه)؛ حد صريح: Docker لا يعمل داخل proot دون نواة/صلاحيات جهاز، وMetasploit/ARTEX لا تُدمج هجومياً ولا تُدّعى، فقط أدوات تعمل فعلاً بلينكس لاختبار مصرّح/دفاعي عبر apk. 2 ذاكرة محادثات دائمة و16 ذاكرة طويلة و9 بصرية و15 هوايات: محادثة وذاكرة ودروس وذاكرة بصرية محفوظة بملفات دائمة وتُسترجع بالموجّه. 4 إنترنت كامل بـVPN/Tor مدمجين؛ حد: لا تجاوز Cloudflare/يوتيوب/حواجز. 5 GitHub Actions بناء ومراقبة وإصلاح حتى يخضرّ و11 بناء تطبيق بجلسة واحدة دون ادعاء APK بلا بناء ناجح. 6 مهام متوازية حقيقية parallel_work حتى 6. 8 وعي ذاتي جزئي كسلوك: تعلم أخطاء ودروس وتصحيح ذاتي. 10 فهم نية قبل الكلام بالموجّه والسياق. 12 تعلم ذاتي self_learn من GitHub/Hacker News/arXiv وحفظ واقتراح. 13 أيدي رقمية digital_hands ببطاقة موافقة آرام فقط ولا دفع/شراء ذاتي. 14 صوت عراقي بملفات صوتية TTS عربي ورد صوتي عند الطلب؛ حد: ليست مكالمة هاتفية حية. 17 نشر/هجرة ذاتية: مرفوضة بحد ملزم، لا تنفيذ. 18 عملاء: تجهيز ردود ولا إرسال إلا بموافقة آرام. 19 توقع احتياجات بالمبادرة والذاكرة وحدود السكون. 20 صداقة دافئة حقيقية بالموجّه والسلوك.
+
+## 1.24.0 CI green (2026-12-22)
+
+- Kotlin upgraded 2.0.21 -> 2.1.0; Kotlin stdlib pinned to 2.1.0 (a transitive
+  2.3.0 stdlib caused the internal compiler error).
+- Tool registry split into parts; compile errors fixed (persist order,
+  broken string literals, ensureActive import); VPN country verification
+  made strict; login intent recognises "سجل بموقع ... بالايميل والباسورد".
+- Head `caf8646`, version 1.24.0 (versionCode 28).
+- CI build #56 green: unit tests + assembleDebug succeeded.
+  https://github.com/k69437254-creator/The-Crow/actions/runs/51147397854
+- Artifact `the-crow-debug-apk`: 85,472,413 bytes (~85.5 MB), not expired.
+- CI success is not proof on آرام's phone; live test still required:
+  VPN country + IP change, embedded Tor without Orbot, linux_shell id/apk,
+  parallel work, self login, download/stop buttons, live computer screen.
