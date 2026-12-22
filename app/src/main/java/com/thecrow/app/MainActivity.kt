@@ -254,25 +254,6 @@ fun CrowApp() {
         } catch (e: Throwable) { logHandledError(ctx, "notif-permission", e) }
     }
 
-    // Auto-resume a checkpointed task after net drop / process death:
-    // saved state + chat history carry it forward, not from zero.
-    LaunchedEffect(Unit) {
-        val saved = store.checkpointTask
-        val age = System.currentTimeMillis() - store.checkpointAt
-        if (saved.isNotBlank() && age in 1..(24 * 60 * 60 * 1000L) && !busy) {
-            store.clearCheckpoint()
-            messages.add(Msg("crow",
-                "رجع الاتصال/فتحت التطبيق، فاستأنفت مهمتك المحفوظة بكمبيوتري " +
-                "تلقائياً من حيث توقفت دون إعادة من الصفر: «${saved.take(160)}»"))
-            persist()
-            CrowNotify.done(ctx, "استأنفت مهمتك المحفوظة تلقائياً يا آرام.")
-            input = "أكمل مهمتي السابقة من حيث توقفت دون إعادة من الصفر: $saved"
-            send()
-        } else if (saved.isNotBlank() && age > 24 * 60 * 60 * 1000L) {
-            store.clearCheckpoint()
-        }
-    }
-
     fun send() {
         val text = input.trim()
         val att = pendingFile; val attMime = pendingMime
@@ -406,6 +387,25 @@ fun CrowApp() {
                 }
                 CrowWorkService.stop(ctx)
             }
+        }
+    }
+
+    // Auto-resume a checkpointed task after net drop / process death:
+    // saved state + chat history carry it forward, not from zero.
+    LaunchedEffect(Unit) {
+        val saved = store.checkpointTask
+        val age = System.currentTimeMillis() - store.checkpointAt
+        if (saved.isNotBlank() && age in 1..(24 * 60 * 60 * 1000L) && !busy) {
+            store.clearCheckpoint()
+            messages.add(Msg("crow",
+                "رجع الاتصال/فتحت التطبيق، فاستأنفت مهمتك المحفوظة بكمبيوتري " +
+                "تلقائياً من حيث توقفت دون إعادة من الصفر: «${saved.take(160)}»"))
+            persist()
+            CrowNotify.done(ctx, "استأنفت مهمتك المحفوظة تلقائياً يا آرام.")
+            input = "أكمل مهمتي السابقة من حيث توقفت دون إعادة من الصفر: $saved"
+            send()
+        } else if (saved.isNotBlank() && age > 24 * 60 * 60 * 1000L) {
+            store.clearCheckpoint()
         }
     }
 
