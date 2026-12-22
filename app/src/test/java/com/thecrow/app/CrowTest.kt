@@ -268,6 +268,8 @@ class CrowTest {
             crowTools().getJSONObject(it).getJSONObject("function").getString("name") }
         assertTrue("build_android_app" in names)
         assertTrue("youtube_download" in names)
+        assertTrue("run_python" in names)
+        assertTrue("send_large_file" in names)
         assertTrue("social_fetch" in names)
         assertTrue("computer_zip" in names)
         assertTrue("build_android_app" in SENSITIVE_TOOLS)

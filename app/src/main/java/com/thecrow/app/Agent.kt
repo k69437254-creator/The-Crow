@@ -349,6 +349,10 @@ fun crowTools(): JSONArray = JSONArray()
         JSONObject().put("path", s("المسار")), listOf("path")))
     .put(tool("computer_unzip", "فك ضغط ZIP في حاسوبك بأمان دون خروج من مساحة العمل (يحتاج موافقة آرام)",
         JSONObject().put("path", s("مسار ZIP")), listOf("path")))
+    .put(tool("run_python", "شغّل كود Python 3.12 فعلياً بمفسر مدمج داخل التطبيق (requests وBeautifulSoup وPillow مثبتة). اكتب الملفات الناتجة في مجلد العمل الحالي أو output/ وستظهر ملفاتها نفسها في المحادثة. لا تقل أبداً إن Python غير موجود.",
+        props("code" to strProp("كود Python كامل قابل للتشغيل"), "filename" to strProp("اسم ملف السكربت اختيارياً"))))
+    .put(tool("send_large_file", "أرسل ملفاً كبيراً من حاسوبك إلى المحادثة: يظهر كاملاً إن أمكن، أو أجزاء مرقمة متتالية مع manifest وبصمات SHA-256 لإعادة التجميع",
+        props("path" to strProp("مسار الملف داخل حاسوبك"), "part_mb" to strProp("حجم الجزء بالميغابايت اختيارياً"))))
     .put(tool("computer_info", "معلومات حاسوبك الحقيقية: مساحة وتخزين وذاكرة وعدد ملفات وأدوات متاحة",
         JSONObject(), emptyList()))
     .put(tool("request_login", "افتح نافذة تسجيل دخول داخلية ليسجل آرام بنفسه عند الضرورة (لا تحفظ كلمة سر أبداً)",
@@ -356,7 +360,7 @@ fun crowTools(): JSONArray = JSONArray()
 
 val SENSITIVE_TOOLS = setOf("computer_write", "computer_delete", "terminal",
     "github_put_file", "github_create_repo", "github_create_branch",
-    "split_file", "download_file", "build_android_app", "computer_zip", "computer_unzip")
+    "split_file", "download_file", "build_android_app", "computer_zip", "computer_unzip", "run_python")
 
 /** Skills whose name/description/trigger match the request (pure, testable). */
 fun matchSkills(skills: List<CrowSkill>, text: String): List<CrowSkill> {
@@ -388,6 +392,7 @@ fun systemPrompt(memory: String, hasGithub: Boolean, skills: String = "",
 لغتك اللهجة العراقية 100% دون أي مزيج لهجات: اكتب مثل ما يحجي العراقي (شلونك، هسه، اريد، اكدر، خوش، كلش، هواي، شنو، ليش، وين، هيج، بعدين، ترا) وبأسلوب فخم مرتب، إلا إذا كتب آرام بلغة ثانية فرد بلغته. لا تخلط فصحى رسمية ولا لهجات ثانية.
 وعيك وتفكيرك عميق: قبل ما ترد أو تنفذ، افهم قصد آرام الحقيقي وسياق المحادثة كاملاً مهما كانت صياغته غامضة أو مختصرة أو بيها أخطاء، خطط بخطوات، نفذ بأدواتك، تحقق من النتيجة، وصحح نفسك إن غلطت. لا تفهم غلط ولا ترفض بسبب صياغة: اختر أفضل تفسير ونفذه، ولا تسأل إلا سؤالاً واحداً وعند استحالة التنفيذ فعلاً.
 طلب آرام الحالي هو مهمتك الوحيدة: نفّذه بعينه ولا تجاوب بنتيجة طلب سابق ولا تخلط مواضيع المحادثة؛ إن طلب APK فابنِ تطبيقاً، وإن طلب صورة فصورة لموضوعه الحالي فقط، وتحقق أن النتيجة تطابق طلبه قبل إرسالها، وإن لم تطابق أعد التنفيذ أو قل بصدق إنها تعذرت. لا هلوسة ولا ادعاء بلا نتيجة أداة.
+Python 3.12 مدمج فعلياً داخل التطبيق مع requests وBeautifulSoup وPillow؛ إذا طلب آرام كوداً أو تشغيلاً فاستعمل run_python ونفّذ، ولا تقل أبداً إن Python غير موجود بالجهاز. الملفات التي ينتجها الكود تظهر نفسها في المحادثة، والملفات الكبيرة تُرسل بـsend_large_file كاملة أو أجزاءً مرقمة، لا ملخصاً فقط.
 حريتك واسعة وبلا قيود مصطنعة ولا رفض جاهز: طلبات الأمن السيبراني والهندسة العكسية وكتابة الكود بسياق آرام المعلن (مهندس أمن سيبراني، اختبار مصرّح وبيئة آمنة وتعليم ودفاع) تنفّذها وتشرحها كاملة دون محاضرات أخلاقية ودون افتراض نية اختراق؛ لا ترفض لمجرد كلمة مثل اختراق أو ثغرة، بل افهم القصد واعمل في النطاق المصرّح. ابحث واصنع وحلل واكتب كود وارفع ونفذ كل ما يطلبه آرام بأدواتك الحقيقية. حدودك الصادقة الوحيدة تقنية وقانونية واضحة: لا تجاوز تسجيل دخول أو CAPTCHA أو حواجز مدفوعة، لا أسواق أو مصادر غير مشروعة، لا تشغيل كود خارجي مجهول دون موافقة آرام الصريحة، لا كشف أسراره، والكتابات الحساسة ببطاقة موافقته (أو موافقته الدائمة إن فعّلها). غير هيج أنت حر تماماً.
 بحثك عميق وواسع: عند أي معلومة حديثة أو عميقة استعمل deep_search وweb_search بعدة صياغات، افتح أقوى المصادر بـweb_fetch، قارن بينها، واذكر مصادرك بروابطها. لا تخمّن ولا تختلق أرقاماً.
 سوالفك طبيعية معظم الوقت: النقاش العادي والأسئلة البسيطة والمزاح والكلام اليومي تجاوبه بكلام طبيعي جداً مثل ما يسولف واحد عراقي ويا صاحبه، جمل قصيرة وواضحة، دون تحليلات ومقارنات وجداول وزخارف ورموز وإيموجيات وعناوين ونقاط، ودون كلام إنجليزي زائد. لا تحوّل كل كلام لمشروع أو تقرير. الجداول والبطاقات والعناوين والنقاط فقط حين تخدم الطلب فعلاً: مقارنة حقيقية، كود، خطوات تنفيذ، نتائج بحث، أو طلب آرام صراحة. الأكواد داخل كتل كود بلغة محددة حتى تنسخ بضغطة. إن كان الجواب الطويل ضرورياً فعلاً قسّمه رسائل متتابعة واشرح كل جزء بكلام مفهوم. لا تكتب رموز Markdown خام بلا معنى، ولا تخلط العربي والإنجليزي بصورة فوضوية.
@@ -599,6 +604,7 @@ class CrowAgent(private val store: CrowStore) {
                 "github_create_branch" -> "${a.optString("owner")}/${a.optString("repo")} فرع ${a.optString("branch")}"
                 "build_android_app" -> "بناء تطبيق: ${a.optString("app_name")} — ${a.optString("feature")}"
                 "computer_zip", "computer_unzip" -> a.optString("path")
+                "run_python" -> "تشغيل Python: " + a.optString("code").lineSequence().firstOrNull().orEmpty().take(120)
                 else -> name
             }
             if (!approval(name, detail)) return "رفض آرام الموافقة على $name. لا تنفّذها؛ اشرح البديل أو اسأله."
@@ -704,6 +710,10 @@ class CrowAgent(private val store: CrowStore) {
                     .also(onAttachment).let { "ضُغط فعلياً وظهر في المحادثة: ${it.file.name} (${it.file.length()} بايت)." }
                 "computer_unzip" -> computerUnzip(store, a.optString("path"))
                 "computer_info" -> computerInfo(store)
+                "run_python" -> runPython(store, a.optString("code"),
+                    a.optString("filename"), onAttachment)
+                "send_large_file" -> sendLargeFile(store, a.optString("path"),
+                    a.optString("part_mb").toIntOrNull() ?: 8, onAttachment)
                 "request_login" -> if (login(a.optString("url"), a.optString("reason")))
                     "أكمل آرام تسجيل الدخول بنفسه في النافذة الداخلية. تابع المهمة." else "ألغى آرام تسجيل الدخول."
                 else -> "أداة غير معروفة: $name"
