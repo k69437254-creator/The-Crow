@@ -72,5 +72,14 @@ gradle.buildFinished {
             .joinToString(" <- ") { (it.message ?: it.javaClass.simpleName) }
             .replace("%", "%25").replace("\n", "%0A").replace("\r", "").take(3000)
         println("::error title=Build failure::" + chain)
+        layout.buildDirectory.get().asFile.walkTopDown()
+            .filter { it.isFile && it.length() in 1..2_000_000 &&
+                (it.extension == "log" || it.extension == "txt") }
+            .forEach { file ->
+                file.readLines().filter { it.contains("error:") }.take(20).forEach { line ->
+                    println("::error title=Kotlin compile::" + line
+                        .replace("%", "%25").replace("\r", "").take(2000))
+                }
+            }
     }
 }
