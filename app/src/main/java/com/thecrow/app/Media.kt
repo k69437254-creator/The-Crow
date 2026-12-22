@@ -21,6 +21,7 @@ import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -29,6 +30,7 @@ import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
 import java.io.RandomAccessFile
+import java.net.URLEncoder
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.Locale
@@ -39,9 +41,17 @@ import kotlin.random.Random
 
 data class CreatedMedia(val file: File, val kind: String, val note: String)
 
+/** Free no-key image endpoint (Pollinations Classic, sana model, 768px). */
+fun freeImageUrl(prompt: String, seed: Int): String {
+    val q = URLEncoder.encode(prompt.ifBlank { "a black crow under a red moon" }, "UTF-8")
+        .replace("+", "%20")
+    return "https://image.pollinations.ai/prompt/$q?width=768&height=768&seed=$seed&nologo=true"
+}
+
 /**
  * Real media creation inside the chat. Image generation uses the owner's OpenAI
- * key when present; otherwise an honest local artwork is drawn on-device.
+ * key when present; otherwise the free no-key Pollinations service is the
+ * default, with an honest local artwork fallback when it is unreachable.
  * Video is a real MP4 encoded with MediaCodec; audio is real TTS (or a synth
  * fallback); files are written into Crow's workspace. Nothing is claimed
  * without an actual file.
@@ -77,14 +87,33 @@ object CrowMedia {
                                 "صورة مولّدة فعلياً عبر OpenAI ($model) من وصفك.")
                         }
                     }
-                } catch (e: Throwable) { /* fall through to local artwork */ }
+                } catch (e: Throwable) { /* fall through to free service */ }
             }
+        }
+        // Free no-key generation (default when no OpenAI key): Pollinations.
+        // Anonymous tier is rate-limited per IP, so one delayed retry on 429.
+        repeat(2) { attempt ->
+            try {
+                val (code, data) = Http.bytes(freeImageUrl(prompt, Random.nextInt(1, 1_000_000)), 120000)
+                val isJpeg = data.size > 3 && data[0] == 0xFF.toByte() && data[1] == 0xD8.toByte()
+                val isPng = data.size > 4 && data[0] == 0x89.toByte() && data[1] == 0x50.toByte()
+                if (code in 200..299 && (isJpeg || isPng) &&
+                    BitmapFactory.decodeByteArray(data, 0, data.size) != null) {
+                    val f = unique(store, "crow_image", if (isPng) "png" else "jpg")
+                    withContext(Dispatchers.IO) { f.writeBytes(data) }
+                    if (f.length() > 0) return CreatedMedia(f, "image",
+                        "صورة مولّدة فعلياً بالذكاء الاصطناعي عبر خدمة Pollinations المجانية " +
+                        "(نموذج sana، 768×768، دون مفتاح) من وصفك. جودتها رهن الخدمة المجانية، " +
+                        "وحدّها صورة كل بضع عشرات الثوانٍ.")
+                }
+                if (code == 429 && attempt == 0) delay(20000)
+            } catch (e: Throwable) { /* fall through to local artwork */ }
         }
         val f = unique(store, "crow_art", "png")
         withContext(Dispatchers.IO) { drawArtwork(prompt, 1024).compress(Bitmap.CompressFormat.PNG, 100, FileOutputStream(f)) }
         return CreatedMedia(f, "image",
-            "رسمت لك هذه الصورة محلياً على جهازك (فن دامي بأسلوب Crow). " +
-            "للتوليد الفوتوغرافي بالذكاء الاصطناعي أضف مفتاح OpenAI من الإعدادات وسأولّد عبره مباشرة.")
+            "خدمة الصور المجانية ما ردّت هسه، فرسمت لك هذه الصورة محلياً على جهازك " +
+            "(فن دامي بأسلوب Crow). جرّب بعد شوية وأولّدها لك بالذكاء الاصطناعي مجاناً.")
     }
 
     /** Seeded bloody crow artwork; the prompt shapes colours/splatter and is captioned. */

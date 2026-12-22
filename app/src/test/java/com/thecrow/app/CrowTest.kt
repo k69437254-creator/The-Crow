@@ -66,6 +66,12 @@ class CrowTest {
         assertEquals("My Skill", name); assertEquals("Does things", desc)
         assertTrue(ins.contains("Follow these steps"))
     }
+    @Test fun freeImageUrlIsNoKeyPollinations() {
+        val u = freeImageUrl("black crow & red moon", 42)
+        assertTrue(u.startsWith("https://image.pollinations.ai/prompt/black%20crow"))
+        assertTrue(u.contains("width=768")); assertTrue(u.contains("seed=42"))
+        assertFalse(u.contains("key")); assertFalse(u.contains(" "))
+    }
     @Test fun providersHaveFallbackModels() {
         assertEquals("azure", PROVIDERS.first().id)
         assertTrue(PROVIDERS.first().fallbackModels.contains("DeepSeek-V4-Pro"))

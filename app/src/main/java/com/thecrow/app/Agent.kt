@@ -231,7 +231,7 @@ fun crowTools(): JSONArray = JSONArray()
         listOf("owner", "repo")))
     .put(tool("memory_save", "احفظ حقيقة/تفضيلاً مهماً في ذاكرتك الطويلة",
         JSONObject().put("note", s("الملاحظة")), listOf("note")))
-    .put(tool("create_image", "أنشئ صورة حقيقية تظهر في المحادثة (توليد عبر مفتاح OpenAI إن وجد، وإلا رسم محلي)",
+    .put(tool("create_image", "أنشئ صورة حقيقية تظهر في المحادثة (توليد عبر مفتاح OpenAI إن وجد، وإلا خدمة Pollinations المجانية دون مفتاح، ورسم محلي عند فشلها). اكتب الوصف بالإنجليزية مفصلاً لأفضل نتيجة",
         JSONObject().put("prompt", s("وصف الصورة بالتفصيل")), listOf("prompt")))
     .put(tool("create_video", "أنشئ فيديو MP4 حقيقياً يظهر في المحادثة من وصف/نص",
         JSONObject().put("prompt", s("وصف الفيديو ونصه")), listOf("prompt")))

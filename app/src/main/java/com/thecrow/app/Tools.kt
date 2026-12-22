@@ -32,6 +32,21 @@ object Http {
             conn.disconnect()
             code to text
         }
+
+    /** Binary download (images/media); returns status code to raw bytes. */
+    suspend fun bytes(url: String, timeoutMs: Int = 90000): Pair<Int, ByteArray> =
+        withContext(Dispatchers.IO) {
+            val conn = URL(url).openConnection() as HttpURLConnection
+            conn.requestMethod = "GET"
+            conn.connectTimeout = timeoutMs; conn.readTimeout = timeoutMs
+            conn.instanceFollowRedirects = true
+            conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) TheCrow/1.3")
+            val code = conn.responseCode
+            val stream = if (code in 200..399) conn.inputStream else conn.errorStream
+            val data = stream?.use { it.readBytes() } ?: ByteArray(0)
+            conn.disconnect()
+            code to data
+        }
 }
 
 fun isPrivateHost(host: String): Boolean {
