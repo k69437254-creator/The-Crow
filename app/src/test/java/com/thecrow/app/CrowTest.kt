@@ -194,7 +194,8 @@ class CrowTest {
         listOf("deep_search", "github_code_search", "cert_transparency", "security_headers",
             "port_check", "arxiv_search", "qr_generate", "strings_extract", "create_3d",
             "create_video", "create_image").forEach { assertTrue(it, it in names) }
-        assertTrue(PRO_SERVICES_LIST.contains("67 أداة"))
+        assertTrue("tools=${names.size}", names.size > 70)
+        assertTrue(PRO_SERVICES_LIST.contains("أكثر من 70 أداة"))
     }
     @Test fun extraLocalTools() {
         assertTrue(textDiff("أ\nب", "أ\nج").contains("+ ج"))
