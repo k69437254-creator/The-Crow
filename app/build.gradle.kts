@@ -83,7 +83,7 @@ gradle.buildFinished {
             .joinToString(" <- ") { (it.message ?: it.javaClass.simpleName) }
             .replace("%", "%25").replace("\n", "%0A").replace("\r", "").take(3000)
         println("::error title=Build failure::" + chain)
-        val daemonLogs = File(gradle.gradleUserHomeDir, "daemon")
+        val daemonLogs = File(gradle?.gradleUserHomeDir ?: File(System.getProperty("user.home"), ".gradle"), "daemon")
             .walkTopDown().filter { it.isFile && it.name.endsWith(".out.log") }
             .sortedByDescending { it.lastModified() }.take(2)
         daemonLogs.forEach { file ->
