@@ -30,6 +30,9 @@ fun runPython(store: CrowStore, code: String, filename: String,
 import io, os, sys, traceback
 os.chdir(${pyStr(work.absolutePath)})
 sys.path.insert(0, ${pyStr(work.absolutePath)})
+import glob
+for _p in glob.glob(${pyStr(File(store.computer, "tools/python").absolutePath)} + '/*'):
+    sys.path.insert(0, _p)
 buf = io.StringIO(); old_out, old_err = sys.stdout, sys.stderr
 sys.stdout = buf; sys.stderr = buf
 code = open(${pyStr(script.absolutePath)}, encoding='utf-8').read()

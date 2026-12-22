@@ -14,11 +14,14 @@ object LiveWork {
     val currentCode = mutableStateOf("")
     val currentFile = mutableStateOf("")
     val terminal = mutableStateOf("")
+    val browserUrl = mutableStateOf("")
+    val stopped = mutableStateOf(false)
 
     fun start(task: String) {
         steps.clear(); working.value = true
         currentTitle.value = "يبدأ العمل"; currentCode.value = ""
-        currentFile.value = ""; terminal.value = ""
+        currentFile.value = ""; terminal.value = ""; browserUrl.value = ""
+        stopped.value = false
         log("بدأ المهمة", task.take(300), "task")
     }
     fun log(title: String, detail: String = "", kind: String = "step") {
@@ -40,6 +43,14 @@ object LiveWork {
         terminal.value = (terminal.value + "\n$ $command" +
             if (output.isNotBlank()) "\n$output" else "").takeLast(20000)
         log("تيرمنال", "$ $command" + if (output.isNotBlank()) "\n${output.take(800)}" else "", "terminal")
+    }
+    fun browser(url: String, via: String = "") {
+        browserUrl.value = url
+        log("يتصفح فعلياً" + if (via.isNotBlank()) " عبر $via" else "", url, "browser")
+    }
+    fun stop() {
+        stopped.value = true; working.value = false
+        log("أوقف آرام المهمة", "أُلغي العمل الجاري فوراً بأمان", "done")
     }
     fun done(summary: String) {
         working.value = false

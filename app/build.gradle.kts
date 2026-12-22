@@ -11,8 +11,8 @@ android {
         applicationId = "com.thecrow.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 26
-        versionName = "1.22.0"
+        versionCode = 27
+        versionName = "1.23.0"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
     buildTypes { getByName("release") { isMinifyEnabled = false } }
@@ -42,6 +42,8 @@ dependencies {
     implementation("org.apache-extras.beanshell:bsh:2.0b6")
     implementation("androidx.work:work-runtime-ktx:2.10.0")
     implementation("io.github.tim06:openvpn:1.1.3")
+    implementation("info.guardianproject:tor-android:0.4.9.18.2")
+    implementation("androidx.webkit:webkit:1.12.1")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
 }

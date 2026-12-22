@@ -351,8 +351,52 @@ class CrowTest {
         val names = (0 until crowTools().length()).map {
             crowTools().getJSONObject(it).getJSONObject("function").getString("name") }
         listOf("vpn_connect", "vpn_check", "vpn_stop", "tor_check", "tor_fetch",
-            "schedule_task", "schedule_list", "media_providers", "current_time")
+            "schedule_task", "schedule_list", "media_providers", "current_time",
+            "account_status", "site_login", "browser_open", "browser_click",
+            "social_browse", "programming_sources", "find_install_tool",
+            "analyze_error", "tor_stop")
             .forEach { assertTrue(it, it in names) }
         assertTrue("tools=${names.size}", names.size > 80)
+    }
+
+    @Test fun vpnIntentOnlyOnExplicitActivation() {
+        assertNull(parseVpnIntent("شنو رأيك بالـvpn؟"))
+        assertNull(parseVpnIntent("عندك vpn؟"))
+        assertEquals("activate", parseVpnIntent("فعل vpn")?.action)
+        val jp = parseVpnIntent("فعّل VPN واتصل باليابان")
+        assertEquals("activate", jp?.action); assertEquals("Japan", jp?.countryEn)
+        assertEquals("stop", parseVpnIntent("الغ vpn")?.action)
+        assertEquals("check", parseVpnIntent("تحقق من vpn")?.action)
+    }
+    @Test fun vpnConfigAndVerification() {
+        val cfg = normaliseVpnConfig("client\nremote 1.2.3.4 1194\nauth-user-pass secret.txt")
+        assertTrue(cfg.contains("redirect-gateway def1"))
+        assertTrue(cfg.lines().contains("auth-user-pass"))
+        assertFalse(cfg.contains("secret.txt"))
+        val before = IpInfo("1.1.1.1", "Iraq", "IQ", "Najaf", "Earthlink")
+        assertFalse(vpnVerified(before, before, "Japan"))
+        assertTrue(vpnVerified(before,
+            IpInfo("2.2.2.2", "Japan", "JP", "Tokyo", "X"), "Japan"))
+        assertFalse(vpnVerified(before,
+            IpInfo("2.2.2.2", "France", "FR", "Paris", "X"), "Japan"))
+    }
+    @Test fun embeddedTorAndLoginAndSocial() {
+        assertTrue(embeddedTorrc().contains("SOCKSPort 127.0.0.1:9050"))
+        assertTrue(isLoginRequest("سجل بموقع اندرويد ستوديو بالايميل والباسورد"))
+        assertEquals("https://github.com/login", loginUrlFor("سجل دخول github"))
+        assertTrue(socialSearchUrl("instagram", "crow").contains("instagram.com"))
+        assertTrue(socialSearchUrl("x", "غراب").contains("x.com/search"))
+    }
+    @Test fun programmingSourcesSearchAndErrorLearning() {
+        val sources = (1..1000).map {
+            ProgrammingSource("Kotlin source $it", "https://example.com/$it",
+                "وثائق", "kotlin android") }
+        assertEquals(1000, sources.size)
+        assertTrue(searchProgrammingSources(sources, "kotlin").isNotEmpty())
+        assertEquals("مرجع/استيراد ناقص",
+            classifyProgrammingError("Unresolved reference: Foo").first)
+        assertEquals("توافق Gradle/Android",
+            classifyProgrammingError("Gradle sync failed AGP").first)
+        assertTrue("find_install_tool" in SENSITIVE_TOOLS)
     }
 }

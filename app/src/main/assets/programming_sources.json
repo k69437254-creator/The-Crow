@@ -1,0 +1,7202 @@
+[
+ {
+  "name": "DevDocs — kotlin",
+  "url": "https://devdocs.io/kotlin",
+  "category": "وثائق",
+  "keywords": "kotlin"
+ },
+ {
+  "name": "Stack Overflow — kotlin",
+  "url": "https://stackoverflow.com/questions/tagged/kotlin",
+  "category": "أسئلة",
+  "keywords": "kotlin"
+ },
+ {
+  "name": "GitHub Topics — kotlin",
+  "url": "https://github.com/topics/kotlin",
+  "category": "مشاريع",
+  "keywords": "kotlin"
+ },
+ {
+  "name": "GitHub Code Search — kotlin",
+  "url": "https://github.com/search?q=kotlin&type=code",
+  "category": "كود",
+  "keywords": "kotlin"
+ },
+ {
+  "name": "GitHub Repositories — kotlin",
+  "url": "https://github.com/search?q=kotlin&type=repositories",
+  "category": "مشاريع",
+  "keywords": "kotlin"
+ },
+ {
+  "name": "MDN Search — kotlin",
+  "url": "https://developer.mozilla.org/en-US/search?q=kotlin",
+  "category": "وثائق",
+  "keywords": "kotlin"
+ },
+ {
+  "name": "npm Search — kotlin",
+  "url": "https://www.npmjs.com/search?q=kotlin",
+  "category": "حزم",
+  "keywords": "kotlin"
+ },
+ {
+  "name": "PyPI Search — kotlin",
+  "url": "https://pypi.org/search/?q=kotlin",
+  "category": "حزم",
+  "keywords": "kotlin"
+ },
+ {
+  "name": "Maven Central — kotlin",
+  "url": "https://central.sonatype.com/search?q=kotlin",
+  "category": "حزم",
+  "keywords": "kotlin"
+ },
+ {
+  "name": "pub.dev — kotlin",
+  "url": "https://pub.dev/packages?q=kotlin",
+  "category": "حزم",
+  "keywords": "kotlin"
+ },
+ {
+  "name": "NuGet — kotlin",
+  "url": "https://www.nuget.org/packages?q=kotlin",
+  "category": "حزم",
+  "keywords": "kotlin"
+ },
+ {
+  "name": "crates.io — kotlin",
+  "url": "https://crates.io/search?q=kotlin",
+  "category": "حزم",
+  "keywords": "kotlin"
+ },
+ {
+  "name": "pkg.go.dev — kotlin",
+  "url": "https://pkg.go.dev/search?q=kotlin",
+  "category": "حزم",
+  "keywords": "kotlin"
+ },
+ {
+  "name": "RubyGems — kotlin",
+  "url": "https://rubygems.org/search?query=kotlin",
+  "category": "حزم",
+  "keywords": "kotlin"
+ },
+ {
+  "name": "Packagist — kotlin",
+  "url": "https://packagist.org/?query=kotlin",
+  "category": "حزم",
+  "keywords": "kotlin"
+ },
+ {
+  "name": "docs.rs — kotlin",
+  "url": "https://docs.rs/releases/search?query=kotlin",
+  "category": "وثائق",
+  "keywords": "kotlin"
+ },
+ {
+  "name": "Hacker News — kotlin",
+  "url": "https://hn.algolia.com/?q=kotlin",
+  "category": "نقاش",
+  "keywords": "kotlin"
+ },
+ {
+  "name": "Exercism — kotlin",
+  "url": "https://exercism.org/tracks/kotlin",
+  "category": "تمارين",
+  "keywords": "kotlin"
+ },
+ {
+  "name": "Learn X in Y Minutes — kotlin",
+  "url": "https://learnxinyminutes.com/docs/kotlin/",
+  "category": "مرجع سريع",
+  "keywords": "kotlin"
+ },
+ {
+  "name": "Awesome Search — kotlin",
+  "url": "https://github.com/search?q=awesome+kotlin&type=repositories",
+  "category": "قوائم",
+  "keywords": "kotlin"
+ },
+ {
+  "name": "DevDocs — android",
+  "url": "https://devdocs.io/android",
+  "category": "وثائق",
+  "keywords": "android"
+ },
+ {
+  "name": "Stack Overflow — android",
+  "url": "https://stackoverflow.com/questions/tagged/android",
+  "category": "أسئلة",
+  "keywords": "android"
+ },
+ {
+  "name": "GitHub Topics — android",
+  "url": "https://github.com/topics/android",
+  "category": "مشاريع",
+  "keywords": "android"
+ },
+ {
+  "name": "GitHub Code Search — android",
+  "url": "https://github.com/search?q=android&type=code",
+  "category": "كود",
+  "keywords": "android"
+ },
+ {
+  "name": "GitHub Repositories — android",
+  "url": "https://github.com/search?q=android&type=repositories",
+  "category": "مشاريع",
+  "keywords": "android"
+ },
+ {
+  "name": "MDN Search — android",
+  "url": "https://developer.mozilla.org/en-US/search?q=android",
+  "category": "وثائق",
+  "keywords": "android"
+ },
+ {
+  "name": "npm Search — android",
+  "url": "https://www.npmjs.com/search?q=android",
+  "category": "حزم",
+  "keywords": "android"
+ },
+ {
+  "name": "PyPI Search — android",
+  "url": "https://pypi.org/search/?q=android",
+  "category": "حزم",
+  "keywords": "android"
+ },
+ {
+  "name": "Maven Central — android",
+  "url": "https://central.sonatype.com/search?q=android",
+  "category": "حزم",
+  "keywords": "android"
+ },
+ {
+  "name": "pub.dev — android",
+  "url": "https://pub.dev/packages?q=android",
+  "category": "حزم",
+  "keywords": "android"
+ },
+ {
+  "name": "NuGet — android",
+  "url": "https://www.nuget.org/packages?q=android",
+  "category": "حزم",
+  "keywords": "android"
+ },
+ {
+  "name": "crates.io — android",
+  "url": "https://crates.io/search?q=android",
+  "category": "حزم",
+  "keywords": "android"
+ },
+ {
+  "name": "pkg.go.dev — android",
+  "url": "https://pkg.go.dev/search?q=android",
+  "category": "حزم",
+  "keywords": "android"
+ },
+ {
+  "name": "RubyGems — android",
+  "url": "https://rubygems.org/search?query=android",
+  "category": "حزم",
+  "keywords": "android"
+ },
+ {
+  "name": "Packagist — android",
+  "url": "https://packagist.org/?query=android",
+  "category": "حزم",
+  "keywords": "android"
+ },
+ {
+  "name": "docs.rs — android",
+  "url": "https://docs.rs/releases/search?query=android",
+  "category": "وثائق",
+  "keywords": "android"
+ },
+ {
+  "name": "Hacker News — android",
+  "url": "https://hn.algolia.com/?q=android",
+  "category": "نقاش",
+  "keywords": "android"
+ },
+ {
+  "name": "Exercism — android",
+  "url": "https://exercism.org/tracks/android",
+  "category": "تمارين",
+  "keywords": "android"
+ },
+ {
+  "name": "Learn X in Y Minutes — android",
+  "url": "https://learnxinyminutes.com/docs/android/",
+  "category": "مرجع سريع",
+  "keywords": "android"
+ },
+ {
+  "name": "Awesome Search — android",
+  "url": "https://github.com/search?q=awesome+android&type=repositories",
+  "category": "قوائم",
+  "keywords": "android"
+ },
+ {
+  "name": "DevDocs — jetpack-compose",
+  "url": "https://devdocs.io/jetpack-compose",
+  "category": "وثائق",
+  "keywords": "jetpack compose"
+ },
+ {
+  "name": "Stack Overflow — jetpack-compose",
+  "url": "https://stackoverflow.com/questions/tagged/jetpack-compose",
+  "category": "أسئلة",
+  "keywords": "jetpack compose"
+ },
+ {
+  "name": "GitHub Topics — jetpack-compose",
+  "url": "https://github.com/topics/jetpack-compose",
+  "category": "مشاريع",
+  "keywords": "jetpack compose"
+ },
+ {
+  "name": "GitHub Code Search — jetpack-compose",
+  "url": "https://github.com/search?q=jetpack-compose&type=code",
+  "category": "كود",
+  "keywords": "jetpack compose"
+ },
+ {
+  "name": "GitHub Repositories — jetpack-compose",
+  "url": "https://github.com/search?q=jetpack-compose&type=repositories",
+  "category": "مشاريع",
+  "keywords": "jetpack compose"
+ },
+ {
+  "name": "MDN Search — jetpack-compose",
+  "url": "https://developer.mozilla.org/en-US/search?q=jetpack-compose",
+  "category": "وثائق",
+  "keywords": "jetpack compose"
+ },
+ {
+  "name": "npm Search — jetpack-compose",
+  "url": "https://www.npmjs.com/search?q=jetpack-compose",
+  "category": "حزم",
+  "keywords": "jetpack compose"
+ },
+ {
+  "name": "PyPI Search — jetpack-compose",
+  "url": "https://pypi.org/search/?q=jetpack-compose",
+  "category": "حزم",
+  "keywords": "jetpack compose"
+ },
+ {
+  "name": "Maven Central — jetpack-compose",
+  "url": "https://central.sonatype.com/search?q=jetpack-compose",
+  "category": "حزم",
+  "keywords": "jetpack compose"
+ },
+ {
+  "name": "pub.dev — jetpack-compose",
+  "url": "https://pub.dev/packages?q=jetpack-compose",
+  "category": "حزم",
+  "keywords": "jetpack compose"
+ },
+ {
+  "name": "NuGet — jetpack-compose",
+  "url": "https://www.nuget.org/packages?q=jetpack-compose",
+  "category": "حزم",
+  "keywords": "jetpack compose"
+ },
+ {
+  "name": "crates.io — jetpack-compose",
+  "url": "https://crates.io/search?q=jetpack-compose",
+  "category": "حزم",
+  "keywords": "jetpack compose"
+ },
+ {
+  "name": "pkg.go.dev — jetpack-compose",
+  "url": "https://pkg.go.dev/search?q=jetpack-compose",
+  "category": "حزم",
+  "keywords": "jetpack compose"
+ },
+ {
+  "name": "RubyGems — jetpack-compose",
+  "url": "https://rubygems.org/search?query=jetpack-compose",
+  "category": "حزم",
+  "keywords": "jetpack compose"
+ },
+ {
+  "name": "Packagist — jetpack-compose",
+  "url": "https://packagist.org/?query=jetpack-compose",
+  "category": "حزم",
+  "keywords": "jetpack compose"
+ },
+ {
+  "name": "docs.rs — jetpack-compose",
+  "url": "https://docs.rs/releases/search?query=jetpack-compose",
+  "category": "وثائق",
+  "keywords": "jetpack compose"
+ },
+ {
+  "name": "Hacker News — jetpack-compose",
+  "url": "https://hn.algolia.com/?q=jetpack-compose",
+  "category": "نقاش",
+  "keywords": "jetpack compose"
+ },
+ {
+  "name": "Exercism — jetpack-compose",
+  "url": "https://exercism.org/tracks/jetpack-compose",
+  "category": "تمارين",
+  "keywords": "jetpack compose"
+ },
+ {
+  "name": "Learn X in Y Minutes — jetpack-compose",
+  "url": "https://learnxinyminutes.com/docs/jetpack-compose/",
+  "category": "مرجع سريع",
+  "keywords": "jetpack compose"
+ },
+ {
+  "name": "Awesome Search — jetpack-compose",
+  "url": "https://github.com/search?q=awesome+jetpack-compose&type=repositories",
+  "category": "قوائم",
+  "keywords": "jetpack compose"
+ },
+ {
+  "name": "DevDocs — gradle",
+  "url": "https://devdocs.io/gradle",
+  "category": "وثائق",
+  "keywords": "gradle"
+ },
+ {
+  "name": "Stack Overflow — gradle",
+  "url": "https://stackoverflow.com/questions/tagged/gradle",
+  "category": "أسئلة",
+  "keywords": "gradle"
+ },
+ {
+  "name": "GitHub Topics — gradle",
+  "url": "https://github.com/topics/gradle",
+  "category": "مشاريع",
+  "keywords": "gradle"
+ },
+ {
+  "name": "GitHub Code Search — gradle",
+  "url": "https://github.com/search?q=gradle&type=code",
+  "category": "كود",
+  "keywords": "gradle"
+ },
+ {
+  "name": "GitHub Repositories — gradle",
+  "url": "https://github.com/search?q=gradle&type=repositories",
+  "category": "مشاريع",
+  "keywords": "gradle"
+ },
+ {
+  "name": "MDN Search — gradle",
+  "url": "https://developer.mozilla.org/en-US/search?q=gradle",
+  "category": "وثائق",
+  "keywords": "gradle"
+ },
+ {
+  "name": "npm Search — gradle",
+  "url": "https://www.npmjs.com/search?q=gradle",
+  "category": "حزم",
+  "keywords": "gradle"
+ },
+ {
+  "name": "PyPI Search — gradle",
+  "url": "https://pypi.org/search/?q=gradle",
+  "category": "حزم",
+  "keywords": "gradle"
+ },
+ {
+  "name": "Maven Central — gradle",
+  "url": "https://central.sonatype.com/search?q=gradle",
+  "category": "حزم",
+  "keywords": "gradle"
+ },
+ {
+  "name": "pub.dev — gradle",
+  "url": "https://pub.dev/packages?q=gradle",
+  "category": "حزم",
+  "keywords": "gradle"
+ },
+ {
+  "name": "NuGet — gradle",
+  "url": "https://www.nuget.org/packages?q=gradle",
+  "category": "حزم",
+  "keywords": "gradle"
+ },
+ {
+  "name": "crates.io — gradle",
+  "url": "https://crates.io/search?q=gradle",
+  "category": "حزم",
+  "keywords": "gradle"
+ },
+ {
+  "name": "pkg.go.dev — gradle",
+  "url": "https://pkg.go.dev/search?q=gradle",
+  "category": "حزم",
+  "keywords": "gradle"
+ },
+ {
+  "name": "RubyGems — gradle",
+  "url": "https://rubygems.org/search?query=gradle",
+  "category": "حزم",
+  "keywords": "gradle"
+ },
+ {
+  "name": "Packagist — gradle",
+  "url": "https://packagist.org/?query=gradle",
+  "category": "حزم",
+  "keywords": "gradle"
+ },
+ {
+  "name": "docs.rs — gradle",
+  "url": "https://docs.rs/releases/search?query=gradle",
+  "category": "وثائق",
+  "keywords": "gradle"
+ },
+ {
+  "name": "Hacker News — gradle",
+  "url": "https://hn.algolia.com/?q=gradle",
+  "category": "نقاش",
+  "keywords": "gradle"
+ },
+ {
+  "name": "Exercism — gradle",
+  "url": "https://exercism.org/tracks/gradle",
+  "category": "تمارين",
+  "keywords": "gradle"
+ },
+ {
+  "name": "Learn X in Y Minutes — gradle",
+  "url": "https://learnxinyminutes.com/docs/gradle/",
+  "category": "مرجع سريع",
+  "keywords": "gradle"
+ },
+ {
+  "name": "Awesome Search — gradle",
+  "url": "https://github.com/search?q=awesome+gradle&type=repositories",
+  "category": "قوائم",
+  "keywords": "gradle"
+ },
+ {
+  "name": "DevDocs — java",
+  "url": "https://devdocs.io/java",
+  "category": "وثائق",
+  "keywords": "java"
+ },
+ {
+  "name": "Stack Overflow — java",
+  "url": "https://stackoverflow.com/questions/tagged/java",
+  "category": "أسئلة",
+  "keywords": "java"
+ },
+ {
+  "name": "GitHub Topics — java",
+  "url": "https://github.com/topics/java",
+  "category": "مشاريع",
+  "keywords": "java"
+ },
+ {
+  "name": "GitHub Code Search — java",
+  "url": "https://github.com/search?q=java&type=code",
+  "category": "كود",
+  "keywords": "java"
+ },
+ {
+  "name": "GitHub Repositories — java",
+  "url": "https://github.com/search?q=java&type=repositories",
+  "category": "مشاريع",
+  "keywords": "java"
+ },
+ {
+  "name": "MDN Search — java",
+  "url": "https://developer.mozilla.org/en-US/search?q=java",
+  "category": "وثائق",
+  "keywords": "java"
+ },
+ {
+  "name": "npm Search — java",
+  "url": "https://www.npmjs.com/search?q=java",
+  "category": "حزم",
+  "keywords": "java"
+ },
+ {
+  "name": "PyPI Search — java",
+  "url": "https://pypi.org/search/?q=java",
+  "category": "حزم",
+  "keywords": "java"
+ },
+ {
+  "name": "Maven Central — java",
+  "url": "https://central.sonatype.com/search?q=java",
+  "category": "حزم",
+  "keywords": "java"
+ },
+ {
+  "name": "pub.dev — java",
+  "url": "https://pub.dev/packages?q=java",
+  "category": "حزم",
+  "keywords": "java"
+ },
+ {
+  "name": "NuGet — java",
+  "url": "https://www.nuget.org/packages?q=java",
+  "category": "حزم",
+  "keywords": "java"
+ },
+ {
+  "name": "crates.io — java",
+  "url": "https://crates.io/search?q=java",
+  "category": "حزم",
+  "keywords": "java"
+ },
+ {
+  "name": "pkg.go.dev — java",
+  "url": "https://pkg.go.dev/search?q=java",
+  "category": "حزم",
+  "keywords": "java"
+ },
+ {
+  "name": "RubyGems — java",
+  "url": "https://rubygems.org/search?query=java",
+  "category": "حزم",
+  "keywords": "java"
+ },
+ {
+  "name": "Packagist — java",
+  "url": "https://packagist.org/?query=java",
+  "category": "حزم",
+  "keywords": "java"
+ },
+ {
+  "name": "docs.rs — java",
+  "url": "https://docs.rs/releases/search?query=java",
+  "category": "وثائق",
+  "keywords": "java"
+ },
+ {
+  "name": "Hacker News — java",
+  "url": "https://hn.algolia.com/?q=java",
+  "category": "نقاش",
+  "keywords": "java"
+ },
+ {
+  "name": "Exercism — java",
+  "url": "https://exercism.org/tracks/java",
+  "category": "تمارين",
+  "keywords": "java"
+ },
+ {
+  "name": "Learn X in Y Minutes — java",
+  "url": "https://learnxinyminutes.com/docs/java/",
+  "category": "مرجع سريع",
+  "keywords": "java"
+ },
+ {
+  "name": "Awesome Search — java",
+  "url": "https://github.com/search?q=awesome+java&type=repositories",
+  "category": "قوائم",
+  "keywords": "java"
+ },
+ {
+  "name": "DevDocs — python",
+  "url": "https://devdocs.io/python",
+  "category": "وثائق",
+  "keywords": "python"
+ },
+ {
+  "name": "Stack Overflow — python",
+  "url": "https://stackoverflow.com/questions/tagged/python",
+  "category": "أسئلة",
+  "keywords": "python"
+ },
+ {
+  "name": "GitHub Topics — python",
+  "url": "https://github.com/topics/python",
+  "category": "مشاريع",
+  "keywords": "python"
+ },
+ {
+  "name": "GitHub Code Search — python",
+  "url": "https://github.com/search?q=python&type=code",
+  "category": "كود",
+  "keywords": "python"
+ },
+ {
+  "name": "GitHub Repositories — python",
+  "url": "https://github.com/search?q=python&type=repositories",
+  "category": "مشاريع",
+  "keywords": "python"
+ },
+ {
+  "name": "MDN Search — python",
+  "url": "https://developer.mozilla.org/en-US/search?q=python",
+  "category": "وثائق",
+  "keywords": "python"
+ },
+ {
+  "name": "npm Search — python",
+  "url": "https://www.npmjs.com/search?q=python",
+  "category": "حزم",
+  "keywords": "python"
+ },
+ {
+  "name": "PyPI Search — python",
+  "url": "https://pypi.org/search/?q=python",
+  "category": "حزم",
+  "keywords": "python"
+ },
+ {
+  "name": "Maven Central — python",
+  "url": "https://central.sonatype.com/search?q=python",
+  "category": "حزم",
+  "keywords": "python"
+ },
+ {
+  "name": "pub.dev — python",
+  "url": "https://pub.dev/packages?q=python",
+  "category": "حزم",
+  "keywords": "python"
+ },
+ {
+  "name": "NuGet — python",
+  "url": "https://www.nuget.org/packages?q=python",
+  "category": "حزم",
+  "keywords": "python"
+ },
+ {
+  "name": "crates.io — python",
+  "url": "https://crates.io/search?q=python",
+  "category": "حزم",
+  "keywords": "python"
+ },
+ {
+  "name": "pkg.go.dev — python",
+  "url": "https://pkg.go.dev/search?q=python",
+  "category": "حزم",
+  "keywords": "python"
+ },
+ {
+  "name": "RubyGems — python",
+  "url": "https://rubygems.org/search?query=python",
+  "category": "حزم",
+  "keywords": "python"
+ },
+ {
+  "name": "Packagist — python",
+  "url": "https://packagist.org/?query=python",
+  "category": "حزم",
+  "keywords": "python"
+ },
+ {
+  "name": "docs.rs — python",
+  "url": "https://docs.rs/releases/search?query=python",
+  "category": "وثائق",
+  "keywords": "python"
+ },
+ {
+  "name": "Hacker News — python",
+  "url": "https://hn.algolia.com/?q=python",
+  "category": "نقاش",
+  "keywords": "python"
+ },
+ {
+  "name": "Exercism — python",
+  "url": "https://exercism.org/tracks/python",
+  "category": "تمارين",
+  "keywords": "python"
+ },
+ {
+  "name": "Learn X in Y Minutes — python",
+  "url": "https://learnxinyminutes.com/docs/python/",
+  "category": "مرجع سريع",
+  "keywords": "python"
+ },
+ {
+  "name": "Awesome Search — python",
+  "url": "https://github.com/search?q=awesome+python&type=repositories",
+  "category": "قوائم",
+  "keywords": "python"
+ },
+ {
+  "name": "DevDocs — javascript",
+  "url": "https://devdocs.io/javascript",
+  "category": "وثائق",
+  "keywords": "javascript"
+ },
+ {
+  "name": "Stack Overflow — javascript",
+  "url": "https://stackoverflow.com/questions/tagged/javascript",
+  "category": "أسئلة",
+  "keywords": "javascript"
+ },
+ {
+  "name": "GitHub Topics — javascript",
+  "url": "https://github.com/topics/javascript",
+  "category": "مشاريع",
+  "keywords": "javascript"
+ },
+ {
+  "name": "GitHub Code Search — javascript",
+  "url": "https://github.com/search?q=javascript&type=code",
+  "category": "كود",
+  "keywords": "javascript"
+ },
+ {
+  "name": "GitHub Repositories — javascript",
+  "url": "https://github.com/search?q=javascript&type=repositories",
+  "category": "مشاريع",
+  "keywords": "javascript"
+ },
+ {
+  "name": "MDN Search — javascript",
+  "url": "https://developer.mozilla.org/en-US/search?q=javascript",
+  "category": "وثائق",
+  "keywords": "javascript"
+ },
+ {
+  "name": "npm Search — javascript",
+  "url": "https://www.npmjs.com/search?q=javascript",
+  "category": "حزم",
+  "keywords": "javascript"
+ },
+ {
+  "name": "PyPI Search — javascript",
+  "url": "https://pypi.org/search/?q=javascript",
+  "category": "حزم",
+  "keywords": "javascript"
+ },
+ {
+  "name": "Maven Central — javascript",
+  "url": "https://central.sonatype.com/search?q=javascript",
+  "category": "حزم",
+  "keywords": "javascript"
+ },
+ {
+  "name": "pub.dev — javascript",
+  "url": "https://pub.dev/packages?q=javascript",
+  "category": "حزم",
+  "keywords": "javascript"
+ },
+ {
+  "name": "NuGet — javascript",
+  "url": "https://www.nuget.org/packages?q=javascript",
+  "category": "حزم",
+  "keywords": "javascript"
+ },
+ {
+  "name": "crates.io — javascript",
+  "url": "https://crates.io/search?q=javascript",
+  "category": "حزم",
+  "keywords": "javascript"
+ },
+ {
+  "name": "pkg.go.dev — javascript",
+  "url": "https://pkg.go.dev/search?q=javascript",
+  "category": "حزم",
+  "keywords": "javascript"
+ },
+ {
+  "name": "RubyGems — javascript",
+  "url": "https://rubygems.org/search?query=javascript",
+  "category": "حزم",
+  "keywords": "javascript"
+ },
+ {
+  "name": "Packagist — javascript",
+  "url": "https://packagist.org/?query=javascript",
+  "category": "حزم",
+  "keywords": "javascript"
+ },
+ {
+  "name": "docs.rs — javascript",
+  "url": "https://docs.rs/releases/search?query=javascript",
+  "category": "وثائق",
+  "keywords": "javascript"
+ },
+ {
+  "name": "Hacker News — javascript",
+  "url": "https://hn.algolia.com/?q=javascript",
+  "category": "نقاش",
+  "keywords": "javascript"
+ },
+ {
+  "name": "Exercism — javascript",
+  "url": "https://exercism.org/tracks/javascript",
+  "category": "تمارين",
+  "keywords": "javascript"
+ },
+ {
+  "name": "Learn X in Y Minutes — javascript",
+  "url": "https://learnxinyminutes.com/docs/javascript/",
+  "category": "مرجع سريع",
+  "keywords": "javascript"
+ },
+ {
+  "name": "Awesome Search — javascript",
+  "url": "https://github.com/search?q=awesome+javascript&type=repositories",
+  "category": "قوائم",
+  "keywords": "javascript"
+ },
+ {
+  "name": "DevDocs — typescript",
+  "url": "https://devdocs.io/typescript",
+  "category": "وثائق",
+  "keywords": "typescript"
+ },
+ {
+  "name": "Stack Overflow — typescript",
+  "url": "https://stackoverflow.com/questions/tagged/typescript",
+  "category": "أسئلة",
+  "keywords": "typescript"
+ },
+ {
+  "name": "GitHub Topics — typescript",
+  "url": "https://github.com/topics/typescript",
+  "category": "مشاريع",
+  "keywords": "typescript"
+ },
+ {
+  "name": "GitHub Code Search — typescript",
+  "url": "https://github.com/search?q=typescript&type=code",
+  "category": "كود",
+  "keywords": "typescript"
+ },
+ {
+  "name": "GitHub Repositories — typescript",
+  "url": "https://github.com/search?q=typescript&type=repositories",
+  "category": "مشاريع",
+  "keywords": "typescript"
+ },
+ {
+  "name": "MDN Search — typescript",
+  "url": "https://developer.mozilla.org/en-US/search?q=typescript",
+  "category": "وثائق",
+  "keywords": "typescript"
+ },
+ {
+  "name": "npm Search — typescript",
+  "url": "https://www.npmjs.com/search?q=typescript",
+  "category": "حزم",
+  "keywords": "typescript"
+ },
+ {
+  "name": "PyPI Search — typescript",
+  "url": "https://pypi.org/search/?q=typescript",
+  "category": "حزم",
+  "keywords": "typescript"
+ },
+ {
+  "name": "Maven Central — typescript",
+  "url": "https://central.sonatype.com/search?q=typescript",
+  "category": "حزم",
+  "keywords": "typescript"
+ },
+ {
+  "name": "pub.dev — typescript",
+  "url": "https://pub.dev/packages?q=typescript",
+  "category": "حزم",
+  "keywords": "typescript"
+ },
+ {
+  "name": "NuGet — typescript",
+  "url": "https://www.nuget.org/packages?q=typescript",
+  "category": "حزم",
+  "keywords": "typescript"
+ },
+ {
+  "name": "crates.io — typescript",
+  "url": "https://crates.io/search?q=typescript",
+  "category": "حزم",
+  "keywords": "typescript"
+ },
+ {
+  "name": "pkg.go.dev — typescript",
+  "url": "https://pkg.go.dev/search?q=typescript",
+  "category": "حزم",
+  "keywords": "typescript"
+ },
+ {
+  "name": "RubyGems — typescript",
+  "url": "https://rubygems.org/search?query=typescript",
+  "category": "حزم",
+  "keywords": "typescript"
+ },
+ {
+  "name": "Packagist — typescript",
+  "url": "https://packagist.org/?query=typescript",
+  "category": "حزم",
+  "keywords": "typescript"
+ },
+ {
+  "name": "docs.rs — typescript",
+  "url": "https://docs.rs/releases/search?query=typescript",
+  "category": "وثائق",
+  "keywords": "typescript"
+ },
+ {
+  "name": "Hacker News — typescript",
+  "url": "https://hn.algolia.com/?q=typescript",
+  "category": "نقاش",
+  "keywords": "typescript"
+ },
+ {
+  "name": "Exercism — typescript",
+  "url": "https://exercism.org/tracks/typescript",
+  "category": "تمارين",
+  "keywords": "typescript"
+ },
+ {
+  "name": "Learn X in Y Minutes — typescript",
+  "url": "https://learnxinyminutes.com/docs/typescript/",
+  "category": "مرجع سريع",
+  "keywords": "typescript"
+ },
+ {
+  "name": "Awesome Search — typescript",
+  "url": "https://github.com/search?q=awesome+typescript&type=repositories",
+  "category": "قوائم",
+  "keywords": "typescript"
+ },
+ {
+  "name": "DevDocs — react",
+  "url": "https://devdocs.io/react",
+  "category": "وثائق",
+  "keywords": "react"
+ },
+ {
+  "name": "Stack Overflow — react",
+  "url": "https://stackoverflow.com/questions/tagged/react",
+  "category": "أسئلة",
+  "keywords": "react"
+ },
+ {
+  "name": "GitHub Topics — react",
+  "url": "https://github.com/topics/react",
+  "category": "مشاريع",
+  "keywords": "react"
+ },
+ {
+  "name": "GitHub Code Search — react",
+  "url": "https://github.com/search?q=react&type=code",
+  "category": "كود",
+  "keywords": "react"
+ },
+ {
+  "name": "GitHub Repositories — react",
+  "url": "https://github.com/search?q=react&type=repositories",
+  "category": "مشاريع",
+  "keywords": "react"
+ },
+ {
+  "name": "MDN Search — react",
+  "url": "https://developer.mozilla.org/en-US/search?q=react",
+  "category": "وثائق",
+  "keywords": "react"
+ },
+ {
+  "name": "npm Search — react",
+  "url": "https://www.npmjs.com/search?q=react",
+  "category": "حزم",
+  "keywords": "react"
+ },
+ {
+  "name": "PyPI Search — react",
+  "url": "https://pypi.org/search/?q=react",
+  "category": "حزم",
+  "keywords": "react"
+ },
+ {
+  "name": "Maven Central — react",
+  "url": "https://central.sonatype.com/search?q=react",
+  "category": "حزم",
+  "keywords": "react"
+ },
+ {
+  "name": "pub.dev — react",
+  "url": "https://pub.dev/packages?q=react",
+  "category": "حزم",
+  "keywords": "react"
+ },
+ {
+  "name": "NuGet — react",
+  "url": "https://www.nuget.org/packages?q=react",
+  "category": "حزم",
+  "keywords": "react"
+ },
+ {
+  "name": "crates.io — react",
+  "url": "https://crates.io/search?q=react",
+  "category": "حزم",
+  "keywords": "react"
+ },
+ {
+  "name": "pkg.go.dev — react",
+  "url": "https://pkg.go.dev/search?q=react",
+  "category": "حزم",
+  "keywords": "react"
+ },
+ {
+  "name": "RubyGems — react",
+  "url": "https://rubygems.org/search?query=react",
+  "category": "حزم",
+  "keywords": "react"
+ },
+ {
+  "name": "Packagist — react",
+  "url": "https://packagist.org/?query=react",
+  "category": "حزم",
+  "keywords": "react"
+ },
+ {
+  "name": "docs.rs — react",
+  "url": "https://docs.rs/releases/search?query=react",
+  "category": "وثائق",
+  "keywords": "react"
+ },
+ {
+  "name": "Hacker News — react",
+  "url": "https://hn.algolia.com/?q=react",
+  "category": "نقاش",
+  "keywords": "react"
+ },
+ {
+  "name": "Exercism — react",
+  "url": "https://exercism.org/tracks/react",
+  "category": "تمارين",
+  "keywords": "react"
+ },
+ {
+  "name": "Learn X in Y Minutes — react",
+  "url": "https://learnxinyminutes.com/docs/react/",
+  "category": "مرجع سريع",
+  "keywords": "react"
+ },
+ {
+  "name": "Awesome Search — react",
+  "url": "https://github.com/search?q=awesome+react&type=repositories",
+  "category": "قوائم",
+  "keywords": "react"
+ },
+ {
+  "name": "DevDocs — flutter",
+  "url": "https://devdocs.io/flutter",
+  "category": "وثائق",
+  "keywords": "flutter"
+ },
+ {
+  "name": "Stack Overflow — flutter",
+  "url": "https://stackoverflow.com/questions/tagged/flutter",
+  "category": "أسئلة",
+  "keywords": "flutter"
+ },
+ {
+  "name": "GitHub Topics — flutter",
+  "url": "https://github.com/topics/flutter",
+  "category": "مشاريع",
+  "keywords": "flutter"
+ },
+ {
+  "name": "GitHub Code Search — flutter",
+  "url": "https://github.com/search?q=flutter&type=code",
+  "category": "كود",
+  "keywords": "flutter"
+ },
+ {
+  "name": "GitHub Repositories — flutter",
+  "url": "https://github.com/search?q=flutter&type=repositories",
+  "category": "مشاريع",
+  "keywords": "flutter"
+ },
+ {
+  "name": "MDN Search — flutter",
+  "url": "https://developer.mozilla.org/en-US/search?q=flutter",
+  "category": "وثائق",
+  "keywords": "flutter"
+ },
+ {
+  "name": "npm Search — flutter",
+  "url": "https://www.npmjs.com/search?q=flutter",
+  "category": "حزم",
+  "keywords": "flutter"
+ },
+ {
+  "name": "PyPI Search — flutter",
+  "url": "https://pypi.org/search/?q=flutter",
+  "category": "حزم",
+  "keywords": "flutter"
+ },
+ {
+  "name": "Maven Central — flutter",
+  "url": "https://central.sonatype.com/search?q=flutter",
+  "category": "حزم",
+  "keywords": "flutter"
+ },
+ {
+  "name": "pub.dev — flutter",
+  "url": "https://pub.dev/packages?q=flutter",
+  "category": "حزم",
+  "keywords": "flutter"
+ },
+ {
+  "name": "NuGet — flutter",
+  "url": "https://www.nuget.org/packages?q=flutter",
+  "category": "حزم",
+  "keywords": "flutter"
+ },
+ {
+  "name": "crates.io — flutter",
+  "url": "https://crates.io/search?q=flutter",
+  "category": "حزم",
+  "keywords": "flutter"
+ },
+ {
+  "name": "pkg.go.dev — flutter",
+  "url": "https://pkg.go.dev/search?q=flutter",
+  "category": "حزم",
+  "keywords": "flutter"
+ },
+ {
+  "name": "RubyGems — flutter",
+  "url": "https://rubygems.org/search?query=flutter",
+  "category": "حزم",
+  "keywords": "flutter"
+ },
+ {
+  "name": "Packagist — flutter",
+  "url": "https://packagist.org/?query=flutter",
+  "category": "حزم",
+  "keywords": "flutter"
+ },
+ {
+  "name": "docs.rs — flutter",
+  "url": "https://docs.rs/releases/search?query=flutter",
+  "category": "وثائق",
+  "keywords": "flutter"
+ },
+ {
+  "name": "Hacker News — flutter",
+  "url": "https://hn.algolia.com/?q=flutter",
+  "category": "نقاش",
+  "keywords": "flutter"
+ },
+ {
+  "name": "Exercism — flutter",
+  "url": "https://exercism.org/tracks/flutter",
+  "category": "تمارين",
+  "keywords": "flutter"
+ },
+ {
+  "name": "Learn X in Y Minutes — flutter",
+  "url": "https://learnxinyminutes.com/docs/flutter/",
+  "category": "مرجع سريع",
+  "keywords": "flutter"
+ },
+ {
+  "name": "Awesome Search — flutter",
+  "url": "https://github.com/search?q=awesome+flutter&type=repositories",
+  "category": "قوائم",
+  "keywords": "flutter"
+ },
+ {
+  "name": "DevDocs — dart",
+  "url": "https://devdocs.io/dart",
+  "category": "وثائق",
+  "keywords": "dart"
+ },
+ {
+  "name": "Stack Overflow — dart",
+  "url": "https://stackoverflow.com/questions/tagged/dart",
+  "category": "أسئلة",
+  "keywords": "dart"
+ },
+ {
+  "name": "GitHub Topics — dart",
+  "url": "https://github.com/topics/dart",
+  "category": "مشاريع",
+  "keywords": "dart"
+ },
+ {
+  "name": "GitHub Code Search — dart",
+  "url": "https://github.com/search?q=dart&type=code",
+  "category": "كود",
+  "keywords": "dart"
+ },
+ {
+  "name": "GitHub Repositories — dart",
+  "url": "https://github.com/search?q=dart&type=repositories",
+  "category": "مشاريع",
+  "keywords": "dart"
+ },
+ {
+  "name": "MDN Search — dart",
+  "url": "https://developer.mozilla.org/en-US/search?q=dart",
+  "category": "وثائق",
+  "keywords": "dart"
+ },
+ {
+  "name": "npm Search — dart",
+  "url": "https://www.npmjs.com/search?q=dart",
+  "category": "حزم",
+  "keywords": "dart"
+ },
+ {
+  "name": "PyPI Search — dart",
+  "url": "https://pypi.org/search/?q=dart",
+  "category": "حزم",
+  "keywords": "dart"
+ },
+ {
+  "name": "Maven Central — dart",
+  "url": "https://central.sonatype.com/search?q=dart",
+  "category": "حزم",
+  "keywords": "dart"
+ },
+ {
+  "name": "pub.dev — dart",
+  "url": "https://pub.dev/packages?q=dart",
+  "category": "حزم",
+  "keywords": "dart"
+ },
+ {
+  "name": "NuGet — dart",
+  "url": "https://www.nuget.org/packages?q=dart",
+  "category": "حزم",
+  "keywords": "dart"
+ },
+ {
+  "name": "crates.io — dart",
+  "url": "https://crates.io/search?q=dart",
+  "category": "حزم",
+  "keywords": "dart"
+ },
+ {
+  "name": "pkg.go.dev — dart",
+  "url": "https://pkg.go.dev/search?q=dart",
+  "category": "حزم",
+  "keywords": "dart"
+ },
+ {
+  "name": "RubyGems — dart",
+  "url": "https://rubygems.org/search?query=dart",
+  "category": "حزم",
+  "keywords": "dart"
+ },
+ {
+  "name": "Packagist — dart",
+  "url": "https://packagist.org/?query=dart",
+  "category": "حزم",
+  "keywords": "dart"
+ },
+ {
+  "name": "docs.rs — dart",
+  "url": "https://docs.rs/releases/search?query=dart",
+  "category": "وثائق",
+  "keywords": "dart"
+ },
+ {
+  "name": "Hacker News — dart",
+  "url": "https://hn.algolia.com/?q=dart",
+  "category": "نقاش",
+  "keywords": "dart"
+ },
+ {
+  "name": "Exercism — dart",
+  "url": "https://exercism.org/tracks/dart",
+  "category": "تمارين",
+  "keywords": "dart"
+ },
+ {
+  "name": "Learn X in Y Minutes — dart",
+  "url": "https://learnxinyminutes.com/docs/dart/",
+  "category": "مرجع سريع",
+  "keywords": "dart"
+ },
+ {
+  "name": "Awesome Search — dart",
+  "url": "https://github.com/search?q=awesome+dart&type=repositories",
+  "category": "قوائم",
+  "keywords": "dart"
+ },
+ {
+  "name": "DevDocs — rust",
+  "url": "https://devdocs.io/rust",
+  "category": "وثائق",
+  "keywords": "rust"
+ },
+ {
+  "name": "Stack Overflow — rust",
+  "url": "https://stackoverflow.com/questions/tagged/rust",
+  "category": "أسئلة",
+  "keywords": "rust"
+ },
+ {
+  "name": "GitHub Topics — rust",
+  "url": "https://github.com/topics/rust",
+  "category": "مشاريع",
+  "keywords": "rust"
+ },
+ {
+  "name": "GitHub Code Search — rust",
+  "url": "https://github.com/search?q=rust&type=code",
+  "category": "كود",
+  "keywords": "rust"
+ },
+ {
+  "name": "GitHub Repositories — rust",
+  "url": "https://github.com/search?q=rust&type=repositories",
+  "category": "مشاريع",
+  "keywords": "rust"
+ },
+ {
+  "name": "MDN Search — rust",
+  "url": "https://developer.mozilla.org/en-US/search?q=rust",
+  "category": "وثائق",
+  "keywords": "rust"
+ },
+ {
+  "name": "npm Search — rust",
+  "url": "https://www.npmjs.com/search?q=rust",
+  "category": "حزم",
+  "keywords": "rust"
+ },
+ {
+  "name": "PyPI Search — rust",
+  "url": "https://pypi.org/search/?q=rust",
+  "category": "حزم",
+  "keywords": "rust"
+ },
+ {
+  "name": "Maven Central — rust",
+  "url": "https://central.sonatype.com/search?q=rust",
+  "category": "حزم",
+  "keywords": "rust"
+ },
+ {
+  "name": "pub.dev — rust",
+  "url": "https://pub.dev/packages?q=rust",
+  "category": "حزم",
+  "keywords": "rust"
+ },
+ {
+  "name": "NuGet — rust",
+  "url": "https://www.nuget.org/packages?q=rust",
+  "category": "حزم",
+  "keywords": "rust"
+ },
+ {
+  "name": "crates.io — rust",
+  "url": "https://crates.io/search?q=rust",
+  "category": "حزم",
+  "keywords": "rust"
+ },
+ {
+  "name": "pkg.go.dev — rust",
+  "url": "https://pkg.go.dev/search?q=rust",
+  "category": "حزم",
+  "keywords": "rust"
+ },
+ {
+  "name": "RubyGems — rust",
+  "url": "https://rubygems.org/search?query=rust",
+  "category": "حزم",
+  "keywords": "rust"
+ },
+ {
+  "name": "Packagist — rust",
+  "url": "https://packagist.org/?query=rust",
+  "category": "حزم",
+  "keywords": "rust"
+ },
+ {
+  "name": "docs.rs — rust",
+  "url": "https://docs.rs/releases/search?query=rust",
+  "category": "وثائق",
+  "keywords": "rust"
+ },
+ {
+  "name": "Hacker News — rust",
+  "url": "https://hn.algolia.com/?q=rust",
+  "category": "نقاش",
+  "keywords": "rust"
+ },
+ {
+  "name": "Exercism — rust",
+  "url": "https://exercism.org/tracks/rust",
+  "category": "تمارين",
+  "keywords": "rust"
+ },
+ {
+  "name": "Learn X in Y Minutes — rust",
+  "url": "https://learnxinyminutes.com/docs/rust/",
+  "category": "مرجع سريع",
+  "keywords": "rust"
+ },
+ {
+  "name": "Awesome Search — rust",
+  "url": "https://github.com/search?q=awesome+rust&type=repositories",
+  "category": "قوائم",
+  "keywords": "rust"
+ },
+ {
+  "name": "DevDocs — go",
+  "url": "https://devdocs.io/go",
+  "category": "وثائق",
+  "keywords": "go"
+ },
+ {
+  "name": "Stack Overflow — go",
+  "url": "https://stackoverflow.com/questions/tagged/go",
+  "category": "أسئلة",
+  "keywords": "go"
+ },
+ {
+  "name": "GitHub Topics — go",
+  "url": "https://github.com/topics/go",
+  "category": "مشاريع",
+  "keywords": "go"
+ },
+ {
+  "name": "GitHub Code Search — go",
+  "url": "https://github.com/search?q=go&type=code",
+  "category": "كود",
+  "keywords": "go"
+ },
+ {
+  "name": "GitHub Repositories — go",
+  "url": "https://github.com/search?q=go&type=repositories",
+  "category": "مشاريع",
+  "keywords": "go"
+ },
+ {
+  "name": "MDN Search — go",
+  "url": "https://developer.mozilla.org/en-US/search?q=go",
+  "category": "وثائق",
+  "keywords": "go"
+ },
+ {
+  "name": "npm Search — go",
+  "url": "https://www.npmjs.com/search?q=go",
+  "category": "حزم",
+  "keywords": "go"
+ },
+ {
+  "name": "PyPI Search — go",
+  "url": "https://pypi.org/search/?q=go",
+  "category": "حزم",
+  "keywords": "go"
+ },
+ {
+  "name": "Maven Central — go",
+  "url": "https://central.sonatype.com/search?q=go",
+  "category": "حزم",
+  "keywords": "go"
+ },
+ {
+  "name": "pub.dev — go",
+  "url": "https://pub.dev/packages?q=go",
+  "category": "حزم",
+  "keywords": "go"
+ },
+ {
+  "name": "NuGet — go",
+  "url": "https://www.nuget.org/packages?q=go",
+  "category": "حزم",
+  "keywords": "go"
+ },
+ {
+  "name": "crates.io — go",
+  "url": "https://crates.io/search?q=go",
+  "category": "حزم",
+  "keywords": "go"
+ },
+ {
+  "name": "pkg.go.dev — go",
+  "url": "https://pkg.go.dev/search?q=go",
+  "category": "حزم",
+  "keywords": "go"
+ },
+ {
+  "name": "RubyGems — go",
+  "url": "https://rubygems.org/search?query=go",
+  "category": "حزم",
+  "keywords": "go"
+ },
+ {
+  "name": "Packagist — go",
+  "url": "https://packagist.org/?query=go",
+  "category": "حزم",
+  "keywords": "go"
+ },
+ {
+  "name": "docs.rs — go",
+  "url": "https://docs.rs/releases/search?query=go",
+  "category": "وثائق",
+  "keywords": "go"
+ },
+ {
+  "name": "Hacker News — go",
+  "url": "https://hn.algolia.com/?q=go",
+  "category": "نقاش",
+  "keywords": "go"
+ },
+ {
+  "name": "Exercism — go",
+  "url": "https://exercism.org/tracks/go",
+  "category": "تمارين",
+  "keywords": "go"
+ },
+ {
+  "name": "Learn X in Y Minutes — go",
+  "url": "https://learnxinyminutes.com/docs/go/",
+  "category": "مرجع سريع",
+  "keywords": "go"
+ },
+ {
+  "name": "Awesome Search — go",
+  "url": "https://github.com/search?q=awesome+go&type=repositories",
+  "category": "قوائم",
+  "keywords": "go"
+ },
+ {
+  "name": "DevDocs — c",
+  "url": "https://devdocs.io/c",
+  "category": "وثائق",
+  "keywords": "c"
+ },
+ {
+  "name": "Stack Overflow — c",
+  "url": "https://stackoverflow.com/questions/tagged/c",
+  "category": "أسئلة",
+  "keywords": "c"
+ },
+ {
+  "name": "GitHub Topics — c",
+  "url": "https://github.com/topics/c",
+  "category": "مشاريع",
+  "keywords": "c"
+ },
+ {
+  "name": "GitHub Code Search — c",
+  "url": "https://github.com/search?q=c&type=code",
+  "category": "كود",
+  "keywords": "c"
+ },
+ {
+  "name": "GitHub Repositories — c",
+  "url": "https://github.com/search?q=c&type=repositories",
+  "category": "مشاريع",
+  "keywords": "c"
+ },
+ {
+  "name": "MDN Search — c",
+  "url": "https://developer.mozilla.org/en-US/search?q=c",
+  "category": "وثائق",
+  "keywords": "c"
+ },
+ {
+  "name": "npm Search — c",
+  "url": "https://www.npmjs.com/search?q=c",
+  "category": "حزم",
+  "keywords": "c"
+ },
+ {
+  "name": "PyPI Search — c",
+  "url": "https://pypi.org/search/?q=c",
+  "category": "حزم",
+  "keywords": "c"
+ },
+ {
+  "name": "Maven Central — c",
+  "url": "https://central.sonatype.com/search?q=c",
+  "category": "حزم",
+  "keywords": "c"
+ },
+ {
+  "name": "pub.dev — c",
+  "url": "https://pub.dev/packages?q=c",
+  "category": "حزم",
+  "keywords": "c"
+ },
+ {
+  "name": "NuGet — c",
+  "url": "https://www.nuget.org/packages?q=c",
+  "category": "حزم",
+  "keywords": "c"
+ },
+ {
+  "name": "crates.io — c",
+  "url": "https://crates.io/search?q=c",
+  "category": "حزم",
+  "keywords": "c"
+ },
+ {
+  "name": "pkg.go.dev — c",
+  "url": "https://pkg.go.dev/search?q=c",
+  "category": "حزم",
+  "keywords": "c"
+ },
+ {
+  "name": "RubyGems — c",
+  "url": "https://rubygems.org/search?query=c",
+  "category": "حزم",
+  "keywords": "c"
+ },
+ {
+  "name": "Packagist — c",
+  "url": "https://packagist.org/?query=c",
+  "category": "حزم",
+  "keywords": "c"
+ },
+ {
+  "name": "docs.rs — c",
+  "url": "https://docs.rs/releases/search?query=c",
+  "category": "وثائق",
+  "keywords": "c"
+ },
+ {
+  "name": "Hacker News — c",
+  "url": "https://hn.algolia.com/?q=c",
+  "category": "نقاش",
+  "keywords": "c"
+ },
+ {
+  "name": "Exercism — c",
+  "url": "https://exercism.org/tracks/c",
+  "category": "تمارين",
+  "keywords": "c"
+ },
+ {
+  "name": "Learn X in Y Minutes — c",
+  "url": "https://learnxinyminutes.com/docs/c/",
+  "category": "مرجع سريع",
+  "keywords": "c"
+ },
+ {
+  "name": "Awesome Search — c",
+  "url": "https://github.com/search?q=awesome+c&type=repositories",
+  "category": "قوائم",
+  "keywords": "c"
+ },
+ {
+  "name": "DevDocs — cpp",
+  "url": "https://devdocs.io/cpp",
+  "category": "وثائق",
+  "keywords": "cpp"
+ },
+ {
+  "name": "Stack Overflow — cpp",
+  "url": "https://stackoverflow.com/questions/tagged/cpp",
+  "category": "أسئلة",
+  "keywords": "cpp"
+ },
+ {
+  "name": "GitHub Topics — cpp",
+  "url": "https://github.com/topics/cpp",
+  "category": "مشاريع",
+  "keywords": "cpp"
+ },
+ {
+  "name": "GitHub Code Search — cpp",
+  "url": "https://github.com/search?q=cpp&type=code",
+  "category": "كود",
+  "keywords": "cpp"
+ },
+ {
+  "name": "GitHub Repositories — cpp",
+  "url": "https://github.com/search?q=cpp&type=repositories",
+  "category": "مشاريع",
+  "keywords": "cpp"
+ },
+ {
+  "name": "MDN Search — cpp",
+  "url": "https://developer.mozilla.org/en-US/search?q=cpp",
+  "category": "وثائق",
+  "keywords": "cpp"
+ },
+ {
+  "name": "npm Search — cpp",
+  "url": "https://www.npmjs.com/search?q=cpp",
+  "category": "حزم",
+  "keywords": "cpp"
+ },
+ {
+  "name": "PyPI Search — cpp",
+  "url": "https://pypi.org/search/?q=cpp",
+  "category": "حزم",
+  "keywords": "cpp"
+ },
+ {
+  "name": "Maven Central — cpp",
+  "url": "https://central.sonatype.com/search?q=cpp",
+  "category": "حزم",
+  "keywords": "cpp"
+ },
+ {
+  "name": "pub.dev — cpp",
+  "url": "https://pub.dev/packages?q=cpp",
+  "category": "حزم",
+  "keywords": "cpp"
+ },
+ {
+  "name": "NuGet — cpp",
+  "url": "https://www.nuget.org/packages?q=cpp",
+  "category": "حزم",
+  "keywords": "cpp"
+ },
+ {
+  "name": "crates.io — cpp",
+  "url": "https://crates.io/search?q=cpp",
+  "category": "حزم",
+  "keywords": "cpp"
+ },
+ {
+  "name": "pkg.go.dev — cpp",
+  "url": "https://pkg.go.dev/search?q=cpp",
+  "category": "حزم",
+  "keywords": "cpp"
+ },
+ {
+  "name": "RubyGems — cpp",
+  "url": "https://rubygems.org/search?query=cpp",
+  "category": "حزم",
+  "keywords": "cpp"
+ },
+ {
+  "name": "Packagist — cpp",
+  "url": "https://packagist.org/?query=cpp",
+  "category": "حزم",
+  "keywords": "cpp"
+ },
+ {
+  "name": "docs.rs — cpp",
+  "url": "https://docs.rs/releases/search?query=cpp",
+  "category": "وثائق",
+  "keywords": "cpp"
+ },
+ {
+  "name": "Hacker News — cpp",
+  "url": "https://hn.algolia.com/?q=cpp",
+  "category": "نقاش",
+  "keywords": "cpp"
+ },
+ {
+  "name": "Exercism — cpp",
+  "url": "https://exercism.org/tracks/cpp",
+  "category": "تمارين",
+  "keywords": "cpp"
+ },
+ {
+  "name": "Learn X in Y Minutes — cpp",
+  "url": "https://learnxinyminutes.com/docs/cpp/",
+  "category": "مرجع سريع",
+  "keywords": "cpp"
+ },
+ {
+  "name": "Awesome Search — cpp",
+  "url": "https://github.com/search?q=awesome+cpp&type=repositories",
+  "category": "قوائم",
+  "keywords": "cpp"
+ },
+ {
+  "name": "DevDocs — csharp",
+  "url": "https://devdocs.io/csharp",
+  "category": "وثائق",
+  "keywords": "csharp"
+ },
+ {
+  "name": "Stack Overflow — csharp",
+  "url": "https://stackoverflow.com/questions/tagged/csharp",
+  "category": "أسئلة",
+  "keywords": "csharp"
+ },
+ {
+  "name": "GitHub Topics — csharp",
+  "url": "https://github.com/topics/csharp",
+  "category": "مشاريع",
+  "keywords": "csharp"
+ },
+ {
+  "name": "GitHub Code Search — csharp",
+  "url": "https://github.com/search?q=csharp&type=code",
+  "category": "كود",
+  "keywords": "csharp"
+ },
+ {
+  "name": "GitHub Repositories — csharp",
+  "url": "https://github.com/search?q=csharp&type=repositories",
+  "category": "مشاريع",
+  "keywords": "csharp"
+ },
+ {
+  "name": "MDN Search — csharp",
+  "url": "https://developer.mozilla.org/en-US/search?q=csharp",
+  "category": "وثائق",
+  "keywords": "csharp"
+ },
+ {
+  "name": "npm Search — csharp",
+  "url": "https://www.npmjs.com/search?q=csharp",
+  "category": "حزم",
+  "keywords": "csharp"
+ },
+ {
+  "name": "PyPI Search — csharp",
+  "url": "https://pypi.org/search/?q=csharp",
+  "category": "حزم",
+  "keywords": "csharp"
+ },
+ {
+  "name": "Maven Central — csharp",
+  "url": "https://central.sonatype.com/search?q=csharp",
+  "category": "حزم",
+  "keywords": "csharp"
+ },
+ {
+  "name": "pub.dev — csharp",
+  "url": "https://pub.dev/packages?q=csharp",
+  "category": "حزم",
+  "keywords": "csharp"
+ },
+ {
+  "name": "NuGet — csharp",
+  "url": "https://www.nuget.org/packages?q=csharp",
+  "category": "حزم",
+  "keywords": "csharp"
+ },
+ {
+  "name": "crates.io — csharp",
+  "url": "https://crates.io/search?q=csharp",
+  "category": "حزم",
+  "keywords": "csharp"
+ },
+ {
+  "name": "pkg.go.dev — csharp",
+  "url": "https://pkg.go.dev/search?q=csharp",
+  "category": "حزم",
+  "keywords": "csharp"
+ },
+ {
+  "name": "RubyGems — csharp",
+  "url": "https://rubygems.org/search?query=csharp",
+  "category": "حزم",
+  "keywords": "csharp"
+ },
+ {
+  "name": "Packagist — csharp",
+  "url": "https://packagist.org/?query=csharp",
+  "category": "حزم",
+  "keywords": "csharp"
+ },
+ {
+  "name": "docs.rs — csharp",
+  "url": "https://docs.rs/releases/search?query=csharp",
+  "category": "وثائق",
+  "keywords": "csharp"
+ },
+ {
+  "name": "Hacker News — csharp",
+  "url": "https://hn.algolia.com/?q=csharp",
+  "category": "نقاش",
+  "keywords": "csharp"
+ },
+ {
+  "name": "Exercism — csharp",
+  "url": "https://exercism.org/tracks/csharp",
+  "category": "تمارين",
+  "keywords": "csharp"
+ },
+ {
+  "name": "Learn X in Y Minutes — csharp",
+  "url": "https://learnxinyminutes.com/docs/csharp/",
+  "category": "مرجع سريع",
+  "keywords": "csharp"
+ },
+ {
+  "name": "Awesome Search — csharp",
+  "url": "https://github.com/search?q=awesome+csharp&type=repositories",
+  "category": "قوائم",
+  "keywords": "csharp"
+ },
+ {
+  "name": "DevDocs — dotnet",
+  "url": "https://devdocs.io/dotnet",
+  "category": "وثائق",
+  "keywords": "dotnet"
+ },
+ {
+  "name": "Stack Overflow — dotnet",
+  "url": "https://stackoverflow.com/questions/tagged/dotnet",
+  "category": "أسئلة",
+  "keywords": "dotnet"
+ },
+ {
+  "name": "GitHub Topics — dotnet",
+  "url": "https://github.com/topics/dotnet",
+  "category": "مشاريع",
+  "keywords": "dotnet"
+ },
+ {
+  "name": "GitHub Code Search — dotnet",
+  "url": "https://github.com/search?q=dotnet&type=code",
+  "category": "كود",
+  "keywords": "dotnet"
+ },
+ {
+  "name": "GitHub Repositories — dotnet",
+  "url": "https://github.com/search?q=dotnet&type=repositories",
+  "category": "مشاريع",
+  "keywords": "dotnet"
+ },
+ {
+  "name": "MDN Search — dotnet",
+  "url": "https://developer.mozilla.org/en-US/search?q=dotnet",
+  "category": "وثائق",
+  "keywords": "dotnet"
+ },
+ {
+  "name": "npm Search — dotnet",
+  "url": "https://www.npmjs.com/search?q=dotnet",
+  "category": "حزم",
+  "keywords": "dotnet"
+ },
+ {
+  "name": "PyPI Search — dotnet",
+  "url": "https://pypi.org/search/?q=dotnet",
+  "category": "حزم",
+  "keywords": "dotnet"
+ },
+ {
+  "name": "Maven Central — dotnet",
+  "url": "https://central.sonatype.com/search?q=dotnet",
+  "category": "حزم",
+  "keywords": "dotnet"
+ },
+ {
+  "name": "pub.dev — dotnet",
+  "url": "https://pub.dev/packages?q=dotnet",
+  "category": "حزم",
+  "keywords": "dotnet"
+ },
+ {
+  "name": "NuGet — dotnet",
+  "url": "https://www.nuget.org/packages?q=dotnet",
+  "category": "حزم",
+  "keywords": "dotnet"
+ },
+ {
+  "name": "crates.io — dotnet",
+  "url": "https://crates.io/search?q=dotnet",
+  "category": "حزم",
+  "keywords": "dotnet"
+ },
+ {
+  "name": "pkg.go.dev — dotnet",
+  "url": "https://pkg.go.dev/search?q=dotnet",
+  "category": "حزم",
+  "keywords": "dotnet"
+ },
+ {
+  "name": "RubyGems — dotnet",
+  "url": "https://rubygems.org/search?query=dotnet",
+  "category": "حزم",
+  "keywords": "dotnet"
+ },
+ {
+  "name": "Packagist — dotnet",
+  "url": "https://packagist.org/?query=dotnet",
+  "category": "حزم",
+  "keywords": "dotnet"
+ },
+ {
+  "name": "docs.rs — dotnet",
+  "url": "https://docs.rs/releases/search?query=dotnet",
+  "category": "وثائق",
+  "keywords": "dotnet"
+ },
+ {
+  "name": "Hacker News — dotnet",
+  "url": "https://hn.algolia.com/?q=dotnet",
+  "category": "نقاش",
+  "keywords": "dotnet"
+ },
+ {
+  "name": "Exercism — dotnet",
+  "url": "https://exercism.org/tracks/dotnet",
+  "category": "تمارين",
+  "keywords": "dotnet"
+ },
+ {
+  "name": "Learn X in Y Minutes — dotnet",
+  "url": "https://learnxinyminutes.com/docs/dotnet/",
+  "category": "مرجع سريع",
+  "keywords": "dotnet"
+ },
+ {
+  "name": "Awesome Search — dotnet",
+  "url": "https://github.com/search?q=awesome+dotnet&type=repositories",
+  "category": "قوائم",
+  "keywords": "dotnet"
+ },
+ {
+  "name": "DevDocs — php",
+  "url": "https://devdocs.io/php",
+  "category": "وثائق",
+  "keywords": "php"
+ },
+ {
+  "name": "Stack Overflow — php",
+  "url": "https://stackoverflow.com/questions/tagged/php",
+  "category": "أسئلة",
+  "keywords": "php"
+ },
+ {
+  "name": "GitHub Topics — php",
+  "url": "https://github.com/topics/php",
+  "category": "مشاريع",
+  "keywords": "php"
+ },
+ {
+  "name": "GitHub Code Search — php",
+  "url": "https://github.com/search?q=php&type=code",
+  "category": "كود",
+  "keywords": "php"
+ },
+ {
+  "name": "GitHub Repositories — php",
+  "url": "https://github.com/search?q=php&type=repositories",
+  "category": "مشاريع",
+  "keywords": "php"
+ },
+ {
+  "name": "MDN Search — php",
+  "url": "https://developer.mozilla.org/en-US/search?q=php",
+  "category": "وثائق",
+  "keywords": "php"
+ },
+ {
+  "name": "npm Search — php",
+  "url": "https://www.npmjs.com/search?q=php",
+  "category": "حزم",
+  "keywords": "php"
+ },
+ {
+  "name": "PyPI Search — php",
+  "url": "https://pypi.org/search/?q=php",
+  "category": "حزم",
+  "keywords": "php"
+ },
+ {
+  "name": "Maven Central — php",
+  "url": "https://central.sonatype.com/search?q=php",
+  "category": "حزم",
+  "keywords": "php"
+ },
+ {
+  "name": "pub.dev — php",
+  "url": "https://pub.dev/packages?q=php",
+  "category": "حزم",
+  "keywords": "php"
+ },
+ {
+  "name": "NuGet — php",
+  "url": "https://www.nuget.org/packages?q=php",
+  "category": "حزم",
+  "keywords": "php"
+ },
+ {
+  "name": "crates.io — php",
+  "url": "https://crates.io/search?q=php",
+  "category": "حزم",
+  "keywords": "php"
+ },
+ {
+  "name": "pkg.go.dev — php",
+  "url": "https://pkg.go.dev/search?q=php",
+  "category": "حزم",
+  "keywords": "php"
+ },
+ {
+  "name": "RubyGems — php",
+  "url": "https://rubygems.org/search?query=php",
+  "category": "حزم",
+  "keywords": "php"
+ },
+ {
+  "name": "Packagist — php",
+  "url": "https://packagist.org/?query=php",
+  "category": "حزم",
+  "keywords": "php"
+ },
+ {
+  "name": "docs.rs — php",
+  "url": "https://docs.rs/releases/search?query=php",
+  "category": "وثائق",
+  "keywords": "php"
+ },
+ {
+  "name": "Hacker News — php",
+  "url": "https://hn.algolia.com/?q=php",
+  "category": "نقاش",
+  "keywords": "php"
+ },
+ {
+  "name": "Exercism — php",
+  "url": "https://exercism.org/tracks/php",
+  "category": "تمارين",
+  "keywords": "php"
+ },
+ {
+  "name": "Learn X in Y Minutes — php",
+  "url": "https://learnxinyminutes.com/docs/php/",
+  "category": "مرجع سريع",
+  "keywords": "php"
+ },
+ {
+  "name": "Awesome Search — php",
+  "url": "https://github.com/search?q=awesome+php&type=repositories",
+  "category": "قوائم",
+  "keywords": "php"
+ },
+ {
+  "name": "DevDocs — laravel",
+  "url": "https://devdocs.io/laravel",
+  "category": "وثائق",
+  "keywords": "laravel"
+ },
+ {
+  "name": "Stack Overflow — laravel",
+  "url": "https://stackoverflow.com/questions/tagged/laravel",
+  "category": "أسئلة",
+  "keywords": "laravel"
+ },
+ {
+  "name": "GitHub Topics — laravel",
+  "url": "https://github.com/topics/laravel",
+  "category": "مشاريع",
+  "keywords": "laravel"
+ },
+ {
+  "name": "GitHub Code Search — laravel",
+  "url": "https://github.com/search?q=laravel&type=code",
+  "category": "كود",
+  "keywords": "laravel"
+ },
+ {
+  "name": "GitHub Repositories — laravel",
+  "url": "https://github.com/search?q=laravel&type=repositories",
+  "category": "مشاريع",
+  "keywords": "laravel"
+ },
+ {
+  "name": "MDN Search — laravel",
+  "url": "https://developer.mozilla.org/en-US/search?q=laravel",
+  "category": "وثائق",
+  "keywords": "laravel"
+ },
+ {
+  "name": "npm Search — laravel",
+  "url": "https://www.npmjs.com/search?q=laravel",
+  "category": "حزم",
+  "keywords": "laravel"
+ },
+ {
+  "name": "PyPI Search — laravel",
+  "url": "https://pypi.org/search/?q=laravel",
+  "category": "حزم",
+  "keywords": "laravel"
+ },
+ {
+  "name": "Maven Central — laravel",
+  "url": "https://central.sonatype.com/search?q=laravel",
+  "category": "حزم",
+  "keywords": "laravel"
+ },
+ {
+  "name": "pub.dev — laravel",
+  "url": "https://pub.dev/packages?q=laravel",
+  "category": "حزم",
+  "keywords": "laravel"
+ },
+ {
+  "name": "NuGet — laravel",
+  "url": "https://www.nuget.org/packages?q=laravel",
+  "category": "حزم",
+  "keywords": "laravel"
+ },
+ {
+  "name": "crates.io — laravel",
+  "url": "https://crates.io/search?q=laravel",
+  "category": "حزم",
+  "keywords": "laravel"
+ },
+ {
+  "name": "pkg.go.dev — laravel",
+  "url": "https://pkg.go.dev/search?q=laravel",
+  "category": "حزم",
+  "keywords": "laravel"
+ },
+ {
+  "name": "RubyGems — laravel",
+  "url": "https://rubygems.org/search?query=laravel",
+  "category": "حزم",
+  "keywords": "laravel"
+ },
+ {
+  "name": "Packagist — laravel",
+  "url": "https://packagist.org/?query=laravel",
+  "category": "حزم",
+  "keywords": "laravel"
+ },
+ {
+  "name": "docs.rs — laravel",
+  "url": "https://docs.rs/releases/search?query=laravel",
+  "category": "وثائق",
+  "keywords": "laravel"
+ },
+ {
+  "name": "Hacker News — laravel",
+  "url": "https://hn.algolia.com/?q=laravel",
+  "category": "نقاش",
+  "keywords": "laravel"
+ },
+ {
+  "name": "Exercism — laravel",
+  "url": "https://exercism.org/tracks/laravel",
+  "category": "تمارين",
+  "keywords": "laravel"
+ },
+ {
+  "name": "Learn X in Y Minutes — laravel",
+  "url": "https://learnxinyminutes.com/docs/laravel/",
+  "category": "مرجع سريع",
+  "keywords": "laravel"
+ },
+ {
+  "name": "Awesome Search — laravel",
+  "url": "https://github.com/search?q=awesome+laravel&type=repositories",
+  "category": "قوائم",
+  "keywords": "laravel"
+ },
+ {
+  "name": "DevDocs — ruby",
+  "url": "https://devdocs.io/ruby",
+  "category": "وثائق",
+  "keywords": "ruby"
+ },
+ {
+  "name": "Stack Overflow — ruby",
+  "url": "https://stackoverflow.com/questions/tagged/ruby",
+  "category": "أسئلة",
+  "keywords": "ruby"
+ },
+ {
+  "name": "GitHub Topics — ruby",
+  "url": "https://github.com/topics/ruby",
+  "category": "مشاريع",
+  "keywords": "ruby"
+ },
+ {
+  "name": "GitHub Code Search — ruby",
+  "url": "https://github.com/search?q=ruby&type=code",
+  "category": "كود",
+  "keywords": "ruby"
+ },
+ {
+  "name": "GitHub Repositories — ruby",
+  "url": "https://github.com/search?q=ruby&type=repositories",
+  "category": "مشاريع",
+  "keywords": "ruby"
+ },
+ {
+  "name": "MDN Search — ruby",
+  "url": "https://developer.mozilla.org/en-US/search?q=ruby",
+  "category": "وثائق",
+  "keywords": "ruby"
+ },
+ {
+  "name": "npm Search — ruby",
+  "url": "https://www.npmjs.com/search?q=ruby",
+  "category": "حزم",
+  "keywords": "ruby"
+ },
+ {
+  "name": "PyPI Search — ruby",
+  "url": "https://pypi.org/search/?q=ruby",
+  "category": "حزم",
+  "keywords": "ruby"
+ },
+ {
+  "name": "Maven Central — ruby",
+  "url": "https://central.sonatype.com/search?q=ruby",
+  "category": "حزم",
+  "keywords": "ruby"
+ },
+ {
+  "name": "pub.dev — ruby",
+  "url": "https://pub.dev/packages?q=ruby",
+  "category": "حزم",
+  "keywords": "ruby"
+ },
+ {
+  "name": "NuGet — ruby",
+  "url": "https://www.nuget.org/packages?q=ruby",
+  "category": "حزم",
+  "keywords": "ruby"
+ },
+ {
+  "name": "crates.io — ruby",
+  "url": "https://crates.io/search?q=ruby",
+  "category": "حزم",
+  "keywords": "ruby"
+ },
+ {
+  "name": "pkg.go.dev — ruby",
+  "url": "https://pkg.go.dev/search?q=ruby",
+  "category": "حزم",
+  "keywords": "ruby"
+ },
+ {
+  "name": "RubyGems — ruby",
+  "url": "https://rubygems.org/search?query=ruby",
+  "category": "حزم",
+  "keywords": "ruby"
+ },
+ {
+  "name": "Packagist — ruby",
+  "url": "https://packagist.org/?query=ruby",
+  "category": "حزم",
+  "keywords": "ruby"
+ },
+ {
+  "name": "docs.rs — ruby",
+  "url": "https://docs.rs/releases/search?query=ruby",
+  "category": "وثائق",
+  "keywords": "ruby"
+ },
+ {
+  "name": "Hacker News — ruby",
+  "url": "https://hn.algolia.com/?q=ruby",
+  "category": "نقاش",
+  "keywords": "ruby"
+ },
+ {
+  "name": "Exercism — ruby",
+  "url": "https://exercism.org/tracks/ruby",
+  "category": "تمارين",
+  "keywords": "ruby"
+ },
+ {
+  "name": "Learn X in Y Minutes — ruby",
+  "url": "https://learnxinyminutes.com/docs/ruby/",
+  "category": "مرجع سريع",
+  "keywords": "ruby"
+ },
+ {
+  "name": "Awesome Search — ruby",
+  "url": "https://github.com/search?q=awesome+ruby&type=repositories",
+  "category": "قوائم",
+  "keywords": "ruby"
+ },
+ {
+  "name": "DevDocs — rails",
+  "url": "https://devdocs.io/rails",
+  "category": "وثائق",
+  "keywords": "rails"
+ },
+ {
+  "name": "Stack Overflow — rails",
+  "url": "https://stackoverflow.com/questions/tagged/rails",
+  "category": "أسئلة",
+  "keywords": "rails"
+ },
+ {
+  "name": "GitHub Topics — rails",
+  "url": "https://github.com/topics/rails",
+  "category": "مشاريع",
+  "keywords": "rails"
+ },
+ {
+  "name": "GitHub Code Search — rails",
+  "url": "https://github.com/search?q=rails&type=code",
+  "category": "كود",
+  "keywords": "rails"
+ },
+ {
+  "name": "GitHub Repositories — rails",
+  "url": "https://github.com/search?q=rails&type=repositories",
+  "category": "مشاريع",
+  "keywords": "rails"
+ },
+ {
+  "name": "MDN Search — rails",
+  "url": "https://developer.mozilla.org/en-US/search?q=rails",
+  "category": "وثائق",
+  "keywords": "rails"
+ },
+ {
+  "name": "npm Search — rails",
+  "url": "https://www.npmjs.com/search?q=rails",
+  "category": "حزم",
+  "keywords": "rails"
+ },
+ {
+  "name": "PyPI Search — rails",
+  "url": "https://pypi.org/search/?q=rails",
+  "category": "حزم",
+  "keywords": "rails"
+ },
+ {
+  "name": "Maven Central — rails",
+  "url": "https://central.sonatype.com/search?q=rails",
+  "category": "حزم",
+  "keywords": "rails"
+ },
+ {
+  "name": "pub.dev — rails",
+  "url": "https://pub.dev/packages?q=rails",
+  "category": "حزم",
+  "keywords": "rails"
+ },
+ {
+  "name": "NuGet — rails",
+  "url": "https://www.nuget.org/packages?q=rails",
+  "category": "حزم",
+  "keywords": "rails"
+ },
+ {
+  "name": "crates.io — rails",
+  "url": "https://crates.io/search?q=rails",
+  "category": "حزم",
+  "keywords": "rails"
+ },
+ {
+  "name": "pkg.go.dev — rails",
+  "url": "https://pkg.go.dev/search?q=rails",
+  "category": "حزم",
+  "keywords": "rails"
+ },
+ {
+  "name": "RubyGems — rails",
+  "url": "https://rubygems.org/search?query=rails",
+  "category": "حزم",
+  "keywords": "rails"
+ },
+ {
+  "name": "Packagist — rails",
+  "url": "https://packagist.org/?query=rails",
+  "category": "حزم",
+  "keywords": "rails"
+ },
+ {
+  "name": "docs.rs — rails",
+  "url": "https://docs.rs/releases/search?query=rails",
+  "category": "وثائق",
+  "keywords": "rails"
+ },
+ {
+  "name": "Hacker News — rails",
+  "url": "https://hn.algolia.com/?q=rails",
+  "category": "نقاش",
+  "keywords": "rails"
+ },
+ {
+  "name": "Exercism — rails",
+  "url": "https://exercism.org/tracks/rails",
+  "category": "تمارين",
+  "keywords": "rails"
+ },
+ {
+  "name": "Learn X in Y Minutes — rails",
+  "url": "https://learnxinyminutes.com/docs/rails/",
+  "category": "مرجع سريع",
+  "keywords": "rails"
+ },
+ {
+  "name": "Awesome Search — rails",
+  "url": "https://github.com/search?q=awesome+rails&type=repositories",
+  "category": "قوائم",
+  "keywords": "rails"
+ },
+ {
+  "name": "DevDocs — swift",
+  "url": "https://devdocs.io/swift",
+  "category": "وثائق",
+  "keywords": "swift"
+ },
+ {
+  "name": "Stack Overflow — swift",
+  "url": "https://stackoverflow.com/questions/tagged/swift",
+  "category": "أسئلة",
+  "keywords": "swift"
+ },
+ {
+  "name": "GitHub Topics — swift",
+  "url": "https://github.com/topics/swift",
+  "category": "مشاريع",
+  "keywords": "swift"
+ },
+ {
+  "name": "GitHub Code Search — swift",
+  "url": "https://github.com/search?q=swift&type=code",
+  "category": "كود",
+  "keywords": "swift"
+ },
+ {
+  "name": "GitHub Repositories — swift",
+  "url": "https://github.com/search?q=swift&type=repositories",
+  "category": "مشاريع",
+  "keywords": "swift"
+ },
+ {
+  "name": "MDN Search — swift",
+  "url": "https://developer.mozilla.org/en-US/search?q=swift",
+  "category": "وثائق",
+  "keywords": "swift"
+ },
+ {
+  "name": "npm Search — swift",
+  "url": "https://www.npmjs.com/search?q=swift",
+  "category": "حزم",
+  "keywords": "swift"
+ },
+ {
+  "name": "PyPI Search — swift",
+  "url": "https://pypi.org/search/?q=swift",
+  "category": "حزم",
+  "keywords": "swift"
+ },
+ {
+  "name": "Maven Central — swift",
+  "url": "https://central.sonatype.com/search?q=swift",
+  "category": "حزم",
+  "keywords": "swift"
+ },
+ {
+  "name": "pub.dev — swift",
+  "url": "https://pub.dev/packages?q=swift",
+  "category": "حزم",
+  "keywords": "swift"
+ },
+ {
+  "name": "NuGet — swift",
+  "url": "https://www.nuget.org/packages?q=swift",
+  "category": "حزم",
+  "keywords": "swift"
+ },
+ {
+  "name": "crates.io — swift",
+  "url": "https://crates.io/search?q=swift",
+  "category": "حزم",
+  "keywords": "swift"
+ },
+ {
+  "name": "pkg.go.dev — swift",
+  "url": "https://pkg.go.dev/search?q=swift",
+  "category": "حزم",
+  "keywords": "swift"
+ },
+ {
+  "name": "RubyGems — swift",
+  "url": "https://rubygems.org/search?query=swift",
+  "category": "حزم",
+  "keywords": "swift"
+ },
+ {
+  "name": "Packagist — swift",
+  "url": "https://packagist.org/?query=swift",
+  "category": "حزم",
+  "keywords": "swift"
+ },
+ {
+  "name": "docs.rs — swift",
+  "url": "https://docs.rs/releases/search?query=swift",
+  "category": "وثائق",
+  "keywords": "swift"
+ },
+ {
+  "name": "Hacker News — swift",
+  "url": "https://hn.algolia.com/?q=swift",
+  "category": "نقاش",
+  "keywords": "swift"
+ },
+ {
+  "name": "Exercism — swift",
+  "url": "https://exercism.org/tracks/swift",
+  "category": "تمارين",
+  "keywords": "swift"
+ },
+ {
+  "name": "Learn X in Y Minutes — swift",
+  "url": "https://learnxinyminutes.com/docs/swift/",
+  "category": "مرجع سريع",
+  "keywords": "swift"
+ },
+ {
+  "name": "Awesome Search — swift",
+  "url": "https://github.com/search?q=awesome+swift&type=repositories",
+  "category": "قوائم",
+  "keywords": "swift"
+ },
+ {
+  "name": "DevDocs — ios",
+  "url": "https://devdocs.io/ios",
+  "category": "وثائق",
+  "keywords": "ios"
+ },
+ {
+  "name": "Stack Overflow — ios",
+  "url": "https://stackoverflow.com/questions/tagged/ios",
+  "category": "أسئلة",
+  "keywords": "ios"
+ },
+ {
+  "name": "GitHub Topics — ios",
+  "url": "https://github.com/topics/ios",
+  "category": "مشاريع",
+  "keywords": "ios"
+ },
+ {
+  "name": "GitHub Code Search — ios",
+  "url": "https://github.com/search?q=ios&type=code",
+  "category": "كود",
+  "keywords": "ios"
+ },
+ {
+  "name": "GitHub Repositories — ios",
+  "url": "https://github.com/search?q=ios&type=repositories",
+  "category": "مشاريع",
+  "keywords": "ios"
+ },
+ {
+  "name": "MDN Search — ios",
+  "url": "https://developer.mozilla.org/en-US/search?q=ios",
+  "category": "وثائق",
+  "keywords": "ios"
+ },
+ {
+  "name": "npm Search — ios",
+  "url": "https://www.npmjs.com/search?q=ios",
+  "category": "حزم",
+  "keywords": "ios"
+ },
+ {
+  "name": "PyPI Search — ios",
+  "url": "https://pypi.org/search/?q=ios",
+  "category": "حزم",
+  "keywords": "ios"
+ },
+ {
+  "name": "Maven Central — ios",
+  "url": "https://central.sonatype.com/search?q=ios",
+  "category": "حزم",
+  "keywords": "ios"
+ },
+ {
+  "name": "pub.dev — ios",
+  "url": "https://pub.dev/packages?q=ios",
+  "category": "حزم",
+  "keywords": "ios"
+ },
+ {
+  "name": "NuGet — ios",
+  "url": "https://www.nuget.org/packages?q=ios",
+  "category": "حزم",
+  "keywords": "ios"
+ },
+ {
+  "name": "crates.io — ios",
+  "url": "https://crates.io/search?q=ios",
+  "category": "حزم",
+  "keywords": "ios"
+ },
+ {
+  "name": "pkg.go.dev — ios",
+  "url": "https://pkg.go.dev/search?q=ios",
+  "category": "حزم",
+  "keywords": "ios"
+ },
+ {
+  "name": "RubyGems — ios",
+  "url": "https://rubygems.org/search?query=ios",
+  "category": "حزم",
+  "keywords": "ios"
+ },
+ {
+  "name": "Packagist — ios",
+  "url": "https://packagist.org/?query=ios",
+  "category": "حزم",
+  "keywords": "ios"
+ },
+ {
+  "name": "docs.rs — ios",
+  "url": "https://docs.rs/releases/search?query=ios",
+  "category": "وثائق",
+  "keywords": "ios"
+ },
+ {
+  "name": "Hacker News — ios",
+  "url": "https://hn.algolia.com/?q=ios",
+  "category": "نقاش",
+  "keywords": "ios"
+ },
+ {
+  "name": "Exercism — ios",
+  "url": "https://exercism.org/tracks/ios",
+  "category": "تمارين",
+  "keywords": "ios"
+ },
+ {
+  "name": "Learn X in Y Minutes — ios",
+  "url": "https://learnxinyminutes.com/docs/ios/",
+  "category": "مرجع سريع",
+  "keywords": "ios"
+ },
+ {
+  "name": "Awesome Search — ios",
+  "url": "https://github.com/search?q=awesome+ios&type=repositories",
+  "category": "قوائم",
+  "keywords": "ios"
+ },
+ {
+  "name": "DevDocs — swiftui",
+  "url": "https://devdocs.io/swiftui",
+  "category": "وثائق",
+  "keywords": "swiftui"
+ },
+ {
+  "name": "Stack Overflow — swiftui",
+  "url": "https://stackoverflow.com/questions/tagged/swiftui",
+  "category": "أسئلة",
+  "keywords": "swiftui"
+ },
+ {
+  "name": "GitHub Topics — swiftui",
+  "url": "https://github.com/topics/swiftui",
+  "category": "مشاريع",
+  "keywords": "swiftui"
+ },
+ {
+  "name": "GitHub Code Search — swiftui",
+  "url": "https://github.com/search?q=swiftui&type=code",
+  "category": "كود",
+  "keywords": "swiftui"
+ },
+ {
+  "name": "GitHub Repositories — swiftui",
+  "url": "https://github.com/search?q=swiftui&type=repositories",
+  "category": "مشاريع",
+  "keywords": "swiftui"
+ },
+ {
+  "name": "MDN Search — swiftui",
+  "url": "https://developer.mozilla.org/en-US/search?q=swiftui",
+  "category": "وثائق",
+  "keywords": "swiftui"
+ },
+ {
+  "name": "npm Search — swiftui",
+  "url": "https://www.npmjs.com/search?q=swiftui",
+  "category": "حزم",
+  "keywords": "swiftui"
+ },
+ {
+  "name": "PyPI Search — swiftui",
+  "url": "https://pypi.org/search/?q=swiftui",
+  "category": "حزم",
+  "keywords": "swiftui"
+ },
+ {
+  "name": "Maven Central — swiftui",
+  "url": "https://central.sonatype.com/search?q=swiftui",
+  "category": "حزم",
+  "keywords": "swiftui"
+ },
+ {
+  "name": "pub.dev — swiftui",
+  "url": "https://pub.dev/packages?q=swiftui",
+  "category": "حزم",
+  "keywords": "swiftui"
+ },
+ {
+  "name": "NuGet — swiftui",
+  "url": "https://www.nuget.org/packages?q=swiftui",
+  "category": "حزم",
+  "keywords": "swiftui"
+ },
+ {
+  "name": "crates.io — swiftui",
+  "url": "https://crates.io/search?q=swiftui",
+  "category": "حزم",
+  "keywords": "swiftui"
+ },
+ {
+  "name": "pkg.go.dev — swiftui",
+  "url": "https://pkg.go.dev/search?q=swiftui",
+  "category": "حزم",
+  "keywords": "swiftui"
+ },
+ {
+  "name": "RubyGems — swiftui",
+  "url": "https://rubygems.org/search?query=swiftui",
+  "category": "حزم",
+  "keywords": "swiftui"
+ },
+ {
+  "name": "Packagist — swiftui",
+  "url": "https://packagist.org/?query=swiftui",
+  "category": "حزم",
+  "keywords": "swiftui"
+ },
+ {
+  "name": "docs.rs — swiftui",
+  "url": "https://docs.rs/releases/search?query=swiftui",
+  "category": "وثائق",
+  "keywords": "swiftui"
+ },
+ {
+  "name": "Hacker News — swiftui",
+  "url": "https://hn.algolia.com/?q=swiftui",
+  "category": "نقاش",
+  "keywords": "swiftui"
+ },
+ {
+  "name": "Exercism — swiftui",
+  "url": "https://exercism.org/tracks/swiftui",
+  "category": "تمارين",
+  "keywords": "swiftui"
+ },
+ {
+  "name": "Learn X in Y Minutes — swiftui",
+  "url": "https://learnxinyminutes.com/docs/swiftui/",
+  "category": "مرجع سريع",
+  "keywords": "swiftui"
+ },
+ {
+  "name": "Awesome Search — swiftui",
+  "url": "https://github.com/search?q=awesome+swiftui&type=repositories",
+  "category": "قوائم",
+  "keywords": "swiftui"
+ },
+ {
+  "name": "DevDocs — sql",
+  "url": "https://devdocs.io/sql",
+  "category": "وثائق",
+  "keywords": "sql"
+ },
+ {
+  "name": "Stack Overflow — sql",
+  "url": "https://stackoverflow.com/questions/tagged/sql",
+  "category": "أسئلة",
+  "keywords": "sql"
+ },
+ {
+  "name": "GitHub Topics — sql",
+  "url": "https://github.com/topics/sql",
+  "category": "مشاريع",
+  "keywords": "sql"
+ },
+ {
+  "name": "GitHub Code Search — sql",
+  "url": "https://github.com/search?q=sql&type=code",
+  "category": "كود",
+  "keywords": "sql"
+ },
+ {
+  "name": "GitHub Repositories — sql",
+  "url": "https://github.com/search?q=sql&type=repositories",
+  "category": "مشاريع",
+  "keywords": "sql"
+ },
+ {
+  "name": "MDN Search — sql",
+  "url": "https://developer.mozilla.org/en-US/search?q=sql",
+  "category": "وثائق",
+  "keywords": "sql"
+ },
+ {
+  "name": "npm Search — sql",
+  "url": "https://www.npmjs.com/search?q=sql",
+  "category": "حزم",
+  "keywords": "sql"
+ },
+ {
+  "name": "PyPI Search — sql",
+  "url": "https://pypi.org/search/?q=sql",
+  "category": "حزم",
+  "keywords": "sql"
+ },
+ {
+  "name": "Maven Central — sql",
+  "url": "https://central.sonatype.com/search?q=sql",
+  "category": "حزم",
+  "keywords": "sql"
+ },
+ {
+  "name": "pub.dev — sql",
+  "url": "https://pub.dev/packages?q=sql",
+  "category": "حزم",
+  "keywords": "sql"
+ },
+ {
+  "name": "NuGet — sql",
+  "url": "https://www.nuget.org/packages?q=sql",
+  "category": "حزم",
+  "keywords": "sql"
+ },
+ {
+  "name": "crates.io — sql",
+  "url": "https://crates.io/search?q=sql",
+  "category": "حزم",
+  "keywords": "sql"
+ },
+ {
+  "name": "pkg.go.dev — sql",
+  "url": "https://pkg.go.dev/search?q=sql",
+  "category": "حزم",
+  "keywords": "sql"
+ },
+ {
+  "name": "RubyGems — sql",
+  "url": "https://rubygems.org/search?query=sql",
+  "category": "حزم",
+  "keywords": "sql"
+ },
+ {
+  "name": "Packagist — sql",
+  "url": "https://packagist.org/?query=sql",
+  "category": "حزم",
+  "keywords": "sql"
+ },
+ {
+  "name": "docs.rs — sql",
+  "url": "https://docs.rs/releases/search?query=sql",
+  "category": "وثائق",
+  "keywords": "sql"
+ },
+ {
+  "name": "Hacker News — sql",
+  "url": "https://hn.algolia.com/?q=sql",
+  "category": "نقاش",
+  "keywords": "sql"
+ },
+ {
+  "name": "Exercism — sql",
+  "url": "https://exercism.org/tracks/sql",
+  "category": "تمارين",
+  "keywords": "sql"
+ },
+ {
+  "name": "Learn X in Y Minutes — sql",
+  "url": "https://learnxinyminutes.com/docs/sql/",
+  "category": "مرجع سريع",
+  "keywords": "sql"
+ },
+ {
+  "name": "Awesome Search — sql",
+  "url": "https://github.com/search?q=awesome+sql&type=repositories",
+  "category": "قوائم",
+  "keywords": "sql"
+ },
+ {
+  "name": "DevDocs — postgresql",
+  "url": "https://devdocs.io/postgresql",
+  "category": "وثائق",
+  "keywords": "postgresql"
+ },
+ {
+  "name": "Stack Overflow — postgresql",
+  "url": "https://stackoverflow.com/questions/tagged/postgresql",
+  "category": "أسئلة",
+  "keywords": "postgresql"
+ },
+ {
+  "name": "GitHub Topics — postgresql",
+  "url": "https://github.com/topics/postgresql",
+  "category": "مشاريع",
+  "keywords": "postgresql"
+ },
+ {
+  "name": "GitHub Code Search — postgresql",
+  "url": "https://github.com/search?q=postgresql&type=code",
+  "category": "كود",
+  "keywords": "postgresql"
+ },
+ {
+  "name": "GitHub Repositories — postgresql",
+  "url": "https://github.com/search?q=postgresql&type=repositories",
+  "category": "مشاريع",
+  "keywords": "postgresql"
+ },
+ {
+  "name": "MDN Search — postgresql",
+  "url": "https://developer.mozilla.org/en-US/search?q=postgresql",
+  "category": "وثائق",
+  "keywords": "postgresql"
+ },
+ {
+  "name": "npm Search — postgresql",
+  "url": "https://www.npmjs.com/search?q=postgresql",
+  "category": "حزم",
+  "keywords": "postgresql"
+ },
+ {
+  "name": "PyPI Search — postgresql",
+  "url": "https://pypi.org/search/?q=postgresql",
+  "category": "حزم",
+  "keywords": "postgresql"
+ },
+ {
+  "name": "Maven Central — postgresql",
+  "url": "https://central.sonatype.com/search?q=postgresql",
+  "category": "حزم",
+  "keywords": "postgresql"
+ },
+ {
+  "name": "pub.dev — postgresql",
+  "url": "https://pub.dev/packages?q=postgresql",
+  "category": "حزم",
+  "keywords": "postgresql"
+ },
+ {
+  "name": "NuGet — postgresql",
+  "url": "https://www.nuget.org/packages?q=postgresql",
+  "category": "حزم",
+  "keywords": "postgresql"
+ },
+ {
+  "name": "crates.io — postgresql",
+  "url": "https://crates.io/search?q=postgresql",
+  "category": "حزم",
+  "keywords": "postgresql"
+ },
+ {
+  "name": "pkg.go.dev — postgresql",
+  "url": "https://pkg.go.dev/search?q=postgresql",
+  "category": "حزم",
+  "keywords": "postgresql"
+ },
+ {
+  "name": "RubyGems — postgresql",
+  "url": "https://rubygems.org/search?query=postgresql",
+  "category": "حزم",
+  "keywords": "postgresql"
+ },
+ {
+  "name": "Packagist — postgresql",
+  "url": "https://packagist.org/?query=postgresql",
+  "category": "حزم",
+  "keywords": "postgresql"
+ },
+ {
+  "name": "docs.rs — postgresql",
+  "url": "https://docs.rs/releases/search?query=postgresql",
+  "category": "وثائق",
+  "keywords": "postgresql"
+ },
+ {
+  "name": "Hacker News — postgresql",
+  "url": "https://hn.algolia.com/?q=postgresql",
+  "category": "نقاش",
+  "keywords": "postgresql"
+ },
+ {
+  "name": "Exercism — postgresql",
+  "url": "https://exercism.org/tracks/postgresql",
+  "category": "تمارين",
+  "keywords": "postgresql"
+ },
+ {
+  "name": "Learn X in Y Minutes — postgresql",
+  "url": "https://learnxinyminutes.com/docs/postgresql/",
+  "category": "مرجع سريع",
+  "keywords": "postgresql"
+ },
+ {
+  "name": "Awesome Search — postgresql",
+  "url": "https://github.com/search?q=awesome+postgresql&type=repositories",
+  "category": "قوائم",
+  "keywords": "postgresql"
+ },
+ {
+  "name": "DevDocs — mysql",
+  "url": "https://devdocs.io/mysql",
+  "category": "وثائق",
+  "keywords": "mysql"
+ },
+ {
+  "name": "Stack Overflow — mysql",
+  "url": "https://stackoverflow.com/questions/tagged/mysql",
+  "category": "أسئلة",
+  "keywords": "mysql"
+ },
+ {
+  "name": "GitHub Topics — mysql",
+  "url": "https://github.com/topics/mysql",
+  "category": "مشاريع",
+  "keywords": "mysql"
+ },
+ {
+  "name": "GitHub Code Search — mysql",
+  "url": "https://github.com/search?q=mysql&type=code",
+  "category": "كود",
+  "keywords": "mysql"
+ },
+ {
+  "name": "GitHub Repositories — mysql",
+  "url": "https://github.com/search?q=mysql&type=repositories",
+  "category": "مشاريع",
+  "keywords": "mysql"
+ },
+ {
+  "name": "MDN Search — mysql",
+  "url": "https://developer.mozilla.org/en-US/search?q=mysql",
+  "category": "وثائق",
+  "keywords": "mysql"
+ },
+ {
+  "name": "npm Search — mysql",
+  "url": "https://www.npmjs.com/search?q=mysql",
+  "category": "حزم",
+  "keywords": "mysql"
+ },
+ {
+  "name": "PyPI Search — mysql",
+  "url": "https://pypi.org/search/?q=mysql",
+  "category": "حزم",
+  "keywords": "mysql"
+ },
+ {
+  "name": "Maven Central — mysql",
+  "url": "https://central.sonatype.com/search?q=mysql",
+  "category": "حزم",
+  "keywords": "mysql"
+ },
+ {
+  "name": "pub.dev — mysql",
+  "url": "https://pub.dev/packages?q=mysql",
+  "category": "حزم",
+  "keywords": "mysql"
+ },
+ {
+  "name": "NuGet — mysql",
+  "url": "https://www.nuget.org/packages?q=mysql",
+  "category": "حزم",
+  "keywords": "mysql"
+ },
+ {
+  "name": "crates.io — mysql",
+  "url": "https://crates.io/search?q=mysql",
+  "category": "حزم",
+  "keywords": "mysql"
+ },
+ {
+  "name": "pkg.go.dev — mysql",
+  "url": "https://pkg.go.dev/search?q=mysql",
+  "category": "حزم",
+  "keywords": "mysql"
+ },
+ {
+  "name": "RubyGems — mysql",
+  "url": "https://rubygems.org/search?query=mysql",
+  "category": "حزم",
+  "keywords": "mysql"
+ },
+ {
+  "name": "Packagist — mysql",
+  "url": "https://packagist.org/?query=mysql",
+  "category": "حزم",
+  "keywords": "mysql"
+ },
+ {
+  "name": "docs.rs — mysql",
+  "url": "https://docs.rs/releases/search?query=mysql",
+  "category": "وثائق",
+  "keywords": "mysql"
+ },
+ {
+  "name": "Hacker News — mysql",
+  "url": "https://hn.algolia.com/?q=mysql",
+  "category": "نقاش",
+  "keywords": "mysql"
+ },
+ {
+  "name": "Exercism — mysql",
+  "url": "https://exercism.org/tracks/mysql",
+  "category": "تمارين",
+  "keywords": "mysql"
+ },
+ {
+  "name": "Learn X in Y Minutes — mysql",
+  "url": "https://learnxinyminutes.com/docs/mysql/",
+  "category": "مرجع سريع",
+  "keywords": "mysql"
+ },
+ {
+  "name": "Awesome Search — mysql",
+  "url": "https://github.com/search?q=awesome+mysql&type=repositories",
+  "category": "قوائم",
+  "keywords": "mysql"
+ },
+ {
+  "name": "DevDocs — sqlite",
+  "url": "https://devdocs.io/sqlite",
+  "category": "وثائق",
+  "keywords": "sqlite"
+ },
+ {
+  "name": "Stack Overflow — sqlite",
+  "url": "https://stackoverflow.com/questions/tagged/sqlite",
+  "category": "أسئلة",
+  "keywords": "sqlite"
+ },
+ {
+  "name": "GitHub Topics — sqlite",
+  "url": "https://github.com/topics/sqlite",
+  "category": "مشاريع",
+  "keywords": "sqlite"
+ },
+ {
+  "name": "GitHub Code Search — sqlite",
+  "url": "https://github.com/search?q=sqlite&type=code",
+  "category": "كود",
+  "keywords": "sqlite"
+ },
+ {
+  "name": "GitHub Repositories — sqlite",
+  "url": "https://github.com/search?q=sqlite&type=repositories",
+  "category": "مشاريع",
+  "keywords": "sqlite"
+ },
+ {
+  "name": "MDN Search — sqlite",
+  "url": "https://developer.mozilla.org/en-US/search?q=sqlite",
+  "category": "وثائق",
+  "keywords": "sqlite"
+ },
+ {
+  "name": "npm Search — sqlite",
+  "url": "https://www.npmjs.com/search?q=sqlite",
+  "category": "حزم",
+  "keywords": "sqlite"
+ },
+ {
+  "name": "PyPI Search — sqlite",
+  "url": "https://pypi.org/search/?q=sqlite",
+  "category": "حزم",
+  "keywords": "sqlite"
+ },
+ {
+  "name": "Maven Central — sqlite",
+  "url": "https://central.sonatype.com/search?q=sqlite",
+  "category": "حزم",
+  "keywords": "sqlite"
+ },
+ {
+  "name": "pub.dev — sqlite",
+  "url": "https://pub.dev/packages?q=sqlite",
+  "category": "حزم",
+  "keywords": "sqlite"
+ },
+ {
+  "name": "NuGet — sqlite",
+  "url": "https://www.nuget.org/packages?q=sqlite",
+  "category": "حزم",
+  "keywords": "sqlite"
+ },
+ {
+  "name": "crates.io — sqlite",
+  "url": "https://crates.io/search?q=sqlite",
+  "category": "حزم",
+  "keywords": "sqlite"
+ },
+ {
+  "name": "pkg.go.dev — sqlite",
+  "url": "https://pkg.go.dev/search?q=sqlite",
+  "category": "حزم",
+  "keywords": "sqlite"
+ },
+ {
+  "name": "RubyGems — sqlite",
+  "url": "https://rubygems.org/search?query=sqlite",
+  "category": "حزم",
+  "keywords": "sqlite"
+ },
+ {
+  "name": "Packagist — sqlite",
+  "url": "https://packagist.org/?query=sqlite",
+  "category": "حزم",
+  "keywords": "sqlite"
+ },
+ {
+  "name": "docs.rs — sqlite",
+  "url": "https://docs.rs/releases/search?query=sqlite",
+  "category": "وثائق",
+  "keywords": "sqlite"
+ },
+ {
+  "name": "Hacker News — sqlite",
+  "url": "https://hn.algolia.com/?q=sqlite",
+  "category": "نقاش",
+  "keywords": "sqlite"
+ },
+ {
+  "name": "Exercism — sqlite",
+  "url": "https://exercism.org/tracks/sqlite",
+  "category": "تمارين",
+  "keywords": "sqlite"
+ },
+ {
+  "name": "Learn X in Y Minutes — sqlite",
+  "url": "https://learnxinyminutes.com/docs/sqlite/",
+  "category": "مرجع سريع",
+  "keywords": "sqlite"
+ },
+ {
+  "name": "Awesome Search — sqlite",
+  "url": "https://github.com/search?q=awesome+sqlite&type=repositories",
+  "category": "قوائم",
+  "keywords": "sqlite"
+ },
+ {
+  "name": "DevDocs — mongodb",
+  "url": "https://devdocs.io/mongodb",
+  "category": "وثائق",
+  "keywords": "mongodb"
+ },
+ {
+  "name": "Stack Overflow — mongodb",
+  "url": "https://stackoverflow.com/questions/tagged/mongodb",
+  "category": "أسئلة",
+  "keywords": "mongodb"
+ },
+ {
+  "name": "GitHub Topics — mongodb",
+  "url": "https://github.com/topics/mongodb",
+  "category": "مشاريع",
+  "keywords": "mongodb"
+ },
+ {
+  "name": "GitHub Code Search — mongodb",
+  "url": "https://github.com/search?q=mongodb&type=code",
+  "category": "كود",
+  "keywords": "mongodb"
+ },
+ {
+  "name": "GitHub Repositories — mongodb",
+  "url": "https://github.com/search?q=mongodb&type=repositories",
+  "category": "مشاريع",
+  "keywords": "mongodb"
+ },
+ {
+  "name": "MDN Search — mongodb",
+  "url": "https://developer.mozilla.org/en-US/search?q=mongodb",
+  "category": "وثائق",
+  "keywords": "mongodb"
+ },
+ {
+  "name": "npm Search — mongodb",
+  "url": "https://www.npmjs.com/search?q=mongodb",
+  "category": "حزم",
+  "keywords": "mongodb"
+ },
+ {
+  "name": "PyPI Search — mongodb",
+  "url": "https://pypi.org/search/?q=mongodb",
+  "category": "حزم",
+  "keywords": "mongodb"
+ },
+ {
+  "name": "Maven Central — mongodb",
+  "url": "https://central.sonatype.com/search?q=mongodb",
+  "category": "حزم",
+  "keywords": "mongodb"
+ },
+ {
+  "name": "pub.dev — mongodb",
+  "url": "https://pub.dev/packages?q=mongodb",
+  "category": "حزم",
+  "keywords": "mongodb"
+ },
+ {
+  "name": "NuGet — mongodb",
+  "url": "https://www.nuget.org/packages?q=mongodb",
+  "category": "حزم",
+  "keywords": "mongodb"
+ },
+ {
+  "name": "crates.io — mongodb",
+  "url": "https://crates.io/search?q=mongodb",
+  "category": "حزم",
+  "keywords": "mongodb"
+ },
+ {
+  "name": "pkg.go.dev — mongodb",
+  "url": "https://pkg.go.dev/search?q=mongodb",
+  "category": "حزم",
+  "keywords": "mongodb"
+ },
+ {
+  "name": "RubyGems — mongodb",
+  "url": "https://rubygems.org/search?query=mongodb",
+  "category": "حزم",
+  "keywords": "mongodb"
+ },
+ {
+  "name": "Packagist — mongodb",
+  "url": "https://packagist.org/?query=mongodb",
+  "category": "حزم",
+  "keywords": "mongodb"
+ },
+ {
+  "name": "docs.rs — mongodb",
+  "url": "https://docs.rs/releases/search?query=mongodb",
+  "category": "وثائق",
+  "keywords": "mongodb"
+ },
+ {
+  "name": "Hacker News — mongodb",
+  "url": "https://hn.algolia.com/?q=mongodb",
+  "category": "نقاش",
+  "keywords": "mongodb"
+ },
+ {
+  "name": "Exercism — mongodb",
+  "url": "https://exercism.org/tracks/mongodb",
+  "category": "تمارين",
+  "keywords": "mongodb"
+ },
+ {
+  "name": "Learn X in Y Minutes — mongodb",
+  "url": "https://learnxinyminutes.com/docs/mongodb/",
+  "category": "مرجع سريع",
+  "keywords": "mongodb"
+ },
+ {
+  "name": "Awesome Search — mongodb",
+  "url": "https://github.com/search?q=awesome+mongodb&type=repositories",
+  "category": "قوائم",
+  "keywords": "mongodb"
+ },
+ {
+  "name": "DevDocs — redis",
+  "url": "https://devdocs.io/redis",
+  "category": "وثائق",
+  "keywords": "redis"
+ },
+ {
+  "name": "Stack Overflow — redis",
+  "url": "https://stackoverflow.com/questions/tagged/redis",
+  "category": "أسئلة",
+  "keywords": "redis"
+ },
+ {
+  "name": "GitHub Topics — redis",
+  "url": "https://github.com/topics/redis",
+  "category": "مشاريع",
+  "keywords": "redis"
+ },
+ {
+  "name": "GitHub Code Search — redis",
+  "url": "https://github.com/search?q=redis&type=code",
+  "category": "كود",
+  "keywords": "redis"
+ },
+ {
+  "name": "GitHub Repositories — redis",
+  "url": "https://github.com/search?q=redis&type=repositories",
+  "category": "مشاريع",
+  "keywords": "redis"
+ },
+ {
+  "name": "MDN Search — redis",
+  "url": "https://developer.mozilla.org/en-US/search?q=redis",
+  "category": "وثائق",
+  "keywords": "redis"
+ },
+ {
+  "name": "npm Search — redis",
+  "url": "https://www.npmjs.com/search?q=redis",
+  "category": "حزم",
+  "keywords": "redis"
+ },
+ {
+  "name": "PyPI Search — redis",
+  "url": "https://pypi.org/search/?q=redis",
+  "category": "حزم",
+  "keywords": "redis"
+ },
+ {
+  "name": "Maven Central — redis",
+  "url": "https://central.sonatype.com/search?q=redis",
+  "category": "حزم",
+  "keywords": "redis"
+ },
+ {
+  "name": "pub.dev — redis",
+  "url": "https://pub.dev/packages?q=redis",
+  "category": "حزم",
+  "keywords": "redis"
+ },
+ {
+  "name": "NuGet — redis",
+  "url": "https://www.nuget.org/packages?q=redis",
+  "category": "حزم",
+  "keywords": "redis"
+ },
+ {
+  "name": "crates.io — redis",
+  "url": "https://crates.io/search?q=redis",
+  "category": "حزم",
+  "keywords": "redis"
+ },
+ {
+  "name": "pkg.go.dev — redis",
+  "url": "https://pkg.go.dev/search?q=redis",
+  "category": "حزم",
+  "keywords": "redis"
+ },
+ {
+  "name": "RubyGems — redis",
+  "url": "https://rubygems.org/search?query=redis",
+  "category": "حزم",
+  "keywords": "redis"
+ },
+ {
+  "name": "Packagist — redis",
+  "url": "https://packagist.org/?query=redis",
+  "category": "حزم",
+  "keywords": "redis"
+ },
+ {
+  "name": "docs.rs — redis",
+  "url": "https://docs.rs/releases/search?query=redis",
+  "category": "وثائق",
+  "keywords": "redis"
+ },
+ {
+  "name": "Hacker News — redis",
+  "url": "https://hn.algolia.com/?q=redis",
+  "category": "نقاش",
+  "keywords": "redis"
+ },
+ {
+  "name": "Exercism — redis",
+  "url": "https://exercism.org/tracks/redis",
+  "category": "تمارين",
+  "keywords": "redis"
+ },
+ {
+  "name": "Learn X in Y Minutes — redis",
+  "url": "https://learnxinyminutes.com/docs/redis/",
+  "category": "مرجع سريع",
+  "keywords": "redis"
+ },
+ {
+  "name": "Awesome Search — redis",
+  "url": "https://github.com/search?q=awesome+redis&type=repositories",
+  "category": "قوائم",
+  "keywords": "redis"
+ },
+ {
+  "name": "DevDocs — docker",
+  "url": "https://devdocs.io/docker",
+  "category": "وثائق",
+  "keywords": "docker"
+ },
+ {
+  "name": "Stack Overflow — docker",
+  "url": "https://stackoverflow.com/questions/tagged/docker",
+  "category": "أسئلة",
+  "keywords": "docker"
+ },
+ {
+  "name": "GitHub Topics — docker",
+  "url": "https://github.com/topics/docker",
+  "category": "مشاريع",
+  "keywords": "docker"
+ },
+ {
+  "name": "GitHub Code Search — docker",
+  "url": "https://github.com/search?q=docker&type=code",
+  "category": "كود",
+  "keywords": "docker"
+ },
+ {
+  "name": "GitHub Repositories — docker",
+  "url": "https://github.com/search?q=docker&type=repositories",
+  "category": "مشاريع",
+  "keywords": "docker"
+ },
+ {
+  "name": "MDN Search — docker",
+  "url": "https://developer.mozilla.org/en-US/search?q=docker",
+  "category": "وثائق",
+  "keywords": "docker"
+ },
+ {
+  "name": "npm Search — docker",
+  "url": "https://www.npmjs.com/search?q=docker",
+  "category": "حزم",
+  "keywords": "docker"
+ },
+ {
+  "name": "PyPI Search — docker",
+  "url": "https://pypi.org/search/?q=docker",
+  "category": "حزم",
+  "keywords": "docker"
+ },
+ {
+  "name": "Maven Central — docker",
+  "url": "https://central.sonatype.com/search?q=docker",
+  "category": "حزم",
+  "keywords": "docker"
+ },
+ {
+  "name": "pub.dev — docker",
+  "url": "https://pub.dev/packages?q=docker",
+  "category": "حزم",
+  "keywords": "docker"
+ },
+ {
+  "name": "NuGet — docker",
+  "url": "https://www.nuget.org/packages?q=docker",
+  "category": "حزم",
+  "keywords": "docker"
+ },
+ {
+  "name": "crates.io — docker",
+  "url": "https://crates.io/search?q=docker",
+  "category": "حزم",
+  "keywords": "docker"
+ },
+ {
+  "name": "pkg.go.dev — docker",
+  "url": "https://pkg.go.dev/search?q=docker",
+  "category": "حزم",
+  "keywords": "docker"
+ },
+ {
+  "name": "RubyGems — docker",
+  "url": "https://rubygems.org/search?query=docker",
+  "category": "حزم",
+  "keywords": "docker"
+ },
+ {
+  "name": "Packagist — docker",
+  "url": "https://packagist.org/?query=docker",
+  "category": "حزم",
+  "keywords": "docker"
+ },
+ {
+  "name": "docs.rs — docker",
+  "url": "https://docs.rs/releases/search?query=docker",
+  "category": "وثائق",
+  "keywords": "docker"
+ },
+ {
+  "name": "Hacker News — docker",
+  "url": "https://hn.algolia.com/?q=docker",
+  "category": "نقاش",
+  "keywords": "docker"
+ },
+ {
+  "name": "Exercism — docker",
+  "url": "https://exercism.org/tracks/docker",
+  "category": "تمارين",
+  "keywords": "docker"
+ },
+ {
+  "name": "Learn X in Y Minutes — docker",
+  "url": "https://learnxinyminutes.com/docs/docker/",
+  "category": "مرجع سريع",
+  "keywords": "docker"
+ },
+ {
+  "name": "Awesome Search — docker",
+  "url": "https://github.com/search?q=awesome+docker&type=repositories",
+  "category": "قوائم",
+  "keywords": "docker"
+ },
+ {
+  "name": "DevDocs — kubernetes",
+  "url": "https://devdocs.io/kubernetes",
+  "category": "وثائق",
+  "keywords": "kubernetes"
+ },
+ {
+  "name": "Stack Overflow — kubernetes",
+  "url": "https://stackoverflow.com/questions/tagged/kubernetes",
+  "category": "أسئلة",
+  "keywords": "kubernetes"
+ },
+ {
+  "name": "GitHub Topics — kubernetes",
+  "url": "https://github.com/topics/kubernetes",
+  "category": "مشاريع",
+  "keywords": "kubernetes"
+ },
+ {
+  "name": "GitHub Code Search — kubernetes",
+  "url": "https://github.com/search?q=kubernetes&type=code",
+  "category": "كود",
+  "keywords": "kubernetes"
+ },
+ {
+  "name": "GitHub Repositories — kubernetes",
+  "url": "https://github.com/search?q=kubernetes&type=repositories",
+  "category": "مشاريع",
+  "keywords": "kubernetes"
+ },
+ {
+  "name": "MDN Search — kubernetes",
+  "url": "https://developer.mozilla.org/en-US/search?q=kubernetes",
+  "category": "وثائق",
+  "keywords": "kubernetes"
+ },
+ {
+  "name": "npm Search — kubernetes",
+  "url": "https://www.npmjs.com/search?q=kubernetes",
+  "category": "حزم",
+  "keywords": "kubernetes"
+ },
+ {
+  "name": "PyPI Search — kubernetes",
+  "url": "https://pypi.org/search/?q=kubernetes",
+  "category": "حزم",
+  "keywords": "kubernetes"
+ },
+ {
+  "name": "Maven Central — kubernetes",
+  "url": "https://central.sonatype.com/search?q=kubernetes",
+  "category": "حزم",
+  "keywords": "kubernetes"
+ },
+ {
+  "name": "pub.dev — kubernetes",
+  "url": "https://pub.dev/packages?q=kubernetes",
+  "category": "حزم",
+  "keywords": "kubernetes"
+ },
+ {
+  "name": "NuGet — kubernetes",
+  "url": "https://www.nuget.org/packages?q=kubernetes",
+  "category": "حزم",
+  "keywords": "kubernetes"
+ },
+ {
+  "name": "crates.io — kubernetes",
+  "url": "https://crates.io/search?q=kubernetes",
+  "category": "حزم",
+  "keywords": "kubernetes"
+ },
+ {
+  "name": "pkg.go.dev — kubernetes",
+  "url": "https://pkg.go.dev/search?q=kubernetes",
+  "category": "حزم",
+  "keywords": "kubernetes"
+ },
+ {
+  "name": "RubyGems — kubernetes",
+  "url": "https://rubygems.org/search?query=kubernetes",
+  "category": "حزم",
+  "keywords": "kubernetes"
+ },
+ {
+  "name": "Packagist — kubernetes",
+  "url": "https://packagist.org/?query=kubernetes",
+  "category": "حزم",
+  "keywords": "kubernetes"
+ },
+ {
+  "name": "docs.rs — kubernetes",
+  "url": "https://docs.rs/releases/search?query=kubernetes",
+  "category": "وثائق",
+  "keywords": "kubernetes"
+ },
+ {
+  "name": "Hacker News — kubernetes",
+  "url": "https://hn.algolia.com/?q=kubernetes",
+  "category": "نقاش",
+  "keywords": "kubernetes"
+ },
+ {
+  "name": "Exercism — kubernetes",
+  "url": "https://exercism.org/tracks/kubernetes",
+  "category": "تمارين",
+  "keywords": "kubernetes"
+ },
+ {
+  "name": "Learn X in Y Minutes — kubernetes",
+  "url": "https://learnxinyminutes.com/docs/kubernetes/",
+  "category": "مرجع سريع",
+  "keywords": "kubernetes"
+ },
+ {
+  "name": "Awesome Search — kubernetes",
+  "url": "https://github.com/search?q=awesome+kubernetes&type=repositories",
+  "category": "قوائم",
+  "keywords": "kubernetes"
+ },
+ {
+  "name": "DevDocs — linux",
+  "url": "https://devdocs.io/linux",
+  "category": "وثائق",
+  "keywords": "linux"
+ },
+ {
+  "name": "Stack Overflow — linux",
+  "url": "https://stackoverflow.com/questions/tagged/linux",
+  "category": "أسئلة",
+  "keywords": "linux"
+ },
+ {
+  "name": "GitHub Topics — linux",
+  "url": "https://github.com/topics/linux",
+  "category": "مشاريع",
+  "keywords": "linux"
+ },
+ {
+  "name": "GitHub Code Search — linux",
+  "url": "https://github.com/search?q=linux&type=code",
+  "category": "كود",
+  "keywords": "linux"
+ },
+ {
+  "name": "GitHub Repositories — linux",
+  "url": "https://github.com/search?q=linux&type=repositories",
+  "category": "مشاريع",
+  "keywords": "linux"
+ },
+ {
+  "name": "MDN Search — linux",
+  "url": "https://developer.mozilla.org/en-US/search?q=linux",
+  "category": "وثائق",
+  "keywords": "linux"
+ },
+ {
+  "name": "npm Search — linux",
+  "url": "https://www.npmjs.com/search?q=linux",
+  "category": "حزم",
+  "keywords": "linux"
+ },
+ {
+  "name": "PyPI Search — linux",
+  "url": "https://pypi.org/search/?q=linux",
+  "category": "حزم",
+  "keywords": "linux"
+ },
+ {
+  "name": "Maven Central — linux",
+  "url": "https://central.sonatype.com/search?q=linux",
+  "category": "حزم",
+  "keywords": "linux"
+ },
+ {
+  "name": "pub.dev — linux",
+  "url": "https://pub.dev/packages?q=linux",
+  "category": "حزم",
+  "keywords": "linux"
+ },
+ {
+  "name": "NuGet — linux",
+  "url": "https://www.nuget.org/packages?q=linux",
+  "category": "حزم",
+  "keywords": "linux"
+ },
+ {
+  "name": "crates.io — linux",
+  "url": "https://crates.io/search?q=linux",
+  "category": "حزم",
+  "keywords": "linux"
+ },
+ {
+  "name": "pkg.go.dev — linux",
+  "url": "https://pkg.go.dev/search?q=linux",
+  "category": "حزم",
+  "keywords": "linux"
+ },
+ {
+  "name": "RubyGems — linux",
+  "url": "https://rubygems.org/search?query=linux",
+  "category": "حزم",
+  "keywords": "linux"
+ },
+ {
+  "name": "Packagist — linux",
+  "url": "https://packagist.org/?query=linux",
+  "category": "حزم",
+  "keywords": "linux"
+ },
+ {
+  "name": "docs.rs — linux",
+  "url": "https://docs.rs/releases/search?query=linux",
+  "category": "وثائق",
+  "keywords": "linux"
+ },
+ {
+  "name": "Hacker News — linux",
+  "url": "https://hn.algolia.com/?q=linux",
+  "category": "نقاش",
+  "keywords": "linux"
+ },
+ {
+  "name": "Exercism — linux",
+  "url": "https://exercism.org/tracks/linux",
+  "category": "تمارين",
+  "keywords": "linux"
+ },
+ {
+  "name": "Learn X in Y Minutes — linux",
+  "url": "https://learnxinyminutes.com/docs/linux/",
+  "category": "مرجع سريع",
+  "keywords": "linux"
+ },
+ {
+  "name": "Awesome Search — linux",
+  "url": "https://github.com/search?q=awesome+linux&type=repositories",
+  "category": "قوائم",
+  "keywords": "linux"
+ },
+ {
+  "name": "DevDocs — bash",
+  "url": "https://devdocs.io/bash",
+  "category": "وثائق",
+  "keywords": "bash"
+ },
+ {
+  "name": "Stack Overflow — bash",
+  "url": "https://stackoverflow.com/questions/tagged/bash",
+  "category": "أسئلة",
+  "keywords": "bash"
+ },
+ {
+  "name": "GitHub Topics — bash",
+  "url": "https://github.com/topics/bash",
+  "category": "مشاريع",
+  "keywords": "bash"
+ },
+ {
+  "name": "GitHub Code Search — bash",
+  "url": "https://github.com/search?q=bash&type=code",
+  "category": "كود",
+  "keywords": "bash"
+ },
+ {
+  "name": "GitHub Repositories — bash",
+  "url": "https://github.com/search?q=bash&type=repositories",
+  "category": "مشاريع",
+  "keywords": "bash"
+ },
+ {
+  "name": "MDN Search — bash",
+  "url": "https://developer.mozilla.org/en-US/search?q=bash",
+  "category": "وثائق",
+  "keywords": "bash"
+ },
+ {
+  "name": "npm Search — bash",
+  "url": "https://www.npmjs.com/search?q=bash",
+  "category": "حزم",
+  "keywords": "bash"
+ },
+ {
+  "name": "PyPI Search — bash",
+  "url": "https://pypi.org/search/?q=bash",
+  "category": "حزم",
+  "keywords": "bash"
+ },
+ {
+  "name": "Maven Central — bash",
+  "url": "https://central.sonatype.com/search?q=bash",
+  "category": "حزم",
+  "keywords": "bash"
+ },
+ {
+  "name": "pub.dev — bash",
+  "url": "https://pub.dev/packages?q=bash",
+  "category": "حزم",
+  "keywords": "bash"
+ },
+ {
+  "name": "NuGet — bash",
+  "url": "https://www.nuget.org/packages?q=bash",
+  "category": "حزم",
+  "keywords": "bash"
+ },
+ {
+  "name": "crates.io — bash",
+  "url": "https://crates.io/search?q=bash",
+  "category": "حزم",
+  "keywords": "bash"
+ },
+ {
+  "name": "pkg.go.dev — bash",
+  "url": "https://pkg.go.dev/search?q=bash",
+  "category": "حزم",
+  "keywords": "bash"
+ },
+ {
+  "name": "RubyGems — bash",
+  "url": "https://rubygems.org/search?query=bash",
+  "category": "حزم",
+  "keywords": "bash"
+ },
+ {
+  "name": "Packagist — bash",
+  "url": "https://packagist.org/?query=bash",
+  "category": "حزم",
+  "keywords": "bash"
+ },
+ {
+  "name": "docs.rs — bash",
+  "url": "https://docs.rs/releases/search?query=bash",
+  "category": "وثائق",
+  "keywords": "bash"
+ },
+ {
+  "name": "Hacker News — bash",
+  "url": "https://hn.algolia.com/?q=bash",
+  "category": "نقاش",
+  "keywords": "bash"
+ },
+ {
+  "name": "Exercism — bash",
+  "url": "https://exercism.org/tracks/bash",
+  "category": "تمارين",
+  "keywords": "bash"
+ },
+ {
+  "name": "Learn X in Y Minutes — bash",
+  "url": "https://learnxinyminutes.com/docs/bash/",
+  "category": "مرجع سريع",
+  "keywords": "bash"
+ },
+ {
+  "name": "Awesome Search — bash",
+  "url": "https://github.com/search?q=awesome+bash&type=repositories",
+  "category": "قوائم",
+  "keywords": "bash"
+ },
+ {
+  "name": "DevDocs — git",
+  "url": "https://devdocs.io/git",
+  "category": "وثائق",
+  "keywords": "git"
+ },
+ {
+  "name": "Stack Overflow — git",
+  "url": "https://stackoverflow.com/questions/tagged/git",
+  "category": "أسئلة",
+  "keywords": "git"
+ },
+ {
+  "name": "GitHub Topics — git",
+  "url": "https://github.com/topics/git",
+  "category": "مشاريع",
+  "keywords": "git"
+ },
+ {
+  "name": "GitHub Code Search — git",
+  "url": "https://github.com/search?q=git&type=code",
+  "category": "كود",
+  "keywords": "git"
+ },
+ {
+  "name": "GitHub Repositories — git",
+  "url": "https://github.com/search?q=git&type=repositories",
+  "category": "مشاريع",
+  "keywords": "git"
+ },
+ {
+  "name": "MDN Search — git",
+  "url": "https://developer.mozilla.org/en-US/search?q=git",
+  "category": "وثائق",
+  "keywords": "git"
+ },
+ {
+  "name": "npm Search — git",
+  "url": "https://www.npmjs.com/search?q=git",
+  "category": "حزم",
+  "keywords": "git"
+ },
+ {
+  "name": "PyPI Search — git",
+  "url": "https://pypi.org/search/?q=git",
+  "category": "حزم",
+  "keywords": "git"
+ },
+ {
+  "name": "Maven Central — git",
+  "url": "https://central.sonatype.com/search?q=git",
+  "category": "حزم",
+  "keywords": "git"
+ },
+ {
+  "name": "pub.dev — git",
+  "url": "https://pub.dev/packages?q=git",
+  "category": "حزم",
+  "keywords": "git"
+ },
+ {
+  "name": "NuGet — git",
+  "url": "https://www.nuget.org/packages?q=git",
+  "category": "حزم",
+  "keywords": "git"
+ },
+ {
+  "name": "crates.io — git",
+  "url": "https://crates.io/search?q=git",
+  "category": "حزم",
+  "keywords": "git"
+ },
+ {
+  "name": "pkg.go.dev — git",
+  "url": "https://pkg.go.dev/search?q=git",
+  "category": "حزم",
+  "keywords": "git"
+ },
+ {
+  "name": "RubyGems — git",
+  "url": "https://rubygems.org/search?query=git",
+  "category": "حزم",
+  "keywords": "git"
+ },
+ {
+  "name": "Packagist — git",
+  "url": "https://packagist.org/?query=git",
+  "category": "حزم",
+  "keywords": "git"
+ },
+ {
+  "name": "docs.rs — git",
+  "url": "https://docs.rs/releases/search?query=git",
+  "category": "وثائق",
+  "keywords": "git"
+ },
+ {
+  "name": "Hacker News — git",
+  "url": "https://hn.algolia.com/?q=git",
+  "category": "نقاش",
+  "keywords": "git"
+ },
+ {
+  "name": "Exercism — git",
+  "url": "https://exercism.org/tracks/git",
+  "category": "تمارين",
+  "keywords": "git"
+ },
+ {
+  "name": "Learn X in Y Minutes — git",
+  "url": "https://learnxinyminutes.com/docs/git/",
+  "category": "مرجع سريع",
+  "keywords": "git"
+ },
+ {
+  "name": "Awesome Search — git",
+  "url": "https://github.com/search?q=awesome+git&type=repositories",
+  "category": "قوائم",
+  "keywords": "git"
+ },
+ {
+  "name": "DevDocs — github",
+  "url": "https://devdocs.io/github",
+  "category": "وثائق",
+  "keywords": "github"
+ },
+ {
+  "name": "Stack Overflow — github",
+  "url": "https://stackoverflow.com/questions/tagged/github",
+  "category": "أسئلة",
+  "keywords": "github"
+ },
+ {
+  "name": "GitHub Topics — github",
+  "url": "https://github.com/topics/github",
+  "category": "مشاريع",
+  "keywords": "github"
+ },
+ {
+  "name": "GitHub Code Search — github",
+  "url": "https://github.com/search?q=github&type=code",
+  "category": "كود",
+  "keywords": "github"
+ },
+ {
+  "name": "GitHub Repositories — github",
+  "url": "https://github.com/search?q=github&type=repositories",
+  "category": "مشاريع",
+  "keywords": "github"
+ },
+ {
+  "name": "MDN Search — github",
+  "url": "https://developer.mozilla.org/en-US/search?q=github",
+  "category": "وثائق",
+  "keywords": "github"
+ },
+ {
+  "name": "npm Search — github",
+  "url": "https://www.npmjs.com/search?q=github",
+  "category": "حزم",
+  "keywords": "github"
+ },
+ {
+  "name": "PyPI Search — github",
+  "url": "https://pypi.org/search/?q=github",
+  "category": "حزم",
+  "keywords": "github"
+ },
+ {
+  "name": "Maven Central — github",
+  "url": "https://central.sonatype.com/search?q=github",
+  "category": "حزم",
+  "keywords": "github"
+ },
+ {
+  "name": "pub.dev — github",
+  "url": "https://pub.dev/packages?q=github",
+  "category": "حزم",
+  "keywords": "github"
+ },
+ {
+  "name": "NuGet — github",
+  "url": "https://www.nuget.org/packages?q=github",
+  "category": "حزم",
+  "keywords": "github"
+ },
+ {
+  "name": "crates.io — github",
+  "url": "https://crates.io/search?q=github",
+  "category": "حزم",
+  "keywords": "github"
+ },
+ {
+  "name": "pkg.go.dev — github",
+  "url": "https://pkg.go.dev/search?q=github",
+  "category": "حزم",
+  "keywords": "github"
+ },
+ {
+  "name": "RubyGems — github",
+  "url": "https://rubygems.org/search?query=github",
+  "category": "حزم",
+  "keywords": "github"
+ },
+ {
+  "name": "Packagist — github",
+  "url": "https://packagist.org/?query=github",
+  "category": "حزم",
+  "keywords": "github"
+ },
+ {
+  "name": "docs.rs — github",
+  "url": "https://docs.rs/releases/search?query=github",
+  "category": "وثائق",
+  "keywords": "github"
+ },
+ {
+  "name": "Hacker News — github",
+  "url": "https://hn.algolia.com/?q=github",
+  "category": "نقاش",
+  "keywords": "github"
+ },
+ {
+  "name": "Exercism — github",
+  "url": "https://exercism.org/tracks/github",
+  "category": "تمارين",
+  "keywords": "github"
+ },
+ {
+  "name": "Learn X in Y Minutes — github",
+  "url": "https://learnxinyminutes.com/docs/github/",
+  "category": "مرجع سريع",
+  "keywords": "github"
+ },
+ {
+  "name": "Awesome Search — github",
+  "url": "https://github.com/search?q=awesome+github&type=repositories",
+  "category": "قوائم",
+  "keywords": "github"
+ },
+ {
+  "name": "DevDocs — actions",
+  "url": "https://devdocs.io/actions",
+  "category": "وثائق",
+  "keywords": "actions"
+ },
+ {
+  "name": "Stack Overflow — actions",
+  "url": "https://stackoverflow.com/questions/tagged/actions",
+  "category": "أسئلة",
+  "keywords": "actions"
+ },
+ {
+  "name": "GitHub Topics — actions",
+  "url": "https://github.com/topics/actions",
+  "category": "مشاريع",
+  "keywords": "actions"
+ },
+ {
+  "name": "GitHub Code Search — actions",
+  "url": "https://github.com/search?q=actions&type=code",
+  "category": "كود",
+  "keywords": "actions"
+ },
+ {
+  "name": "GitHub Repositories — actions",
+  "url": "https://github.com/search?q=actions&type=repositories",
+  "category": "مشاريع",
+  "keywords": "actions"
+ },
+ {
+  "name": "MDN Search — actions",
+  "url": "https://developer.mozilla.org/en-US/search?q=actions",
+  "category": "وثائق",
+  "keywords": "actions"
+ },
+ {
+  "name": "npm Search — actions",
+  "url": "https://www.npmjs.com/search?q=actions",
+  "category": "حزم",
+  "keywords": "actions"
+ },
+ {
+  "name": "PyPI Search — actions",
+  "url": "https://pypi.org/search/?q=actions",
+  "category": "حزم",
+  "keywords": "actions"
+ },
+ {
+  "name": "Maven Central — actions",
+  "url": "https://central.sonatype.com/search?q=actions",
+  "category": "حزم",
+  "keywords": "actions"
+ },
+ {
+  "name": "pub.dev — actions",
+  "url": "https://pub.dev/packages?q=actions",
+  "category": "حزم",
+  "keywords": "actions"
+ },
+ {
+  "name": "NuGet — actions",
+  "url": "https://www.nuget.org/packages?q=actions",
+  "category": "حزم",
+  "keywords": "actions"
+ },
+ {
+  "name": "crates.io — actions",
+  "url": "https://crates.io/search?q=actions",
+  "category": "حزم",
+  "keywords": "actions"
+ },
+ {
+  "name": "pkg.go.dev — actions",
+  "url": "https://pkg.go.dev/search?q=actions",
+  "category": "حزم",
+  "keywords": "actions"
+ },
+ {
+  "name": "RubyGems — actions",
+  "url": "https://rubygems.org/search?query=actions",
+  "category": "حزم",
+  "keywords": "actions"
+ },
+ {
+  "name": "Packagist — actions",
+  "url": "https://packagist.org/?query=actions",
+  "category": "حزم",
+  "keywords": "actions"
+ },
+ {
+  "name": "docs.rs — actions",
+  "url": "https://docs.rs/releases/search?query=actions",
+  "category": "وثائق",
+  "keywords": "actions"
+ },
+ {
+  "name": "Hacker News — actions",
+  "url": "https://hn.algolia.com/?q=actions",
+  "category": "نقاش",
+  "keywords": "actions"
+ },
+ {
+  "name": "Exercism — actions",
+  "url": "https://exercism.org/tracks/actions",
+  "category": "تمارين",
+  "keywords": "actions"
+ },
+ {
+  "name": "Learn X in Y Minutes — actions",
+  "url": "https://learnxinyminutes.com/docs/actions/",
+  "category": "مرجع سريع",
+  "keywords": "actions"
+ },
+ {
+  "name": "Awesome Search — actions",
+  "url": "https://github.com/search?q=awesome+actions&type=repositories",
+  "category": "قوائم",
+  "keywords": "actions"
+ },
+ {
+  "name": "DevDocs — firebase",
+  "url": "https://devdocs.io/firebase",
+  "category": "وثائق",
+  "keywords": "firebase"
+ },
+ {
+  "name": "Stack Overflow — firebase",
+  "url": "https://stackoverflow.com/questions/tagged/firebase",
+  "category": "أسئلة",
+  "keywords": "firebase"
+ },
+ {
+  "name": "GitHub Topics — firebase",
+  "url": "https://github.com/topics/firebase",
+  "category": "مشاريع",
+  "keywords": "firebase"
+ },
+ {
+  "name": "GitHub Code Search — firebase",
+  "url": "https://github.com/search?q=firebase&type=code",
+  "category": "كود",
+  "keywords": "firebase"
+ },
+ {
+  "name": "GitHub Repositories — firebase",
+  "url": "https://github.com/search?q=firebase&type=repositories",
+  "category": "مشاريع",
+  "keywords": "firebase"
+ },
+ {
+  "name": "MDN Search — firebase",
+  "url": "https://developer.mozilla.org/en-US/search?q=firebase",
+  "category": "وثائق",
+  "keywords": "firebase"
+ },
+ {
+  "name": "npm Search — firebase",
+  "url": "https://www.npmjs.com/search?q=firebase",
+  "category": "حزم",
+  "keywords": "firebase"
+ },
+ {
+  "name": "PyPI Search — firebase",
+  "url": "https://pypi.org/search/?q=firebase",
+  "category": "حزم",
+  "keywords": "firebase"
+ },
+ {
+  "name": "Maven Central — firebase",
+  "url": "https://central.sonatype.com/search?q=firebase",
+  "category": "حزم",
+  "keywords": "firebase"
+ },
+ {
+  "name": "pub.dev — firebase",
+  "url": "https://pub.dev/packages?q=firebase",
+  "category": "حزم",
+  "keywords": "firebase"
+ },
+ {
+  "name": "NuGet — firebase",
+  "url": "https://www.nuget.org/packages?q=firebase",
+  "category": "حزم",
+  "keywords": "firebase"
+ },
+ {
+  "name": "crates.io — firebase",
+  "url": "https://crates.io/search?q=firebase",
+  "category": "حزم",
+  "keywords": "firebase"
+ },
+ {
+  "name": "pkg.go.dev — firebase",
+  "url": "https://pkg.go.dev/search?q=firebase",
+  "category": "حزم",
+  "keywords": "firebase"
+ },
+ {
+  "name": "RubyGems — firebase",
+  "url": "https://rubygems.org/search?query=firebase",
+  "category": "حزم",
+  "keywords": "firebase"
+ },
+ {
+  "name": "Packagist — firebase",
+  "url": "https://packagist.org/?query=firebase",
+  "category": "حزم",
+  "keywords": "firebase"
+ },
+ {
+  "name": "docs.rs — firebase",
+  "url": "https://docs.rs/releases/search?query=firebase",
+  "category": "وثائق",
+  "keywords": "firebase"
+ },
+ {
+  "name": "Hacker News — firebase",
+  "url": "https://hn.algolia.com/?q=firebase",
+  "category": "نقاش",
+  "keywords": "firebase"
+ },
+ {
+  "name": "Exercism — firebase",
+  "url": "https://exercism.org/tracks/firebase",
+  "category": "تمارين",
+  "keywords": "firebase"
+ },
+ {
+  "name": "Learn X in Y Minutes — firebase",
+  "url": "https://learnxinyminutes.com/docs/firebase/",
+  "category": "مرجع سريع",
+  "keywords": "firebase"
+ },
+ {
+  "name": "Awesome Search — firebase",
+  "url": "https://github.com/search?q=awesome+firebase&type=repositories",
+  "category": "قوائم",
+  "keywords": "firebase"
+ },
+ {
+  "name": "DevDocs — supabase",
+  "url": "https://devdocs.io/supabase",
+  "category": "وثائق",
+  "keywords": "supabase"
+ },
+ {
+  "name": "Stack Overflow — supabase",
+  "url": "https://stackoverflow.com/questions/tagged/supabase",
+  "category": "أسئلة",
+  "keywords": "supabase"
+ },
+ {
+  "name": "GitHub Topics — supabase",
+  "url": "https://github.com/topics/supabase",
+  "category": "مشاريع",
+  "keywords": "supabase"
+ },
+ {
+  "name": "GitHub Code Search — supabase",
+  "url": "https://github.com/search?q=supabase&type=code",
+  "category": "كود",
+  "keywords": "supabase"
+ },
+ {
+  "name": "GitHub Repositories — supabase",
+  "url": "https://github.com/search?q=supabase&type=repositories",
+  "category": "مشاريع",
+  "keywords": "supabase"
+ },
+ {
+  "name": "MDN Search — supabase",
+  "url": "https://developer.mozilla.org/en-US/search?q=supabase",
+  "category": "وثائق",
+  "keywords": "supabase"
+ },
+ {
+  "name": "npm Search — supabase",
+  "url": "https://www.npmjs.com/search?q=supabase",
+  "category": "حزم",
+  "keywords": "supabase"
+ },
+ {
+  "name": "PyPI Search — supabase",
+  "url": "https://pypi.org/search/?q=supabase",
+  "category": "حزم",
+  "keywords": "supabase"
+ },
+ {
+  "name": "Maven Central — supabase",
+  "url": "https://central.sonatype.com/search?q=supabase",
+  "category": "حزم",
+  "keywords": "supabase"
+ },
+ {
+  "name": "pub.dev — supabase",
+  "url": "https://pub.dev/packages?q=supabase",
+  "category": "حزم",
+  "keywords": "supabase"
+ },
+ {
+  "name": "NuGet — supabase",
+  "url": "https://www.nuget.org/packages?q=supabase",
+  "category": "حزم",
+  "keywords": "supabase"
+ },
+ {
+  "name": "crates.io — supabase",
+  "url": "https://crates.io/search?q=supabase",
+  "category": "حزم",
+  "keywords": "supabase"
+ },
+ {
+  "name": "pkg.go.dev — supabase",
+  "url": "https://pkg.go.dev/search?q=supabase",
+  "category": "حزم",
+  "keywords": "supabase"
+ },
+ {
+  "name": "RubyGems — supabase",
+  "url": "https://rubygems.org/search?query=supabase",
+  "category": "حزم",
+  "keywords": "supabase"
+ },
+ {
+  "name": "Packagist — supabase",
+  "url": "https://packagist.org/?query=supabase",
+  "category": "حزم",
+  "keywords": "supabase"
+ },
+ {
+  "name": "docs.rs — supabase",
+  "url": "https://docs.rs/releases/search?query=supabase",
+  "category": "وثائق",
+  "keywords": "supabase"
+ },
+ {
+  "name": "Hacker News — supabase",
+  "url": "https://hn.algolia.com/?q=supabase",
+  "category": "نقاش",
+  "keywords": "supabase"
+ },
+ {
+  "name": "Exercism — supabase",
+  "url": "https://exercism.org/tracks/supabase",
+  "category": "تمارين",
+  "keywords": "supabase"
+ },
+ {
+  "name": "Learn X in Y Minutes — supabase",
+  "url": "https://learnxinyminutes.com/docs/supabase/",
+  "category": "مرجع سريع",
+  "keywords": "supabase"
+ },
+ {
+  "name": "Awesome Search — supabase",
+  "url": "https://github.com/search?q=awesome+supabase&type=repositories",
+  "category": "قوائم",
+  "keywords": "supabase"
+ },
+ {
+  "name": "DevDocs — graphql",
+  "url": "https://devdocs.io/graphql",
+  "category": "وثائق",
+  "keywords": "graphql"
+ },
+ {
+  "name": "Stack Overflow — graphql",
+  "url": "https://stackoverflow.com/questions/tagged/graphql",
+  "category": "أسئلة",
+  "keywords": "graphql"
+ },
+ {
+  "name": "GitHub Topics — graphql",
+  "url": "https://github.com/topics/graphql",
+  "category": "مشاريع",
+  "keywords": "graphql"
+ },
+ {
+  "name": "GitHub Code Search — graphql",
+  "url": "https://github.com/search?q=graphql&type=code",
+  "category": "كود",
+  "keywords": "graphql"
+ },
+ {
+  "name": "GitHub Repositories — graphql",
+  "url": "https://github.com/search?q=graphql&type=repositories",
+  "category": "مشاريع",
+  "keywords": "graphql"
+ },
+ {
+  "name": "MDN Search — graphql",
+  "url": "https://developer.mozilla.org/en-US/search?q=graphql",
+  "category": "وثائق",
+  "keywords": "graphql"
+ },
+ {
+  "name": "npm Search — graphql",
+  "url": "https://www.npmjs.com/search?q=graphql",
+  "category": "حزم",
+  "keywords": "graphql"
+ },
+ {
+  "name": "PyPI Search — graphql",
+  "url": "https://pypi.org/search/?q=graphql",
+  "category": "حزم",
+  "keywords": "graphql"
+ },
+ {
+  "name": "Maven Central — graphql",
+  "url": "https://central.sonatype.com/search?q=graphql",
+  "category": "حزم",
+  "keywords": "graphql"
+ },
+ {
+  "name": "pub.dev — graphql",
+  "url": "https://pub.dev/packages?q=graphql",
+  "category": "حزم",
+  "keywords": "graphql"
+ },
+ {
+  "name": "NuGet — graphql",
+  "url": "https://www.nuget.org/packages?q=graphql",
+  "category": "حزم",
+  "keywords": "graphql"
+ },
+ {
+  "name": "crates.io — graphql",
+  "url": "https://crates.io/search?q=graphql",
+  "category": "حزم",
+  "keywords": "graphql"
+ },
+ {
+  "name": "pkg.go.dev — graphql",
+  "url": "https://pkg.go.dev/search?q=graphql",
+  "category": "حزم",
+  "keywords": "graphql"
+ },
+ {
+  "name": "RubyGems — graphql",
+  "url": "https://rubygems.org/search?query=graphql",
+  "category": "حزم",
+  "keywords": "graphql"
+ },
+ {
+  "name": "Packagist — graphql",
+  "url": "https://packagist.org/?query=graphql",
+  "category": "حزم",
+  "keywords": "graphql"
+ },
+ {
+  "name": "docs.rs — graphql",
+  "url": "https://docs.rs/releases/search?query=graphql",
+  "category": "وثائق",
+  "keywords": "graphql"
+ },
+ {
+  "name": "Hacker News — graphql",
+  "url": "https://hn.algolia.com/?q=graphql",
+  "category": "نقاش",
+  "keywords": "graphql"
+ },
+ {
+  "name": "Exercism — graphql",
+  "url": "https://exercism.org/tracks/graphql",
+  "category": "تمارين",
+  "keywords": "graphql"
+ },
+ {
+  "name": "Learn X in Y Minutes — graphql",
+  "url": "https://learnxinyminutes.com/docs/graphql/",
+  "category": "مرجع سريع",
+  "keywords": "graphql"
+ },
+ {
+  "name": "Awesome Search — graphql",
+  "url": "https://github.com/search?q=awesome+graphql&type=repositories",
+  "category": "قوائم",
+  "keywords": "graphql"
+ },
+ {
+  "name": "DevDocs — rest-api",
+  "url": "https://devdocs.io/rest-api",
+  "category": "وثائق",
+  "keywords": "rest api"
+ },
+ {
+  "name": "Stack Overflow — rest-api",
+  "url": "https://stackoverflow.com/questions/tagged/rest-api",
+  "category": "أسئلة",
+  "keywords": "rest api"
+ },
+ {
+  "name": "GitHub Topics — rest-api",
+  "url": "https://github.com/topics/rest-api",
+  "category": "مشاريع",
+  "keywords": "rest api"
+ },
+ {
+  "name": "GitHub Code Search — rest-api",
+  "url": "https://github.com/search?q=rest-api&type=code",
+  "category": "كود",
+  "keywords": "rest api"
+ },
+ {
+  "name": "GitHub Repositories — rest-api",
+  "url": "https://github.com/search?q=rest-api&type=repositories",
+  "category": "مشاريع",
+  "keywords": "rest api"
+ },
+ {
+  "name": "MDN Search — rest-api",
+  "url": "https://developer.mozilla.org/en-US/search?q=rest-api",
+  "category": "وثائق",
+  "keywords": "rest api"
+ },
+ {
+  "name": "npm Search — rest-api",
+  "url": "https://www.npmjs.com/search?q=rest-api",
+  "category": "حزم",
+  "keywords": "rest api"
+ },
+ {
+  "name": "PyPI Search — rest-api",
+  "url": "https://pypi.org/search/?q=rest-api",
+  "category": "حزم",
+  "keywords": "rest api"
+ },
+ {
+  "name": "Maven Central — rest-api",
+  "url": "https://central.sonatype.com/search?q=rest-api",
+  "category": "حزم",
+  "keywords": "rest api"
+ },
+ {
+  "name": "pub.dev — rest-api",
+  "url": "https://pub.dev/packages?q=rest-api",
+  "category": "حزم",
+  "keywords": "rest api"
+ },
+ {
+  "name": "NuGet — rest-api",
+  "url": "https://www.nuget.org/packages?q=rest-api",
+  "category": "حزم",
+  "keywords": "rest api"
+ },
+ {
+  "name": "crates.io — rest-api",
+  "url": "https://crates.io/search?q=rest-api",
+  "category": "حزم",
+  "keywords": "rest api"
+ },
+ {
+  "name": "pkg.go.dev — rest-api",
+  "url": "https://pkg.go.dev/search?q=rest-api",
+  "category": "حزم",
+  "keywords": "rest api"
+ },
+ {
+  "name": "RubyGems — rest-api",
+  "url": "https://rubygems.org/search?query=rest-api",
+  "category": "حزم",
+  "keywords": "rest api"
+ },
+ {
+  "name": "Packagist — rest-api",
+  "url": "https://packagist.org/?query=rest-api",
+  "category": "حزم",
+  "keywords": "rest api"
+ },
+ {
+  "name": "docs.rs — rest-api",
+  "url": "https://docs.rs/releases/search?query=rest-api",
+  "category": "وثائق",
+  "keywords": "rest api"
+ },
+ {
+  "name": "Hacker News — rest-api",
+  "url": "https://hn.algolia.com/?q=rest-api",
+  "category": "نقاش",
+  "keywords": "rest api"
+ },
+ {
+  "name": "Exercism — rest-api",
+  "url": "https://exercism.org/tracks/rest-api",
+  "category": "تمارين",
+  "keywords": "rest api"
+ },
+ {
+  "name": "Learn X in Y Minutes — rest-api",
+  "url": "https://learnxinyminutes.com/docs/rest-api/",
+  "category": "مرجع سريع",
+  "keywords": "rest api"
+ },
+ {
+  "name": "Awesome Search — rest-api",
+  "url": "https://github.com/search?q=awesome+rest-api&type=repositories",
+  "category": "قوائم",
+  "keywords": "rest api"
+ },
+ {
+  "name": "DevDocs — websocket",
+  "url": "https://devdocs.io/websocket",
+  "category": "وثائق",
+  "keywords": "websocket"
+ },
+ {
+  "name": "Stack Overflow — websocket",
+  "url": "https://stackoverflow.com/questions/tagged/websocket",
+  "category": "أسئلة",
+  "keywords": "websocket"
+ },
+ {
+  "name": "GitHub Topics — websocket",
+  "url": "https://github.com/topics/websocket",
+  "category": "مشاريع",
+  "keywords": "websocket"
+ },
+ {
+  "name": "GitHub Code Search — websocket",
+  "url": "https://github.com/search?q=websocket&type=code",
+  "category": "كود",
+  "keywords": "websocket"
+ },
+ {
+  "name": "GitHub Repositories — websocket",
+  "url": "https://github.com/search?q=websocket&type=repositories",
+  "category": "مشاريع",
+  "keywords": "websocket"
+ },
+ {
+  "name": "MDN Search — websocket",
+  "url": "https://developer.mozilla.org/en-US/search?q=websocket",
+  "category": "وثائق",
+  "keywords": "websocket"
+ },
+ {
+  "name": "npm Search — websocket",
+  "url": "https://www.npmjs.com/search?q=websocket",
+  "category": "حزم",
+  "keywords": "websocket"
+ },
+ {
+  "name": "PyPI Search — websocket",
+  "url": "https://pypi.org/search/?q=websocket",
+  "category": "حزم",
+  "keywords": "websocket"
+ },
+ {
+  "name": "Maven Central — websocket",
+  "url": "https://central.sonatype.com/search?q=websocket",
+  "category": "حزم",
+  "keywords": "websocket"
+ },
+ {
+  "name": "pub.dev — websocket",
+  "url": "https://pub.dev/packages?q=websocket",
+  "category": "حزم",
+  "keywords": "websocket"
+ },
+ {
+  "name": "NuGet — websocket",
+  "url": "https://www.nuget.org/packages?q=websocket",
+  "category": "حزم",
+  "keywords": "websocket"
+ },
+ {
+  "name": "crates.io — websocket",
+  "url": "https://crates.io/search?q=websocket",
+  "category": "حزم",
+  "keywords": "websocket"
+ },
+ {
+  "name": "pkg.go.dev — websocket",
+  "url": "https://pkg.go.dev/search?q=websocket",
+  "category": "حزم",
+  "keywords": "websocket"
+ },
+ {
+  "name": "RubyGems — websocket",
+  "url": "https://rubygems.org/search?query=websocket",
+  "category": "حزم",
+  "keywords": "websocket"
+ },
+ {
+  "name": "Packagist — websocket",
+  "url": "https://packagist.org/?query=websocket",
+  "category": "حزم",
+  "keywords": "websocket"
+ },
+ {
+  "name": "docs.rs — websocket",
+  "url": "https://docs.rs/releases/search?query=websocket",
+  "category": "وثائق",
+  "keywords": "websocket"
+ },
+ {
+  "name": "Hacker News — websocket",
+  "url": "https://hn.algolia.com/?q=websocket",
+  "category": "نقاش",
+  "keywords": "websocket"
+ },
+ {
+  "name": "Exercism — websocket",
+  "url": "https://exercism.org/tracks/websocket",
+  "category": "تمارين",
+  "keywords": "websocket"
+ },
+ {
+  "name": "Learn X in Y Minutes — websocket",
+  "url": "https://learnxinyminutes.com/docs/websocket/",
+  "category": "مرجع سريع",
+  "keywords": "websocket"
+ },
+ {
+  "name": "Awesome Search — websocket",
+  "url": "https://github.com/search?q=awesome+websocket&type=repositories",
+  "category": "قوائم",
+  "keywords": "websocket"
+ },
+ {
+  "name": "DevDocs — security",
+  "url": "https://devdocs.io/security",
+  "category": "وثائق",
+  "keywords": "security"
+ },
+ {
+  "name": "Stack Overflow — security",
+  "url": "https://stackoverflow.com/questions/tagged/security",
+  "category": "أسئلة",
+  "keywords": "security"
+ },
+ {
+  "name": "GitHub Topics — security",
+  "url": "https://github.com/topics/security",
+  "category": "مشاريع",
+  "keywords": "security"
+ },
+ {
+  "name": "GitHub Code Search — security",
+  "url": "https://github.com/search?q=security&type=code",
+  "category": "كود",
+  "keywords": "security"
+ },
+ {
+  "name": "GitHub Repositories — security",
+  "url": "https://github.com/search?q=security&type=repositories",
+  "category": "مشاريع",
+  "keywords": "security"
+ },
+ {
+  "name": "MDN Search — security",
+  "url": "https://developer.mozilla.org/en-US/search?q=security",
+  "category": "وثائق",
+  "keywords": "security"
+ },
+ {
+  "name": "npm Search — security",
+  "url": "https://www.npmjs.com/search?q=security",
+  "category": "حزم",
+  "keywords": "security"
+ },
+ {
+  "name": "PyPI Search — security",
+  "url": "https://pypi.org/search/?q=security",
+  "category": "حزم",
+  "keywords": "security"
+ },
+ {
+  "name": "Maven Central — security",
+  "url": "https://central.sonatype.com/search?q=security",
+  "category": "حزم",
+  "keywords": "security"
+ },
+ {
+  "name": "pub.dev — security",
+  "url": "https://pub.dev/packages?q=security",
+  "category": "حزم",
+  "keywords": "security"
+ },
+ {
+  "name": "NuGet — security",
+  "url": "https://www.nuget.org/packages?q=security",
+  "category": "حزم",
+  "keywords": "security"
+ },
+ {
+  "name": "crates.io — security",
+  "url": "https://crates.io/search?q=security",
+  "category": "حزم",
+  "keywords": "security"
+ },
+ {
+  "name": "pkg.go.dev — security",
+  "url": "https://pkg.go.dev/search?q=security",
+  "category": "حزم",
+  "keywords": "security"
+ },
+ {
+  "name": "RubyGems — security",
+  "url": "https://rubygems.org/search?query=security",
+  "category": "حزم",
+  "keywords": "security"
+ },
+ {
+  "name": "Packagist — security",
+  "url": "https://packagist.org/?query=security",
+  "category": "حزم",
+  "keywords": "security"
+ },
+ {
+  "name": "docs.rs — security",
+  "url": "https://docs.rs/releases/search?query=security",
+  "category": "وثائق",
+  "keywords": "security"
+ },
+ {
+  "name": "Hacker News — security",
+  "url": "https://hn.algolia.com/?q=security",
+  "category": "نقاش",
+  "keywords": "security"
+ },
+ {
+  "name": "Exercism — security",
+  "url": "https://exercism.org/tracks/security",
+  "category": "تمارين",
+  "keywords": "security"
+ },
+ {
+  "name": "Learn X in Y Minutes — security",
+  "url": "https://learnxinyminutes.com/docs/security/",
+  "category": "مرجع سريع",
+  "keywords": "security"
+ },
+ {
+  "name": "Awesome Search — security",
+  "url": "https://github.com/search?q=awesome+security&type=repositories",
+  "category": "قوائم",
+  "keywords": "security"
+ },
+ {
+  "name": "DevDocs — cryptography",
+  "url": "https://devdocs.io/cryptography",
+  "category": "وثائق",
+  "keywords": "cryptography"
+ },
+ {
+  "name": "Stack Overflow — cryptography",
+  "url": "https://stackoverflow.com/questions/tagged/cryptography",
+  "category": "أسئلة",
+  "keywords": "cryptography"
+ },
+ {
+  "name": "GitHub Topics — cryptography",
+  "url": "https://github.com/topics/cryptography",
+  "category": "مشاريع",
+  "keywords": "cryptography"
+ },
+ {
+  "name": "GitHub Code Search — cryptography",
+  "url": "https://github.com/search?q=cryptography&type=code",
+  "category": "كود",
+  "keywords": "cryptography"
+ },
+ {
+  "name": "GitHub Repositories — cryptography",
+  "url": "https://github.com/search?q=cryptography&type=repositories",
+  "category": "مشاريع",
+  "keywords": "cryptography"
+ },
+ {
+  "name": "MDN Search — cryptography",
+  "url": "https://developer.mozilla.org/en-US/search?q=cryptography",
+  "category": "وثائق",
+  "keywords": "cryptography"
+ },
+ {
+  "name": "npm Search — cryptography",
+  "url": "https://www.npmjs.com/search?q=cryptography",
+  "category": "حزم",
+  "keywords": "cryptography"
+ },
+ {
+  "name": "PyPI Search — cryptography",
+  "url": "https://pypi.org/search/?q=cryptography",
+  "category": "حزم",
+  "keywords": "cryptography"
+ },
+ {
+  "name": "Maven Central — cryptography",
+  "url": "https://central.sonatype.com/search?q=cryptography",
+  "category": "حزم",
+  "keywords": "cryptography"
+ },
+ {
+  "name": "pub.dev — cryptography",
+  "url": "https://pub.dev/packages?q=cryptography",
+  "category": "حزم",
+  "keywords": "cryptography"
+ },
+ {
+  "name": "NuGet — cryptography",
+  "url": "https://www.nuget.org/packages?q=cryptography",
+  "category": "حزم",
+  "keywords": "cryptography"
+ },
+ {
+  "name": "crates.io — cryptography",
+  "url": "https://crates.io/search?q=cryptography",
+  "category": "حزم",
+  "keywords": "cryptography"
+ },
+ {
+  "name": "pkg.go.dev — cryptography",
+  "url": "https://pkg.go.dev/search?q=cryptography",
+  "category": "حزم",
+  "keywords": "cryptography"
+ },
+ {
+  "name": "RubyGems — cryptography",
+  "url": "https://rubygems.org/search?query=cryptography",
+  "category": "حزم",
+  "keywords": "cryptography"
+ },
+ {
+  "name": "Packagist — cryptography",
+  "url": "https://packagist.org/?query=cryptography",
+  "category": "حزم",
+  "keywords": "cryptography"
+ },
+ {
+  "name": "docs.rs — cryptography",
+  "url": "https://docs.rs/releases/search?query=cryptography",
+  "category": "وثائق",
+  "keywords": "cryptography"
+ },
+ {
+  "name": "Hacker News — cryptography",
+  "url": "https://hn.algolia.com/?q=cryptography",
+  "category": "نقاش",
+  "keywords": "cryptography"
+ },
+ {
+  "name": "Exercism — cryptography",
+  "url": "https://exercism.org/tracks/cryptography",
+  "category": "تمارين",
+  "keywords": "cryptography"
+ },
+ {
+  "name": "Learn X in Y Minutes — cryptography",
+  "url": "https://learnxinyminutes.com/docs/cryptography/",
+  "category": "مرجع سريع",
+  "keywords": "cryptography"
+ },
+ {
+  "name": "Awesome Search — cryptography",
+  "url": "https://github.com/search?q=awesome+cryptography&type=repositories",
+  "category": "قوائم",
+  "keywords": "cryptography"
+ },
+ {
+  "name": "DevDocs — reverse-engineering",
+  "url": "https://devdocs.io/reverse-engineering",
+  "category": "وثائق",
+  "keywords": "reverse engineering"
+ },
+ {
+  "name": "Stack Overflow — reverse-engineering",
+  "url": "https://stackoverflow.com/questions/tagged/reverse-engineering",
+  "category": "أسئلة",
+  "keywords": "reverse engineering"
+ },
+ {
+  "name": "GitHub Topics — reverse-engineering",
+  "url": "https://github.com/topics/reverse-engineering",
+  "category": "مشاريع",
+  "keywords": "reverse engineering"
+ },
+ {
+  "name": "GitHub Code Search — reverse-engineering",
+  "url": "https://github.com/search?q=reverse-engineering&type=code",
+  "category": "كود",
+  "keywords": "reverse engineering"
+ },
+ {
+  "name": "GitHub Repositories — reverse-engineering",
+  "url": "https://github.com/search?q=reverse-engineering&type=repositories",
+  "category": "مشاريع",
+  "keywords": "reverse engineering"
+ },
+ {
+  "name": "MDN Search — reverse-engineering",
+  "url": "https://developer.mozilla.org/en-US/search?q=reverse-engineering",
+  "category": "وثائق",
+  "keywords": "reverse engineering"
+ },
+ {
+  "name": "npm Search — reverse-engineering",
+  "url": "https://www.npmjs.com/search?q=reverse-engineering",
+  "category": "حزم",
+  "keywords": "reverse engineering"
+ },
+ {
+  "name": "PyPI Search — reverse-engineering",
+  "url": "https://pypi.org/search/?q=reverse-engineering",
+  "category": "حزم",
+  "keywords": "reverse engineering"
+ },
+ {
+  "name": "Maven Central — reverse-engineering",
+  "url": "https://central.sonatype.com/search?q=reverse-engineering",
+  "category": "حزم",
+  "keywords": "reverse engineering"
+ },
+ {
+  "name": "pub.dev — reverse-engineering",
+  "url": "https://pub.dev/packages?q=reverse-engineering",
+  "category": "حزم",
+  "keywords": "reverse engineering"
+ },
+ {
+  "name": "NuGet — reverse-engineering",
+  "url": "https://www.nuget.org/packages?q=reverse-engineering",
+  "category": "حزم",
+  "keywords": "reverse engineering"
+ },
+ {
+  "name": "crates.io — reverse-engineering",
+  "url": "https://crates.io/search?q=reverse-engineering",
+  "category": "حزم",
+  "keywords": "reverse engineering"
+ },
+ {
+  "name": "pkg.go.dev — reverse-engineering",
+  "url": "https://pkg.go.dev/search?q=reverse-engineering",
+  "category": "حزم",
+  "keywords": "reverse engineering"
+ },
+ {
+  "name": "RubyGems — reverse-engineering",
+  "url": "https://rubygems.org/search?query=reverse-engineering",
+  "category": "حزم",
+  "keywords": "reverse engineering"
+ },
+ {
+  "name": "Packagist — reverse-engineering",
+  "url": "https://packagist.org/?query=reverse-engineering",
+  "category": "حزم",
+  "keywords": "reverse engineering"
+ },
+ {
+  "name": "docs.rs — reverse-engineering",
+  "url": "https://docs.rs/releases/search?query=reverse-engineering",
+  "category": "وثائق",
+  "keywords": "reverse engineering"
+ },
+ {
+  "name": "Hacker News — reverse-engineering",
+  "url": "https://hn.algolia.com/?q=reverse-engineering",
+  "category": "نقاش",
+  "keywords": "reverse engineering"
+ },
+ {
+  "name": "Exercism — reverse-engineering",
+  "url": "https://exercism.org/tracks/reverse-engineering",
+  "category": "تمارين",
+  "keywords": "reverse engineering"
+ },
+ {
+  "name": "Learn X in Y Minutes — reverse-engineering",
+  "url": "https://learnxinyminutes.com/docs/reverse-engineering/",
+  "category": "مرجع سريع",
+  "keywords": "reverse engineering"
+ },
+ {
+  "name": "Awesome Search — reverse-engineering",
+  "url": "https://github.com/search?q=awesome+reverse-engineering&type=repositories",
+  "category": "قوائم",
+  "keywords": "reverse engineering"
+ },
+ {
+  "name": "DevDocs — machine-learning",
+  "url": "https://devdocs.io/machine-learning",
+  "category": "وثائق",
+  "keywords": "machine learning"
+ },
+ {
+  "name": "Stack Overflow — machine-learning",
+  "url": "https://stackoverflow.com/questions/tagged/machine-learning",
+  "category": "أسئلة",
+  "keywords": "machine learning"
+ },
+ {
+  "name": "GitHub Topics — machine-learning",
+  "url": "https://github.com/topics/machine-learning",
+  "category": "مشاريع",
+  "keywords": "machine learning"
+ },
+ {
+  "name": "GitHub Code Search — machine-learning",
+  "url": "https://github.com/search?q=machine-learning&type=code",
+  "category": "كود",
+  "keywords": "machine learning"
+ },
+ {
+  "name": "GitHub Repositories — machine-learning",
+  "url": "https://github.com/search?q=machine-learning&type=repositories",
+  "category": "مشاريع",
+  "keywords": "machine learning"
+ },
+ {
+  "name": "MDN Search — machine-learning",
+  "url": "https://developer.mozilla.org/en-US/search?q=machine-learning",
+  "category": "وثائق",
+  "keywords": "machine learning"
+ },
+ {
+  "name": "npm Search — machine-learning",
+  "url": "https://www.npmjs.com/search?q=machine-learning",
+  "category": "حزم",
+  "keywords": "machine learning"
+ },
+ {
+  "name": "PyPI Search — machine-learning",
+  "url": "https://pypi.org/search/?q=machine-learning",
+  "category": "حزم",
+  "keywords": "machine learning"
+ },
+ {
+  "name": "Maven Central — machine-learning",
+  "url": "https://central.sonatype.com/search?q=machine-learning",
+  "category": "حزم",
+  "keywords": "machine learning"
+ },
+ {
+  "name": "pub.dev — machine-learning",
+  "url": "https://pub.dev/packages?q=machine-learning",
+  "category": "حزم",
+  "keywords": "machine learning"
+ },
+ {
+  "name": "NuGet — machine-learning",
+  "url": "https://www.nuget.org/packages?q=machine-learning",
+  "category": "حزم",
+  "keywords": "machine learning"
+ },
+ {
+  "name": "crates.io — machine-learning",
+  "url": "https://crates.io/search?q=machine-learning",
+  "category": "حزم",
+  "keywords": "machine learning"
+ },
+ {
+  "name": "pkg.go.dev — machine-learning",
+  "url": "https://pkg.go.dev/search?q=machine-learning",
+  "category": "حزم",
+  "keywords": "machine learning"
+ },
+ {
+  "name": "RubyGems — machine-learning",
+  "url": "https://rubygems.org/search?query=machine-learning",
+  "category": "حزم",
+  "keywords": "machine learning"
+ },
+ {
+  "name": "Packagist — machine-learning",
+  "url": "https://packagist.org/?query=machine-learning",
+  "category": "حزم",
+  "keywords": "machine learning"
+ },
+ {
+  "name": "docs.rs — machine-learning",
+  "url": "https://docs.rs/releases/search?query=machine-learning",
+  "category": "وثائق",
+  "keywords": "machine learning"
+ },
+ {
+  "name": "Hacker News — machine-learning",
+  "url": "https://hn.algolia.com/?q=machine-learning",
+  "category": "نقاش",
+  "keywords": "machine learning"
+ },
+ {
+  "name": "Exercism — machine-learning",
+  "url": "https://exercism.org/tracks/machine-learning",
+  "category": "تمارين",
+  "keywords": "machine learning"
+ },
+ {
+  "name": "Learn X in Y Minutes — machine-learning",
+  "url": "https://learnxinyminutes.com/docs/machine-learning/",
+  "category": "مرجع سريع",
+  "keywords": "machine learning"
+ },
+ {
+  "name": "Awesome Search — machine-learning",
+  "url": "https://github.com/search?q=awesome+machine-learning&type=repositories",
+  "category": "قوائم",
+  "keywords": "machine learning"
+ },
+ {
+  "name": "DevDocs — pytorch",
+  "url": "https://devdocs.io/pytorch",
+  "category": "وثائق",
+  "keywords": "pytorch"
+ },
+ {
+  "name": "Stack Overflow — pytorch",
+  "url": "https://stackoverflow.com/questions/tagged/pytorch",
+  "category": "أسئلة",
+  "keywords": "pytorch"
+ },
+ {
+  "name": "GitHub Topics — pytorch",
+  "url": "https://github.com/topics/pytorch",
+  "category": "مشاريع",
+  "keywords": "pytorch"
+ },
+ {
+  "name": "GitHub Code Search — pytorch",
+  "url": "https://github.com/search?q=pytorch&type=code",
+  "category": "كود",
+  "keywords": "pytorch"
+ },
+ {
+  "name": "GitHub Repositories — pytorch",
+  "url": "https://github.com/search?q=pytorch&type=repositories",
+  "category": "مشاريع",
+  "keywords": "pytorch"
+ },
+ {
+  "name": "MDN Search — pytorch",
+  "url": "https://developer.mozilla.org/en-US/search?q=pytorch",
+  "category": "وثائق",
+  "keywords": "pytorch"
+ },
+ {
+  "name": "npm Search — pytorch",
+  "url": "https://www.npmjs.com/search?q=pytorch",
+  "category": "حزم",
+  "keywords": "pytorch"
+ },
+ {
+  "name": "PyPI Search — pytorch",
+  "url": "https://pypi.org/search/?q=pytorch",
+  "category": "حزم",
+  "keywords": "pytorch"
+ },
+ {
+  "name": "Maven Central — pytorch",
+  "url": "https://central.sonatype.com/search?q=pytorch",
+  "category": "حزم",
+  "keywords": "pytorch"
+ },
+ {
+  "name": "pub.dev — pytorch",
+  "url": "https://pub.dev/packages?q=pytorch",
+  "category": "حزم",
+  "keywords": "pytorch"
+ },
+ {
+  "name": "NuGet — pytorch",
+  "url": "https://www.nuget.org/packages?q=pytorch",
+  "category": "حزم",
+  "keywords": "pytorch"
+ },
+ {
+  "name": "crates.io — pytorch",
+  "url": "https://crates.io/search?q=pytorch",
+  "category": "حزم",
+  "keywords": "pytorch"
+ },
+ {
+  "name": "pkg.go.dev — pytorch",
+  "url": "https://pkg.go.dev/search?q=pytorch",
+  "category": "حزم",
+  "keywords": "pytorch"
+ },
+ {
+  "name": "RubyGems — pytorch",
+  "url": "https://rubygems.org/search?query=pytorch",
+  "category": "حزم",
+  "keywords": "pytorch"
+ },
+ {
+  "name": "Packagist — pytorch",
+  "url": "https://packagist.org/?query=pytorch",
+  "category": "حزم",
+  "keywords": "pytorch"
+ },
+ {
+  "name": "docs.rs — pytorch",
+  "url": "https://docs.rs/releases/search?query=pytorch",
+  "category": "وثائق",
+  "keywords": "pytorch"
+ },
+ {
+  "name": "Hacker News — pytorch",
+  "url": "https://hn.algolia.com/?q=pytorch",
+  "category": "نقاش",
+  "keywords": "pytorch"
+ },
+ {
+  "name": "Exercism — pytorch",
+  "url": "https://exercism.org/tracks/pytorch",
+  "category": "تمارين",
+  "keywords": "pytorch"
+ },
+ {
+  "name": "Learn X in Y Minutes — pytorch",
+  "url": "https://learnxinyminutes.com/docs/pytorch/",
+  "category": "مرجع سريع",
+  "keywords": "pytorch"
+ },
+ {
+  "name": "Awesome Search — pytorch",
+  "url": "https://github.com/search?q=awesome+pytorch&type=repositories",
+  "category": "قوائم",
+  "keywords": "pytorch"
+ },
+ {
+  "name": "DevDocs — tensorflow",
+  "url": "https://devdocs.io/tensorflow",
+  "category": "وثائق",
+  "keywords": "tensorflow"
+ },
+ {
+  "name": "Stack Overflow — tensorflow",
+  "url": "https://stackoverflow.com/questions/tagged/tensorflow",
+  "category": "أسئلة",
+  "keywords": "tensorflow"
+ },
+ {
+  "name": "GitHub Topics — tensorflow",
+  "url": "https://github.com/topics/tensorflow",
+  "category": "مشاريع",
+  "keywords": "tensorflow"
+ },
+ {
+  "name": "GitHub Code Search — tensorflow",
+  "url": "https://github.com/search?q=tensorflow&type=code",
+  "category": "كود",
+  "keywords": "tensorflow"
+ },
+ {
+  "name": "GitHub Repositories — tensorflow",
+  "url": "https://github.com/search?q=tensorflow&type=repositories",
+  "category": "مشاريع",
+  "keywords": "tensorflow"
+ },
+ {
+  "name": "MDN Search — tensorflow",
+  "url": "https://developer.mozilla.org/en-US/search?q=tensorflow",
+  "category": "وثائق",
+  "keywords": "tensorflow"
+ },
+ {
+  "name": "npm Search — tensorflow",
+  "url": "https://www.npmjs.com/search?q=tensorflow",
+  "category": "حزم",
+  "keywords": "tensorflow"
+ },
+ {
+  "name": "PyPI Search — tensorflow",
+  "url": "https://pypi.org/search/?q=tensorflow",
+  "category": "حزم",
+  "keywords": "tensorflow"
+ },
+ {
+  "name": "Maven Central — tensorflow",
+  "url": "https://central.sonatype.com/search?q=tensorflow",
+  "category": "حزم",
+  "keywords": "tensorflow"
+ },
+ {
+  "name": "pub.dev — tensorflow",
+  "url": "https://pub.dev/packages?q=tensorflow",
+  "category": "حزم",
+  "keywords": "tensorflow"
+ },
+ {
+  "name": "NuGet — tensorflow",
+  "url": "https://www.nuget.org/packages?q=tensorflow",
+  "category": "حزم",
+  "keywords": "tensorflow"
+ },
+ {
+  "name": "crates.io — tensorflow",
+  "url": "https://crates.io/search?q=tensorflow",
+  "category": "حزم",
+  "keywords": "tensorflow"
+ },
+ {
+  "name": "pkg.go.dev — tensorflow",
+  "url": "https://pkg.go.dev/search?q=tensorflow",
+  "category": "حزم",
+  "keywords": "tensorflow"
+ },
+ {
+  "name": "RubyGems — tensorflow",
+  "url": "https://rubygems.org/search?query=tensorflow",
+  "category": "حزم",
+  "keywords": "tensorflow"
+ },
+ {
+  "name": "Packagist — tensorflow",
+  "url": "https://packagist.org/?query=tensorflow",
+  "category": "حزم",
+  "keywords": "tensorflow"
+ },
+ {
+  "name": "docs.rs — tensorflow",
+  "url": "https://docs.rs/releases/search?query=tensorflow",
+  "category": "وثائق",
+  "keywords": "tensorflow"
+ },
+ {
+  "name": "Hacker News — tensorflow",
+  "url": "https://hn.algolia.com/?q=tensorflow",
+  "category": "نقاش",
+  "keywords": "tensorflow"
+ },
+ {
+  "name": "Exercism — tensorflow",
+  "url": "https://exercism.org/tracks/tensorflow",
+  "category": "تمارين",
+  "keywords": "tensorflow"
+ },
+ {
+  "name": "Learn X in Y Minutes — tensorflow",
+  "url": "https://learnxinyminutes.com/docs/tensorflow/",
+  "category": "مرجع سريع",
+  "keywords": "tensorflow"
+ },
+ {
+  "name": "Awesome Search — tensorflow",
+  "url": "https://github.com/search?q=awesome+tensorflow&type=repositories",
+  "category": "قوائم",
+  "keywords": "tensorflow"
+ },
+ {
+  "name": "DevDocs — opencv",
+  "url": "https://devdocs.io/opencv",
+  "category": "وثائق",
+  "keywords": "opencv"
+ },
+ {
+  "name": "Stack Overflow — opencv",
+  "url": "https://stackoverflow.com/questions/tagged/opencv",
+  "category": "أسئلة",
+  "keywords": "opencv"
+ },
+ {
+  "name": "GitHub Topics — opencv",
+  "url": "https://github.com/topics/opencv",
+  "category": "مشاريع",
+  "keywords": "opencv"
+ },
+ {
+  "name": "GitHub Code Search — opencv",
+  "url": "https://github.com/search?q=opencv&type=code",
+  "category": "كود",
+  "keywords": "opencv"
+ },
+ {
+  "name": "GitHub Repositories — opencv",
+  "url": "https://github.com/search?q=opencv&type=repositories",
+  "category": "مشاريع",
+  "keywords": "opencv"
+ },
+ {
+  "name": "MDN Search — opencv",
+  "url": "https://developer.mozilla.org/en-US/search?q=opencv",
+  "category": "وثائق",
+  "keywords": "opencv"
+ },
+ {
+  "name": "npm Search — opencv",
+  "url": "https://www.npmjs.com/search?q=opencv",
+  "category": "حزم",
+  "keywords": "opencv"
+ },
+ {
+  "name": "PyPI Search — opencv",
+  "url": "https://pypi.org/search/?q=opencv",
+  "category": "حزم",
+  "keywords": "opencv"
+ },
+ {
+  "name": "Maven Central — opencv",
+  "url": "https://central.sonatype.com/search?q=opencv",
+  "category": "حزم",
+  "keywords": "opencv"
+ },
+ {
+  "name": "pub.dev — opencv",
+  "url": "https://pub.dev/packages?q=opencv",
+  "category": "حزم",
+  "keywords": "opencv"
+ },
+ {
+  "name": "NuGet — opencv",
+  "url": "https://www.nuget.org/packages?q=opencv",
+  "category": "حزم",
+  "keywords": "opencv"
+ },
+ {
+  "name": "crates.io — opencv",
+  "url": "https://crates.io/search?q=opencv",
+  "category": "حزم",
+  "keywords": "opencv"
+ },
+ {
+  "name": "pkg.go.dev — opencv",
+  "url": "https://pkg.go.dev/search?q=opencv",
+  "category": "حزم",
+  "keywords": "opencv"
+ },
+ {
+  "name": "RubyGems — opencv",
+  "url": "https://rubygems.org/search?query=opencv",
+  "category": "حزم",
+  "keywords": "opencv"
+ },
+ {
+  "name": "Packagist — opencv",
+  "url": "https://packagist.org/?query=opencv",
+  "category": "حزم",
+  "keywords": "opencv"
+ },
+ {
+  "name": "docs.rs — opencv",
+  "url": "https://docs.rs/releases/search?query=opencv",
+  "category": "وثائق",
+  "keywords": "opencv"
+ },
+ {
+  "name": "Hacker News — opencv",
+  "url": "https://hn.algolia.com/?q=opencv",
+  "category": "نقاش",
+  "keywords": "opencv"
+ },
+ {
+  "name": "Exercism — opencv",
+  "url": "https://exercism.org/tracks/opencv",
+  "category": "تمارين",
+  "keywords": "opencv"
+ },
+ {
+  "name": "Learn X in Y Minutes — opencv",
+  "url": "https://learnxinyminutes.com/docs/opencv/",
+  "category": "مرجع سريع",
+  "keywords": "opencv"
+ },
+ {
+  "name": "Awesome Search — opencv",
+  "url": "https://github.com/search?q=awesome+opencv&type=repositories",
+  "category": "قوائم",
+  "keywords": "opencv"
+ },
+ {
+  "name": "DevDocs — nodejs",
+  "url": "https://devdocs.io/nodejs",
+  "category": "وثائق",
+  "keywords": "nodejs"
+ },
+ {
+  "name": "Stack Overflow — nodejs",
+  "url": "https://stackoverflow.com/questions/tagged/nodejs",
+  "category": "أسئلة",
+  "keywords": "nodejs"
+ },
+ {
+  "name": "GitHub Topics — nodejs",
+  "url": "https://github.com/topics/nodejs",
+  "category": "مشاريع",
+  "keywords": "nodejs"
+ },
+ {
+  "name": "GitHub Code Search — nodejs",
+  "url": "https://github.com/search?q=nodejs&type=code",
+  "category": "كود",
+  "keywords": "nodejs"
+ },
+ {
+  "name": "GitHub Repositories — nodejs",
+  "url": "https://github.com/search?q=nodejs&type=repositories",
+  "category": "مشاريع",
+  "keywords": "nodejs"
+ },
+ {
+  "name": "MDN Search — nodejs",
+  "url": "https://developer.mozilla.org/en-US/search?q=nodejs",
+  "category": "وثائق",
+  "keywords": "nodejs"
+ },
+ {
+  "name": "npm Search — nodejs",
+  "url": "https://www.npmjs.com/search?q=nodejs",
+  "category": "حزم",
+  "keywords": "nodejs"
+ },
+ {
+  "name": "PyPI Search — nodejs",
+  "url": "https://pypi.org/search/?q=nodejs",
+  "category": "حزم",
+  "keywords": "nodejs"
+ },
+ {
+  "name": "Maven Central — nodejs",
+  "url": "https://central.sonatype.com/search?q=nodejs",
+  "category": "حزم",
+  "keywords": "nodejs"
+ },
+ {
+  "name": "pub.dev — nodejs",
+  "url": "https://pub.dev/packages?q=nodejs",
+  "category": "حزم",
+  "keywords": "nodejs"
+ },
+ {
+  "name": "NuGet — nodejs",
+  "url": "https://www.nuget.org/packages?q=nodejs",
+  "category": "حزم",
+  "keywords": "nodejs"
+ },
+ {
+  "name": "crates.io — nodejs",
+  "url": "https://crates.io/search?q=nodejs",
+  "category": "حزم",
+  "keywords": "nodejs"
+ },
+ {
+  "name": "pkg.go.dev — nodejs",
+  "url": "https://pkg.go.dev/search?q=nodejs",
+  "category": "حزم",
+  "keywords": "nodejs"
+ },
+ {
+  "name": "RubyGems — nodejs",
+  "url": "https://rubygems.org/search?query=nodejs",
+  "category": "حزم",
+  "keywords": "nodejs"
+ },
+ {
+  "name": "Packagist — nodejs",
+  "url": "https://packagist.org/?query=nodejs",
+  "category": "حزم",
+  "keywords": "nodejs"
+ },
+ {
+  "name": "docs.rs — nodejs",
+  "url": "https://docs.rs/releases/search?query=nodejs",
+  "category": "وثائق",
+  "keywords": "nodejs"
+ },
+ {
+  "name": "Hacker News — nodejs",
+  "url": "https://hn.algolia.com/?q=nodejs",
+  "category": "نقاش",
+  "keywords": "nodejs"
+ },
+ {
+  "name": "Exercism — nodejs",
+  "url": "https://exercism.org/tracks/nodejs",
+  "category": "تمارين",
+  "keywords": "nodejs"
+ },
+ {
+  "name": "Learn X in Y Minutes — nodejs",
+  "url": "https://learnxinyminutes.com/docs/nodejs/",
+  "category": "مرجع سريع",
+  "keywords": "nodejs"
+ },
+ {
+  "name": "Awesome Search — nodejs",
+  "url": "https://github.com/search?q=awesome+nodejs&type=repositories",
+  "category": "قوائم",
+  "keywords": "nodejs"
+ },
+ {
+  "name": "DevDocs — deno",
+  "url": "https://devdocs.io/deno",
+  "category": "وثائق",
+  "keywords": "deno"
+ },
+ {
+  "name": "Stack Overflow — deno",
+  "url": "https://stackoverflow.com/questions/tagged/deno",
+  "category": "أسئلة",
+  "keywords": "deno"
+ },
+ {
+  "name": "GitHub Topics — deno",
+  "url": "https://github.com/topics/deno",
+  "category": "مشاريع",
+  "keywords": "deno"
+ },
+ {
+  "name": "GitHub Code Search — deno",
+  "url": "https://github.com/search?q=deno&type=code",
+  "category": "كود",
+  "keywords": "deno"
+ },
+ {
+  "name": "GitHub Repositories — deno",
+  "url": "https://github.com/search?q=deno&type=repositories",
+  "category": "مشاريع",
+  "keywords": "deno"
+ },
+ {
+  "name": "MDN Search — deno",
+  "url": "https://developer.mozilla.org/en-US/search?q=deno",
+  "category": "وثائق",
+  "keywords": "deno"
+ },
+ {
+  "name": "npm Search — deno",
+  "url": "https://www.npmjs.com/search?q=deno",
+  "category": "حزم",
+  "keywords": "deno"
+ },
+ {
+  "name": "PyPI Search — deno",
+  "url": "https://pypi.org/search/?q=deno",
+  "category": "حزم",
+  "keywords": "deno"
+ },
+ {
+  "name": "Maven Central — deno",
+  "url": "https://central.sonatype.com/search?q=deno",
+  "category": "حزم",
+  "keywords": "deno"
+ },
+ {
+  "name": "pub.dev — deno",
+  "url": "https://pub.dev/packages?q=deno",
+  "category": "حزم",
+  "keywords": "deno"
+ },
+ {
+  "name": "NuGet — deno",
+  "url": "https://www.nuget.org/packages?q=deno",
+  "category": "حزم",
+  "keywords": "deno"
+ },
+ {
+  "name": "crates.io — deno",
+  "url": "https://crates.io/search?q=deno",
+  "category": "حزم",
+  "keywords": "deno"
+ },
+ {
+  "name": "pkg.go.dev — deno",
+  "url": "https://pkg.go.dev/search?q=deno",
+  "category": "حزم",
+  "keywords": "deno"
+ },
+ {
+  "name": "RubyGems — deno",
+  "url": "https://rubygems.org/search?query=deno",
+  "category": "حزم",
+  "keywords": "deno"
+ },
+ {
+  "name": "Packagist — deno",
+  "url": "https://packagist.org/?query=deno",
+  "category": "حزم",
+  "keywords": "deno"
+ },
+ {
+  "name": "docs.rs — deno",
+  "url": "https://docs.rs/releases/search?query=deno",
+  "category": "وثائق",
+  "keywords": "deno"
+ },
+ {
+  "name": "Hacker News — deno",
+  "url": "https://hn.algolia.com/?q=deno",
+  "category": "نقاش",
+  "keywords": "deno"
+ },
+ {
+  "name": "Exercism — deno",
+  "url": "https://exercism.org/tracks/deno",
+  "category": "تمارين",
+  "keywords": "deno"
+ },
+ {
+  "name": "Learn X in Y Minutes — deno",
+  "url": "https://learnxinyminutes.com/docs/deno/",
+  "category": "مرجع سريع",
+  "keywords": "deno"
+ },
+ {
+  "name": "Awesome Search — deno",
+  "url": "https://github.com/search?q=awesome+deno&type=repositories",
+  "category": "قوائم",
+  "keywords": "deno"
+ },
+ {
+  "name": "DevDocs — bun",
+  "url": "https://devdocs.io/bun",
+  "category": "وثائق",
+  "keywords": "bun"
+ },
+ {
+  "name": "Stack Overflow — bun",
+  "url": "https://stackoverflow.com/questions/tagged/bun",
+  "category": "أسئلة",
+  "keywords": "bun"
+ },
+ {
+  "name": "GitHub Topics — bun",
+  "url": "https://github.com/topics/bun",
+  "category": "مشاريع",
+  "keywords": "bun"
+ },
+ {
+  "name": "GitHub Code Search — bun",
+  "url": "https://github.com/search?q=bun&type=code",
+  "category": "كود",
+  "keywords": "bun"
+ },
+ {
+  "name": "GitHub Repositories — bun",
+  "url": "https://github.com/search?q=bun&type=repositories",
+  "category": "مشاريع",
+  "keywords": "bun"
+ },
+ {
+  "name": "MDN Search — bun",
+  "url": "https://developer.mozilla.org/en-US/search?q=bun",
+  "category": "وثائق",
+  "keywords": "bun"
+ },
+ {
+  "name": "npm Search — bun",
+  "url": "https://www.npmjs.com/search?q=bun",
+  "category": "حزم",
+  "keywords": "bun"
+ },
+ {
+  "name": "PyPI Search — bun",
+  "url": "https://pypi.org/search/?q=bun",
+  "category": "حزم",
+  "keywords": "bun"
+ },
+ {
+  "name": "Maven Central — bun",
+  "url": "https://central.sonatype.com/search?q=bun",
+  "category": "حزم",
+  "keywords": "bun"
+ },
+ {
+  "name": "pub.dev — bun",
+  "url": "https://pub.dev/packages?q=bun",
+  "category": "حزم",
+  "keywords": "bun"
+ },
+ {
+  "name": "NuGet — bun",
+  "url": "https://www.nuget.org/packages?q=bun",
+  "category": "حزم",
+  "keywords": "bun"
+ },
+ {
+  "name": "crates.io — bun",
+  "url": "https://crates.io/search?q=bun",
+  "category": "حزم",
+  "keywords": "bun"
+ },
+ {
+  "name": "pkg.go.dev — bun",
+  "url": "https://pkg.go.dev/search?q=bun",
+  "category": "حزم",
+  "keywords": "bun"
+ },
+ {
+  "name": "RubyGems — bun",
+  "url": "https://rubygems.org/search?query=bun",
+  "category": "حزم",
+  "keywords": "bun"
+ },
+ {
+  "name": "Packagist — bun",
+  "url": "https://packagist.org/?query=bun",
+  "category": "حزم",
+  "keywords": "bun"
+ },
+ {
+  "name": "docs.rs — bun",
+  "url": "https://docs.rs/releases/search?query=bun",
+  "category": "وثائق",
+  "keywords": "bun"
+ },
+ {
+  "name": "Hacker News — bun",
+  "url": "https://hn.algolia.com/?q=bun",
+  "category": "نقاش",
+  "keywords": "bun"
+ },
+ {
+  "name": "Exercism — bun",
+  "url": "https://exercism.org/tracks/bun",
+  "category": "تمارين",
+  "keywords": "bun"
+ },
+ {
+  "name": "Learn X in Y Minutes — bun",
+  "url": "https://learnxinyminutes.com/docs/bun/",
+  "category": "مرجع سريع",
+  "keywords": "bun"
+ },
+ {
+  "name": "Awesome Search — bun",
+  "url": "https://github.com/search?q=awesome+bun&type=repositories",
+  "category": "قوائم",
+  "keywords": "bun"
+ },
+ {
+  "name": "DevDocs — vue",
+  "url": "https://devdocs.io/vue",
+  "category": "وثائق",
+  "keywords": "vue"
+ },
+ {
+  "name": "Stack Overflow — vue",
+  "url": "https://stackoverflow.com/questions/tagged/vue",
+  "category": "أسئلة",
+  "keywords": "vue"
+ },
+ {
+  "name": "GitHub Topics — vue",
+  "url": "https://github.com/topics/vue",
+  "category": "مشاريع",
+  "keywords": "vue"
+ },
+ {
+  "name": "GitHub Code Search — vue",
+  "url": "https://github.com/search?q=vue&type=code",
+  "category": "كود",
+  "keywords": "vue"
+ },
+ {
+  "name": "GitHub Repositories — vue",
+  "url": "https://github.com/search?q=vue&type=repositories",
+  "category": "مشاريع",
+  "keywords": "vue"
+ },
+ {
+  "name": "MDN Search — vue",
+  "url": "https://developer.mozilla.org/en-US/search?q=vue",
+  "category": "وثائق",
+  "keywords": "vue"
+ },
+ {
+  "name": "npm Search — vue",
+  "url": "https://www.npmjs.com/search?q=vue",
+  "category": "حزم",
+  "keywords": "vue"
+ },
+ {
+  "name": "PyPI Search — vue",
+  "url": "https://pypi.org/search/?q=vue",
+  "category": "حزم",
+  "keywords": "vue"
+ },
+ {
+  "name": "Maven Central — vue",
+  "url": "https://central.sonatype.com/search?q=vue",
+  "category": "حزم",
+  "keywords": "vue"
+ },
+ {
+  "name": "pub.dev — vue",
+  "url": "https://pub.dev/packages?q=vue",
+  "category": "حزم",
+  "keywords": "vue"
+ },
+ {
+  "name": "NuGet — vue",
+  "url": "https://www.nuget.org/packages?q=vue",
+  "category": "حزم",
+  "keywords": "vue"
+ },
+ {
+  "name": "crates.io — vue",
+  "url": "https://crates.io/search?q=vue",
+  "category": "حزم",
+  "keywords": "vue"
+ },
+ {
+  "name": "pkg.go.dev — vue",
+  "url": "https://pkg.go.dev/search?q=vue",
+  "category": "حزم",
+  "keywords": "vue"
+ },
+ {
+  "name": "RubyGems — vue",
+  "url": "https://rubygems.org/search?query=vue",
+  "category": "حزم",
+  "keywords": "vue"
+ },
+ {
+  "name": "Packagist — vue",
+  "url": "https://packagist.org/?query=vue",
+  "category": "حزم",
+  "keywords": "vue"
+ },
+ {
+  "name": "docs.rs — vue",
+  "url": "https://docs.rs/releases/search?query=vue",
+  "category": "وثائق",
+  "keywords": "vue"
+ },
+ {
+  "name": "Hacker News — vue",
+  "url": "https://hn.algolia.com/?q=vue",
+  "category": "نقاش",
+  "keywords": "vue"
+ },
+ {
+  "name": "Exercism — vue",
+  "url": "https://exercism.org/tracks/vue",
+  "category": "تمارين",
+  "keywords": "vue"
+ },
+ {
+  "name": "Learn X in Y Minutes — vue",
+  "url": "https://learnxinyminutes.com/docs/vue/",
+  "category": "مرجع سريع",
+  "keywords": "vue"
+ },
+ {
+  "name": "Awesome Search — vue",
+  "url": "https://github.com/search?q=awesome+vue&type=repositories",
+  "category": "قوائم",
+  "keywords": "vue"
+ },
+ {
+  "name": "DevDocs — angular",
+  "url": "https://devdocs.io/angular",
+  "category": "وثائق",
+  "keywords": "angular"
+ },
+ {
+  "name": "Stack Overflow — angular",
+  "url": "https://stackoverflow.com/questions/tagged/angular",
+  "category": "أسئلة",
+  "keywords": "angular"
+ },
+ {
+  "name": "GitHub Topics — angular",
+  "url": "https://github.com/topics/angular",
+  "category": "مشاريع",
+  "keywords": "angular"
+ },
+ {
+  "name": "GitHub Code Search — angular",
+  "url": "https://github.com/search?q=angular&type=code",
+  "category": "كود",
+  "keywords": "angular"
+ },
+ {
+  "name": "GitHub Repositories — angular",
+  "url": "https://github.com/search?q=angular&type=repositories",
+  "category": "مشاريع",
+  "keywords": "angular"
+ },
+ {
+  "name": "MDN Search — angular",
+  "url": "https://developer.mozilla.org/en-US/search?q=angular",
+  "category": "وثائق",
+  "keywords": "angular"
+ },
+ {
+  "name": "npm Search — angular",
+  "url": "https://www.npmjs.com/search?q=angular",
+  "category": "حزم",
+  "keywords": "angular"
+ },
+ {
+  "name": "PyPI Search — angular",
+  "url": "https://pypi.org/search/?q=angular",
+  "category": "حزم",
+  "keywords": "angular"
+ },
+ {
+  "name": "Maven Central — angular",
+  "url": "https://central.sonatype.com/search?q=angular",
+  "category": "حزم",
+  "keywords": "angular"
+ },
+ {
+  "name": "pub.dev — angular",
+  "url": "https://pub.dev/packages?q=angular",
+  "category": "حزم",
+  "keywords": "angular"
+ },
+ {
+  "name": "NuGet — angular",
+  "url": "https://www.nuget.org/packages?q=angular",
+  "category": "حزم",
+  "keywords": "angular"
+ },
+ {
+  "name": "crates.io — angular",
+  "url": "https://crates.io/search?q=angular",
+  "category": "حزم",
+  "keywords": "angular"
+ },
+ {
+  "name": "pkg.go.dev — angular",
+  "url": "https://pkg.go.dev/search?q=angular",
+  "category": "حزم",
+  "keywords": "angular"
+ },
+ {
+  "name": "RubyGems — angular",
+  "url": "https://rubygems.org/search?query=angular",
+  "category": "حزم",
+  "keywords": "angular"
+ },
+ {
+  "name": "Packagist — angular",
+  "url": "https://packagist.org/?query=angular",
+  "category": "حزم",
+  "keywords": "angular"
+ },
+ {
+  "name": "docs.rs — angular",
+  "url": "https://docs.rs/releases/search?query=angular",
+  "category": "وثائق",
+  "keywords": "angular"
+ },
+ {
+  "name": "Hacker News — angular",
+  "url": "https://hn.algolia.com/?q=angular",
+  "category": "نقاش",
+  "keywords": "angular"
+ },
+ {
+  "name": "Exercism — angular",
+  "url": "https://exercism.org/tracks/angular",
+  "category": "تمارين",
+  "keywords": "angular"
+ },
+ {
+  "name": "Learn X in Y Minutes — angular",
+  "url": "https://learnxinyminutes.com/docs/angular/",
+  "category": "مرجع سريع",
+  "keywords": "angular"
+ },
+ {
+  "name": "Awesome Search — angular",
+  "url": "https://github.com/search?q=awesome+angular&type=repositories",
+  "category": "قوائم",
+  "keywords": "angular"
+ },
+ {
+  "name": "DevDocs — svelte",
+  "url": "https://devdocs.io/svelte",
+  "category": "وثائق",
+  "keywords": "svelte"
+ },
+ {
+  "name": "Stack Overflow — svelte",
+  "url": "https://stackoverflow.com/questions/tagged/svelte",
+  "category": "أسئلة",
+  "keywords": "svelte"
+ },
+ {
+  "name": "GitHub Topics — svelte",
+  "url": "https://github.com/topics/svelte",
+  "category": "مشاريع",
+  "keywords": "svelte"
+ },
+ {
+  "name": "GitHub Code Search — svelte",
+  "url": "https://github.com/search?q=svelte&type=code",
+  "category": "كود",
+  "keywords": "svelte"
+ },
+ {
+  "name": "GitHub Repositories — svelte",
+  "url": "https://github.com/search?q=svelte&type=repositories",
+  "category": "مشاريع",
+  "keywords": "svelte"
+ },
+ {
+  "name": "MDN Search — svelte",
+  "url": "https://developer.mozilla.org/en-US/search?q=svelte",
+  "category": "وثائق",
+  "keywords": "svelte"
+ },
+ {
+  "name": "npm Search — svelte",
+  "url": "https://www.npmjs.com/search?q=svelte",
+  "category": "حزم",
+  "keywords": "svelte"
+ },
+ {
+  "name": "PyPI Search — svelte",
+  "url": "https://pypi.org/search/?q=svelte",
+  "category": "حزم",
+  "keywords": "svelte"
+ },
+ {
+  "name": "Maven Central — svelte",
+  "url": "https://central.sonatype.com/search?q=svelte",
+  "category": "حزم",
+  "keywords": "svelte"
+ },
+ {
+  "name": "pub.dev — svelte",
+  "url": "https://pub.dev/packages?q=svelte",
+  "category": "حزم",
+  "keywords": "svelte"
+ },
+ {
+  "name": "NuGet — svelte",
+  "url": "https://www.nuget.org/packages?q=svelte",
+  "category": "حزم",
+  "keywords": "svelte"
+ },
+ {
+  "name": "crates.io — svelte",
+  "url": "https://crates.io/search?q=svelte",
+  "category": "حزم",
+  "keywords": "svelte"
+ },
+ {
+  "name": "pkg.go.dev — svelte",
+  "url": "https://pkg.go.dev/search?q=svelte",
+  "category": "حزم",
+  "keywords": "svelte"
+ },
+ {
+  "name": "RubyGems — svelte",
+  "url": "https://rubygems.org/search?query=svelte",
+  "category": "حزم",
+  "keywords": "svelte"
+ },
+ {
+  "name": "Packagist — svelte",
+  "url": "https://packagist.org/?query=svelte",
+  "category": "حزم",
+  "keywords": "svelte"
+ },
+ {
+  "name": "docs.rs — svelte",
+  "url": "https://docs.rs/releases/search?query=svelte",
+  "category": "وثائق",
+  "keywords": "svelte"
+ },
+ {
+  "name": "Hacker News — svelte",
+  "url": "https://hn.algolia.com/?q=svelte",
+  "category": "نقاش",
+  "keywords": "svelte"
+ },
+ {
+  "name": "Exercism — svelte",
+  "url": "https://exercism.org/tracks/svelte",
+  "category": "تمارين",
+  "keywords": "svelte"
+ },
+ {
+  "name": "Learn X in Y Minutes — svelte",
+  "url": "https://learnxinyminutes.com/docs/svelte/",
+  "category": "مرجع سريع",
+  "keywords": "svelte"
+ },
+ {
+  "name": "Awesome Search — svelte",
+  "url": "https://github.com/search?q=awesome+svelte&type=repositories",
+  "category": "قوائم",
+  "keywords": "svelte"
+ },
+ {
+  "name": "DevDocs — nextjs",
+  "url": "https://devdocs.io/nextjs",
+  "category": "وثائق",
+  "keywords": "nextjs"
+ },
+ {
+  "name": "Stack Overflow — nextjs",
+  "url": "https://stackoverflow.com/questions/tagged/nextjs",
+  "category": "أسئلة",
+  "keywords": "nextjs"
+ },
+ {
+  "name": "GitHub Topics — nextjs",
+  "url": "https://github.com/topics/nextjs",
+  "category": "مشاريع",
+  "keywords": "nextjs"
+ },
+ {
+  "name": "GitHub Code Search — nextjs",
+  "url": "https://github.com/search?q=nextjs&type=code",
+  "category": "كود",
+  "keywords": "nextjs"
+ },
+ {
+  "name": "GitHub Repositories — nextjs",
+  "url": "https://github.com/search?q=nextjs&type=repositories",
+  "category": "مشاريع",
+  "keywords": "nextjs"
+ },
+ {
+  "name": "MDN Search — nextjs",
+  "url": "https://developer.mozilla.org/en-US/search?q=nextjs",
+  "category": "وثائق",
+  "keywords": "nextjs"
+ },
+ {
+  "name": "npm Search — nextjs",
+  "url": "https://www.npmjs.com/search?q=nextjs",
+  "category": "حزم",
+  "keywords": "nextjs"
+ },
+ {
+  "name": "PyPI Search — nextjs",
+  "url": "https://pypi.org/search/?q=nextjs",
+  "category": "حزم",
+  "keywords": "nextjs"
+ },
+ {
+  "name": "Maven Central — nextjs",
+  "url": "https://central.sonatype.com/search?q=nextjs",
+  "category": "حزم",
+  "keywords": "nextjs"
+ },
+ {
+  "name": "pub.dev — nextjs",
+  "url": "https://pub.dev/packages?q=nextjs",
+  "category": "حزم",
+  "keywords": "nextjs"
+ },
+ {
+  "name": "NuGet — nextjs",
+  "url": "https://www.nuget.org/packages?q=nextjs",
+  "category": "حزم",
+  "keywords": "nextjs"
+ },
+ {
+  "name": "crates.io — nextjs",
+  "url": "https://crates.io/search?q=nextjs",
+  "category": "حزم",
+  "keywords": "nextjs"
+ },
+ {
+  "name": "pkg.go.dev — nextjs",
+  "url": "https://pkg.go.dev/search?q=nextjs",
+  "category": "حزم",
+  "keywords": "nextjs"
+ },
+ {
+  "name": "RubyGems — nextjs",
+  "url": "https://rubygems.org/search?query=nextjs",
+  "category": "حزم",
+  "keywords": "nextjs"
+ },
+ {
+  "name": "Packagist — nextjs",
+  "url": "https://packagist.org/?query=nextjs",
+  "category": "حزم",
+  "keywords": "nextjs"
+ },
+ {
+  "name": "docs.rs — nextjs",
+  "url": "https://docs.rs/releases/search?query=nextjs",
+  "category": "وثائق",
+  "keywords": "nextjs"
+ },
+ {
+  "name": "Hacker News — nextjs",
+  "url": "https://hn.algolia.com/?q=nextjs",
+  "category": "نقاش",
+  "keywords": "nextjs"
+ },
+ {
+  "name": "Exercism — nextjs",
+  "url": "https://exercism.org/tracks/nextjs",
+  "category": "تمارين",
+  "keywords": "nextjs"
+ },
+ {
+  "name": "Learn X in Y Minutes — nextjs",
+  "url": "https://learnxinyminutes.com/docs/nextjs/",
+  "category": "مرجع سريع",
+  "keywords": "nextjs"
+ },
+ {
+  "name": "Awesome Search — nextjs",
+  "url": "https://github.com/search?q=awesome+nextjs&type=repositories",
+  "category": "قوائم",
+  "keywords": "nextjs"
+ },
+ {
+  "name": "DevDocs — tailwind",
+  "url": "https://devdocs.io/tailwind",
+  "category": "وثائق",
+  "keywords": "tailwind"
+ },
+ {
+  "name": "Stack Overflow — tailwind",
+  "url": "https://stackoverflow.com/questions/tagged/tailwind",
+  "category": "أسئلة",
+  "keywords": "tailwind"
+ },
+ {
+  "name": "GitHub Topics — tailwind",
+  "url": "https://github.com/topics/tailwind",
+  "category": "مشاريع",
+  "keywords": "tailwind"
+ },
+ {
+  "name": "GitHub Code Search — tailwind",
+  "url": "https://github.com/search?q=tailwind&type=code",
+  "category": "كود",
+  "keywords": "tailwind"
+ },
+ {
+  "name": "GitHub Repositories — tailwind",
+  "url": "https://github.com/search?q=tailwind&type=repositories",
+  "category": "مشاريع",
+  "keywords": "tailwind"
+ },
+ {
+  "name": "MDN Search — tailwind",
+  "url": "https://developer.mozilla.org/en-US/search?q=tailwind",
+  "category": "وثائق",
+  "keywords": "tailwind"
+ },
+ {
+  "name": "npm Search — tailwind",
+  "url": "https://www.npmjs.com/search?q=tailwind",
+  "category": "حزم",
+  "keywords": "tailwind"
+ },
+ {
+  "name": "PyPI Search — tailwind",
+  "url": "https://pypi.org/search/?q=tailwind",
+  "category": "حزم",
+  "keywords": "tailwind"
+ },
+ {
+  "name": "Maven Central — tailwind",
+  "url": "https://central.sonatype.com/search?q=tailwind",
+  "category": "حزم",
+  "keywords": "tailwind"
+ },
+ {
+  "name": "pub.dev — tailwind",
+  "url": "https://pub.dev/packages?q=tailwind",
+  "category": "حزم",
+  "keywords": "tailwind"
+ },
+ {
+  "name": "NuGet — tailwind",
+  "url": "https://www.nuget.org/packages?q=tailwind",
+  "category": "حزم",
+  "keywords": "tailwind"
+ },
+ {
+  "name": "crates.io — tailwind",
+  "url": "https://crates.io/search?q=tailwind",
+  "category": "حزم",
+  "keywords": "tailwind"
+ },
+ {
+  "name": "pkg.go.dev — tailwind",
+  "url": "https://pkg.go.dev/search?q=tailwind",
+  "category": "حزم",
+  "keywords": "tailwind"
+ },
+ {
+  "name": "RubyGems — tailwind",
+  "url": "https://rubygems.org/search?query=tailwind",
+  "category": "حزم",
+  "keywords": "tailwind"
+ },
+ {
+  "name": "Packagist — tailwind",
+  "url": "https://packagist.org/?query=tailwind",
+  "category": "حزم",
+  "keywords": "tailwind"
+ },
+ {
+  "name": "docs.rs — tailwind",
+  "url": "https://docs.rs/releases/search?query=tailwind",
+  "category": "وثائق",
+  "keywords": "tailwind"
+ },
+ {
+  "name": "Hacker News — tailwind",
+  "url": "https://hn.algolia.com/?q=tailwind",
+  "category": "نقاش",
+  "keywords": "tailwind"
+ },
+ {
+  "name": "Exercism — tailwind",
+  "url": "https://exercism.org/tracks/tailwind",
+  "category": "تمارين",
+  "keywords": "tailwind"
+ },
+ {
+  "name": "Learn X in Y Minutes — tailwind",
+  "url": "https://learnxinyminutes.com/docs/tailwind/",
+  "category": "مرجع سريع",
+  "keywords": "tailwind"
+ },
+ {
+  "name": "Awesome Search — tailwind",
+  "url": "https://github.com/search?q=awesome+tailwind&type=repositories",
+  "category": "قوائم",
+  "keywords": "tailwind"
+ },
+ {
+  "name": "DevDocs — css",
+  "url": "https://devdocs.io/css",
+  "category": "وثائق",
+  "keywords": "css"
+ },
+ {
+  "name": "Stack Overflow — css",
+  "url": "https://stackoverflow.com/questions/tagged/css",
+  "category": "أسئلة",
+  "keywords": "css"
+ },
+ {
+  "name": "GitHub Topics — css",
+  "url": "https://github.com/topics/css",
+  "category": "مشاريع",
+  "keywords": "css"
+ },
+ {
+  "name": "GitHub Code Search — css",
+  "url": "https://github.com/search?q=css&type=code",
+  "category": "كود",
+  "keywords": "css"
+ },
+ {
+  "name": "GitHub Repositories — css",
+  "url": "https://github.com/search?q=css&type=repositories",
+  "category": "مشاريع",
+  "keywords": "css"
+ },
+ {
+  "name": "MDN Search — css",
+  "url": "https://developer.mozilla.org/en-US/search?q=css",
+  "category": "وثائق",
+  "keywords": "css"
+ },
+ {
+  "name": "npm Search — css",
+  "url": "https://www.npmjs.com/search?q=css",
+  "category": "حزم",
+  "keywords": "css"
+ },
+ {
+  "name": "PyPI Search — css",
+  "url": "https://pypi.org/search/?q=css",
+  "category": "حزم",
+  "keywords": "css"
+ },
+ {
+  "name": "Maven Central — css",
+  "url": "https://central.sonatype.com/search?q=css",
+  "category": "حزم",
+  "keywords": "css"
+ },
+ {
+  "name": "pub.dev — css",
+  "url": "https://pub.dev/packages?q=css",
+  "category": "حزم",
+  "keywords": "css"
+ },
+ {
+  "name": "NuGet — css",
+  "url": "https://www.nuget.org/packages?q=css",
+  "category": "حزم",
+  "keywords": "css"
+ },
+ {
+  "name": "crates.io — css",
+  "url": "https://crates.io/search?q=css",
+  "category": "حزم",
+  "keywords": "css"
+ },
+ {
+  "name": "pkg.go.dev — css",
+  "url": "https://pkg.go.dev/search?q=css",
+  "category": "حزم",
+  "keywords": "css"
+ },
+ {
+  "name": "RubyGems — css",
+  "url": "https://rubygems.org/search?query=css",
+  "category": "حزم",
+  "keywords": "css"
+ },
+ {
+  "name": "Packagist — css",
+  "url": "https://packagist.org/?query=css",
+  "category": "حزم",
+  "keywords": "css"
+ },
+ {
+  "name": "docs.rs — css",
+  "url": "https://docs.rs/releases/search?query=css",
+  "category": "وثائق",
+  "keywords": "css"
+ },
+ {
+  "name": "Hacker News — css",
+  "url": "https://hn.algolia.com/?q=css",
+  "category": "نقاش",
+  "keywords": "css"
+ },
+ {
+  "name": "Exercism — css",
+  "url": "https://exercism.org/tracks/css",
+  "category": "تمارين",
+  "keywords": "css"
+ },
+ {
+  "name": "Learn X in Y Minutes — css",
+  "url": "https://learnxinyminutes.com/docs/css/",
+  "category": "مرجع سريع",
+  "keywords": "css"
+ },
+ {
+  "name": "Awesome Search — css",
+  "url": "https://github.com/search?q=awesome+css&type=repositories",
+  "category": "قوائم",
+  "keywords": "css"
+ },
+ {
+  "name": "DevDocs — html",
+  "url": "https://devdocs.io/html",
+  "category": "وثائق",
+  "keywords": "html"
+ },
+ {
+  "name": "Stack Overflow — html",
+  "url": "https://stackoverflow.com/questions/tagged/html",
+  "category": "أسئلة",
+  "keywords": "html"
+ },
+ {
+  "name": "GitHub Topics — html",
+  "url": "https://github.com/topics/html",
+  "category": "مشاريع",
+  "keywords": "html"
+ },
+ {
+  "name": "GitHub Code Search — html",
+  "url": "https://github.com/search?q=html&type=code",
+  "category": "كود",
+  "keywords": "html"
+ },
+ {
+  "name": "GitHub Repositories — html",
+  "url": "https://github.com/search?q=html&type=repositories",
+  "category": "مشاريع",
+  "keywords": "html"
+ },
+ {
+  "name": "MDN Search — html",
+  "url": "https://developer.mozilla.org/en-US/search?q=html",
+  "category": "وثائق",
+  "keywords": "html"
+ },
+ {
+  "name": "npm Search — html",
+  "url": "https://www.npmjs.com/search?q=html",
+  "category": "حزم",
+  "keywords": "html"
+ },
+ {
+  "name": "PyPI Search — html",
+  "url": "https://pypi.org/search/?q=html",
+  "category": "حزم",
+  "keywords": "html"
+ },
+ {
+  "name": "Maven Central — html",
+  "url": "https://central.sonatype.com/search?q=html",
+  "category": "حزم",
+  "keywords": "html"
+ },
+ {
+  "name": "pub.dev — html",
+  "url": "https://pub.dev/packages?q=html",
+  "category": "حزم",
+  "keywords": "html"
+ },
+ {
+  "name": "NuGet — html",
+  "url": "https://www.nuget.org/packages?q=html",
+  "category": "حزم",
+  "keywords": "html"
+ },
+ {
+  "name": "crates.io — html",
+  "url": "https://crates.io/search?q=html",
+  "category": "حزم",
+  "keywords": "html"
+ },
+ {
+  "name": "pkg.go.dev — html",
+  "url": "https://pkg.go.dev/search?q=html",
+  "category": "حزم",
+  "keywords": "html"
+ },
+ {
+  "name": "RubyGems — html",
+  "url": "https://rubygems.org/search?query=html",
+  "category": "حزم",
+  "keywords": "html"
+ },
+ {
+  "name": "Packagist — html",
+  "url": "https://packagist.org/?query=html",
+  "category": "حزم",
+  "keywords": "html"
+ },
+ {
+  "name": "docs.rs — html",
+  "url": "https://docs.rs/releases/search?query=html",
+  "category": "وثائق",
+  "keywords": "html"
+ },
+ {
+  "name": "Hacker News — html",
+  "url": "https://hn.algolia.com/?q=html",
+  "category": "نقاش",
+  "keywords": "html"
+ },
+ {
+  "name": "Exercism — html",
+  "url": "https://exercism.org/tracks/html",
+  "category": "تمارين",
+  "keywords": "html"
+ },
+ {
+  "name": "Learn X in Y Minutes — html",
+  "url": "https://learnxinyminutes.com/docs/html/",
+  "category": "مرجع سريع",
+  "keywords": "html"
+ },
+ {
+  "name": "Awesome Search — html",
+  "url": "https://github.com/search?q=awesome+html&type=repositories",
+  "category": "قوائم",
+  "keywords": "html"
+ },
+ {
+  "name": "DevDocs — webassembly",
+  "url": "https://devdocs.io/webassembly",
+  "category": "وثائق",
+  "keywords": "webassembly"
+ },
+ {
+  "name": "Stack Overflow — webassembly",
+  "url": "https://stackoverflow.com/questions/tagged/webassembly",
+  "category": "أسئلة",
+  "keywords": "webassembly"
+ },
+ {
+  "name": "GitHub Topics — webassembly",
+  "url": "https://github.com/topics/webassembly",
+  "category": "مشاريع",
+  "keywords": "webassembly"
+ },
+ {
+  "name": "GitHub Code Search — webassembly",
+  "url": "https://github.com/search?q=webassembly&type=code",
+  "category": "كود",
+  "keywords": "webassembly"
+ },
+ {
+  "name": "GitHub Repositories — webassembly",
+  "url": "https://github.com/search?q=webassembly&type=repositories",
+  "category": "مشاريع",
+  "keywords": "webassembly"
+ },
+ {
+  "name": "MDN Search — webassembly",
+  "url": "https://developer.mozilla.org/en-US/search?q=webassembly",
+  "category": "وثائق",
+  "keywords": "webassembly"
+ },
+ {
+  "name": "npm Search — webassembly",
+  "url": "https://www.npmjs.com/search?q=webassembly",
+  "category": "حزم",
+  "keywords": "webassembly"
+ },
+ {
+  "name": "PyPI Search — webassembly",
+  "url": "https://pypi.org/search/?q=webassembly",
+  "category": "حزم",
+  "keywords": "webassembly"
+ },
+ {
+  "name": "Maven Central — webassembly",
+  "url": "https://central.sonatype.com/search?q=webassembly",
+  "category": "حزم",
+  "keywords": "webassembly"
+ },
+ {
+  "name": "pub.dev — webassembly",
+  "url": "https://pub.dev/packages?q=webassembly",
+  "category": "حزم",
+  "keywords": "webassembly"
+ },
+ {
+  "name": "NuGet — webassembly",
+  "url": "https://www.nuget.org/packages?q=webassembly",
+  "category": "حزم",
+  "keywords": "webassembly"
+ },
+ {
+  "name": "crates.io — webassembly",
+  "url": "https://crates.io/search?q=webassembly",
+  "category": "حزم",
+  "keywords": "webassembly"
+ },
+ {
+  "name": "pkg.go.dev — webassembly",
+  "url": "https://pkg.go.dev/search?q=webassembly",
+  "category": "حزم",
+  "keywords": "webassembly"
+ },
+ {
+  "name": "RubyGems — webassembly",
+  "url": "https://rubygems.org/search?query=webassembly",
+  "category": "حزم",
+  "keywords": "webassembly"
+ },
+ {
+  "name": "Packagist — webassembly",
+  "url": "https://packagist.org/?query=webassembly",
+  "category": "حزم",
+  "keywords": "webassembly"
+ },
+ {
+  "name": "docs.rs — webassembly",
+  "url": "https://docs.rs/releases/search?query=webassembly",
+  "category": "وثائق",
+  "keywords": "webassembly"
+ },
+ {
+  "name": "Hacker News — webassembly",
+  "url": "https://hn.algolia.com/?q=webassembly",
+  "category": "نقاش",
+  "keywords": "webassembly"
+ },
+ {
+  "name": "Exercism — webassembly",
+  "url": "https://exercism.org/tracks/webassembly",
+  "category": "تمارين",
+  "keywords": "webassembly"
+ },
+ {
+  "name": "Learn X in Y Minutes — webassembly",
+  "url": "https://learnxinyminutes.com/docs/webassembly/",
+  "category": "مرجع سريع",
+  "keywords": "webassembly"
+ },
+ {
+  "name": "Awesome Search — webassembly",
+  "url": "https://github.com/search?q=awesome+webassembly&type=repositories",
+  "category": "قوائم",
+  "keywords": "webassembly"
+ }
+]

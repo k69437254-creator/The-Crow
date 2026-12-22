@@ -28,7 +28,7 @@ fun isComputerTask(text: String): Boolean {
         "ملف", "مشروع", "gradle", "compile", "تجميع", "خطأ", "error", "bug", "اصلح", "أصلح",
         "صلح", "terminal", "تيرمنال", "shell", "zip", "أرشيف", "ارشيف").any { t.contains(it) }
     val sec = listOf("أمن", "امن", "سيبراني", "ثغرة", "فحص", "dns", "tls", "cve", "هندسة عكسية",
-        "تحليل ملف", "بصمة", "هاش", "منفذ", "شهادة", "vpn", "tor", "دارك", "عميق")
+        "تحليل ملف", "بصمة", "هاش", "منفذ", "شهادة", "vpn", "tor", "دارك", "عميق", "تصفح", "متصفح", "سجل دخول", "تسجيل دخول", "فيسبوك", "انستا", "إنستا", "تويتر", "تيك توك", "تيليغرام", "موقع")
         .any { t.contains(it) }
     if (mediaOrChat && !code && !sec) return false
     return code || sec
@@ -225,9 +225,9 @@ suspend fun fetchVpnServers(countryEn: String): List<VpnServer> {
     val (code, body) = Http.request("https://www.vpngate.net/api/iphone/", timeoutMs = 45000)
     if (code !in 200..299 || body.isBlank()) return emptyList()
     val all = parseVpnGate(body)
-    val match = all.filter { it.country.contains(countryEn, true) ||
-        countryEn.contains(it.country, true) }
-    return match.ifEmpty { all.take(5) }
+    // Exact country only: falling back to other countries made the badge lie.
+    return all.filter { it.country.equals(countryEn, true) ||
+        it.country.contains(countryEn, true) || countryEn.contains(it.country, true) }
 }
 
 object VpnState {
@@ -238,16 +238,16 @@ object VpnState {
 }
 
 /** Start real OpenVPN (tim06/OpenVPN3 engine) with a VPNGate or own .ovpn config. */
-fun startCrowVpn(ctx: Context, countryAr: String, configText: String): String {
+fun startCrowVpn(ctx: Context, countryAr: String, configText: String, verified: Boolean = true): String {
     return try {
         val cfg = com.tim.openvpn.configuration.OpenVPNConfig(
             "الغراب VPN — $countryAr", null, null, null, null, null,
             null, null, null, null, configText)
         com.tim.openvpn.service.OpenVPNService.startService(
             ctx, cfg, "com.thecrow.app.MainActivity", emptyArray())
-        VpnState.activeCountry.value = countryAr
+        if (verified) VpnState.activeCountry.value = countryAr
         VpnState.status.value = "يتصل…"
-        "بدأ اتصال VPN حقيقي ($countryAr) عبر OpenVPN. انتظر ثواني ثم اطلب «تحقق من VPN» لأريك IP والدولة فعلياً."
+        "بدأ اتصال VPN ($countryAr) عبر OpenVPN؛ لا أسمّيه مفعّلاً إلا بعد تحقق IP."
     } catch (e: Throwable) {
         VpnState.activeCountry.value = ""
         "تعذّر بدء VPN: ${e.message ?: e.javaClass.simpleName}"
@@ -263,70 +263,12 @@ fun stopCrowVpn(ctx: Context): String {
 }
 
 suspend fun vpnCheck(): String {
-    val (code, body) = Http.request("https://ipapi.co/json/", timeoutMs = 25000)
-    if (code !in 200..299) return "تعذّر فحص IP (HTTP $code)."
-    val o = runCatching { JSONObject(body) }.getOrNull() ?: return body.take(300)
-    return "IP الحالي: ${o.optString("ip")} — الدولة: ${o.optString("country_name")} " +
-        "(${o.optString("country_code")})، المدينة: ${o.optString("city")}، " +
-        "المزود: ${o.optString("org")}"
+    val info = currentIpInfo() ?: return "تعذّر فحص IP الآن."
+    val state = if (VpnState.activeCountry.value.isNotBlank())
+        "VPN مفعّل ومتحقق (${VpnState.activeCountry.value})" else "VPN غير مفعّل/غير متحقق"
+    return "$state
+${info.label()}"
 }
-
-// ---------- Tor (real, via Orbot SOCKS; lawful browsing only) ----------
-fun orbotInstalled(ctx: Context): Boolean = try {
-    ctx.packageManager.getPackageInfo("org.torproject.android", 0); true
-} catch (e: Throwable) { false }
-
-fun startOrbot(ctx: Context): Boolean = try {
-    val i = Intent("org.torproject.android.intent.action.START").apply {
-        setPackage("org.torproject.android")
-        putExtra("org.torproject.android.intent.extra.PACKAGE_NAME", ctx.packageName)
-        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    }
-    ctx.startActivity(i); true
-} catch (e: Throwable) { false }
-
-fun torProxy(): Proxy = Proxy(Proxy.Type.SOCKS,
-    InetSocketAddress.createUnresolved("127.0.0.1", 9050))
-
-suspend fun torCheck(): String = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-    try {
-        val conn = URL("https://check.torproject.org/api/ip")
-            .openConnection(torProxy()) as HttpURLConnection
-        conn.connectTimeout = 30000; conn.readTimeout = 30000
-        conn.setRequestProperty("User-Agent", "Mozilla/5.0 TheCrow")
-        val code = conn.responseCode
-        val body = (if (code in 200..299) conn.inputStream else conn.errorStream)
-            ?.bufferedReader()?.readText() ?: ""
-        conn.disconnect()
-        val o = runCatching { JSONObject(body) }.getOrNull()
-        if (o?.optBoolean("IsTor") == true)
-            "Tor شغال فعلياً ✓ IP الخروج: ${o.optString("IP")} — تصفحك عبر شبكة Tor."
-        else "وصل الرد بس IsTor غير مؤكد (HTTP $code): ${body.take(200)}"
-    } catch (e: Throwable) {
-        "Tor غير متصل هسه (${e.message ?: e.javaClass.simpleName}). " +
-            "شغّل Orbot وانتظر اكتمال الاتصال ثم اطلب التحقق من جديد."
-    }
-}
-
-suspend fun torFetch(url: String): String =
-    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-        val u = try { URL(url) } catch (e: Exception) { return@withContext "رابط غير صالح." }
-        if (u.protocol !in listOf("http", "https")) return@withContext "فقط http/https عبر Tor."
-        try {
-            val conn = u.openConnection(torProxy()) as HttpURLConnection
-            conn.connectTimeout = 45000; conn.readTimeout = 45000
-            conn.instanceFollowRedirects = true
-            conn.setRequestProperty("User-Agent", "Mozilla/5.0 TheCrow")
-            val code = conn.responseCode
-            val body = (if (code in 200..399) conn.inputStream else conn.errorStream)
-                ?.bufferedReader(Charsets.UTF_8)?.readText() ?: ""
-            conn.disconnect()
-            if (code !in 200..299) "HTTP $code عبر Tor من $url"
-            else "عبر Tor — المصدر: $url\n\n" + stripHtml(body).take(12000)
-        } catch (e: Throwable) {
-            "تعذّر الجلب عبر Tor: ${e.message ?: e.javaClass.simpleName}. تأكد أن Orbot متصل."
-        }
-    }
 
 // ---------- media provider registry (20+ free / free-tier tools) ----------
 data class MediaProvider(val id: String, val name: String, val kind: String,

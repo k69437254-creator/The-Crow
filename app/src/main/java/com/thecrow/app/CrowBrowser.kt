@@ -1,0 +1,212 @@
+package com.thecrow.app
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.view.ViewGroup
+import android.webkit.CookieManager
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.compose.runtime.mutableStateOf
+import androidx.webkit.ProxyConfig
+import androidx.webkit.ProxyController
+import androidx.webkit.WebViewFeature
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import org.json.JSONObject
+import java.net.URL
+import java.util.concurrent.Executors
+
+/** One real WebView shared by the computer card, full computer screen and
+ *  login screen: the site Crow is actually on, updating as he navigates.
+ *  The mouse target comes from the real element he fills/clicks (JS rect),
+ *  never random animation. */
+object CrowBrowser {
+    val url = mutableStateOf("")
+    val title = mutableStateOf("")
+    val loading = mutableStateOf(false)
+    val mouseX = mutableStateOf(0.5f)
+    val mouseY = mutableStateOf(0.18f)
+    val mouseLabel = mutableStateOf("")
+    val clickPulse = mutableStateOf(0)
+    val lastError = mutableStateOf("")
+
+    @Volatile private var view: WebView? = null
+    @Volatile private var pageDone: CompletableDeferred<Boolean>? = null
+    @Volatile var onPageFinishedHook: ((String) -> Unit)? = null
+
+    fun obtain(ctx: Context): WebView {
+        view?.let { return it }
+        val wv = WebView(ctx.applicationContext)
+        wv.settings.javaScriptEnabled = true
+        wv.settings.domStorageEnabled = true
+        wv.settings.databaseEnabled = true
+        wv.settings.javaScriptCanOpenWindowsAutomatically = true
+        wv.settings.setSupportMultipleWindows(true)
+        wv.settings.loadWithOverviewMode = true
+        wv.settings.useWideViewPort = true
+        wv.settings.userAgentString =
+            "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 " +
+            "(KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
+        val cookies = CookieManager.getInstance()
+        cookies.setAcceptCookie(true)
+        cookies.setAcceptThirdPartyCookies(wv, true)
+        wv.webChromeClient = object : WebChromeClient() {
+            override fun onReceivedTitle(v: WebView?, t: String?) {
+                if (!t.isNullOrBlank()) title.value = t
+            }
+        }
+        wv.webViewClient = object : WebViewClient() {
+            override fun onPageStarted(v: WebView?, u: String?, favicon: Bitmap?) {
+                loading.value = true
+                if (!u.isNullOrBlank()) { url.value = u; LiveWork.browser(u) }
+                moveMouse(0.5f, 0.08f, "شريط العنوان")
+            }
+            override fun onPageFinished(v: WebView?, u: String?) {
+                loading.value = false
+                if (!u.isNullOrBlank()) { url.value = u; LiveWork.browser(u) }
+                title.value = v?.title ?: title.value
+                CookieManager.getInstance().flush()
+                pageDone?.complete(true)
+                if (!u.isNullOrBlank()) onPageFinishedHook?.invoke(u)
+            }
+            override fun onReceivedError(v: WebView?, req: WebResourceRequest?,
+                                         err: WebResourceError?) {
+                if (req?.isForMainFrame == true) {
+                    lastError.value = err?.description?.toString() ?: "خطأ تحميل"
+                    loading.value = false
+                    pageDone?.complete(false)
+                }
+            }
+        }
+        view = wv
+        return wv
+    }
+
+    fun detach(v: WebView) {
+        (v.parent as? ViewGroup)?.removeView(v)
+    }
+
+    fun moveMouse(x: Float, y: Float, label: String, click: Boolean = false) {
+        mouseX.value = x.coerceIn(0.02f, 0.98f)
+        mouseY.value = y.coerceIn(0.02f, 0.98f)
+        mouseLabel.value = label
+        if (click) clickPulse.value++
+    }
+
+    fun networkBadge(): String = when {
+        TorState.active.value -> "🧅 Tor مدمج مفعّل — خروج ${TorState.exitIp.value}"
+        VpnState.activeCountry.value.isNotBlank() -> "🛡️ VPN ${VpnState.activeCountry.value} مفعّل ومتحقق"
+        else -> "اتصال مباشر"
+    }
+
+    fun applyTorProxy(port: Int) {
+        try {
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)) {
+                val config = ProxyConfig.Builder()
+                    .addProxyRule("socks5://127.0.0.1:$port")
+                    .addDirect()
+                    .build()
+                ProxyController.getInstance().setProxyOverride(
+                    config, Executors.newSingleThreadExecutor()) {}
+            }
+        } catch (e: Throwable) { /* SOCKS fetch still routes via Tor */ }
+    }
+
+    fun clearProxy() {
+        try {
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)) {
+                ProxyController.getInstance().clearProxyOverride(
+                    Executors.newSingleThreadExecutor()) {}
+            }
+        } catch (e: Throwable) { }
+    }
+
+    suspend fun open(ctx: Context, target: String): Boolean = withContext(Dispatchers.Main) {
+        val wv = obtain(ctx)
+        url.value = target
+        LiveWork.browser(target)
+        moveMouse(0.5f, 0.08f, "يفتح ${hostOf(target)}")
+        val done = CompletableDeferred<Boolean>()
+        pageDone = done
+        wv.loadUrl(target)
+        withTimeoutOrNull(45000) { done.await() } ?: false
+    }
+
+    private suspend fun js(script: String): String = withContext(Dispatchers.Main) {
+        val wv = view ?: return@withContext ""
+        val d = CompletableDeferred<String>()
+        wv.evaluateJavascript(script) { d.complete(it ?: "null") }
+        withTimeoutOrNull(20000) { d.await() } ?: "null"
+    }
+
+    private fun unquote(raw: String): String =
+        runCatching { JSONObject("{\"v\":$raw}").optString("v") }.getOrElse { raw.trim('"') }
+
+    suspend fun extractText(): String {
+        val raw = js("(function(){return (document.title||'')+'\\n'+(document.body?document.body.innerText:'');})()")
+        return unquote(raw).take(12000)
+    }
+
+    /** Click a real element by visible text; mouse moves to its real rect. */
+    suspend fun clickText(text: String): String {
+        val q = JSONObject.quote(text)
+        val raw = js(
+            "(function(){var els=[].slice.call(document.querySelectorAll('a,button,[role=button],input[type=submit]'));" +
+            "var e=els.find(function(x){return (x.innerText||x.value||'').trim().toLowerCase().indexOf($q.toLowerCase())>=0;});" +
+            "if(!e)return 'not-found';" +
+            "e.scrollIntoView({block:'center'});var r=e.getBoundingClientRect();" +
+            "var x=(r.left+r.width/2)/window.innerWidth,y=(r.top+r.height/2)/window.innerHeight;" +
+            "setTimeout(function(){e.click();},650);" +
+            "return JSON.stringify({x:x,y:y,label:(e.innerText||e.value||'').trim().slice(0,60)});})()")
+        val o = runCatching { JSONObject(unquote(raw)) }.getOrNull()
+            ?: return "ما لقيت عنصراً فيه «$text» بالصفحة الحالية."
+        moveMouse(o.optDouble("x", 0.5).toFloat(), o.optDouble("y", 0.5).toFloat(),
+            "يضغط: ${o.optString("label")}", click = true)
+        delay(1800)
+        return "ضغطت فعلياً على «${o.optString("label")}» والآن على: ${url.value}\n" + extractText().take(6000)
+    }
+
+    /** Fill + submit login with Crow's encrypted credentials. Secrets are read
+     *  here inside the app only — never returned to the model or logged.
+     *  Returns submitted / needs-user (CAPTCHA/OTP) / no-form / no-credentials. */
+    suspend fun fillLogin(store: CrowStore): String {
+        val email = store.secrets.get("agent_email")
+        val pass = store.secrets.get("agent_email_pass")
+        if (email.isBlank() || pass.isBlank()) return "no-credentials"
+        val jsEmail = JSONObject.quote(email)
+        val jsPass = JSONObject.quote(pass)
+        val raw = js(
+            "(function(){var t=document.body?document.body.innerText.toLowerCase():'';" +
+            "var captcha=!!document.querySelector('iframe[src*=captcha i],iframe[src*=recaptcha i],.g-recaptcha,[class*=captcha i]')||t.indexOf('verify you are human')>=0;" +
+            "var otp=!!document.querySelector('input[autocomplete=one-time-code],input[name*=otp i]');" +
+            "if(captcha||otp)return JSON.stringify({s:'needs-user'});" +
+            "function setVal(e,v){if(!e)return null;e.scrollIntoView({block:'center'});e.focus();" +
+            "var s=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;s.call(e,v);" +
+            "e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));" +
+            "var r=e.getBoundingClientRect();return {x:(r.left+r.width/2)/window.innerWidth,y:(r.top+r.height/2)/window.innerHeight};}" +
+            "var em=document.querySelector('input[type=email],input[name*=email i],input[id*=email i],input[autocomplete=username],input[name*=user i],input[type=text]');" +
+            "var p=document.querySelector('input[type=password]');" +
+            "var at=setVal(em,$jsEmail);" +
+            "if(p){at=setVal(p,$jsPass);}" +
+            "if(!em&&!p)return JSON.stringify({s:'no-form'});" +
+            "var b=document.querySelector('button[type=submit],input[type=submit],button:not([type=button])');" +
+            "if(p&&p.value&&b){var r=b.getBoundingClientRect();" +
+            "at={x:(r.left+r.width/2)/window.innerWidth,y:(r.top+r.height/2)/window.innerHeight};" +
+            "setTimeout(function(){b.click();},800);return JSON.stringify({s:'submitted',x:at.x,y:at.y});}" +
+            "if(em&&!p&&b){setTimeout(function(){b.click();},800);return JSON.stringify({s:'submitted-step',x:at?at.x:.5,y:at?at.y:.5});}" +
+            "return JSON.stringify({s:'filled',x:at?at.x:.5,y:at?at.y:.5});})()")
+        val o = runCatching { JSONObject(unquote(raw)) }.getOrNull()
+            ?: return "no-form"
+        moveMouse(o.optDouble("x", 0.5).toFloat(), o.optDouble("y", 0.5).toFloat(),
+            "يسجّل دخوله بنفسه", click = o.optString("s").startsWith("submitted"))
+        return o.optString("s", "no-form")
+    }
+
+    fun hostOf(u: String): String = try { URL(u).host } catch (e: Throwable) { u.take(40) }
+}

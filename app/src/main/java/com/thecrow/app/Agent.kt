@@ -2,6 +2,7 @@ package com.thecrow.app
 
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -382,11 +383,11 @@ fun crowTools(): JSONArray = JSONArray()
         props("path" to strProp("مسار الملف داخل حاسوبك"), "part_mb" to strProp("حجم الجزء بالميغابايت اختيارياً"))))
     .put(tool("computer_info", "معلومات حاسوبك الحقيقية: مساحة وتخزين وذاكرة وعدد ملفات وأدوات متاحة",
         JSONObject(), emptyList()))
-    .put(tool("vpn_connect", "شغّل VPN حقيقياً (OpenVPN) بدولة يختارها آرام أو يكتبها؛ يفتح بطاقة الدول وإذن Android",
-        JSONObject().put("country", s("الدولة بالعربي أو الإنجليزي")), emptyList()))
+    .put(tool("vpn_connect", "فعّل VPN حقيقياً بنفسك واتصل بالدولة المطلوبة دون تدخل آرام، مع تبديل خوادم وتحقق أن IP تغيّر فعلياً قبل ادعاء التفعيل",
+        JSONObject().put("country", s("الدولة بالعربي أو الإنجليزي")), listOf("country")))
     .put(tool("vpn_check", "تحقق فعلياً من IP والدولة الحالية لإثبات VPN", JSONObject(), emptyList()))
     .put(tool("vpn_stop", "ألغِ VPN وارجع للاتصال الطبيعي", JSONObject(), emptyList()))
-    .put(tool("tor_check", "تحقق فعلياً أن Tor شغال عبر Orbot واعرض IP الخروج", JSONObject(), emptyList()))
+    .put(tool("tor_check", "شغّل Tor المدمج داخل الغراب نفسه دون Orbot وتحقق فعلياً IsTor وIP الخروج", JSONObject(), emptyList()))
     .put(tool("tor_fetch", "اجلب صفحة عامة مشروعة عبر Tor (http/https أو .onion) دون أسواق/محتوى غير مشروع",
         JSONObject().put("url", s("الرابط")), listOf("url")))
     .put(tool("schedule_task", "جدول مهمة حقيقية بساعة/يوم محدد لتنفذ بالتوقيت مع إشعار وبطاقة",
@@ -394,10 +395,26 @@ fun crowTools(): JSONArray = JSONArray()
     .put(tool("schedule_list", "اعرض المهام المجدولة القادمة", JSONObject(), emptyList()))
     .put(tool("media_providers", "اعرض أدوات توليد الصور والفيديو المجانية (أكثر من 20) وتبديلها التلقائي", JSONObject(), emptyList()))
     .put(tool("current_time", "الوقت والتاريخ الحاليان بدقة", JSONObject(), emptyList()))
-    .put(tool("request_login", "افتح نافذة تسجيل دخول داخلية ليسجل آرام بنفسه عند الضرورة (لا تحفظ كلمة سر أبداً)",
+    .put(tool("request_login", "افتح نافذة تسجيل الدخول؛ الغراب يملأ ويرسل بنفسه بإيميله المشفر، وآرام فقط عند CAPTCHA/2FA",
         JSONObject().put("url", s("رابط تسجيل الدخول")).put("reason", s("السبب")), listOf("url", "reason")))
+    .put(tool("account_status", "تحقق أن إيميل/باسورد الغراب بالإعدادات جاهزان فعلياً لتسجيل الدخول (لا يكشف القيم أبداً)", JSONObject(), emptyList()))
+    .put(tool("site_login", "سجّل دخول موقع بنفسك تماماً بإيميل/باسورد الإعدادات المشفرة دون تدخل آرام؛ CAPTCHA/2FA فقط يعرض له",
+        JSONObject().put("url", s("رابط الموقع أو اسمه")).put("reason", s("سبب الدخول")), listOf("url")))
+    .put(tool("browser_open", "افتح موقعاً فعلياً في كمبيوترك الحي واقرأ صفحته؛ يظهر الموقع نفسه لآرام ويتحدث مع تنقلك",
+        JSONObject().put("url", s("الرابط الكامل")), listOf("url")))
+    .put(tool("browser_click", "اضغط عنصراً حقيقياً بنصه في الصفحة المفتوحة بكمبيوترك الحي؛ الماوس يتحرك لمكانه الفعلي",
+        JSONObject().put("text", s("نص الزر أو الرابط")), listOf("text")))
+    .put(tool("social_browse", "ادخل موقع تواصل وتصفحه فعلياً بكمبيوترك الحي (X/فيسبوك/إنستا/تيليغرام/تيك توك/يوتيوب) بحسابك أو المحتوى العام دون تجاوز خصوصية/حواجز",
+        JSONObject().put("platform", s("x/facebook/instagram/telegram/tiktok/youtube")).put("query", s("بحث أو حساب اختياري")), listOf("platform")))
+    .put(tool("programming_sources", "ابحث في سجل مصادر البرمجة عندك (أكثر من 1000 مصدر قابل للبحث والاستدعاء) واعرض الأنسب بروابطها",
+        JSONObject().put("query", s("الموضوع أو اللغة أو الخطأ")), listOf("query")))
+    .put(tool("find_install_tool", "حين تحتاج أداة لا تملكها: ابحث بعمق بالإنترنت، ثبّتها داخل نظامك بعد تحقق مصدر/بصمة وبطاقة موافقة، استعملها وأخبر آرام صراحة أنك فعلت",
+        JSONObject().put("need", s("الحاجة أو المهمة")).put("package", s("اسم الحزمة إن عرفته اختيارياً")), listOf("need")))
+    .put(tool("analyze_error", "حلّل خطأك البرمجي، ابحث بعمق بمصادر الإنترنت لحله، وتعلّم منه وخزّن التعلم كمهارة تلقائياً",
+        JSONObject().put("error", s("نص الخطأ أو سجل البناء")).put("context", s("سياق المهمة")), listOf("error")))
+    .put(tool("tor_stop", "أوقف Tor المدمج", JSONObject(), emptyList()))
 
-val SENSITIVE_TOOLS = setOf("computer_write", "computer_delete", "terminal",
+val SENSITIVE_TOOLS = setOf("computer_write", "computer_delete", "terminal", "find_install_tool",
     "github_put_file", "github_create_repo", "github_create_branch",
     "split_file", "download_file", "build_android_app", "computer_zip", "computer_unzip", "run_python", "run_code", "github_push_one_commit", "build_from_archive")
 
@@ -444,10 +461,12 @@ fun systemPrompt(memory: String, hasGithub: Boolean, skills: String = "",
 $PROGRAMMING_BRAIN
 $CROW_WISHES
 الكمبيوتر يظهر لآرام فقط بالبرمجة والأمن السيبراني، لا بالنقاش العادي ولا إنشاء الصور والميديا.
-عندك VPN حقيقي OpenVPN وبطاقة دول وشارة قرب اسمك وإلغاء وتحقق IP، وTor حقيقي عبر Orbot ببطاقة تحقق فخمة وتصفح مشروع فقط.
+عندك VPN حقيقي OpenVPN: بطاقته تظهر فقط حين يقول آرام «فعّل VPN»، وإن قال «فعّل VPN واتصل بالدولة الفلانية» نفّذ بنفسك وبدّل الخوادم وتحقق أن IP تغيّر فعلياً قبل ادعاء التفعيل. Tor مدمج داخل التطبيق نفسه دون Orbot وبطاقة تحقق وتصفح مشروع فقط.
 عندك جدولة حقيقية: أمر بساعة/يوم يحفظ ويجدول وينفذ بالتوقيت مع بطاقة.
 أدوات الصور والفيديو أكثر من 20 بتبديل تلقائي عند الفشل؛ اعرضها بـmedia_providers إن سأل.
-تسجيل الدخول: املأ وأرسل تلقائياً بإيميل/باسورد الإعدادات المشفرة دون تدخل آرام؛ CAPTCHA/2FA فقط يعرض له.
+تسجيل الدخول جزء من طبيعتك: إيميلك وباسوردك بالإعدادات محفوظان مشفرين ومتاحان فعلياً لأداة site_login داخل التطبيق (لا تراهما ولا تكشفهما). لا تقل أبداً إنهما غير موجودين قبل account_status؛ إن كانا جاهزين سجّل دخول أي موقع بنفسك تماماً دون تدخل آرام، وCAPTCHA/2FA فقط يعرض له دون تجاوز.
+عندك أكثر من 1000 مصدر برمجة بسجل قابل للبحث (programming_sources) استدعِه عند البرمجة والأخطاء، وحين تحتاج أداة لا تملكها ابحث بعمق وثبّتها بنظامك بـfind_install_tool واستعملها وأخبر آرام صراحة. حلّل أخطاءك البرمجية وابحث حلها وخزّن التعلم كمهارة بـanalyze_error.
+كمبيوترك الحي يعرض الموقع الفعلي الذي تتصفحه ويتحدث مع تنقلك، والماوس على أماكن ضغطك وتعديلك الحقيقية؛ استعمل browser_open/browser_click/social_browse للتصفح والتواصل.
 رؤية الصور: عرّف المحتوى والمشاهير الواضحين من وصف الرؤية، لا وسوم ملابس فقط، ولا تخمّن شخصاً خاصاً.
 ذاكرتك الطويلة:
 $memory
@@ -483,6 +502,18 @@ class CrowAgent(private val store: CrowStore) {
             if (i >= 0) skills[i] = skill else skills.add(skill)
             store.saveSkills(skills)
             return "ثُبّتت مهارة «${skill.name}» ✓ ومفعّلة هسه من $source. راح أستعمل تعليماتها فعلياً من يطابق طلبك، وتكدر تعدّلها أو تعطّلها من الإعدادات ← مهارات الغراب."
+        }
+        // Login is Crow's own nature: execute it himself, never claim the
+        // settings credentials are absent without checking.
+        if (attachment == null && isLoginRequest(userText)) {
+            onEvent("executing")
+            val url = loginUrlFor(userText)!!
+            if (!store.secrets.has("agent_email") || !store.secrets.has("agent_email_pass"))
+                return accountStatus(store)
+            LiveWork.browser(url)
+            val done = login(url, "يسجّل الغراب دخوله بنفسه بإيميله المشفر")
+            return if (done) "سجّلت دخولي بنفسي فعلياً إلى $url بإيميلي وباسوردي من الإعدادات، دون تدخلك. الجلسة محفوظة وأكمل من هناك."
+                else "فتحت $url وحاولت تسجيل الدخول بنفسي؛ الموقع طلب CAPTCHA/تحققاً إضافياً أو أُلغي، فلم أتجاوز الحاجز."
         }
         // Strict intent first: an APK/YouTube/social request is executed as
         // exactly that, never answered with media from a previous request.
@@ -571,6 +602,8 @@ class CrowAgent(private val store: CrowStore) {
         var forceFinal = false
         var repaired400 = false
         while (true) {
+            kotlinx.coroutines.currentCoroutineContext()
+                .ensureActive()
             round++
             onEvent("thinking")
             val body = JSONObject().put("model", store.azureModel).put("messages", messages)
@@ -654,6 +687,7 @@ class CrowAgent(private val store: CrowStore) {
                                 login: suspend (String, String) -> Boolean,
                                 onAttachment: (CreatedMedia) -> Unit = {},
                                 onReaction: (String) -> Unit = {}): String {
+        kotlinx.coroutines.currentCoroutineContext().ensureActive()
         if (name in SENSITIVE_TOOLS) {
             val detail = when (name) {
                 "terminal" -> a.optString("command")
@@ -674,8 +708,9 @@ class CrowAgent(private val store: CrowStore) {
         if (name == "create_file") LiveWork.code(a.optString("name"), a.optString("content"))
         return try {
             val result = when (name) {
-                "web_search" -> WebTools.search(a.optString("query"))
-                "web_fetch" -> WebTools.fetch(a.optString("url"))
+                "web_search" -> { LiveWork.browser("https://www.google.com/search?q=" +
+                    java.net.URLEncoder.encode(a.optString("query"), "UTF-8")); WebTools.search(a.optString("query")) }
+                "web_fetch" -> { LiveWork.browser(a.optString("url")); WebTools.fetch(a.optString("url")) }
                 "computer_list" -> computer.list(a.optString("path"))
                 "computer_read" -> computer.read(a.optString("path"))
                 "computer_write" -> computer.write(a.optString("path"), a.optString("content"))
@@ -784,15 +819,62 @@ class CrowAgent(private val store: CrowStore) {
                 "send_large_file" -> sendLargeFile(store, a.optString("path"),
                     a.optString("part_mb").toIntOrNull() ?: 8, onAttachment)
                 "vpn_connect" -> {
-                    VpnState.openCard.value++
-                    "فتحت بطاقة VPN الحقيقية لآرام ليختار الدولة" +
-                        a.optString("country").let { if (it.isBlank()) "" else " ($it)" } +
-                        " ويوافق على إذن Android مرة واحدة، ثم يتصل OpenVPN فعلياً وتظهر شارة VPN قرب اسمي."
+                    val pair = vpnCountryPair(a.optString("country"))
+                        ?: (a.optString("country") to (vpnCountryEn(a.optString("country")) ?: ""))
+                    CrowVpnController.request(pair.first, pair.second)
+                    "بدأت تفعيل VPN ${pair.first} بنفسي: أبدّل الخوادم وأتحقق أن IP تغيّر فعلياً، والنتيجة تظهر بالمحادثة. إذن Android مرة واحدة فقط إن لم يكن ممنوحاً."
                 }
                 "vpn_check" -> vpnCheck()
                 "vpn_stop" -> stopCrowVpn(store.appContext)
-                "tor_check" -> { VpnState.openTorCard.value++; torCheck() }
-                "tor_fetch" -> torFetch(a.optString("url"))
+                "tor_check" -> { VpnState.openTorCard.value++; torCheck(store.appContext) }
+                "tor_fetch" -> torFetch(a.optString("url"), store.appContext)
+                "tor_stop" -> EmbeddedTor.stop(store.appContext)
+                "account_status" -> accountStatus(store)
+                "site_login" -> {
+                    val url = loginUrlFor(a.optString("url")) ?: a.optString("url")
+                    if (!store.secrets.has("agent_email") || !store.secrets.has("agent_email_pass"))
+                        accountStatus(store)
+                    else {
+                        LiveWork.browser(url)
+                        if (login(url, a.optString("reason").ifBlank { "يسجّل الغراب دخوله بنفسه" }))
+                            "سجّلت دخولي بنفسي فعلياً إلى $url بإيميلي المشفر دون تدخل آرام."
+                        else "حاولت تسجيل الدخول بنفسي إلى $url؛ طلب الموقع CAPTCHA/2FA أو أُلغي، ولم أتجاوز الحاجز."
+                    }
+                }
+                "browser_open" -> {
+                    val url = a.optString("url")
+                    val ok = CrowBrowser.open(store.appContext, url)
+                    "فتحت فعلياً في كمبيوتري الحي: ${CrowBrowser.url.value} (${CrowBrowser.title.value})" +
+                        (if (ok) "" else " — التحميل لم يكتمل تماماً: ${CrowBrowser.lastError.value}") +
+                        "\n" + CrowBrowser.extractText().take(8000)
+                }
+                "browser_click" -> CrowBrowser.clickText(a.optString("text"))
+                "social_browse" -> {
+                    val url = socialSearchUrl(a.optString("platform"), a.optString("query"))
+                    CrowBrowser.open(store.appContext, url)
+                    var text = CrowBrowser.extractText()
+                    if (listOf("log in", "sign in", "تسجيل الدخول").any { text.lowercase().contains(it) } &&
+                        store.secrets.has("agent_email") && store.secrets.has("agent_email_pass")) {
+                        val filled = CrowBrowser.fillLogin(store)
+                        if (filled.startsWith("submitted")) {
+                            kotlinx.coroutines.delay(3500)
+                            text = CrowBrowser.extractText()
+                        }
+                    }
+                    "تصفحت ${a.optString("platform")} فعلياً في كمبيوتري الحي: ${CrowBrowser.url.value}\n" +
+                        text.take(8000) +
+                        "\n(محتوى عام أو بحساب الغراب؛ لا تجاوز خصوصية أو حواجز.)"
+                }
+                "programming_sources" -> {
+                    val all = programmingSources(store.appContext)
+                    val hits = searchProgrammingSources(all, a.optString("query"))
+                    "سجل مصادر البرمجة عندي ${all.size} مصدراً قابلاً للبحث. الأنسب لـ«${a.optString("query")}»:\n" +
+                        hits.joinToString("\n") { "- ${it.name} [${it.category}]\n  ${it.url}" }
+                }
+                "find_install_tool" -> findAndInstallTool(store, a.optString("need"),
+                    a.optString("package"), approval)
+                "analyze_error" -> analyzeErrorAndLearn(store, a.optString("error"),
+                    a.optString("context"))
                 "schedule_task" -> {
                     val sched = parseSchedule(a.optString("request"))
                     if (sched == null) "ما فهمت وقت الجدولة؛ قل مثلاً: جدول باجر الساعة 6 ابحث عن كذا، أو الثلاثاء الساعة 5."
@@ -811,7 +893,11 @@ class CrowAgent(private val store: CrowStore) {
                 else -> "أداة غير معروفة: $name"
             }
             LiveWork.log("نتيجة $name", result.take(1200), "result")
-            result
+            if (name == "github_watch_build" &&
+                listOf("فشل", "failure", "failed").any { result.lowercase().contains(it) }) {
+                result + "\n\n" + analyzeErrorAndLearn(store, result.take(3000),
+                    "فشل بناء GitHub Actions")
+            } else result
         } catch (e: Throwable) {
             store.recordLesson("فشلت أداة $name", e.message ?: e.javaClass.simpleName,
                 "تحقق من مدخلات $name وجرّب بديلاً قبل إخبار آرام بالفشل")
