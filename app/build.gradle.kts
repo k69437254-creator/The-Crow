@@ -11,8 +11,8 @@ android {
         applicationId = "com.thecrow.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 11
-        versionName = "1.8.0"
+        versionCode = 12
+        versionName = "1.9.0"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
     buildTypes { getByName("release") { isMinifyEnabled = false } }
@@ -41,6 +41,9 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation("com.google.mlkit:text-recognition:16.0.1")
     implementation("com.google.mlkit:image-labeling:17.0.9")
+    implementation("io.github.dokar3:quickjs-kt-android:1.1.4")
+    implementation("org.luaj:luaj-jse:3.0.1")
+    implementation("org.apache-extras.beanshell:bsh:2.0b6")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
 }

@@ -200,6 +200,7 @@ fun CrowApp() {
         CrowWorkService.start(ctx)
         scope.launch {
             var reply = "تعثّرت لحظة. أعد الإرسال يا سيدي."
+            val codeFiles = mutableListOf<CreatedMedia>()
             try {
                 val history = messages.dropLast(1)
                 reply = withContext(Dispatchers.IO) {
@@ -219,11 +220,17 @@ fun CrowApp() {
                             val i = messages.indexOfLast { it.role == "user" }
                             if (i >= 0) { messages[i] = messages[i].copy(reaction = emoji); persist() }
                         } },
-                        onAttachment = { made -> scope.launch(Dispatchers.Main) {
-                            messages.add(Msg("crow", made.note, kind = made.kind,
-                                file = made.file.absolutePath,
-                                mime = mimeFor(made.file, made.kind))); persist()
-                        } })
+                        onAttachment = { made ->
+                            // Code/tool files arrive AFTER Crow's message.
+                            if (made.kind == "file" && made.file.extension.lowercase() in
+                                setOf("py","js","lua","java","sql","sh","kt","rb","php","c","cpp","go","rs","html","json","csv","txt","md","zip","apk","part001"))
+                                synchronized(codeFiles) { codeFiles += made }
+                            else scope.launch(Dispatchers.Main) {
+                                messages.add(Msg("crow", made.note, kind = made.kind,
+                                    file = made.file.absolutePath,
+                                    mime = mimeFor(made.file, made.kind))); persist()
+                            }
+                        })
                 }
             } catch (e: Throwable) {
                 reply = "تعثّرت: ${e.message ?: e.javaClass.simpleName}. أعد الإرسال يا سيدي."
@@ -231,6 +238,10 @@ fun CrowApp() {
                 // Long replies arrive as several messages; media-only replies
                 // (blank) add no text bubble at all.
                 splitReply(reply).forEach { part -> messages.add(Msg("crow", part)) }
+                synchronized(codeFiles) { codeFiles.forEach { made ->
+                    messages.add(Msg("crow", made.note, kind = made.kind,
+                        file = made.file.absolutePath, mime = mimeFor(made.file, made.kind)))
+                } }
                 persist()
                 busy = false; activities.clear(); status = "متصل"
                 CrowWorkService.stop(ctx)

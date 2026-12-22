@@ -62,10 +62,10 @@ result = status + '\n' + buf.getvalue()
         .filter { before[it.absolutePath] != it.lastModified() }
         .sortedBy { it.lastModified() }.take(10).toList()
     produced.forEach { f ->
-        onAttachment(CreatedMedia(f, mimeFor(f.name), "ملف ناتج من تشغيل Python: ${f.name}"))
+        onAttachment(CreatedMedia(f, kindFor(f.name), "ملف ناتج من تشغيل Python: ${f.name}"))
     }
     // The script itself is delivered too, so آرام gets the real file.
-    onAttachment(CreatedMedia(script, "text/x-python", "سكربت Python الذي شغّلته فعلياً: $name"))
+    onAttachment(CreatedMedia(script, "file", "سكربت Python الذي شغّلته فعلياً: $name"))
     val statusLine = output.lineSequence().firstOrNull().orEmpty()
     val body = output.substringAfter('\n', "").trim().take(6000)
     return buildString {
@@ -100,7 +100,7 @@ fun sendLargeFile(store: CrowStore, path: String, partMb: Int,
     if (!f.isFile) return "الملف غير موجود: $path"
     val partSize = partMb.coerceIn(1, 25) * 1024 * 1024
     if (f.length() <= partSize) {
-        onAttachment(CreatedMedia(f, mimeFor(f.name), "ملف كامل: ${f.name}"))
+        onAttachment(CreatedMedia(f, kindFor(f.name), "ملف كامل: ${f.name}"))
         return "أرسلت الملف كاملاً في المحادثة: ${f.name} (${f.length()} بايت)."
     }
     val dir = File(store.computer, "output/parts-${f.nameWithoutExtension}-${System.currentTimeMillis()}")
@@ -128,8 +128,8 @@ fun sendLargeFile(store: CrowStore, path: String, partMb: Int,
     }
     manifest.append("\nإعادة التجميع: cat ${f.name}.part* > ${f.name}")
     val mf = File(dir, "${f.name}.manifest.txt"); mf.writeText(manifest.toString())
-    parts.forEach { onAttachment(CreatedMedia(it, "application/octet-stream", "جزء من ${f.name}: ${it.name}")) }
-    onAttachment(CreatedMedia(mf, "text/plain", "بيان أجزاء ${f.name} وبصماتها"))
+    parts.forEach { onAttachment(CreatedMedia(it, "file", "جزء من ${f.name}: ${it.name}")) }
+    onAttachment(CreatedMedia(mf, "file", "بيان أجزاء ${f.name} وبصماتها"))
     return "أرسلت ${f.name} (${f.length()} بايت) في ${parts.size} جزءاً مرقماً متتالياً في المحادثة مع manifest ببصمات SHA-256 وطريقة إعادة التجميع."
 }
 
