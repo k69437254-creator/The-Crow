@@ -15,15 +15,36 @@ android {
         applicationId = "com.thecrow.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 28
-        versionName = "1.24.0"
+        versionCode = 29
+        versionName = "1.25.0"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
     sourceSets { getByName("main") {
         jniLibs.srcDir(crowLinuxJni)
         assets.srcDir(crowLinuxAssets)
     } }
-    buildTypes { getByName("release") { isMinifyEnabled = false } }
+    // Release signing: credentials come only from environment variables
+    // (locally or GitHub Actions secrets), never from the repository.
+    // Without them the release build stays unsigned instead of failing,
+    // so CI debug builds and unsigned checks keep working.
+    val crowKeystore = System.getenv("CROW_KEYSTORE_PATH")
+    signingConfigs {
+        create("release") {
+            if (!crowKeystore.isNullOrBlank()) {
+                storeFile = file(crowKeystore)
+                storePassword = System.getenv("CROW_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("CROW_KEY_ALIAS") ?: "the-crow"
+                keyPassword = System.getenv("CROW_KEY_PASSWORD")
+                    ?: System.getenv("CROW_KEYSTORE_PASSWORD")
+            }
+        }
+    }
+    buildTypes { getByName("release") {
+        isMinifyEnabled = false
+        if (!crowKeystore.isNullOrBlank()) {
+            signingConfig = signingConfigs.getByName("release")
+        }
+    } }
     buildFeatures { compose = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }

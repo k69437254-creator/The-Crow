@@ -251,3 +251,18 @@
 - CI success is not proof on آرام's phone; live test still required:
   VPN country + IP change, embedded Tor without Orbot, linux_shell id/apk,
   parallel work, self login, download/stop buttons, live computer screen.
+
+## 1.25.0 signed release preparation (2026-12-22)
+
+- Version raised to 1.25.0 (versionCode 29).
+- Release signing config added: credentials only from environment variables
+  `CROW_KEYSTORE_PATH`, `CROW_KEYSTORE_PASSWORD`, `CROW_KEY_ALIAS`,
+  `CROW_KEY_PASSWORD` (locally or GitHub Actions secrets); no key or
+  password in the repository, and `*.jks`/`*.keystore` are gitignored.
+  Without the variables the release build is unsigned, debug CI unaffected.
+- A new release keystore was generated for آرام outside the repository;
+  he must keep it and its password safe: Android refuses updates signed
+  with a different key, so every future release must use the same key.
+- Publishing the signed APK on GitHub Releases needs the workflow and
+  secrets step only the account owner can do (integration cannot add
+  Actions secrets or push workflow files, and has no create-release tool).
