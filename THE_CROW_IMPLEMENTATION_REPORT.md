@@ -343,3 +343,13 @@ his. Docker and phone root are impossible inside proot — Linux fake root
   browser (onion first auto-activates Tor with honest failure message),
   copy button keeps the full URL. Raw URLs in message text are replaced
   by their short title; the card carries the real link.
+- Task resilience: durable checkpoint saved in Crow's computer on every
+  task; Azure/net transient failures (timeout, DNS, connect, HTTP
+  408/429/5xx) retry automatically with backoff (5s..180s, 12 tries) on
+  the same message/tool state — no restart from zero — with a
+  notification on interruption and on resume, and status
+  «ينتظر عودة النت ويستأنف مهمته تلقائياً». After process death/relaunch
+  a checkpointed task (under 24h) auto-resumes from chat history with a
+  notification; completion notifies as before. Stop button clears the
+  checkpoint. Honest limit: force-stop/battery kill can still end the
+  process; resume then happens on next app open, not while killed.

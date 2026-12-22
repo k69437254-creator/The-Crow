@@ -240,6 +240,7 @@ fun activityLabel(key: String): String = when (key) {
     "thinking" -> "يفكّر"
     "reading" -> "يقرأ"
     "executing" -> "ينفّذ"
+    "waiting-network" -> "ينتظر عودة النت ويستأنف مهمته تلقائياً"
     else -> key
 }
 

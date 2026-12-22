@@ -743,13 +743,47 @@ class CrowAgent(private val store: CrowStore) {
                     else -> "auto"
                 })
                 .put("temperature", 0.85)
-            val (code, resp) = try {
-                Http.request(chatUrl, "POST", body.toString(), authHeaders, 90000)
-            } catch (e: Throwable) {
-                store.recordLesson("تعذّر الوصول لعقل الغراب", e.message ?: e.javaClass.simpleName,
-                    "تحقق من الشبكة ونقطة النهاية قبل إعادة المحاولة")
-                return "تعذّر الوصول إلى عقل الغراب (Azure): ${e.message ?: e.javaClass.simpleName}. " +
-                    "تحقق من الشبكة ونقطة النهاية والمفتاح في الإعدادات، ثم أعد الإرسال."
+            // Net drop / Azure timeout: task stays alive in Crow's computer,
+            // checkpoint saved, retry with backoff on the SAME message state
+            // (tool results already gathered are kept — no restart from zero).
+            var code = 0; var resp = ""; var netAttempt = 0
+            while (true) {
+                try {
+                    val r = Http.request(chatUrl, "POST", body.toString(),
+                        authHeaders, 90000)
+                    code = r.first; resp = r.second
+                    if (!isTransientHttp(code) || netAttempt >= 12) break
+                    throw java.io.IOException("HTTP $code transient")
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Throwable) {
+                    if (!isTransientNetworkError(e) && !isTransientHttp(code)) {
+                        store.recordLesson("تعذّر الوصول لعقل الغراب",
+                            e.message ?: e.javaClass.simpleName,
+                            "تحقق من الشبكة ونقطة النهاية قبل إعادة المحاولة")
+                        return "تعذّر الوصول إلى عقل الغراب (Azure): " +
+                            "${e.message ?: e.javaClass.simpleName}. تحقق من " +
+                            "الشبكة ونقطة النهاية والمفتاح في الإعدادات، ثم أعد الإرسال."
+                    }
+                    netAttempt++
+                    store.saveCheckpoint(userText, netAttempt)
+                    onEvent("waiting-network")
+                    if (netAttempt == 1) CrowNotify.done(store.appContext,
+                        "انقطع النت أو تأخر Azure أثناء مهمتك يا آرام؛ المهمة " +
+                        "محفوظة بكمبيوتري وأستأنفها تلقائياً عند عودة الاتصال.")
+                    if (netAttempt > 12) {
+                        return "انقطع الاتصال طويلاً (${e.message ?: "HTTP $code"}) " +
+                            "بعد 12 إعادة محاولة بتراجع. مهمتك محفوظة بكمبيوتري " +
+                            "وسأستأنفها تلقائياً عند عودة النت أو فتح التطبيق، " +
+                            "دون إعادة من الصفر."
+                    }
+                    kotlinx.coroutines.delay(backoffDelayMs(netAttempt - 1))
+                    onEvent("thinking")
+                }
+            }
+            if (netAttempt > 0) {
+                CrowNotify.done(store.appContext,
+                    "رجع الاتصال واستأنفت مهمتك تلقائياً يا آرام، أكمل من حيث توقفت.")
             }
             if (code == 400 && forceToolRequired && !requiredFellBack) {
                 // Provider rejected tool_choice=required: retry once with auto,
@@ -770,7 +804,13 @@ class CrowAgent(private val store: CrowStore) {
                 LiveWork.log("أصلح بروتوكول الأدوات وأكمل", "HTTP 400 — ردود tool_calls مكتملة الآن", "step")
                 continue
             }
-            if (code !in 200..299) return "تعثّر عقل الغراب (HTTP $code): ${resp.take(400)}\nتحقق من نقطة النهاية والمفتاح في الإعدادات."
+            if (code !in 200..299) {
+                if (isTransientHttp(code)) store.saveCheckpoint(userText, 13)
+                return "تعثّر عقل الغراب (HTTP $code): ${resp.take(400)}\n" +
+                    if (isTransientHttp(code))
+                        "خلل مؤقت؛ مهمتك محفوظة وسأستأنفها تلقائياً عند عودة الاتصال."
+                    else "تحقق من نقطة النهاية والمفتاح في الإعدادات."
+            }
             val msg = try {
                 JSONObject(resp).optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")
             } catch (e: Throwable) { null } ?: return "رد غير مفهوم من عقل الغراب. أعد المحاولة."

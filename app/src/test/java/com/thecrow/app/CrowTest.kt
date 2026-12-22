@@ -192,6 +192,23 @@ class CrowTest {
         assertEquals("موقعي", labelled.title)
         assertEquals("https://example.com/x", labelled.address)
     }
+    @Test fun taskResumeBackoffAndTransient() {
+        assertEquals(5_000L, backoffDelayMs(0))
+        assertEquals(15_000L, backoffDelayMs(1))
+        assertEquals(30_000L, backoffDelayMs(2))
+        assertEquals(60_000L, backoffDelayMs(3))
+        assertEquals(120_000L, backoffDelayMs(4))
+        assertEquals(180_000L, backoffDelayMs(9))
+        assertTrue(isTransientHttp(408)); assertTrue(isTransientHttp(429))
+        assertTrue(isTransientHttp(503)); assertFalse(isTransientHttp(401))
+        assertFalse(isTransientHttp(400)); assertFalse(isTransientHttp(200))
+        assertTrue(isTransientNetworkError(java.net.SocketTimeoutException("timeout")))
+        assertTrue(isTransientNetworkError(java.net.UnknownHostException("dns")))
+        assertTrue(isTransientNetworkError(
+            RuntimeException("wrap", java.net.ConnectException("refused"))))
+        assertFalse(isTransientNetworkError(IllegalArgumentException("bad input")))
+        assertTrue(statusLine(listOf("waiting-network")).contains("يستأنف"))
+    }
     @Test fun splitReplyAndStatus() {
         assertEquals(1, splitReply("جواب قصير").size)
         assertTrue(splitReply("").isEmpty())

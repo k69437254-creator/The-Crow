@@ -36,8 +36,11 @@ class ProactiveWorker(ctx: Context, params: WorkerParameters) :
                         "استكشفت بنفسي: قد يكون الربط ناقصاً؛ افتح المحادثة وأتحقق من الحساب وأكمل."
                     else -> "استكشفت بنفسي ولم أجد نتيجة مكتملة؛ افتح المحادثة وأكملها الآن بنفسي."
                 }
-                store.pendingTask = ""
-                "يا سيدي، مهمة ظلت معلقة ولم تتنفذ: «${pending.take(120)}». $hint"
+                if (store.checkpointTask.isBlank()) store.pendingTask = ""
+                "يا سيدي، مهمة ظلت معلقة: «${pending.take(120)}». $hint " +
+                    if (store.checkpointTask.isNotBlank())
+                        "وهي محفوظة بكمبيوتري، أستأنفها تلقائياً عند عودة النت أو فتح التطبيق."
+                    else ""
             }
             else -> suggestionFor(store.recentRequests)
         } ?: return Result.success()

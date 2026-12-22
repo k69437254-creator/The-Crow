@@ -136,6 +136,27 @@ class CrowStore(ctx: Context) {
         set(v) = prefs.edit().putString("pending_task", v.take(300))
             .putLong("pending_since", if (v.isBlank()) 0 else System.currentTimeMillis()).apply()
     val pendingSince: Long get() = prefs.getLong("pending_since", 0)
+    /**
+     * Durable task checkpoint: if the net drops or the app/process dies
+     * mid-task, the task stays saved in Crow's computer and resumes
+     * automatically on reconnect/relaunch instead of starting over.
+     */
+    var checkpointTask: String
+        get() = prefs.getString("checkpoint_task", "") ?: ""
+        set(v) = prefs.edit().putString("checkpoint_task", v.take(4000)).apply()
+    var checkpointAttempt: Int
+        get() = prefs.getInt("checkpoint_attempt", 0)
+        set(v) = prefs.edit().putInt("checkpoint_attempt", v).apply()
+    val checkpointAt: Long get() = prefs.getLong("checkpoint_at", 0)
+    fun saveCheckpoint(task: String, attempt: Int) {
+        prefs.edit().putString("checkpoint_task", task.take(4000))
+            .putInt("checkpoint_attempt", attempt)
+            .putLong("checkpoint_at", System.currentTimeMillis()).apply()
+    }
+    fun clearCheckpoint() {
+        prefs.edit().remove("checkpoint_task").remove("checkpoint_attempt")
+            .remove("checkpoint_at").apply()
+    }
     var recentRequests: String
         get() = prefs.getString("recent_requests", "") ?: ""
         set(v) = prefs.edit().putString("recent_requests", v.take(2000)).apply()

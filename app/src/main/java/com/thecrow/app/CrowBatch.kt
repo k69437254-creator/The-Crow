@@ -638,6 +638,34 @@ suspend fun deepSearchWithTor(ctx: Context, query: String,
         results
 }
 
+// ---------- task resilience: net drop / Azure timeout resume ----------
+/** Backoff between automatic retries: 5s,15s,30s,60s,120s then 180s cap. */
+fun backoffDelayMs(attempt: Int): Long =
+    listOf(5_000L, 15_000L, 30_000L, 60_000L, 120_000L)
+        .getOrElse(attempt.coerceAtLeast(0)) { 180_000L }
+
+/** Transient HTTP worth retrying (timeout/rate-limit/server), not 4xx auth. */
+fun isTransientHttp(code: Int): Boolean =
+    code == 408 || code == 425 || code == 429 || code in 500..599
+
+/** Transient network failure by exception type/message (net drop, timeout). */
+fun isTransientNetworkError(e: Throwable): Boolean {
+    var cur: Throwable? = e
+    while (cur != null) {
+        val name = cur.javaClass.name
+        if (name.contains("SocketTimeout") || name.contains("UnknownHost") ||
+            name.contains("ConnectException") || name.contains("SocketException") ||
+            name.contains("InterruptedIOException") || name.contains("SSLException"))
+            return true
+        val msg = (cur.message ?: "").lowercase()
+        if (listOf("timeout", "timed out", "unable to resolve host",
+                "failed to connect", "connection reset", "network is unreachable",
+                "no address associated").any { msg.contains(it) }) return true
+        cur = cur.cause
+    }
+    return false
+}
+
 // ---------- account / login / social ----------
 fun accountStatus(store: CrowStore): String {
     val hasEmail = store.secrets.has("agent_email")

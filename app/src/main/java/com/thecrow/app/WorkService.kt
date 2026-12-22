@@ -34,7 +34,7 @@ class CrowWorkService : Service() {
             logHandledError(this, "work-service", e)
             stopSelf()
         }
-        return START_NOT_STICKY
+        return START_STICKY
     }
 
     companion object {

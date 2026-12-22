@@ -205,7 +205,7 @@ fun CrowApp() {
         LiveWork.stop()
         CrowBrowser.userControl.value = false
         busy = false; activities.clear(); status = "متصل"
-        store.pendingTask = ""
+        store.pendingTask = ""; store.clearCheckpoint()
         CrowWorkService.stop(ctx)
         messages.add(Msg("crow", "أوقفت المهمة فوراً يا آرام. المحادثة سليمة، وقلّي شنو تريد بعدها."))
         persist()
@@ -252,6 +252,25 @@ fun CrowApp() {
         if (Build.VERSION.SDK_INT >= 33) try {
             notifPerm.launch(Manifest.permission.POST_NOTIFICATIONS)
         } catch (e: Throwable) { logHandledError(ctx, "notif-permission", e) }
+    }
+
+    // Auto-resume a checkpointed task after net drop / process death:
+    // saved state + chat history carry it forward, not from zero.
+    LaunchedEffect(Unit) {
+        val saved = store.checkpointTask
+        val age = System.currentTimeMillis() - store.checkpointAt
+        if (saved.isNotBlank() && age in 1..(24 * 60 * 60 * 1000L) && !busy) {
+            store.clearCheckpoint()
+            messages.add(Msg("crow",
+                "رجع الاتصال/فتحت التطبيق، فاستأنفت مهمتك المحفوظة بكمبيوتري " +
+                "تلقائياً من حيث توقفت دون إعادة من الصفر: «${saved.take(160)}»"))
+            persist()
+            CrowNotify.done(ctx, "استأنفت مهمتك المحفوظة تلقائياً يا آرام.")
+            input = "أكمل مهمتي السابقة من حيث توقفت دون إعادة من الصفر: $saved"
+            send()
+        } else if (saved.isNotBlank() && age > 24 * 60 * 60 * 1000L) {
+            store.clearCheckpoint()
+        }
     }
 
     fun send() {
@@ -328,7 +347,8 @@ fun CrowApp() {
             file = att?.absolutePath ?: "", mime = attMime)); persist()
         busy = true; activities.clear(); setActivity("thinking"); LiveWork.start(text)
         CrowBrowser.userControl.value = false // Crow drives his computer by default
-        store.pendingTask = text; store.recentRequests = (text + "\n" + store.recentRequests).take(2000); scheduleProactive(ctx)
+        store.pendingTask = text; store.saveCheckpoint(text, 0)
+        store.recentRequests = (text + "\n" + store.recentRequests).take(2000); scheduleProactive(ctx)
         CrowWorkService.start(ctx)
         workJob = scope.launch {
             var reply = "تعثّرت لحظة. أعد الإرسال يا سيدي."
@@ -378,7 +398,10 @@ fun CrowApp() {
                         file = made.file.absolutePath, mime = mimeFor(made.file, made.kind)))
                 } }
                 persist()
-                busy = false; activities.clear(); status = "متصل"; LiveWork.done(reply.take(200)); store.pendingTask = ""
+                busy = false; activities.clear(); status = "متصل"; LiveWork.done(reply.take(200))
+                store.pendingTask = ""
+                // Keep checkpoint only when reply says it will auto-resume.
+                if (!reply.contains("سأستأنفها تلقائياً")) store.clearCheckpoint()
                 CrowNotify.done(ctx, reply.ifBlank { "خلصت يا سيدي 🐦‍⬛" })
                 }
                 CrowWorkService.stop(ctx)
