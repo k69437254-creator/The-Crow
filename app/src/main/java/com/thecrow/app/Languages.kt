@@ -3,6 +3,8 @@ package com.thecrow.app
 import android.database.sqlite.SQLiteDatabase
 import bsh.Interpreter
 import com.dokar.quickjs.quickJs
+import com.dokar.quickjs.binding.define
+import com.dokar.quickjs.binding.function
 import kotlinx.coroutines.runBlocking
 import org.luaj.vm2.Globals
 import org.luaj.vm2.LuaValue
