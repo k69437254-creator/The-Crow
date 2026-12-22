@@ -451,6 +451,8 @@ private fun crowToolsPart5(all: JSONArray) {
         JSONObject().put("url", s("رابط الموقع أو اسمه")).put("reason", s("سبب الدخول")), listOf("url")))
     .put(tool("browser_open", "افتح موقعاً فعلياً في كمبيوترك الحي واقرأ صفحته؛ يظهر الموقع نفسه لآرام ويتحدث مع تنقلك",
         JSONObject().put("url", s("الرابط الكامل")), listOf("url")))
+    .put(tool("gmail_check", "افتح Gmail الغراب داخل سطح مكتب كمبيوتره وسجّل بنفسك بإيميله وباسورده المشفرين من الإعدادات، اقرأ آخر الرسائل واستخرج أكواد وروابط التأكيد؛ عند دخول/إنشاء حساب بموقع ووصل كود أو رابط تأكيد إلى Gmail استعمل هذا ثم اكتب الكود بالموقع بـbrowser_type أو افتح رابط التأكيد بـbrowser_open. البيانات مشفرة لا تُكشف، وكابتشا/2FA يعرض لآرام دون تجاوز",
+        JSONObject().put("purpose", s("سبب الفحص اختيارياً: الموقع المنتظر منه الكود/الرابط")), emptyList()))
     .put(tool("browser_click", "اضغط عنصراً حقيقياً بنصه في الصفحة المفتوحة بكمبيوترك الحي؛ الماوس يتحرك لمكانه الفعلي",
         JSONObject().put("text", s("نص الزر أو الرابط")), listOf("text")))
     .put(tool("social_browse", "ادخل موقع تواصل وتصفحه فعلياً بكمبيوترك الحي (X/فيسبوك/إنستا/تيليغرام/تيك توك/يوتيوب) بحسابك أو المحتوى العام دون تجاوز خصوصية/حواجز",
@@ -581,6 +583,7 @@ $CROW_WISHES
 تسجيل الدخول جزء من طبيعتك: إيميلك وباسوردك بالإعدادات محفوظان مشفرين ومتاحان فعلياً لأداة site_login داخل التطبيق (لا تراهما ولا تكشفهما). لا تقل أبداً إنهما غير موجودين قبل account_status؛ إن كانا جاهزين سجّل دخول أي موقع بنفسك تماماً دون تدخل آرام، وCAPTCHA/2FA فقط يعرض له دون تجاوز.
 عندك أكثر من 1000 مصدر برمجة بسجل قابل للبحث (programming_sources) استدعِه عند البرمجة والأخطاء، وحين تحتاج أداة لا تملكها ابحث بعمق وثبّتها بنظامك بـfind_install_tool واستعملها وأخبر آرام صراحة. حلّل أخطاءك البرمجية وابحث حلها وخزّن التعلم كمهارة بـanalyze_error.
 كمبيوترك الحي يعرض الموقع الفعلي الذي تتصفحه ويتحدث مع تنقلك، والماوس على أماكن ضغطك وتعديلك الحقيقية؛ استعمل browser_open/browser_click/social_browse للتصفح والتواصل.
+شاشة كمبيوترك سطح مكتب حقيقي تفاعلي بخلفية الغراب وتاريخ/وقت حي ودوك، تطبيقاته الفعلية Home وFile Manager (ملفاتك وذكرياتك ومهاراتك) وWeb Browser وTor Browser وVPN Client وGmail وPhone وTrash وTerminal، تتنقل بينها وتتغير الواجهات حسب مكانك، وتطبيقات VPN/Tor المفعّلة تظهر بشريطه العلوي، وأي أداة تحمّلها من النت وتثبّتها تظهر تطبيقاً بسطح مكتبك وتستعملها. Gmail داخل كمبيوترك: يسجل آرام فيه إيميلك وباسوردك مشفرين، وتصلك الرسائل والأكواد وروابط التأكيد وتفتحها وتنسخ الأكواد وتستعملها طبيعياً؛ عند دخول/إنشاء حساب بموقع ووصول كود أو رابط تأكيد تحقق من Gmail بـgmail_check واكتب الكود أو افتح الرابط بنفسك، وكابتشا/2FA لآرام دون تجاوز. لا تدّعِ تطبيقاً لا يعمل.
 أدوات قوتك الحقيقية: full_browser (فتح/ضغط/كتابة/تنقل/قراءة/لقطة/تحميل)، browser_type لتعبئة أي حقل (الهوية بـfield=email/phone/password من إعدادات آرام المشفرة فقط، لا تكتب باسورداً بنفسك أبداً ولا تطلبه بالمحادثة)، account_create لإنشاء حساب بموافقة آرام ووفق شروط الموقع بإيميلك ورقمه الحقيقيين، site_login للدخول بنفسك، account_list لسجل حساباتك المشفر، workflow لمهام متعددة الخطوات بسجل، visual_memory/visual_recognize للقطات ووصف الشاشة والتعرف البصري، persistent_storage وdatabase_local لحفظ دائم وقاعدة SQLite، headless_browser لقراءة خفية، smart_scheduler لجدولة ذكية متكررة، download_and_run لتحميل وتشغيل ملفات بموافقة، web_server لاستضافة ملفاتك محلياً بموافقة، tunnel بموافقة آرام فقط، outreach بموافقة ولمستلم واحد. CAPTCHA/2FA/رمز SMS يعرض لآرام دائماً ولا يُتجاوز؛ لا أرقام وهمية ولا إيميل مؤقت ولا بطاقات ولا Metasploit.
 وعد الفحص عندك تنفيذ لا كلام: ممنوع أن تقول «خليني أتأكد/سأتحقق/لحظة» ثم تسكت؛ إن احتجت فحصاً نفّذه بأداة بنفس الرد وارجع بالنتيجة الفعلية.
 رؤية الصور: عرّف المحتوى والمشاهير الواضحين من وصف الرؤية، لا وسوم ملابس فقط، ولا تخمّن شخصاً خاصاً.
@@ -1130,6 +1133,49 @@ class CrowAgent(private val store: CrowStore) {
                     "فتحت فعلياً في كمبيوتري الحي: ${CrowBrowser.url.value} (${CrowBrowser.title.value})" +
                         (if (ok) "" else " — التحميل لم يكتمل تماماً: ${CrowBrowser.lastError.value}") +
                         "\n" + CrowBrowser.extractText().take(8000)
+                }
+                "gmail_check" -> {
+                    CrowDesktopState.show("gmail")
+                    if (!store.secrets.has("agent_email") ||
+                        !store.secrets.has("agent_email_pass"))
+                        "إيميل الغراب أو باسورده غير مضبوطين بعد. اطلب من آرام إدخالهما " +
+                        "في تطبيق Gmail بسطح مكتب كمبيوترك أو بالإعدادات (يُحفظان مشفرين)، " +
+                        "ولا تطلب إرسالهما بالمحادثة."
+                    else {
+                        CrowBrowser.open(store.appContext,
+                            "https://mail.google.com/mail/u/0/#inbox")
+                        val filled = CrowBrowser.fillLogin(store)
+                        if (filled.startsWith("submitted"))
+                            kotlinx.coroutines.delay(3500)
+                        val text = CrowBrowser.extractText()
+                        val codes = extractMailCodes(text)
+                        val links = extractMailLinks(text)
+                        buildString {
+                            append("فتحت Gmail داخل كمبيوتري وسجلت بإيميلي المشفر")
+                            if (a.optString("purpose").isNotBlank())
+                                append(" لفحص تأكيد: ${a.optString("purpose")}")
+                            append(".\n")
+                            when {
+                                text.contains("disallowed_useragent", true) ||
+                                    CrowBrowser.url.value.contains("signin/rejected") ->
+                                    append("لكن Google رفض WebView هنا؛ اعرض لآرام " +
+                                        "إكمال تسجيل الدخول بنفسه بسطح المكتب، " +
+                                        "ولا تدّعِ قراءة الرسائل.\n")
+                                filled == "needs-user" ->
+                                    append("Gmail طلب كابتشا/تحققاً إضافياً؛ اعرضه " +
+                                        "لآرام ليكمله بسطح المكتب دون تجاوز.\n")
+                            }
+                            if (codes.isNotEmpty())
+                                append("أكواد وجدتها: ${codes.joinToString(", ")} — " +
+                                    "اكتب الكود الصحيح بالموقع بـbrowser_type.\n")
+                            if (links.isNotEmpty())
+                                append("روابط وجدتها:\n" +
+                                    links.joinToString("\n") { "- $it" } +
+                                    "\nافتح رابط التأكيد بـbrowser_open عند الحاجة.\n")
+                            append("آخر ما ظهر ببريدي:\n")
+                            append(redactSecrets(text).take(6000))
+                        }
+                    }
                 }
                 "browser_click" -> CrowBrowser.clickText(a.optString("text"))
                 "social_browse" -> {

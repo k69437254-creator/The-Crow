@@ -81,11 +81,11 @@ import java.text.SimpleDateFormat
 import java.util.*
 
 private val Bg = Color(0xFF070708)
-private val Panel = Color(0xFF111118)
-private val Panel2 = Color(0xFF1A1A26)
-private val Blood = Color(0xFFC40F31)
-private val Bone = Color(0xFFE8E4D8)
-private val Dim = Color(0xFF9A94A8)
+internal val Panel = Color(0xFF111118)
+internal val Panel2 = Color(0xFF1A1A26)
+internal val Blood = Color(0xFFC40F31)
+internal val Bone = Color(0xFFE8E4D8)
+internal val Dim = Color(0xFF9A94A8)
 private val UserBubble = Color(0xFF2A0E18)
 private val CrowBubble = Color(0xFF171722)
 
@@ -424,8 +424,10 @@ fun CrowApp() {
                     loginDeferred?.complete(done); loginReq = null
                 }
                 screen == "settings" -> SettingsScreen(store) { screen = "chat" }
-                screen == "computer" -> ComputerScreen(store) { screen = "chat" }
-                screen == "live" -> LiveWorkScreen { screen = "chat" }
+                screen == "computer" -> ComputerScreen(store, { screen = "chat" }) { screen = "settings" }
+                screen == "live" -> LiveWorkScreen({ screen = "chat" }) {
+                    CrowDesktopState.show("browser"); screen = "computer"
+                }
                 else -> Column(Modifier.fillMaxSize()) {
                     // WhatsApp/Matheux-style header
                     // Two-row header: buttons get their own full-width row so
@@ -1557,121 +1559,12 @@ fun SkillsSection(store: CrowStore) {
 }
 
 @Composable
-fun ComputerScreen(store: CrowStore, back: () -> Unit) {
-    val ctx = LocalContext.current
-    val clipboard = LocalClipboardManager.current
-    val computer = remember { Computer(store.computer) }
-    var dir by remember { mutableStateOf(File(store.computer, "workspace")) }
-    var openFile by remember { mutableStateOf<File?>(null) }
-    var copied by remember { mutableStateOf(false) }
-    var command by remember { mutableStateOf("") }
-    var output by remember { mutableStateOf("") }
-    val scope = remember { kotlinx.coroutines.CoroutineScope(
-        kotlinx.coroutines.SupervisorJob() + Dispatchers.Main) }
-    val entries = remember(dir, openFile) {
-        (dir.listFiles()?.toList() ?: emptyList())
-            .sortedWith(compareByDescending<File> { it.isDirectory }.thenBy { it.name.lowercase() })
-    }
-    Column(Modifier.fillMaxSize().padding(14.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = {
-                when {
-                    openFile != null -> openFile = null
-                    dir != store.computer && dir.parentFile != null &&
-                        dir.parentFile!!.path.startsWith(store.computer.path) -> dir = dir.parentFile!!
-                    else -> back()
-                }
-            }) { Icon(Icons.Filled.ArrowBack, "رجوع", tint = Bone) }
-            Text(if (openFile != null) openFile!!.name else "حاسوب الغراب",
-                fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Bone, maxLines = 1)
-        }
-        Text(openFile?.let { "${it.length()} بايت — ${it.absolutePath.removePrefix(store.computer.path + "/")}" }
-            ?: "تصفّح مجلدات حاسوب الغراب وافتح ملفاتها وانسخ محتواها واحفظها. المسار: " +
-                dir.absolutePath.removePrefix(store.computer.path + "/").ifBlank { "/" },
-            color = Dim, fontSize = 12.sp)
-        Spacer(Modifier.height(8.dp))
-        if (openFile == null) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("workspace", "projects", "logs", "memory", "output").forEach { d ->
-                    FilterChip(selected = dir.name == d, onClick = {
-                        dir = File(store.computer, d).apply { mkdirs() }
-                    }, label = { Text(d, maxLines = 1, fontSize = 11.sp) },
-                        modifier = Modifier.weight(1f))
-                }
-            }
-            Spacer(Modifier.height(6.dp))
-            if (entries.isEmpty()) Text("المجلد فارغ.", color = Dim)
-            LazyColumn(Modifier.weight(1f)) {
-                items(entries) { f ->
-                    Row(Modifier.fillMaxWidth().clickable {
-                        if (f.isDirectory) dir = f else { openFile = f; copied = false }
-                    }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (f.isDirectory) "📁" else "📄", fontSize = 20.sp)
-                        Spacer(Modifier.width(10.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(f.name, color = Bone, fontSize = 15.sp, maxLines = 1)
-                            Text(if (f.isDirectory) "${f.listFiles()?.size ?: 0} عنصر"
-                                else "${f.length()} بايت", color = Dim, fontSize = 12.sp)
-                        }
-                        Text(if (f.isDirectory) "›" else "فتح", color = Dim, fontSize = 13.sp)
-                    }
-                    HorizontalDivider(color = Panel)
-                }
-            }
-        } else {
-            val f = openFile!!
-            val isText = f.extension.lowercase() in setOf("txt","md","py","js","lua","java","sql","sh","kt","json","csv","html","xml","log","yml","yaml","toml","ini","")
-                && f.length() < 2_000_000
-            val content = remember(f) {
-                if (isText) try { f.readText(Charsets.UTF_8) } catch (e: Throwable) { "تعذّرت القراءة: ${e.message}" }
-                else ""
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (isText) Button(onClick = {
-                    clipboard.setText(androidx.compose.ui.text.AnnotatedString(content)); copied = true
-                }, colors = ButtonDefaults.buttonColors(containerColor = Blood)) {
-                    Text(if (copied) "اننسخ ✓" else "نسخ المحتوى") }
-                Button(onClick = {
-                    try {
-                        val uri = FileProvider.getUriForFile(ctx, "com.thecrow.app.files", f)
-                        ctx.startActivity(Intent.createChooser(
-                            Intent(Intent.ACTION_SEND).setType(mimeFor(f, "file"))
-                                .putExtra(Intent.EXTRA_STREAM, uri)
-                                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "حفظ / مشاركة ${f.name}"))
-                    } catch (e: Throwable) { output = "تعذّر الحفظ: ${e.message}" }
-                }, colors = ButtonDefaults.buttonColors(containerColor = Panel)) { Text("حفظ / مشاركة") }
-            }
-            Spacer(Modifier.height(8.dp))
-            when {
-                f.extension.lowercase() in setOf("png","jpg","jpeg","gif","webp") -> {
-                    val bmp = remember(f) { try { android.graphics.BitmapFactory.decodeFile(f.path) } catch (e: Throwable) { null } }
-                    if (bmp != null) Image(bmp.asImageBitmap(), f.name,
-                        Modifier.fillMaxWidth().weight(1f), contentScale = ContentScale.Fit)
-                    else Text("تعذّر عرض الصورة.", color = Dim)
-                }
-                isText -> SelectionContainer {
-                    Text(content, color = Bone, fontSize = 13.sp,
-                        modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()))
-                }
-                else -> Text("ملف ثنائي (${f.length()} بايت). استعمل «حفظ / مشاركة» لحفظه أو فتحه بتطبيق آخر، أو اطلب من الغراب تحليله.",
-                    color = Dim, modifier = Modifier.weight(1f))
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(command, { command = it }, Modifier.weight(1f),
-                placeholder = { Text("أمر لينكس — root@crow# …", color = Dim) }, singleLine = true)
-            Spacer(Modifier.width(6.dp))
-            Button(onClick = { scope.launch {
-                output = try { CrowLinux.shell(ctx, command) }
-                    catch (e: Throwable) { "تعذّر تنفيذ الأمر: ${e.message ?: e.javaClass.simpleName}" }
-            } }, colors = ButtonDefaults.buttonColors(containerColor = Blood)) { Text("نفّذ") }
-        }
-        if (output.isNotBlank()) SelectionContainer {
-            Text(output, color = Dim, fontSize = 12.sp,
-                modifier = Modifier.heightIn(max = 160.dp).verticalScroll(rememberScrollState()).padding(top = 8.dp))
-        }
-    }
+fun ComputerScreen(store: CrowStore, back: () -> Unit,
+                   openSettings: () -> Unit = {}) {
+    // Aram's desktop: real interactive computer screen (CrowDesktop.kt) —
+    // Home/File Manager/Web Browser/Tor Browser/VPN Client/Gmail/Phone/
+    // Trash, dock, live clock, downloaded tools as desktop apps.
+    CrowDesktopScreen(store, back, openSettings)
 }
 
 
@@ -2027,7 +1920,7 @@ fun LiveWorkCard(onOpen: () -> Unit) {
 }
 
 @Composable
-fun LiveWorkScreen(back: () -> Unit) {
+fun LiveWorkScreen(back: () -> Unit, openDesktop: () -> Unit = {}) {
     val listState = rememberLazyListState()
     LaunchedEffect(LiveWork.steps.size) {
         if (LiveWork.steps.isNotEmpty()) listState.animateScrollToItem(LiveWork.steps.size - 1)
@@ -2035,13 +1928,14 @@ fun LiveWorkScreen(back: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = back) { Icon(Icons.Filled.ArrowBack, "رجوع", tint = Bone) }
-            Column {
+            Column(Modifier.weight(1f)) {
                 Text("💻 الغراب يستعمل الكمبيوتر", fontSize = 18.sp,
                     fontWeight = FontWeight.Bold, color = Bone)
                 Text(if (LiveWork.working.value) "يعمل الآن: ${LiveWork.currentTitle.value}"
                     else "انتهى العمل — هذا ما فعله خطوة بخطوة",
                     color = if (LiveWork.working.value) Blood else Dim, fontSize = 13.sp)
             }
+            TextButton(onClick = openDesktop) { Text("🖥️ سطح المكتب") }
         }
         Text(CrowBrowser.networkBadge(), color = Color(0xFF9BE7C4),
             fontSize = 12.sp, fontWeight = FontWeight.Bold)

@@ -380,3 +380,27 @@ his. Docker and phone root are impossible inside proot — Linux fake root
   Actions > Android > Run workflow. It builds the signed APK, publishes
   Release v1.25.0 with SHA-256 at
   https://github.com/k69437254-creator/The-Crow/releases/tag/v1.25.0
+- Crow desktop (Aram's picture): computer screen is now a real
+  interactive desktop with the crow-on-branch wallpaper (base64 asset,
+  crop-filled, dark gradient), GNOME-style top bar with live date/time
+  ticking every second and real VPN/Tor indicators only when actually
+  active, left desktop icons and a bottom dock. Real working apps, no
+  decorative fakes: Home (memory/skills/files/VPN/Tor/Gmail status),
+  File Manager (workspace/projects/memory/tools/logs, open text/image,
+  copy, save/share, move to Trash), Web Browser (shared live WebView,
+  persistent cookies/session, address bar, onion auto-activates Tor),
+  Tor Browser (activate/stop with IsTor verification), VPN Client
+  (country list, Android permission once, verified IP change, stop,
+  IP check), Gmail (Aram enters Crow's email/password, stored encrypted
+  AndroidKeyStore, never shown; opens mail.google.com in the computer
+  session, auto-fills login, extracts verification codes and confirm
+  links with copy/open; Google WebView rejection and CAPTCHA/2FA are
+  reported honestly for Aram to complete, never bypassed), Phone (Aram's
+  real number, save/copy/dial intent; no fake numbers), Trash
+  (restore/delete), Terminal (real Linux shell), Applications grid.
+  Tools Crow downloads/installs (tools/registry.json) appear as desktop
+  apps with their registered details. New gmail_check agent tool: opens
+  Gmail on the desktop, signs in with the encrypted credentials, reads
+  latest mail, extracts codes/links so Crow writes the code into the
+  site or opens the confirm link himself. Live-work screen gained a
+  desktop entry button. Tests: desktopAppsAndGmailExtract.

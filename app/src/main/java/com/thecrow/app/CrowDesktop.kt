@@ -1,0 +1,840 @@
+package com.thecrow.app
+
+import android.content.Intent
+import android.graphics.BitmapFactory
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.scaleIn
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.FileProvider
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/**
+ * Crow's real desktop: the crow-on-branch wallpaper from Aram's picture,
+ * a live top bar (date/time, real VPN/Tor state), desktop icons and a
+ * dock. Every app is a real working window — Files manages his actual
+ * computer/memory/skills, Browser/Tor/Gmail share the one live WebView
+ * with persistent sessions, VPN/Tor activate from their apps, Phone
+ * dials his real number, Trash holds deleted files, and tools Crow
+ * downloads appear as desktop apps from tools/registry.json.
+ * No decorative fake app: anything shown does its real job or says why.
+ */
+object CrowDesktopState {
+    val openApp = mutableStateOf("")
+    fun show(app: String) { openApp.value = app }
+}
+
+data class DesktopApp(val id: String, val label: String, val icon: ImageVector,
+                      val tint: Color)
+
+val DESKTOP_APPS = listOf(
+    DesktopApp("home", "Home", Icons.Filled.Home, Color(0xFFD8DCE6)),
+    DesktopApp("files", "File Manager", Icons.Filled.Folder, Color(0xFFB9C4D6)),
+    DesktopApp("browser", "Web Browser", Icons.Filled.Public, Color(0xFFFF8A3C)),
+    DesktopApp("tor", "Tor Browser", Icons.Filled.Radar, Color(0xFFB388E0)),
+    DesktopApp("vpn", "VPN Client", Icons.Filled.Shield, Color(0xFF9BE7C4)),
+    DesktopApp("gmail", "Gmail", Icons.Filled.Mail, Color(0xFFE85D5D)),
+    DesktopApp("phone", "Phone", Icons.Filled.Phone, Color(0xFF5DB9E8)),
+    DesktopApp("trash", "Trash", Icons.Filled.Delete, Color(0xFFB9C4D6))
+)
+
+fun desktopClock(now: Long): String =
+    SimpleDateFormat("EEE MMM d, h:mm:ss a", Locale.US).format(Date(now))
+
+/** Verification codes + confirm links found in a Gmail page text. */
+fun extractMailCodes(text: String): List<String> =
+    Regex("\\b\\d{4,8}\\b").findAll(text).map { it.value }
+        .distinct().take(6).toList()
+
+fun extractMailLinks(text: String): List<String> =
+    Regex("https?://[^\\s<>\"'()\\[\\]]+").findAll(text)
+        .map { it.value.trimEnd('.', '،', ')', ']') }
+        .distinct().take(6).toList()
+
+@Composable
+fun CrowDesktopScreen(store: CrowStore, back: () -> Unit,
+                      openSettings: () -> Unit = {}) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var app by remember { mutableStateOf(CrowDesktopState.openApp.value) }
+    LaunchedEffect(CrowDesktopState.openApp.value) {
+        if (CrowDesktopState.openApp.value.isNotBlank())
+            app = CrowDesktopState.openApp.value
+    }
+    fun open(id: String) { app = id; CrowDesktopState.openApp.value = id }
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) { now = System.currentTimeMillis(); delay(1000) }
+    }
+    val wallpaper = remember {
+        try {
+            val b64 = ctx.assets.open("crow_desktop.b64")
+                .bufferedReader().readText().replace("\n", "").trim()
+            val bytes = android.util.Base64.decode(b64, android.util.Base64.DEFAULT)
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+        } catch (e: Throwable) { null }
+    }
+    // Downloaded/installed tools appear as real desktop apps.
+    val toolApps = remember(app) {
+        try {
+            val reg = File(store.computer, "tools/registry.json")
+            if (!reg.exists()) emptyList()
+            else {
+                val arr = JSONArray(reg.readText())
+                (0 until arr.length()).map {
+                    arr.getJSONObject(it).optString("name")
+                }.filter { it.isNotBlank() }.distinct().take(6)
+            }
+        } catch (e: Throwable) { emptyList() }
+    }
+    Box(Modifier.fillMaxSize().clipToBounds().background(Color(0xFF0B0507))) {
+        if (wallpaper != null) Image(wallpaper.asImageBitmap(), null,
+            contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(
+            Color.Black.copy(alpha = 0.38f), Color.Transparent,
+            Color(0xFF2A0208).copy(alpha = 0.45f)))))
+        Column(Modifier.fillMaxSize()) {
+            // GNOME-style top bar: Activities, Applications, live clock,
+            // real VPN/Tor indicators only when actually active.
+            Row(Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.72f))
+                .padding(horizontal = 10.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Text("Activities", color = Color.White, fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clickable { open("") })
+                Spacer(Modifier.width(14.dp))
+                Text("Applications ▾", color = Color.White, fontSize = 12.sp,
+                    modifier = Modifier.clickable { open("apps") })
+                Spacer(Modifier.weight(1f))
+                Text(desktopClock(now), color = Color.White, fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold, maxLines = 1)
+                Spacer(Modifier.weight(1f))
+                if (TorState.active.value) Text("🧅 Tor", color = Color(0xFFD9B8F0),
+                    fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clickable { open("tor") })
+                if (VpnState.activeCountry.value.isNotBlank()) {
+                    Spacer(Modifier.width(8.dp))
+                    Text("🛡️ VPN ${VpnState.activeCountry.value}",
+                        color = Color(0xFF9BE7C4), fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold, maxLines = 1,
+                        modifier = Modifier.clickable { open("vpn") })
+                }
+                Spacer(Modifier.width(8.dp))
+                Icon(Icons.Filled.ArrowBack, "رجوع للمحادثة", tint = Color.White,
+                    modifier = Modifier.size(17.dp).clickable { back() })
+            }
+            Box(Modifier.weight(1f)) {
+                // Desktop icons, left column like the picture.
+                Column(Modifier.align(Alignment.TopStart)
+                    .padding(start = 8.dp, top = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    DESKTOP_APPS.forEach { d ->
+                        DesktopIcon(d, app == d.id) { open(d.id) }
+                    }
+                    toolApps.forEach { name ->
+                        DesktopIcon(DesktopApp("tool:$name", name,
+                            Icons.Filled.Extension, Color(0xFFE8B93C)),
+                            app == "tool:$name") { open("tool:$name") }
+                    }
+                }
+                // Open window.
+                AnimatedVisibility(app.isNotBlank(),
+                    enter = fadeIn() + scaleIn(initialScale = 0.96f),
+                    modifier = Modifier.align(Alignment.Center)
+                        .padding(start = 76.dp, end = 10.dp, top = 10.dp, bottom = 8.dp)) {
+                    val title = DESKTOP_APPS.firstOrNull { it.id == app }?.label
+                        ?: when {
+                            app == "apps" -> "Applications"
+                            app == "terminal" -> "Terminal — Linux"
+                            app.startsWith("tool:") -> app.removePrefix("tool:")
+                            else -> app
+                        }
+                    Column(Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp))
+                        .background(Color(0xF2111118))
+                        .border(1.dp, Blood.copy(alpha = 0.65f),
+                            RoundedCornerShape(16.dp))) {
+                        Row(Modifier.fillMaxWidth()
+                            .background(Color(0xFF1A1A26))
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            listOf(Color(0xFFE01B3C), Color(0xFFE8B93C),
+                                Color(0xFF2ECC71)).forEach { c ->
+                                Box(Modifier.size(11.dp).clip(CircleShape)
+                                    .background(c).clickable { open("") })
+                                Spacer(Modifier.width(6.dp))
+                            }
+                            Text(title, color = Bone, fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp, maxLines = 1,
+                                modifier = Modifier.weight(1f))
+                            val badge = CrowBrowser.networkBadgeShort()
+                            if (badge.isNotBlank()) Text(badge,
+                                color = Color(0xFF9BE7C4), fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.width(6.dp))
+                            Icon(Icons.Filled.Close, "إغلاق النافذة", tint = Dim,
+                                modifier = Modifier.size(18.dp)
+                                    .clickable { open("") })
+                        }
+                        Box(Modifier.weight(1f).padding(10.dp)) {
+                            when {
+                                app == "home" -> DesktopHome(store) { open(it) }
+                                app == "files" -> DesktopFiles(store)
+                                app == "browser" -> DesktopBrowser(store, tor = false)
+                                app == "tor" -> DesktopTor(store) { open("browser") }
+                                app == "vpn" -> DesktopVpn(store)
+                                app == "gmail" -> DesktopGmail(store) { open("browser") }
+                                app == "phone" -> DesktopPhone(store)
+                                app == "trash" -> DesktopTrash(store)
+                                app == "terminal" -> DesktopTerminal(store)
+                                app == "apps" -> DesktopAppsGrid(toolApps) { open(it) }
+                                app.startsWith("tool:") ->
+                                    DesktopTool(store, app.removePrefix("tool:"))
+                            }
+                        }
+                    }
+                }
+            }
+            // Dock, bottom center like the picture.
+            Row(Modifier.align(Alignment.CenterHorizontally)
+                .padding(bottom = 10.dp).clip(RoundedCornerShape(18.dp))
+                .background(Color.Black.copy(alpha = 0.68f))
+                .border(1.dp, Color.White.copy(alpha = 0.16f),
+                    RoundedCornerShape(18.dp))
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                listOf("browser", "files", "tor", "vpn", "gmail", "phone")
+                    .forEach { id ->
+                        val d = DESKTOP_APPS.first { it.id == id }
+                        DockIcon(d, app == id) { open(id) }
+                    }
+                DockIcon(DesktopApp("terminal", "Terminal",
+                    Icons.Filled.Terminal, Color(0xFF9BE29B)),
+                    app == "terminal") { open("terminal") }
+                Icon(Icons.Filled.Settings, "الإعدادات", tint = Color(0xFFD8DCE6),
+                    modifier = Modifier.size(26.dp).clickable { openSettings() })
+                Icon(Icons.Filled.Apps, "كل التطبيقات", tint = Color.White,
+                    modifier = Modifier.size(26.dp).clickable { open("apps") })
+            }
+        }
+    }
+}
+
+@Composable
+private fun DesktopIcon(d: DesktopApp, active: Boolean, onClick: () -> Unit) {
+    Column(Modifier.width(62.dp).clip(RoundedCornerShape(12.dp))
+        .background(if (active) Blood.copy(alpha = 0.35f) else Color.Transparent)
+        .clickable { onClick() }.padding(vertical = 5.dp),
+        horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(38.dp).clip(RoundedCornerShape(11.dp))
+            .background(Color.Black.copy(alpha = 0.45f))
+            .border(1.dp, d.tint.copy(alpha = 0.55f), RoundedCornerShape(11.dp)),
+            contentAlignment = Alignment.Center) {
+            Icon(d.icon, d.label, tint = d.tint, modifier = Modifier.size(22.dp))
+        }
+        Text(d.label, color = Color.White, fontSize = 10.sp, maxLines = 1,
+            overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun DockIcon(d: DesktopApp, active: Boolean, onClick: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.clickable { onClick() }) {
+        Icon(d.icon, d.label, tint = d.tint, modifier = Modifier.size(27.dp))
+        Box(Modifier.size(4.dp).clip(CircleShape)
+            .background(if (active) Blood else Color.Transparent))
+    }
+}
+
+@Composable
+private fun DesktopHome(store: CrowStore, open: (String) -> Unit) {
+    val memories = remember { store.loadConversationMemory().size }
+    val skills = remember { store.loadSkills().count { it.enabled } }
+    val files = remember {
+        File(store.computer, "workspace").walkTopDown().count { it.isFile }
+    }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("كمبيوتر الغراب 🐦‍⬛", color = Bone, fontSize = 20.sp,
+            fontWeight = FontWeight.Bold)
+        Text("سطح مكتب حقيقي: كل تطبيق هنا يعمل فعلياً — ملفاتي وذكرياتي " +
+            "ومهاراتي ومتصفحي وTor وVPN وGmail وهاتفي.",
+            color = Dim, fontSize = 13.sp)
+        listOf(
+            "🧠 ذكريات المحادثة الدائمة: $memories رسالة" to "files",
+            "🩸 مهارات مفعّلة: $skills" to "files",
+            "📁 ملفات مساحة العمل: $files" to "files",
+            "🧅 Tor: " + if (TorState.active.value)
+                "يستخدمه الوكيل الآن — خروج ${TorState.exitIp.value}"
+                else "متوقف — فعّله من تطبيق Tor" to "tor",
+            "🛡️ VPN: " + if (VpnState.activeCountry.value.isNotBlank())
+                "يستخدمه الوكيل — ${VpnState.activeCountry.value} (${VpnState.verifiedIp.value})"
+                else "متوقف — فعّله من تطبيق VPN" to "vpn",
+            "✉️ Gmail الغراب: " + if (store.secrets.has("agent_email"))
+                store.secrets.get("agent_email") else "غير مضبوط بعد" to "gmail"
+        ).forEach { (label, target) ->
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                .background(Panel2).clickable { open(target) }
+                .padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(label, color = Bone, fontSize = 13.sp,
+                    modifier = Modifier.weight(1f))
+                Text("›", color = Dim, fontSize = 16.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun DesktopAppsGrid(toolApps: List<String>, open: (String) -> Unit) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        (DESKTOP_APPS + DesktopApp("terminal", "Terminal",
+            Icons.Filled.Terminal, Color(0xFF9BE29B)) +
+            toolApps.map { DesktopApp("tool:$it", it,
+                Icons.Filled.Extension, Color(0xFFE8B93C)) }).forEach { d ->
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                .background(Panel2).clickable { open(d.id) }.padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Icon(d.icon, d.label, tint = d.tint, modifier = Modifier.size(24.dp))
+                Spacer(Modifier.width(10.dp))
+                Text(d.label, color = Bone, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun DesktopFiles(store: CrowStore) {
+    val ctx = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    var dir by remember { mutableStateOf(File(store.computer, "workspace")) }
+    var openFile by remember { mutableStateOf<File?>(null) }
+    var note by remember { mutableStateOf("") }
+    var refresh by remember { mutableIntStateOf(0) }
+    val entries = remember(dir, refresh) {
+        (dir.listFiles()?.toList() ?: emptyList())
+            .sortedWith(compareByDescending<File> { it.isDirectory }
+                .thenBy { it.name.lowercase() })
+    }
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            listOf("workspace", "projects", "memory", "tools", "logs")
+                .forEach { d ->
+                    FilterChip(selected = dir.name == d, onClick = {
+                        dir = File(store.computer, d).apply { mkdirs() }
+                        openFile = null
+                    }, label = { Text(d, fontSize = 10.sp, maxLines = 1) },
+                        modifier = Modifier.weight(1f))
+                }
+        }
+        Text("المسار: " + dir.absolutePath
+            .removePrefix(store.computer.path + "/").ifBlank { "/" } +
+            " — الذكريات بملف memory/conversation-memory.jsonl والمهارات memory/skills.json",
+            color = Dim, fontSize = 11.sp, maxLines = 2)
+        if (note.isNotBlank()) Text(note, color = Color(0xFF9BE7C4), fontSize = 12.sp)
+        Spacer(Modifier.height(6.dp))
+        val f = openFile
+        if (f == null) {
+            if (entries.isEmpty()) Text("المجلد فارغ.", color = Dim)
+            LazyColumn(Modifier.weight(1f)) {
+                items(entries) { e ->
+                    Row(Modifier.fillMaxWidth().clickable {
+                        if (e.isDirectory) dir = e else openFile = e
+                    }.padding(vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (e.isDirectory) "📁" else "📄", fontSize = 19.sp)
+                        Spacer(Modifier.width(9.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(e.name, color = Bone, fontSize = 14.sp,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(if (e.isDirectory)
+                                "${e.listFiles()?.size ?: 0} عنصر"
+                                else "${e.length()} بايت",
+                                color = Dim, fontSize = 11.sp)
+                        }
+                        if (!e.isDirectory) IconButton(onClick = {
+                            val trash = File(store.computer, "trash")
+                                .apply { mkdirs() }
+                            val dest = File(trash, e.name)
+                            note = if (e.renameTo(dest))
+                                "نُقل ${e.name} إلى Trash" else "تعذّر النقل"
+                            refresh++
+                        }, modifier = Modifier.size(32.dp)) {
+                            Icon(Icons.Filled.Delete, "نقل إلى Trash",
+                                tint = Dim, modifier = Modifier.size(17.dp))
+                        }
+                    }
+                    HorizontalDivider(color = Panel)
+                }
+            }
+        } else {
+            val isText = f.extension.lowercase() in setOf("txt", "md", "py",
+                "js", "lua", "java", "sql", "sh", "kt", "json", "jsonl", "csv",
+                "html", "xml", "log", "yml", "yaml", "") && f.length() < 2_000_000
+            val content = remember(f) {
+                if (isText) try { f.readText(Charsets.UTF_8) }
+                    catch (e: Throwable) { "تعذّرت القراءة: ${e.message}" } else ""
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = { openFile = null }) { Text("رجوع") }
+                if (isText) TextButton(onClick = {
+                    clipboard.setText(AnnotatedString(content)); note = "اننسخ ✓"
+                }) { Text("نسخ") }
+                TextButton(onClick = {
+                    try {
+                        val uri = FileProvider.getUriForFile(ctx,
+                            "com.thecrow.app.files", f)
+                        ctx.startActivity(Intent.createChooser(
+                            Intent(Intent.ACTION_SEND).setType(mimeFor(f, "file"))
+                                .putExtra(Intent.EXTRA_STREAM, uri)
+                                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
+                            "حفظ / مشاركة ${f.name}"))
+                    } catch (e: Throwable) { note = "تعذّر الحفظ: ${e.message}" }
+                }) { Text("حفظ / مشاركة") }
+            }
+            Text("${f.name} — ${f.length()} بايت", color = Bone,
+                fontWeight = FontWeight.Bold, maxLines = 1)
+            when {
+                f.extension.lowercase() in setOf("png", "jpg", "jpeg", "gif", "webp") -> {
+                    val bmp = remember(f) {
+                        try { BitmapFactory.decodeFile(f.path) }
+                        catch (e: Throwable) { null }
+                    }
+                    if (bmp != null) Image(bmp.asImageBitmap(), f.name,
+                        Modifier.fillMaxWidth().weight(1f),
+                        contentScale = ContentScale.Fit)
+                    else Text("تعذّر عرض الصورة.", color = Dim)
+                }
+                isText -> SelectionContainer {
+                    Text(content, color = Bone, fontSize = 12.sp,
+                        modifier = Modifier.weight(1f)
+                            .verticalScroll(rememberScrollState()))
+                }
+                else -> Text("ملف ثنائي — احفظه/شاركه أو اطلب من الغراب تحليله.",
+                    color = Dim)
+            }
+        }
+    }
+}
+
+@Composable
+private fun DesktopBrowser(store: CrowStore, tor: Boolean) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var address by remember { mutableStateOf(CrowBrowser.url.value) }
+    var note by remember { mutableStateOf("") }
+    Column(Modifier.fillMaxSize()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(address, { address = it }, Modifier.weight(1f),
+                placeholder = { Text("https://… أو كلمة بحث", color = Dim) },
+                singleLine = true)
+            Spacer(Modifier.width(6.dp))
+            Button(onClick = {
+                scope.launch {
+                    var target = address.trim()
+                    if (target.isBlank()) return@launch
+                    if (!target.startsWith("http"))
+                        target = if (target.contains(".") && !target.contains(" "))
+                            "https://$target"
+                        else "https://www.google.com/search?q=" +
+                            java.net.URLEncoder.encode(target, "UTF-8")
+                    if (target.contains(".onion") && !TorState.active.value) {
+                        note = withContext(Dispatchers.IO) {
+                            ensureTorAutonomously(ctx, "لفتح رابط onion") }
+                        if (!TorState.active.value) return@launch
+                    }
+                    CrowBrowser.userControl.value = true
+                    CrowBrowser.open(ctx, target)
+                    address = CrowBrowser.url.value
+                }
+            }, colors = ButtonDefaults.buttonColors(containerColor = Blood)) {
+                Text("اذهب")
+            }
+        }
+        Text(CrowBrowser.networkBadge() + " — جلسة وكوكيز محفوظة، " +
+            "زر «التحكم» أسفل الشاشة للمسك",
+            color = Dim, fontSize = 11.sp)
+        if (note.isNotBlank()) Text(note, color = Color(0xFFE8A0B0), fontSize = 12.sp)
+        if (CrowBrowser.title.value.isNotBlank())
+            Text(CrowBrowser.title.value, color = Bone, fontSize = 13.sp,
+                fontWeight = FontWeight.Bold, maxLines = 1)
+        CrowBrowserBox(Modifier.fillMaxWidth().weight(1f))
+    }
+}
+
+@Composable
+private fun DesktopTor(store: CrowStore, openBrowser: () -> Unit) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var status by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("🧅 Tor Browser", color = Bone, fontSize = 19.sp,
+            fontWeight = FontWeight.Bold)
+        Text(torStatusLabel(), color = if (TorState.active.value)
+            Color(0xFFD9B8F0) else Dim, fontSize = 14.sp)
+        Text("Tor مدمج داخل الغراب دون Orbot. لا يُسمّى مفعّلاً إلا بعد " +
+            "تحقق IsTor فعلياً، والتصفح المشروع فقط.",
+            color = Dim, fontSize = 12.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = {
+                busy = true
+                scope.launch {
+                    status = withContext(Dispatchers.IO) {
+                        ensureTorAutonomously(ctx, "من تطبيق Tor Browser") }
+                    busy = false
+                }
+            }, enabled = !busy,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFF5B2A86))) {
+                Text(if (busy) "يفعّل ويتحقق…" else "فعّل Tor")
+            }
+            OutlinedButton(onClick = { status = EmbeddedTor.stop(ctx) }) {
+                Text("إيقاف Tor")
+            }
+            Button(onClick = openBrowser,
+                colors = ButtonDefaults.buttonColors(containerColor = Blood)) {
+                Text("افتح المتصفح")
+            }
+        }
+        if (status.isNotBlank()) SelectionContainer {
+            Text(status, color = Bone, fontSize = 13.sp)
+        }
+    }
+}
+
+@Composable
+private fun DesktopVpn(store: CrowStore) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var status by remember { mutableStateOf("") }
+    var pending by remember { mutableStateOf<Pair<String, String>?>(null) }
+    fun connect(ar: String, en: String) {
+        val prep = android.net.VpnService.prepare(ctx)
+        if (prep != null) { pending = ar to en; return }
+        scope.launch {
+            status = "يفعّل VPN $ar ويبدّل الخوادم حتى يتغير IP فعلياً…"
+            status = withContext(Dispatchers.IO) {
+                CrowVpnController.connectVerified(ctx, ar, en) }
+            if (VpnState.activeCountry.value.isNotBlank())
+                store.vpnCountry = ar
+        }
+    }
+    val launcher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()) { r ->
+        val p = pending; pending = null
+        if (r.resultCode == android.app.Activity.RESULT_OK && p != null)
+            connect(p.first, p.second)
+        else if (p != null) status = "ما وافقت على إذن VPN من Android، فما اشتغل."
+    }
+    LaunchedEffect(pending) {
+        pending?.let {
+            android.net.VpnService.prepare(ctx)?.let { prep -> launcher.launch(prep) }
+        }
+    }
+    Column(Modifier.fillMaxSize()) {
+        Text("🛡️ VPN Client", color = Bone, fontSize = 19.sp,
+            fontWeight = FontWeight.Bold)
+        Text(vpnStatusLabel(), color = if (VpnState.activeCountry.value.isNotBlank())
+            Color(0xFF9BE7C4) else Dim, fontSize = 14.sp)
+        Text("اختر دولة فيتصل بنفسه ويتحقق من تغيّر IP قبل ادعاء التفعيل. " +
+            "إذن Android مرة واحدة إن لزم.", color = Dim, fontSize = 12.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = {
+                status = stopCrowVpn(ctx); store.vpnCountry = ""
+            }) { Text("إيقاف VPN") }
+            OutlinedButton(onClick = {
+                scope.launch { status = withContext(Dispatchers.IO) { vpnCheck() } }
+            }) { Text("تحقق IP") }
+        }
+        if (status.isNotBlank()) SelectionContainer {
+            Text(status, color = Bone, fontSize = 12.sp,
+                modifier = Modifier.heightIn(max = 110.dp)
+                    .verticalScroll(rememberScrollState()))
+        }
+        LazyColumn(Modifier.weight(1f)) {
+            items(VPN_COUNTRIES) { (ar, en) ->
+                Row(Modifier.fillMaxWidth().clickable {
+                    if (!CrowVpnController.busy.value) connect(ar, en)
+                }.padding(vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text(ar, color = Bone, fontSize = 15.sp,
+                        modifier = Modifier.weight(1f))
+                    Text(en, color = Dim, fontSize = 11.sp)
+                    if (VpnState.activeCountry.value == ar)
+                        Text("  ✓ مفعّل", color = Color(0xFF9BE7C4),
+                            fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                }
+                HorizontalDivider(color = Panel)
+            }
+        }
+    }
+}
+
+@Composable
+private fun DesktopGmail(store: CrowStore, openBrowser: () -> Unit) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val clipboard = LocalClipboardManager.current
+    var email by remember { mutableStateOf(store.secrets.get("agent_email")) }
+    var pass by remember { mutableStateOf("") }
+    var status by remember { mutableStateOf("") }
+    var codes by remember { mutableStateOf<List<String>>(emptyList()) }
+    var links by remember { mutableStateOf<List<String>>(emptyList()) }
+    Column(Modifier.fillMaxSize()) {
+        Text("✉️ Gmail الغراب", color = Bone, fontSize = 19.sp,
+            fontWeight = FontWeight.Bold)
+        Text("سجّل إيميل الغراب وباسورده هنا — يُحفظان مشفرين AndroidKeyStore " +
+            "ولا يظهران أبداً. الرسائل والأكواد وروابط التأكيد تصله هنا، " +
+            "وينسخ الكود ويستعمله، وكابتشا/2FA لك يا آرام دون تجاوز.",
+            color = Dim, fontSize = 12.sp)
+        OutlinedTextField(email, { email = it }, Modifier.fillMaxWidth(),
+            label = { Text("إيميل الغراب") }, singleLine = true)
+        OutlinedTextField(pass, { pass = it }, Modifier.fillMaxWidth(),
+            label = { Text(if (store.secrets.has("agent_email_pass"))
+                "كلمة السر محفوظة مشفرة — اكتب جديدة للتغيير" else "كلمة السر") },
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation())
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = {
+                store.secrets.put("agent_email", email.trim())
+                if (pass.isNotBlank()) store.secrets.put("agent_email_pass", pass)
+                pass = ""; status = "حُفظت بيانات Gmail مشفرة ✓"
+            }, colors = ButtonDefaults.buttonColors(containerColor = Blood)) {
+                Text("حفظ مشفراً")
+            }
+            Button(onClick = {
+                scope.launch {
+                    status = "يفتح Gmail ويسجّل بنفسه…"
+                    CrowBrowser.userControl.value = true
+                    CrowBrowser.open(ctx, "https://mail.google.com/mail/u/0/#inbox")
+                    val filled = CrowBrowser.fillLogin(store)
+                    if (filled.startsWith("submitted")) delay(3500)
+                    val text = CrowBrowser.extractText()
+                    codes = extractMailCodes(text)
+                    links = extractMailLinks(text)
+                    status = when {
+                        text.contains("disallowed_useragent", true) ||
+                            CrowBrowser.url.value.contains("signin/rejected") ->
+                            "Google رفض WebView هنا — أكمل تسجيل الدخول بنفسك " +
+                            "بالشاشة أدناه أو بمتصفحك، والجلسة تُحفظ بعدها."
+                        filled == "needs-user" ->
+                            "Gmail طلب كابتشا/تحققاً إضافياً — أكمله أنت بالشاشة أدناه."
+                        filled == "no-credentials" ->
+                            "أكمل الإيميل والباسورد أعلاه أولاً."
+                        else -> "فتح Gmail — آخر الرسائل بالشاشة أدناه، " +
+                            "والأكواد/الروابط المستخرجة تحتها."
+                    }
+                }
+            }, colors = ButtonDefaults.buttonColors(
+                containerColor = Color(0xFF8E0C26))) { Text("افتح Gmail وسجّل") }
+        }
+        if (status.isNotBlank()) Text(status, color = Bone, fontSize = 12.sp)
+        if (codes.isNotEmpty()) Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            codes.forEach { code ->
+                FilterChip(selected = false, onClick = {
+                    clipboard.setText(AnnotatedString(code))
+                    status = "اننسخ الكود $code ✓"
+                }, label = { Text("نسخ $code", fontSize = 11.sp) })
+            }
+        }
+        links.take(3).forEach { link ->
+            Text(linkDisplayTitle(link, "") + " — اضغط للفتح",
+                color = Color(0xFFE8A0B0), fontSize = 12.sp, maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.clickable {
+                    scope.launch { CrowBrowser.open(ctx, link) }
+                }.padding(vertical = 3.dp))
+        }
+        CrowBrowserBox(Modifier.fillMaxWidth().weight(1f))
+    }
+}
+
+@Composable
+private fun DesktopPhone(store: CrowStore) {
+    val ctx = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    var number by remember { mutableStateOf(store.agentPhone) }
+    var note by remember { mutableStateOf("") }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("📞 Phone", color = Bone, fontSize = 19.sp,
+            fontWeight = FontWeight.Bold)
+        Text("رقم آرام الحقيقي مع رمز الدولة — يستعمله الغراب لتعبئة " +
+            "نماذج الدخول/إنشاء الحساب، ورمز التحقق يدخله آرام بنفسه. " +
+            "لا أرقام وهمية ولا تجاوز SMS.", color = Dim, fontSize = 12.sp)
+        OutlinedTextField(number, { number = it }, Modifier.fillMaxWidth(),
+            label = { Text("رقم الهاتف الحقيقي") }, singleLine = true)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = {
+                store.agentPhone = number.trim(); note = "حُفظ الرقم ✓"
+            }, colors = ButtonDefaults.buttonColors(containerColor = Blood)) {
+                Text("حفظ الرقم")
+            }
+            OutlinedButton(onClick = {
+                clipboard.setText(AnnotatedString(number.trim()))
+                note = "اننسخ الرقم ✓"
+            }) { Text("نسخ") }
+            OutlinedButton(onClick = {
+                try {
+                    ctx.startActivity(Intent(Intent.ACTION_DIAL,
+                        Uri.parse("tel:" + number.trim())))
+                } catch (e: Throwable) { note = "تعذّر فتح الاتصال: ${e.message}" }
+            }) { Text("اتصال") }
+        }
+        if (note.isNotBlank()) Text(note, color = Color(0xFF9BE7C4), fontSize = 13.sp)
+    }
+}
+
+@Composable
+private fun DesktopTrash(store: CrowStore) {
+    var refresh by remember { mutableIntStateOf(0) }
+    var note by remember { mutableStateOf("") }
+    val trash = File(store.computer, "trash").apply { mkdirs() }
+    val entries = remember(refresh) {
+        (trash.listFiles()?.toList() ?: emptyList()).sortedBy { it.name }
+    }
+    Column(Modifier.fillMaxSize()) {
+        Text("🗑️ Trash", color = Bone, fontSize = 19.sp,
+            fontWeight = FontWeight.Bold)
+        if (note.isNotBlank()) Text(note, color = Color(0xFF9BE7C4), fontSize = 12.sp)
+        if (entries.isEmpty()) Text("سلة المهملات فارغة.", color = Dim)
+        LazyColumn(Modifier.weight(1f)) {
+            items(entries) { e ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text("📄", fontSize = 18.sp); Spacer(Modifier.width(8.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(e.name, color = Bone, maxLines = 1,
+                            overflow = TextOverflow.Ellipsis)
+                        Text("${e.length()} بايت", color = Dim, fontSize = 11.sp)
+                    }
+                    TextButton(onClick = {
+                        val dest = File(File(store.computer, "workspace")
+                            .apply { mkdirs() }, e.name)
+                        note = if (e.renameTo(dest))
+                            "استُعيد ${e.name} إلى workspace" else "تعذّرت الاستعادة"
+                        refresh++
+                    }) { Text("استعادة") }
+                    TextButton(onClick = {
+                        note = if (e.deleteRecursively())
+                            "حُذف ${e.name} نهائياً" else "تعذّر الحذف"
+                        refresh++
+                    }) { Text("حذف نهائي", color = Color(0xFFE8A0B0)) }
+                }
+                HorizontalDivider(color = Panel)
+            }
+        }
+    }
+}
+
+@Composable
+private fun DesktopTerminal(store: CrowStore) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var command by remember { mutableStateOf("") }
+    var output by remember { mutableStateOf(LiveWork.terminal.value) }
+    Column(Modifier.fillMaxSize()) {
+        Text("⌨️ Terminal — Linux root@crow", color = Color(0xFF9BE29B),
+            fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        SelectionContainer {
+            Text(output.ifBlank { "أوامر لينكس حقيقية داخل بيئة الغراب (روت وهمي داخلها فقط)." },
+                color = Color(0xFF9BE29B), fontSize = 12.sp,
+                fontFamily = FontFamily.Monospace, lineHeight = 17.sp,
+                modifier = Modifier.weight(1f).fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Color(0xFF050505)).padding(10.dp)
+                    .verticalScroll(rememberScrollState()))
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(command, { command = it }, Modifier.weight(1f),
+                placeholder = { Text("root@crow# …", color = Dim) },
+                singleLine = true)
+            Spacer(Modifier.width(6.dp))
+            Button(onClick = {
+                scope.launch {
+                    output = try { CrowLinux.shell(ctx, command) }
+                    catch (e: Throwable) {
+                        "تعذّر تنفيذ الأمر: ${e.message ?: e.javaClass.simpleName}" }
+                }
+            }, colors = ButtonDefaults.buttonColors(containerColor = Blood)) {
+                Text("نفّذ")
+            }
+        }
+    }
+}
+
+@Composable
+private fun DesktopTool(store: CrowStore, name: String) {
+    val detail = remember(name) {
+        try {
+            val reg = File(store.computer, "tools/registry.json")
+            val arr = if (reg.exists()) JSONArray(reg.readText()) else JSONArray()
+            (0 until arr.length()).map { arr.getJSONObject(it) }
+                .lastOrNull { it.optString("name") == name }
+                ?.let { o ->
+                    "الأداة: ${o.optString("name")} ${o.optString("version")}\n" +
+                    "الحاجة: ${o.optString("need")}\nالمصدر: ${o.optString("source")}\n" +
+                    "SHA-256: ${o.optString("sha256")}\nالمسار: ${o.optString("path")}"
+                } ?: "لا تفاصيل مسجلة لهذه الأداة."
+        } catch (e: Throwable) { "تعذّرت قراءة سجل الأدوات: ${e.message}" }
+    }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("🧩 $name", color = Bone, fontSize = 19.sp,
+            fontWeight = FontWeight.Bold)
+        Text("أداة حمّلها الغراب من النت وثبّتها بنظامه بعد موافقتك وتحقق " +
+            "بصمتها، وتظهر هنا بسطح مكتبه ويستعملها فعلياً.",
+            color = Dim, fontSize = 12.sp)
+        SelectionContainer { Text(detail, color = Bone, fontSize = 13.sp) }
+    }
+}

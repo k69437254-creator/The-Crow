@@ -221,6 +221,19 @@ class CrowTest {
         assertTrue(isMemoryQuestion("شنو أول رسالة كتبتها لك؟"))
         assertFalse(isMemoryQuestion("ابنِ لي تطبيقاً"))
     }
+    @Test fun desktopAppsAndGmailExtract() {
+        assertEquals(listOf("home", "files", "browser", "tor", "vpn",
+            "gmail", "phone", "trash"), DESKTOP_APPS.map { it.id })
+        assertEquals(listOf("Home", "File Manager", "Web Browser",
+            "Tor Browser", "VPN Client", "Gmail", "Phone", "Trash"),
+            DESKTOP_APPS.map { it.label })
+        val mail = "Your verification code is 482913. Confirm here: " +
+            "https://example.com/verify?token=abc123. Another code 771204."
+        assertEquals(listOf("482913", "771204"), extractMailCodes(mail))
+        assertEquals(listOf("https://example.com/verify?token=abc123"),
+            extractMailLinks(mail))
+        assertTrue(desktopClock(0L).contains("1970"))
+    }
     @Test fun splitReplyAndStatus() {
         assertEquals(1, splitReply("جواب قصير").size)
         assertTrue(splitReply("").isEmpty())
@@ -240,7 +253,7 @@ class CrowTest {
         assertTrue("tools=${names.size}", names.size >= 50)
         assertEquals(names.size, names.distinct().size)
         listOf("deep_search", "github_code_search", "cert_transparency", "security_headers",
-            "port_check", "arxiv_search", "qr_generate", "strings_extract", "create_3d",
+            "port_check", "arxiv_search", "qr_generate", "strings_extract", "create_3d", "gmail_check", "memory_recall",
             "create_video", "create_image").forEach { assertTrue(it, it in names) }
         assertTrue("tools=${names.size}", names.size > 70)
         assertTrue(PRO_SERVICES_LIST.contains("أكثر من 80 أداة"))
