@@ -318,6 +318,81 @@ fun splitReply(text: String, maxChars: Int = 6000): List<String> {
     return parts.filter { it.isNotBlank() }
 }
 
+/**
+ * Attachment places stay separate, never mixed: photos only, videos only,
+ * and files (documents/archives/audio/code — no photos or videos) only.
+ * The camera option opens the camera itself to take a new photo.
+ */
+fun attachMimeTypes(kind: String): Array<String> = when (kind) {
+    "images" -> arrayOf("image/*")
+    "videos" -> arrayOf("video/*")
+    else -> arrayOf("application/*", "text/*", "audio/*", "font/*", "model/*")
+}
+
+/** Auto-approval on: the agent acts directly, no allow/deny card at all. */
+fun shouldShowApproval(autoApprove: Boolean): Boolean = !autoApprove
+
+/**
+ * Muse-style approval request, in Crow's own words: a clear question, a
+ * precise description of what the agent will do, and a details box with
+ * label/value rows (action, account, repository, file, content…). Callers
+ * may embed exact rows as lines starting with "▸ label: value"; without
+ * them, rows are derived from the title/detail so every request is exact.
+ */
+data class ApprovalView(
+    val question: String,
+    val description: String,
+    val rows: List<Pair<String, String>>,
+    val service: String
+)
+
+fun approvalView(title: String, detail: String): ApprovalView {
+    val lines = detail.lines()
+    val rows = mutableListOf<Pair<String, String>>()
+    val descLines = mutableListOf<String>()
+    for (line in lines) {
+        val t = line.trimStart()
+        if (t.startsWith("▸ ")) {
+            val body = t.removePrefix("▸ ")
+            val label = body.substringBefore(": ", "").trim()
+            val value = body.substringAfter(": ", "").trim()
+            if (label.isNotBlank() && value.isNotBlank()) rows.add(label to value)
+        } else if (rows.isEmpty()) descLines.add(line)
+        else {
+            // Multi-line content/code continues the last row's value.
+            val last = rows.last()
+            rows[rows.lastIndex] = last.first to (last.second + "\n" + line)
+        }
+    }
+    var description = descLines.joinToString("\n").trim()
+    if (description.isBlank() || description == title)
+        description = "الغراب يريد تنفيذ هذا الإجراء الآن: $title"
+    if (rows.isEmpty()) {
+        rows.add("الإجراء" to title)
+        if (detail.isNotBlank() && detail.trim() != title)
+            rows.add("ما سيفعله الغراب" to detail.trim())
+        Regex("https?://[^\\s<>\"'()\\[\\]]+").find(detail)?.let {
+            rows.add("الرابط" to it.value.trimEnd('.', '،', ')'))
+        }
+        Regex("(?:/[\\w.\\-]+)+/?").find(detail)?.let {
+            if (it.value.length > 3) rows.add("الملف / المسار" to it.value)
+        }
+    }
+    val hay = (title + " " + detail).lowercase()
+    val service = when {
+        "github" in hay -> "GitHub"
+        "mcp" in hay -> "MCP"
+        "linux" in hay || "terminal" in hay -> "Linux"
+        "browser" in hay || "account" in hay || "http" in hay -> "موقع"
+        "computer" in hay || "file" in hay || "ملف" in hay -> "كمبيوتر الغراب"
+        else -> "الغراب"
+    }
+    val question = if (service == "GitHub")
+        "هل تريد السماح للغراب بتنفيذ هذا الإجراء في حسابك على GitHub؟"
+    else "هل تريد السماح للغراب بتنفيذ هذا الإجراء؟"
+    return ApprovalView(question, description, rows, service)
+}
+
 /** Activity label for the smart status line; several can be active at once. */
 fun activityLabel(key: String): String = when (key) {
     "writing" -> "يكتب"

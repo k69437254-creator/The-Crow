@@ -38,6 +38,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.*
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -220,8 +223,9 @@ fun CrowApp() {
 
     var pendingFile by remember { mutableStateOf<File?>(null) }
     var pendingMime by remember { mutableStateOf("") }
-    val attachPicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+    // One copy-in path for every picked item; each + menu option opens
+    // only its own place (camera / photos only / videos only / files).
+    fun handlePicked(uri: Uri?) {
         if (uri != null) scope.launch(Dispatchers.IO) {
             try {
                 var name = "attachment"; var size = -1L
@@ -251,6 +255,30 @@ fun CrowApp() {
                 withContext(Dispatchers.Main) { status = "تعذّر إرفاق الملف" }
             }
         }
+    }
+    val filesPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()) { handlePicked(it) }
+    val photosPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia()) { handlePicked(it) }
+    val videosPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia()) { handlePicked(it) }
+    var cameraFile by remember { mutableStateOf<File?>(null) }
+    val cameraLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.TakePicture()) { ok ->
+        val f = cameraFile; cameraFile = null
+        if (ok && f != null && f.exists() && f.length() > 0) {
+            pendingFile = f; pendingMime = "image/jpeg"
+        } else try { f?.delete() } catch (e: Throwable) { }
+    }
+    fun launchCamera() {
+        try {
+            val inbox = File(store.computer, "workspace/inbox")
+                .apply { mkdirs() }
+            val dest = File(inbox, "${System.currentTimeMillis()}_camera.jpg")
+            cameraFile = dest
+            cameraLauncher.launch(FileProvider.getUriForFile(
+                ctx, "com.thecrow.app.files", dest))
+        } catch (e: Throwable) { status = "تعذّر فتح الكاميرا" }
     }
     val notifPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     LaunchedEffect(Unit) {
@@ -344,7 +372,8 @@ fun CrowApp() {
                 reply = withContext(Dispatchers.IO) {
                     agent.run(history, replyPrefix + text,
                         approval = { title, detail ->
-                            if (store.approveAlways) true
+                            // Auto-approval on: act directly, card never shows.
+                            if (!shouldShowApproval(store.approveAlways)) true
                             else withContext(Dispatchers.Main) {
                                 CrowNotify.done(ctx, "قرار يحتاج موافقتك: $title")
                                 val d = CompletableDeferred<Boolean>(); approvalDeferred = d
@@ -706,25 +735,11 @@ fun CrowApp() {
                         }
                     }
                     approval?.let { (title, detail) ->
-                        Card(Modifier.fillMaxWidth().padding(8.dp),
-                            colors = CardDefaults.cardColors(containerColor = Panel2),
-                            shape = RoundedCornerShape(14.dp)) {
-                            Column(Modifier.padding(14.dp)) {
-                                Text("🩸 قرار يحتاج موافقتك يا آرام", fontWeight = FontWeight.Bold, color = Bone)
-                                Text("$title\n$detail", color = Dim, fontSize = 13.sp)
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End,
-                                    verticalAlignment = Alignment.CenterVertically) {
-                                    TextButton(onClick = { approvalDeferred?.complete(false); approval = null }) {
-                                        Text("رفض", color = Dim) }
-                                    TextButton(onClick = {
-                                        store.approveAlways = true
-                                        approvalDeferred?.complete(true); approval = null }) {
-                                        Text("الموافقة دائماً", color = Color(0xFFE8A0B0)) }
-                                    Button(onClick = { approvalDeferred?.complete(true); approval = null },
-                                        colors = ButtonDefaults.buttonColors(containerColor = Blood)) { Text("موافق، نفّذ") }
-                                }
-                            }
-                        }
+                        ApprovalCard(title, detail,
+                            onAllow = {
+                                approvalDeferred?.complete(true); approval = null },
+                            onDeny = {
+                                approvalDeferred?.complete(false); approval = null })
                     }
                     pendingFile?.let { pf ->
                         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)
@@ -758,13 +773,71 @@ fun CrowApp() {
                         }
                     }
                     Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = { attachPicker.launch(arrayOf("*/*")) },
-                            modifier = Modifier.size(46.dp).clip(CircleShape).background(Panel2)) {
-                            Icon(Icons.Filled.AttachFile, "إرفاق صورة أو ملف", tint = Bone) }
-                        Spacer(Modifier.width(6.dp))
+                        // The old attach button is gone: a + inside the
+                        // message pill (like آرام's picture) opens the
+                        // camera / photos / videos / files menu, and each
+                        // option goes only to its own place.
+                        var attachMenu by remember { mutableStateOf(false) }
                         OutlinedTextField(value = input, onValueChange = { input = it },
                             modifier = Modifier.weight(1f),
-                            
+                            placeholder = { Text("مراسلة", color = Dim) },
+                            trailingIcon = {
+                                Box {
+                                    IconButton(onClick = { attachMenu = true },
+                                        modifier = Modifier.size(40.dp)) {
+                                        Icon(Icons.Filled.Add, "إضافة مرفق",
+                                            tint = Bone,
+                                            modifier = Modifier.size(28.dp))
+                                    }
+                                    DropdownMenu(expanded = attachMenu,
+                                        onDismissRequest = { attachMenu = false },
+                                        modifier = Modifier.width(252.dp),
+                                        shape = RoundedCornerShape(28.dp),
+                                        containerColor = Color(0xFF2C2C30)) {
+                                        CompositionLocalProvider(
+                                            LocalLayoutDirection provides
+                                                LayoutDirection.Rtl) {
+                                            Column(Modifier
+                                                .padding(vertical = 8.dp)) {
+                                                AttachMenuRow(
+                                                    Icons.Outlined.PhotoCamera,
+                                                    "الكاميرا") {
+                                                    attachMenu = false
+                                                    launchCamera()
+                                                }
+                                                AttachMenuRow(
+                                                    Icons.Outlined.Image,
+                                                    "الصور") {
+                                                    attachMenu = false
+                                                    photosPicker.launch(
+                                                        PickVisualMediaRequest(
+                                                            ActivityResultContracts
+                                                                .PickVisualMedia
+                                                                .ImageOnly))
+                                                }
+                                                AttachMenuRow(
+                                                    Icons.Outlined
+                                                        .PlayCircleOutline,
+                                                    "مقاطع الفيديو") {
+                                                    attachMenu = false
+                                                    videosPicker.launch(
+                                                        PickVisualMediaRequest(
+                                                            ActivityResultContracts
+                                                                .PickVisualMedia
+                                                                .VideoOnly))
+                                                }
+                                                AttachMenuRow(
+                                                    Icons.Outlined.AttachFile,
+                                                    "الملفات") {
+                                                    attachMenu = false
+                                                    filesPicker.launch(
+                                                        attachMimeTypes("files"))
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            },
                             shape = RoundedCornerShape(24.dp),
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedContainerColor = Panel, unfocusedContainerColor = Panel,
@@ -847,6 +920,120 @@ fun FeatherBackground() {
                     strokeWidth = 2f + rnd.nextFloat() * 2f)
                 drawCircle(Color(0xFF8E0C26).copy(alpha = 0.45f),
                     radius = 3f + rnd.nextFloat() * 3f, center = Offset(x, len))
+            }
+        }
+    }
+}
+
+/** One row of the + attach menu: outline icon, then its Arabic label. */
+@Composable
+fun AttachMenuRow(icon: ImageVector, label: String, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable { onClick() }
+        .padding(horizontal = 22.dp, vertical = 15.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, label, tint = Color.White, modifier = Modifier.size(28.dp))
+        Spacer(Modifier.width(16.dp))
+        Text(label, color = Color.White, fontSize = 17.sp)
+    }
+}
+
+/**
+ * Approval request exactly in the Muse style آرام sent, in Crow's own
+ * dark/blood identity: a «الغراب — بحاجة إلى موافقة» pill over the card,
+ * the service icon beside the allow question, a precise description of
+ * what the agent will do, a details box (action/account/repository/file/
+ * content rows), then a full-width «السماح» pill and «رفض» below it.
+ * Shown only while auto-approval is off (see shouldShowApproval).
+ */
+@Composable
+fun ApprovalCard(title: String, detail: String,
+                 onAllow: () -> Unit, onDeny: () -> Unit) {
+    val view = remember(title, detail) { approvalView(title, detail) }
+    Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 16.dp)) {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
+            .background(Brush.verticalGradient(listOf(
+                Color(0xFF1E0A12), Color(0xFF14141C))))
+            .border(1.dp, Blood.copy(alpha = 0.55f), RoundedCornerShape(28.dp))
+            .padding(top = 36.dp, start = 18.dp, end = 18.dp, bottom = 18.dp)) {
+            CompositionLocalProvider(
+                LocalLayoutDirection provides LayoutDirection.Rtl) {
+                Column {
+                    Row(verticalAlignment = Alignment.Top) {
+                        Box(Modifier.size(56.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(if (view.service == "GitHub")
+                                Color.White else Panel2)
+                            .border(1.dp, Blood.copy(alpha = 0.45f),
+                                RoundedCornerShape(16.dp)),
+                            contentAlignment = Alignment.Center) {
+                            when (view.service) {
+                                "GitHub" -> Text("🐙", fontSize = 30.sp)
+                                "MCP" -> Text("🔌", fontSize = 28.sp)
+                                "Linux" -> Text("🐧", fontSize = 28.sp)
+                                "موقع" -> Text("🌐", fontSize = 28.sp)
+                                "كمبيوتر الغراب" -> Text("💻", fontSize = 28.sp)
+                                else -> CrowAvatar(46)
+                            }
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Text(view.question, color = Bone, fontSize = 19.sp,
+                            fontWeight = FontWeight.Bold, lineHeight = 27.sp,
+                            modifier = Modifier.weight(1f))
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    Text(view.description, color = Color(0xFFD8D2C8),
+                        fontSize = 15.sp, lineHeight = 23.sp)
+                    Spacer(Modifier.height(16.dp))
+                    Column(Modifier.fillMaxWidth()
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(Color(0xFF26262E))
+                        .padding(horizontal = 16.dp, vertical = 13.dp),
+                        verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                        view.rows.forEach { (label, value) ->
+                            Row(Modifier.fillMaxWidth()) {
+                                Text(label, color = Dim, fontSize = 13.sp,
+                                    modifier = Modifier.weight(0.40f))
+                                Text(bidiIsolate(value), color = Bone,
+                                    fontSize = 13.5.sp, lineHeight = 19.sp,
+                                    modifier = Modifier.weight(0.60f)
+                                        .heightIn(max = 150.dp)
+                                        .verticalScroll(rememberScrollState()))
+                            }
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(18.dp))
+            HorizontalDivider(color = Color(0xFF33333D))
+            Spacer(Modifier.height(16.dp))
+            Button(onClick = onAllow,
+                modifier = Modifier.fillMaxWidth().height(56.dp),
+                shape = RoundedCornerShape(28.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Blood)) {
+                Text("السماح", color = Color.White, fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold)
+            }
+            Spacer(Modifier.height(10.dp))
+            Button(onClick = onDeny,
+                modifier = Modifier.fillMaxWidth().height(56.dp),
+                shape = RoundedCornerShape(28.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFF2A2A32))) {
+                Text("رفض", color = Bone, fontSize = 17.sp)
+            }
+        }
+        Row(Modifier.align(Alignment.TopCenter).offset(y = (-15).dp)
+            .clip(RoundedCornerShape(24.dp)).background(Color(0xFF26262E))
+            .border(1.dp, Blood.copy(alpha = 0.5f), RoundedCornerShape(24.dp))
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            CrowAvatar(30)
+            Spacer(Modifier.width(8.dp))
+            Column {
+                Text("الغراب", color = Bone, fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold)
+                Text("بحاجة إلى موافقة", color = Color(0xFFFF5C7A),
+                    fontSize = 12.sp)
             }
         }
     }
@@ -1304,8 +1491,8 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
         Spacer(Modifier.height(18.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("الموافقة دائماً", fontWeight = FontWeight.Bold, color = Bone)
-                Text("من تفعّلها ما يطلب الغراب موافقتك كل مرة قبل الكتابات الحساسة.",
+                Text("الموافقة التلقائية", fontWeight = FontWeight.Bold, color = Bone)
+                Text("من تفعّلها ينفّذ الغراب الإجراءات الحساسة مباشرة دون بطاقة سماح/رفض؛ ومن تعطّلها تظهر البطاقة بكل تفاصيل الإجراء والمحتوى والملفات قبل التنفيذ.",
                     color = Dim, fontSize = 12.sp)
             }
             var approveAlways by remember { mutableStateOf(store.approveAlways) }

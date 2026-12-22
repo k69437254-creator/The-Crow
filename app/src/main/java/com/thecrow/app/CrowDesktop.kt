@@ -40,6 +40,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
@@ -848,30 +849,41 @@ private fun DesktopGitHub(store: CrowStore) {
             busy = false
         }
     }
+    fun runWrite(action: String) {
+        if (action == "put") run {
+            github.putFile(owner.trim(), repo.trim(), path.trim(),
+                content, message, branch.trim()) }
+        else run { github.createRepo(newRepo.trim(),
+            "Created from Crow desktop", false) }
+    }
+    // Auto-approval on: writes go directly, no allow/deny card at all.
+    fun requestWrite(action: String) {
+        if (!shouldShowApproval(store.approveAlways)) runWrite(action)
+        else pendingWrite = action
+    }
     if (pendingWrite != null) {
         val action = pendingWrite!!
-        AlertDialog(onDismissRequest = { pendingWrite = null },
-            title = { Text("موافقة كتابة حساسة على GitHub") },
-            text = { Text(when (action) {
-                "put" -> "رفع/تحديث الملف $path في $owner/$repo" +
-                    (if (branch.isNotBlank()) " على فرع $branch" else "") +
-                    "\nرسالة الكوميت: $message"
-                else -> "إنشاء مستودع جديد باسم $newRepo"
-            }) },
-            confirmButton = {
-                Button(onClick = {
-                    pendingWrite = null
-                    if (action == "put") run {
-                        github.putFile(owner.trim(), repo.trim(), path.trim(),
-                            content, message, branch.trim()) }
-                    else run { github.createRepo(newRepo.trim(),
-                        "Created from Crow desktop", false) }
-                }, colors = ButtonDefaults.buttonColors(containerColor = Blood)) {
-                    Text("وافق ونفّذ") }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingWrite = null }) { Text("إلغاء") }
-            })
+        Dialog(onDismissRequest = { pendingWrite = null }) {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                ApprovalCard(
+                    title = if (action == "put") "github_put_file"
+                        else "github_create_repo",
+                    detail = if (action == "put")
+                        "الغراب يريد رفع/تحديث ملف في مستودع $repo على GitHub.\n" +
+                        "▸ الإجراء: رفع ملف إلى GitHub\n" +
+                        "▸ صاحب المستودع: $owner\n▸ المستودع: $repo\n" +
+                        "▸ الملف: $path\n" +
+                        (if (branch.isNotBlank()) "▸ الفرع: $branch\n" else "") +
+                        "▸ رسالة الكوميت: $message\n" +
+                        "▸ المحتوى: ${content.take(400)}"
+                    else
+                        "الغراب يريد إنشاء مستودع جديد على GitHub.\n" +
+                        "▸ الإجراء: إنشاء مستودع GitHub\n" +
+                        "▸ المستودع: $newRepo",
+                    onAllow = { pendingWrite = null; runWrite(action) },
+                    onDeny = { pendingWrite = null })
+            }
+        }
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -933,18 +945,18 @@ private fun DesktopGitHub(store: CrowStore) {
             label = { Text("محتوى الملف") })
         OutlinedTextField(message, { message = it }, Modifier.fillMaxWidth(),
             label = { Text("رسالة الكوميت") }, singleLine = true)
-        Button(onClick = { pendingWrite = "put" },
+        Button(onClick = { requestWrite("put") },
             enabled = !busy && owner.isNotBlank() && repo.isNotBlank() &&
                 path.isNotBlank(),
             colors = ButtonDefaults.buttonColors(containerColor = Blood)) {
-            Text(if (busy) "ينفّذ…" else "ارفع الملف — بموافقة") }
+            Text(if (busy) "ينفّذ…" else if (store.approveAlways) "ارفع الملف" else "ارفع الملف — بموافقة") }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(newRepo, { newRepo = it }, Modifier.weight(1f),
                 label = { Text("اسم مستودع جديد") }, singleLine = true)
-            OutlinedButton(onClick = { pendingWrite = "create" },
+            OutlinedButton(onClick = { requestWrite("create") },
                 enabled = !busy && newRepo.isNotBlank()) {
-                Text("أنشئ — بموافقة") }
+                Text(if (store.approveAlways) "أنشئ" else "أنشئ — بموافقة") }
         }
         SelectionContainer {
             Text(status, color = Bone, fontSize = 12.sp,

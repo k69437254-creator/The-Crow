@@ -941,27 +941,83 @@ class CrowAgent(private val store: CrowStore) {
                                 onReaction: (String) -> Unit = {}): String {
         kotlinx.coroutines.currentCoroutineContext().ensureActive()
         if (name in SENSITIVE_TOOLS || name.startsWith("mcp__")) {
+            // Precise approval text: what Crow will do, on which
+            // account/files/content — rows (▸ label: value) fill the
+            // details box of the allow/deny card exactly.
             val detail = when (name) {
-                "terminal", "linux_shell" -> a.optString("command")
-                "parallel_work" -> a.optString("tasks").take(300)
-                "digital_hands" -> a.optString("kind") + ": " + a.optString("detail")
-                "computer_write", "computer_delete" -> a.optString("path")
-                "github_put_file" -> "${a.optString("owner")}/${a.optString("repo")}: ${a.optString("path")}"
-                "github_create_repo" -> a.optString("name")
-                "github_create_branch" -> "${a.optString("owner")}/${a.optString("repo")} فرع ${a.optString("branch")}"
-                "build_android_app" -> "بناء تطبيق: ${a.optString("app_name")} — ${a.optString("feature")}"
-                "computer_zip", "computer_unzip" -> a.optString("path")
-                "run_python" -> "تشغيل Python: " + a.optString("code").lineSequence().firstOrNull().orEmpty().take(120)
-                "account_create" -> "إنشاء حساب في ${a.optString("url")} بإيميل الغراب ورقمك الحقيقي وباسوردك المشفر من الإعدادات، والموافقة على شروط الموقع" +
-                    (if (a.optString("purpose").isNotBlank()) " — الغرض: ${a.optString("purpose")}" else "")
-                "outreach" -> "تواصل عبر ${a.optString("channel")} إلى ${a.optString("to")}" +
-                    (if (a.optString("subject").isNotBlank()) " — ${a.optString("subject")}" else "") +
-                    ":\n" + a.optString("message").take(600)
-                "mcp_call" -> "استدعاء أداة MCP خارجية ${a.optString("tool")} من خادم ${a.optString("server")}:\n" + a.optString("arguments").take(400)
-                "mcp_manage" -> "${a.optString("action")} خادم MCP خارجي ${a.optString("name")} ${a.optString("url")}"
+                "terminal", "linux_shell" ->
+                    "الغراب يريد تنفيذ أمر في نظام Linux داخل كمبيوتره.\n" +
+                    "▸ الإجراء: تنفيذ أمر Linux\n▸ الأمر: ${a.optString("command").take(500)}"
+                "parallel_work" ->
+                    "الغراب يريد تنفيذ مهام متوازية.\n▸ الإجراء: عمل متوازٍ\n" +
+                    "▸ المهام: ${a.optString("tasks").take(500)}"
+                "digital_hands" ->
+                    "الغراب يريد تنفيذ إجراء رقمي نيابة عنك.\n" +
+                    "▸ الإجراء: ${a.optString("kind")}\n▸ التفاصيل: ${a.optString("detail").take(500)}"
+                "computer_write" ->
+                    "الغراب يريد كتابة ملف في كمبيوتره.\n▸ الإجراء: كتابة ملف\n" +
+                    "▸ الملف: ${a.optString("path")}\n" +
+                    "▸ المحتوى: ${a.optString("content").take(400)}"
+                "computer_delete" ->
+                    "الغراب يريد حذف ملف من كمبيوتره.\n▸ الإجراء: حذف ملف\n" +
+                    "▸ الملف: ${a.optString("path")}"
+                "github_put_file" ->
+                    "الغراب يريد رفع/تحديث ملف في مستودع ${a.optString("repo")} على GitHub.\n" +
+                    "▸ الإجراء: رفع ملف إلى GitHub\n" +
+                    "▸ صاحب المستودع: ${a.optString("owner")}\n" +
+                    "▸ المستودع: ${a.optString("repo")}\n" +
+                    "▸ الملف: ${a.optString("path")}\n" +
+                    (if (a.optString("branch").isNotBlank())
+                        "▸ الفرع: ${a.optString("branch")}\n" else "") +
+                    "▸ رسالة الكوميت: ${a.optString("message")}\n" +
+                    "▸ المحتوى: ${a.optString("content").take(400)}"
+                "github_create_repo" ->
+                    "الغراب يريد إنشاء مستودع جديد على GitHub.\n" +
+                    "▸ الإجراء: إنشاء مستودع GitHub\n▸ المستودع: ${a.optString("name")}"
+                "github_create_branch" ->
+                    "الغراب يريد إنشاء فرع جديد في مستودع ${a.optString("repo")} على GitHub.\n" +
+                    "▸ الإجراء: إنشاء فرع GitHub\n" +
+                    "▸ صاحب المستودع: ${a.optString("owner")}\n" +
+                    "▸ المستودع: ${a.optString("repo")}\n" +
+                    "▸ الفرع: ${a.optString("branch")}"
+                "build_android_app" ->
+                    "الغراب يريد بناء تطبيق Android ورفعه لبنائه.\n" +
+                    "▸ الإجراء: بناء تطبيق\n▸ التطبيق: ${a.optString("app_name")}\n" +
+                    "▸ الوصف: ${a.optString("feature").take(400)}"
+                "computer_zip", "computer_unzip" ->
+                    "الغراب يريد ${if (name == "computer_zip") "ضغط" else "فك ضغط"} ملف في كمبيوتره.\n" +
+                    "▸ الإجراء: ${if (name == "computer_zip") "ضغط ملف" else "فك ضغط ملف"}\n" +
+                    "▸ الملف: ${a.optString("path")}"
+                "run_python" ->
+                    "الغراب يريد تشغيل كود Python داخل التطبيق.\n" +
+                    "▸ الإجراء: تشغيل Python\n" +
+                    "▸ الكود: ${a.optString("code").take(500)}"
+                "account_create" ->
+                    "الغراب يريد إنشاء حساب في ${a.optString("url")} بإيميله ورقمك الحقيقي وباسورده المشفر من الإعدادات، والموافقة على شروط الموقع.\n" +
+                    "▸ الإجراء: إنشاء حساب\n▸ الموقع: ${a.optString("url")}" +
+                    (if (a.optString("purpose").isNotBlank())
+                        "\n▸ الغرض: ${a.optString("purpose")}" else "")
+                "outreach" ->
+                    "الغراب يريد التواصل عبر ${a.optString("channel")} إلى ${a.optString("to")}.\n" +
+                    "▸ الإجراء: إرسال رسالة\n▸ القناة: ${a.optString("channel")}\n" +
+                    "▸ المستلم: ${a.optString("to")}" +
+                    (if (a.optString("subject").isNotBlank())
+                        "\n▸ الموضوع: ${a.optString("subject")}" else "") +
+                    "\n▸ نص الرسالة: ${a.optString("message").take(600)}"
+                "mcp_call" ->
+                    "الغراب يريد استدعاء أداة MCP خارجية.\n" +
+                    "▸ الإجراء: استدعاء أداة MCP\n▸ الخادم: ${a.optString("server")}\n" +
+                    "▸ الأداة: ${a.optString("tool")}\n" +
+                    "▸ المدخلات: ${a.optString("arguments").take(400)}"
+                "mcp_manage" ->
+                    "الغراب يريد إدارة خادم MCP خارجي.\n" +
+                    "▸ الإجراء: ${a.optString("action")} خادم MCP\n" +
+                    "▸ الخادم: ${a.optString("name")}\n▸ الرابط: ${a.optString("url")}"
                 else -> if (name.startsWith("mcp__"))
-                    "استدعاء أداة MCP خارجية $name:\n" + a.toString().take(400)
-                    else name
+                    "الغراب يريد استدعاء أداة MCP خارجية.\n" +
+                    "▸ الإجراء: استدعاء أداة MCP\n▸ الأداة: $name\n" +
+                    "▸ المدخلات: ${a.toString().take(400)}"
+                    else "الغراب يريد تنفيذ إجراء حساس: $name"
             }
             if (!approval(name, detail)) return "رفض آرام الموافقة على $name. لا تنفّذها؛ اشرح البديل أو اسأله."
         }

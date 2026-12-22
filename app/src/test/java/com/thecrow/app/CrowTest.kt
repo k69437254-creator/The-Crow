@@ -232,6 +232,43 @@ class CrowTest {
         assertEquals("name: Android\non:",
             filePreviewText("name: Android\r\non:\r\n"))
     }
+    @Test fun approvalCardViewAndAutoGate() {
+        // Auto-approval on: no card; off: the allow/deny card shows.
+        assertFalse(shouldShowApproval(true))
+        assertTrue(shouldShowApproval(false))
+        val gh = approvalView("github_put_file",
+            "الغراب يريد رفع/تحديث ملف في مستودع The-Crow على GitHub.\n" +
+            "▸ الإجراء: رفع ملف إلى GitHub\n" +
+            "▸ صاحب المستودع: k69437254-creator\n" +
+            "▸ المستودع: The-Crow\n▸ الملف: android.yml\n" +
+            "▸ المحتوى: name: Android\non:\n  push:")
+        assertEquals("GitHub", gh.service)
+        assertTrue(gh.question.contains("GitHub"))
+        assertTrue(gh.description.contains("The-Crow"))
+        assertEquals("k69437254-creator",
+            gh.rows.first { it.first == "صاحب المستودع" }.second)
+        assertEquals("The-Crow",
+            gh.rows.first { it.first == "المستودع" }.second)
+        // Multi-line content stays inside its row, not the description.
+        assertTrue(gh.rows.first { it.first == "المحتوى" }.second
+            .contains("push:"))
+        assertFalse(gh.description.contains("push:"))
+        val generic = approvalView("download_and_run",
+            "تحميل https://example.com/a.py ثم تشغيله إن كان سكربتاً")
+        assertEquals("download_and_run",
+            generic.rows.first { it.first == "الإجراء" }.second)
+        assertEquals("https://example.com/a.py",
+            generic.rows.first { it.first == "الرابط" }.second)
+    }
+    @Test fun attachPlacesStaySeparate() {
+        assertEquals(listOf("image/*"), attachMimeTypes("images").toList())
+        assertEquals(listOf("video/*"), attachMimeTypes("videos").toList())
+        val files = attachMimeTypes("files").toList()
+        assertTrue(files.contains("application/*"))
+        assertTrue(files.contains("text/*"))
+        assertFalse(files.any { it.startsWith("image/") })
+        assertFalse(files.any { it.startsWith("video/") })
+    }
     @Test fun taskResumeBackoffAndTransient() {
         assertEquals(5_000L, backoffDelayMs(0))
         assertEquals(15_000L, backoffDelayMs(1))
