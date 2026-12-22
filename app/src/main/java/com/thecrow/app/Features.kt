@@ -41,7 +41,8 @@ fun repairToolMessages(messages: JSONArray): JSONArray {
     val out = JSONArray()
     var i = 0
     while (i < messages.length()) {
-        val m = messages.optJSONObject(i) ?: run { i++; continue }
+        val m = messages.optJSONObject(i)
+        if (m == null) { i++; continue }
         val role = m.optString("role")
         if (role == "tool") { i++; continue } // orphan tool reply: drop
         out.put(m)
