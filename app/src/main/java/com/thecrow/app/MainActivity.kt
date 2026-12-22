@@ -266,8 +266,7 @@ fun CrowApp() {
             when (vpnIntent.action) {
                 "stop" -> { messages.add(Msg("crow", stopCrowVpn(ctx))); store.vpnCountry = "" }
                 "check" -> scope.launch {
-                    messages.add(Msg("crow", "🛡️ تحقق VPN
-" + withContext(Dispatchers.IO) { vpnCheck() })); persist()
+                    messages.add(Msg("crow", "🛡️ تحقق VPN\n" + withContext(Dispatchers.IO) { vpnCheck() })); persist()
                 }
                 else -> if (vpnIntent.countryAr.isNotBlank())
                     connectVpn(vpnIntent.countryAr, vpnIntent.countryEn)
