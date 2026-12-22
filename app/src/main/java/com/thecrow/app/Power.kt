@@ -330,16 +330,15 @@ fun androidProjectFiles(appName: String, feature: String): Map<String, String> {
                     with:
                       distribution: temurin
                       java-version: '17'
-                  - uses: gradle/actions/setup-gradle@v4
-                    with:
-                      gradle-version: '8.9'
                   - name: Build debug APK
-                    run: gradle :app:assembleDebug --stacktrace
+                    run: ./gradlew :app:assembleDebug --stacktrace
                   - uses: actions/upload-artifact@v4
                     with:
                       name: crow-built-apk
                       path: app/build/outputs/apk/debug/app-debug.apk
         """.trimIndent() + "\n",
+        "gradle/wrapper/gradle-wrapper.properties" to GRADLE_WRAPPER_PROPERTIES,
+        "gradlew" to GRADLEW_SCRIPT,
         "README.md" to "# $safeName\n\nBuilt by الغراب (The Crow) for آرام أويال.\nFeature: $feature\n"
     )
 }
@@ -488,72 +487,25 @@ private fun genericActivity(name: String, feature: String): String = """
 fun writeAndroidProject(store: CrowStore, appName: String, feature: String): Pair<File, File> {
     val stamp = System.currentTimeMillis()
     val dir = File(store.computer, "workspace/projects/crow-app-$stamp").apply { mkdirs() }
-    val files = androidProjectFiles(appName, feature)
-    files.forEach { (path, content) ->
-        val f = File(dir, path); f.parentFile?.mkdirs(); f.writeText(content, Charsets.UTF_8)
-    }
-    val outDir = File(store.computer, "workspace/output").apply { mkdirs() }
-    val zip = File(outDir, "crow_android_project_$stamp.zip")
-    ZipOutputStream(zip.outputStream().buffered()).use { z ->
-        files.forEach { (path, content) ->
-            z.putNextEntry(ZipEntry(path)); z.write(content.toByteArray(Charsets.UTF_8)); z.closeEntry()
-        }
-    }
-    return dir to zip
-}
-
-/**
- * Android Studio in his mind: generate a complete project, deliver its ZIP,
- * and when آرام's GitHub is linked, create a repo, push the project with a
- * workflow, wait for the Actions build and deliver the real APK in chat.
- * Without a linked account (or workflow permission) the limit is stated
- * honestly and the buildable project is still delivered.
- */
-suspend fun buildAndroidApp(store: CrowStore, request: String,
-                            approval: suspend (String, String) -> Boolean,
-                            onAttachment: (CreatedMedia) -> Unit,
-                            appNameHint: String = ""): String {
-    val feature = request.trim()
-    val appName = appNameHint.ifBlank {
-        when {
-            listOf("حاسبة", "calculator").any { feature.lowercase().contains(it) } -> "حاسبة الغراب"
-            else -> "تطبيق الغراب"
-        }
-    }
-    if (!approval("build_android_app", "بناء تطبيق: $appName — $feature"))
-        return "رفض آرام الموافقة على بناء التطبيق. لم يُبنَ شيء."
-    val (_, zip) = writeAndroidProject(store, appName, feature)
-    onAttachment(CreatedMedia(zip, "file", ""))
-    val github = GitHub { store.secrets.get("github_token") }
-    val login = github.login()
-        ?: return "صنعت مشروع تطبيق «$appName» كاملاً قابلاً للبناء وأرسلته ZIP (${zip.length() / 1024}KB) — " +
-            "فيه الكود وملف بناء GitHub Actions جاهز. لبناء APK فعلياً وإرساله هنا اربط GitHub من " +
-            "الإعدادات (نافذة الربط المباشرة) واطلب البناء من جديد، وسأبنيه وأجلب الـAPK بنفسي. " +
-            "داخل الهاتف وحده لا يوجد Android SDK/Gradle فلا أدّعي بناءً محلياً وهمياً."
-    val repo = "crow-app-" + System.currentTimeMillis().toString().takeLast(8)
-    val (createCode, createBody) = github.apiRaw("POST", "/user/repos",
-        JSONObject().put("name", repo).put("description", "$appName — built by الغراب")
-            .put("private", false).put("auto_init", true))
-    if (createCode != 201)
-        return "صنعت مشروع «$appName» وأرسلته ZIP، لكن إنشاء مستودع البناء فشل (HTTP $createCode): " +
-            createBody.take(250)
-    val files = androidProjectFiles(appName, feature)
-    var workflowOk = true
-    for ((path, content) in files) {
-        val (c, b) = github.apiRaw("PUT", "/repos/$login/$repo/contents/$path",
-            JSONObject().put("message", "Crow built app: $path")
-                .put("content", android.util.Base64.encodeToString(
-                    content.toByteArray(Charsets.UTF_8), android.util.Base64.NO_WRAP)))
-        if (c !in 200..201) {
-            if (path.startsWith(".github/")) workflowOk = false
-            else return "رُفع المشروع جزئياً إلى https://github.com/$login/$repo وفشل ملف $path " +
-                "(HTTP $c): ${b.take(200)}"
-        }
-    }
-    if (!workflowOk)
-        return "رُفع مشروع «$appName» إلى https://github.com/$login/$repo وأرسلت ZIP، لكن GitHub رفض " +
-            "ملف البناء: ربطك الحالي بلا صلاحية workflow. أعد ربط GitHub من الإعدادات (الصلاحية " +
-            "أضيفت الآن) واطلب البناء من جديد لأجلب الـAPK بنفسي."
+    val files = androidProjectFiles(appName, feature).toMutableMap()
+    // Completeness gate BEFORE any push: no partial/fragmented commits.
+    val problems = verifyProjectCompleteness(files)
+    if (problems.isNotEmpty())
+        return "أوقفت الرفع قبل أي كوميت: المشروع ناقص (${problems.joinToString("؛ ")}). " +
+            "أرسلت ZIP فقط، وسأصلح القالب أولاً بدل كوميتات متقطعة."
+    // Committed gradle wrapper jar (binary blob), never generated in CI.
+    val (jarCode, jarBytes) = Http.bytes(
+        "https://raw.githubusercontent.com/gradle/gradle/v8.9.0/gradle/wrapper/gradle-wrapper.jar")
+    if (jarCode in 200..299 && jarBytes.size > 10_000)
+        files["gradle/wrapper/gradle-wrapper.jar"] = "base64:" +
+            android.util.Base64.encodeToString(jarBytes, android.util.Base64.NO_WRAP)
+    val filesObj = JSONObject()
+    files.forEach { (path, content) -> filesObj.put(path, content) }
+    val pushed = githubPushOneCommit(store, login, repo, "main",
+        "Crow built app: complete project in one commit", filesObj.toString())
+    if (!pushed.contains("كوميتاً واحداً"))
+        return "المشروع مكتمل ومتحقق منه لكن الرفع تعثّر: $pushed " +
+            "إن كان الرفض بصلاحية workflow فأعد ربط GitHub من الإعدادات."
     // Wait for the Actions build, then fetch the APK artifact.
     val token = store.secrets.get("github_token")
     val deadline = System.currentTimeMillis() + 12 * 60 * 1000
@@ -752,8 +704,20 @@ suspend fun githubPushOneCommit(store: CrowStore, owner: String, repo: String,
     val baseTree = if (cc == 200) JSONObject(cb).optJSONObject("tree")?.optString("sha") else null
     val tree = org.json.JSONArray()
     files.keys().forEach { path ->
-        tree.put(JSONObject().put("path", path).put("mode", "100644")
-            .put("type", "blob").put("content", files.optString(path)))
+        val content = files.optString(path)
+        if (content.startsWith("base64:")) {
+            val (bc, bb) = github.apiRaw("POST", "/repos/$owner/$repo/git/blobs",
+                JSONObject().put("content", content.removePrefix("base64:"))
+                    .put("encoding", "base64"))
+            val sha = if (bc in 200..201) JSONObject(bb).optString("sha") else ""
+            tree.put(JSONObject().put("path", path)
+                .put("mode", if (path == "gradlew") "100755" else "100644")
+                .put("type", "blob").put("sha", sha))
+        } else {
+            tree.put(JSONObject().put("path", path)
+                .put("mode", if (path == "gradlew") "100755" else "100644")
+                .put("type", "blob").put("content", content))
+        }
     }
     val treeBody = JSONObject().put("tree", tree)
     if (!baseTree.isNullOrBlank()) treeBody.put("base_tree", baseTree)
@@ -857,9 +821,7 @@ suspend fun buildFromArchive(store: CrowStore, archivePath: String,
                   - uses: actions/checkout@v4
                   - uses: actions/setup-java@v4
                     with: {distribution: temurin, java-version: '17'}
-                  - uses: gradle/actions/setup-gradle@v4
-                    with: {gradle-version: '8.9'}
-                  - run: gradle :app:assembleDebug --stacktrace
+                  - run: ./gradlew :app:assembleDebug --stacktrace
                   - uses: actions/upload-artifact@v4
                     with: {name: app-debug-apk, path: app/build/outputs/apk/debug/app-debug.apk}
         """.trimIndent())
@@ -872,3 +834,53 @@ suspend fun buildFromArchive(store: CrowStore, archivePath: String,
     return "فككت أرشيفك وفحصت بنيته: مشروع $kind، $count ملفاً. رفعته كوميتاً واحداً إلى " +
         "https://github.com/$login/$repo وراقبت البناء.\n$watch"
 }
+
+/** Root-cause guard from آرام's 20-failed-commits lesson: verify a project
+ *  is COMPLETE before any push — required build files, manifest activity
+ *  class present, project-class imports resolved, no placeholder screens.
+ *  Returns the list of problems; empty means safe to push in one commit. */
+fun verifyProjectCompleteness(files: Map<String, String>): List<String> {
+    val problems = mutableListOf<String>()
+    val paths = files.keys
+    if (paths.none { it.endsWith("settings.gradle.kts") || it.endsWith("settings.gradle") })
+        problems += "لا settings.gradle"
+    if (paths.none { it == "build.gradle.kts" || it == "build.gradle" })
+        problems += "لا build.gradle جذري"
+    if (paths.none { it.endsWith("app/build.gradle.kts") || it.endsWith("app/build.gradle") })
+        problems += "لا app/build.gradle"
+    if (paths.none { it.endsWith("AndroidManifest.xml") }) problems += "لا AndroidManifest.xml"
+    if (paths.none { it.endsWith("gradle/wrapper/gradle-wrapper.properties") })
+        problems += "لا gradle wrapper ملتزم بالمستودع"
+    val declared = mutableSetOf<String>()
+    files.filterKeys { it.endsWith(".kt") || it.endsWith(".java") }.forEach { (_, src) ->
+        Regex("""(?:class|object|interface)\s+([A-Z]\w*)""").findAll(src)
+            .forEach { declared += it.groupValues[1] }
+    }
+    files.filterKeys { it.endsWith("AndroidManifest.xml") }.values.forEach { manifest ->
+        Regex("""android:name="\.?([A-Z]\w*)"""").findAll(manifest).forEach { m ->
+            if (m.groupValues[1] !in declared)
+                problems += "نشاط في المانيفست بلا ملف: ${m.groupValues[1]}"
+        }
+    }
+    files.filterKeys { it.endsWith(".kt") }.forEach { (path, src) ->
+        Regex("""import\s+com\.crowbuilt\.app\.([A-Z]\w*)""").findAll(src).forEach { m ->
+            if (m.groupValues[1] !in declared)
+                problems += "import بلا ملف في $path: ${m.groupValues[1]}"
+        }
+        if (src.contains("TODO()") || src.contains("NotImplementedError"))
+            problems += "شاشة placeholder غير مكتملة في $path"
+    }
+    return problems
+}
+
+const val GRADLE_WRAPPER_PROPERTIES =
+    "distributionBase=GRADLE_USER_HOME\ndistributionPath=wrapper/dists\n" +
+    "distributionUrl=https\\://services.gradle.org/distributions/gradle-8.9-bin.zip\n" +
+    "networkTimeout=10000\nvalidateDistributionUrl=true\n" +
+    "zipStoreBase=GRADLE_USER_HOME\nzipStorePath=wrapper/dists\n"
+
+const val GRADLEW_SCRIPT = """#!/bin/sh
+# Gradle wrapper launcher (committed with the project, never generated in CI).
+APP_HOME=$(cd "${'$'}(dirname "${'$'}0")" && pwd)
+exec java -classpath "${'$'}APP_HOME/gradle/wrapper/gradle-wrapper.jar" org.gradle.wrapper.GradleWrapperMain "${'$'}@"
+"""
