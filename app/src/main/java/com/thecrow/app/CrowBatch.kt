@@ -49,7 +49,9 @@ fun parseVpnIntent(text: String): VpnIntent? {
         t.contains("في بي ان") || t.contains("في بي إن")
     if (!mentionsVpn) return null
     val country = VPN_COUNTRIES.firstOrNull {
-        text.contains(it.first) || t.contains(it.second.lowercase()) }
+        text.contains(it.first) || t.contains("ل" + it.first) ||
+            t.contains(it.first.removePrefix("ال")) ||
+            t.contains(it.second.lowercase()) }
     fun word(vararg words: String): Boolean = words.any { w ->
         Regex("(?<![\\p{L}])" + Regex.escape(w) + "(?![\\p{L}])")
             .containsMatchIn(t)
@@ -73,7 +75,7 @@ fun parseVpnIntent(text: String): VpnIntent? {
 }
 
 fun vpnCountryPair(text: String): Pair<String, String>? =
-    VPN_COUNTRIES.firstOrNull { text.contains(it.first) || text.contains(it.second, true) }
+    VPN_COUNTRIES.firstOrNull { text.contains(it.first) || text.contains("ل" + it.first) || text.contains(it.first.removePrefix("ال")) || text.contains(it.second, true) }
 
 /**
  * إعدادات VPNGate غالباً بلا بيانات الدخول العامة vpn/vpn وبلا توجيه كامل،

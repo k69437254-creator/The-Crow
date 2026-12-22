@@ -176,7 +176,7 @@ class CrowTest {
     @Test fun splitReplyAndStatus() {
         assertEquals(1, splitReply("جواب قصير").size)
         assertTrue(splitReply("").isEmpty())
-        val long = (1..8).joinToString("\n\n") { "فقرة رقم $it " + "كلمة ".repeat(60) }
+        val long = (1..8).joinToString("\n\n") { "فقرة رقم $it " + "كلمة ".repeat(220) }
         assertTrue(splitReply(long).size > 1)
         assertEquals("متصل", statusLine(emptyList()))
         assertEquals("الغراب يفحص ويحلل ويُولّد…",
