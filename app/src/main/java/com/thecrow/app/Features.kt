@@ -131,7 +131,7 @@ fun parseSchedule(text: String, now: Long = System.currentTimeMillis()): CrowSch
             if (add == 0 && cal.timeInMillis <= now) add = 7
             cal.add(Calendar.DAY_OF_YEAR, add)
         }
-        if (cal.timeInMillis <= now) cal.add(Calendar.DAY_OF_YEAR, 1)
+        if (targetDay == null && cal.timeInMillis <= now) cal.add(Calendar.DAY_OF_YEAR, 1)
         at = cal.timeInMillis
     }
     val task = t.replace(Regex("(?i)جدول|جدولة|ذكّرني|ذكرني|تذكير|نفّذ|نفذ"), " ")

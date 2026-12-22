@@ -92,9 +92,27 @@ object CrowMedia {
                 val variant = if (attempt == 0) en else
                     en + ", different composition, subject unmistakably a " +
                         (knownSubjectEn(en) ?: "main subject")
-                val rawBmp = generatedBitmapAttempt(store, variant, size, attempt)
-                val bmp = rawBmp
-                if (attempt < 5) delay(3000)
+                val bmp = generatedBitmapAttempt(store, variant, size, attempt)
+                if (bmp != null) {
+                    val cropped = cropMarkStrip(bmp)
+                    val labels = labelBitmap(cropped)
+                    val f = unique(store, "crow_image", "jpg")
+                    withContext(Dispatchers.IO) {
+                        f.outputStream().use { cropped.compress(Bitmap.CompressFormat.JPEG, 92, it) }
+                    }
+                    if (f.length() > 0) {
+                        if (labelsMatchSubject(labels, en)) {
+                            store.rememberVisual("صورة مولدة", "$prompt — ${labels.take(5).joinToString()}")
+                            if (best != null && best != f) best?.delete()
+                            return f
+                        }
+                        if (best == null) best = f else f.delete()
+                        store.recordLesson("صورة مولدة لا تطابق الطلب: ${prompt.take(60)}",
+                            "الوسوم: ${labels.take(6).joinToString()}",
+                            "بدّل مزود التوليد ووصفاً إنجليزياً أدق وتحقق بالوسوم قبل الإرسال")
+                    }
+                }
+                if (attempt < 5) delay(2000)
             } catch (e: Throwable) { if (attempt < 5) delay(3000) }
         }
         // Checkable subject never verified -> honest failure, no wrong image.
