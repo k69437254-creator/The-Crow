@@ -436,3 +436,7 @@ his. Docker and phone root are impossible inside proot — Linux fake root
   Aram's approval; tokens never pass through chat; no unknown external
   code is downloaded or run — remote tool invocation only, public
   https endpoints only. Tests: mcpClientHelpers.
+- MCP batch CI: #74 dd910b3 (desktop report) green; #75 7bbbb16
+  failed compile (suspend call in joinToString lambda), fixed in
+  ba42a6b; CI #76 green:
+  https://github.com/k69437254-creator/The-Crow/actions/runs/51179234578
