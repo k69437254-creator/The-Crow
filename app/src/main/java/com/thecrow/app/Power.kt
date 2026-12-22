@@ -682,3 +682,54 @@ fun computerInfo(store: CrowStore): String {
         append("حد صادق: داخل Android sandbox بصلاحيات التطبيق — لا root ولا لينكس كامل ولا SDK محلي.")
     }
 }
+
+/** Watch a GitHub Actions build until it finishes; on failure return the
+ *  failing step + annotations so Crow fixes it himself and re-checks,
+ *  without آرام having to ask again. */
+suspend fun githubWatchBuild(store: CrowStore, owner: String, repo: String,
+                             maxMinutes: Int = 15): String {
+    val github = GitHub { store.secrets.get("github_token") }
+    val deadline = System.currentTimeMillis() + maxMinutes.coerceIn(1, 30) * 60_000L
+    var last = ""
+    while (System.currentTimeMillis() < deadline) {
+        val (c, b) = github.apiRaw("GET", "/repos/$owner/$repo/actions/runs?per_page=1")
+        if (c == 200) {
+            val run = JSONObject(b).optJSONArray("workflow_runs")?.optJSONObject(0)
+            if (run != null) {
+                val status = run.optString("status"); val conclusion = run.optString("conclusion")
+                val id = run.optLong("id")
+                val line = "بناء #$id: $status $conclusion"
+                if (line != last) { LiveWork.log("يراقب البناء على GitHub", line, "step"); last = line }
+                if (status == "completed") {
+                    if (conclusion == "success")
+                        return "نجح البناء ✓ https://github.com/$owner/$repo/actions/runs/$id"
+                    // Failure: fetch failing steps + annotations for self-fix.
+                    val (jc, jb) = github.apiRaw("GET",
+                        "/repos/$owner/$repo/actions/runs/$id/jobs")
+                    val detail = StringBuilder()
+                    if (jc == 200) {
+                        val jobs = JSONObject(jb).optJSONArray("jobs")
+                        if (jobs != null) for (i in 0 until jobs.length()) {
+                            val job = jobs.getJSONObject(i)
+                            val steps = job.optJSONArray("steps") ?: continue
+                            for (j in 0 until steps.length()) {
+                                val st = steps.getJSONObject(j)
+                                if (st.optString("conclusion") == "failure")
+                                    detail.append("خطوة فاشلة: ${st.optString("name")}\n")
+                            }
+                            val checkId = job.optLong("id")
+                            val (ac, ab) = github.apiRaw("GET",
+                                "/repos/$owner/$repo/check-runs/$checkId/annotations")
+                            if (ac == 200) detail.append(ab.take(3000)).append("\n")
+                        }
+                    }
+                    return "فشل البناء ($conclusion): https://github.com/$owner/$repo/actions/runs/$id\n" +
+                        detail.toString().take(4000) +
+                        "\n[تعليمات: أصلح سبب الفشل بنفسك الآن (اقرأ الملفات، عدّل، ارفع) ثم راقب البناء الجديد بـgithub_watch_build وكرر حتى ينجح، دون أن تطلب من آرام أو تسكت.]"
+                }
+            }
+        }
+        kotlinx.coroutines.delay(20000)
+    }
+    return "ما زال البناء يعمل بعد $maxMinutes دقيقة في $owner/$repo؛ تابع مراقبته بـgithub_watch_build ولا تسكت."
+}
