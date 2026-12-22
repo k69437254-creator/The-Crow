@@ -209,6 +209,12 @@ private fun tool(name: String, desc: String, props: JSONObject, required: List<S
             .put("required", JSONArray(required))))
 
 private fun s(desc: String) = JSONObject().put("type", "string").put("description", desc)
+private fun strProp(desc: String) = s(desc)
+private fun props(vararg pairs: Pair<String, JSONObject>): JSONObject {
+    val o = JSONObject(); pairs.forEach { o.put(it.first, it.second) }; return o
+}
+private fun tool(name: String, desc: String, props: JSONObject): JSONObject =
+    tool(name, desc, props, props.keys().asSequence().toList())
 private fun b(desc: String) = JSONObject().put("type", "boolean").put("description", desc)
 
 fun crowTools(): JSONArray = JSONArray()
