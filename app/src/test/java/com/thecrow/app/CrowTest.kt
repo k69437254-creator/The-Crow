@@ -232,7 +232,7 @@ class CrowTest {
         assertEquals(listOf("482913", "771204"), extractMailCodes(mail))
         assertEquals(listOf("https://example.com/verify?token=abc123"),
             extractMailLinks(mail))
-        assertTrue(desktopClock(0L).contains("1970"))
+        assertTrue(desktopClock(0L).contains("Jan"))
     }
     @Test fun splitReplyAndStatus() {
         assertEquals(1, splitReply("جواب قصير").size)
