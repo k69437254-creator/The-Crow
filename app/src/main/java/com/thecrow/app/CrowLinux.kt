@@ -4,7 +4,6 @@ import android.content.Context
 import android.os.Build
 import android.system.Os
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.InputStream
@@ -181,7 +180,7 @@ object CrowLinux {
             var finished = false
             try {
                 while (System.currentTimeMillis() < deadline) {
-                    ensureActive()
+                    kotlinx.coroutines.currentCoroutineContext().ensureActive()
                     if (proc.waitFor(400, TimeUnit.MILLISECONDS)) {
                         finished = true; break
                     }

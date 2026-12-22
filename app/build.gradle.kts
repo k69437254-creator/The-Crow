@@ -4,6 +4,10 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
     id("com.chaquo.python")
 }
+val crowLinuxOut = layout.buildDirectory.dir("crow-linux").get().asFile
+val crowLinuxJni = File(crowLinuxOut, "jniLibs")
+val crowLinuxAssets = File(crowLinuxOut, "assets")
+
 android {
     namespace = "com.thecrow.app"
     compileSdk = 35
@@ -15,6 +19,10 @@ android {
         versionName = "1.24.0"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
+    sourceSets { getByName("main") {
+        jniLibs.srcDir(crowLinuxJni)
+        assets.srcDir(crowLinuxAssets)
+    } }
     buildTypes { getByName("release") { isMinifyEnabled = false } }
     buildFeatures { compose = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
@@ -92,14 +100,6 @@ gradle.buildFinished {
 // text-only and every APK carries the exact verified binaries. proot and
 // its loader ship as jniLibs (the only executable location on modern
 // targetSdk); Alpine minirootfs ships as an asset and installs on first use.
-val crowLinuxOut = layout.buildDirectory.dir("crow-linux").get().asFile
-val crowLinuxJni = File(crowLinuxOut, "jniLibs")
-val crowLinuxAssets = File(crowLinuxOut, "assets")
-
-android.sourceSets.getByName("main") {
-    jniLibs.srcDir(crowLinuxJni)
-    assets.srcDir(crowLinuxAssets)
-}
 
 val fetchCrowLinux by tasks.registering {
     description = "Fetch verified proot + Alpine Linux for the Crow computer"
@@ -108,7 +108,7 @@ val fetchCrowLinux by tasks.registering {
         // url to sha256, pinned 2026-12-22 from the official indexes.
         val termux = "https://packages.termux.dev/apt/termux-main/"
         val alpine = "https://dl-cdn.alpinelinux.org/alpine/v3.25/releases/"
-        data class Pkg(val abi: String, val arch: String,
+        class Pkg(val abi: String, val arch: String,
                        val debs: List<Pair<String, String>>,
                        val rootfs: Pair<String, String>)
         val pkgs = listOf(
