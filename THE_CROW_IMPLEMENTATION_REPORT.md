@@ -366,3 +366,17 @@ his. Docker and phone root are impossible inside proot — Linux fake root
   answer the past from record only, say not-found instead of inventing).
   Stored in filesDir, so app updates with the same signing key keep it;
   only uninstall/data-clear erases it.
+- Batch CI: #63 d8ab88b, #64 7319724 green; #65/#66 failed on resume
+  effect order (send used before declaration), fixed in 01090e6 (#67
+  green); #68 failed one memory-question spelling test, fixed in
+  a0cbbe9, CI #69 green (2m31s):
+  https://github.com/k69437254-creator/The-Crow/actions/runs/51173866489
+- Signed release v1.25.0: signing config + prepared workflow + keystore
+  outside repo are ready in workspace/your_files/the-crow-release-v1.25.0/.
+  Integration cannot add Actions secrets, push .github/workflows, or
+  create a Release; Aram's one-time step: add the 4 secrets (values in
+  the private files there, never in repo/chat), upload
+  workflow/android.yml over .github/workflows/android.yml on main, then
+  Actions > Android > Run workflow. It builds the signed APK, publishes
+  Release v1.25.0 with SHA-256 at
+  https://github.com/k69437254-creator/The-Crow/releases/tag/v1.25.0
