@@ -33,6 +33,22 @@ object Http {
             code to text
         }
 
+    suspend fun bytesAuth(url: String, headers: Map<String, String>,
+                          timeoutMs: Int = 180000): Pair<Int, ByteArray> =
+        withContext(Dispatchers.IO) {
+            val conn = URL(url).openConnection() as HttpURLConnection
+            conn.requestMethod = "GET"
+            conn.connectTimeout = timeoutMs; conn.readTimeout = timeoutMs
+            conn.instanceFollowRedirects = true
+            conn.setRequestProperty("User-Agent", "TheCrow/1.7")
+            headers.forEach { (k, v) -> conn.setRequestProperty(k, v) }
+            val code = conn.responseCode
+            val stream = if (code in 200..399) conn.inputStream else conn.errorStream
+            val data = stream?.use { it.readBytes() } ?: ByteArray(0)
+            conn.disconnect()
+            code to data
+        }
+
     /** Binary download (images/media); returns status code to raw bytes. */
     suspend fun bytes(url: String, timeoutMs: Int = 90000): Pair<Int, ByteArray> =
         withContext(Dispatchers.IO) {
@@ -144,8 +160,8 @@ class Computer(private val root: File) {
         } catch (e: Throwable) {
             return@withContext "تعذّر تشغيل التيرمنال: ${e.message ?: e.javaClass.simpleName}"
         }
-        val finished = proc.waitFor(30, TimeUnit.SECONDS)
-        if (!finished) { proc.destroyForcibly(); return@withContext "انتهت المهلة (30 ثانية) وأُوقف الأمر." }
+        val finished = proc.waitFor(120, TimeUnit.SECONDS)
+        if (!finished) { proc.destroyForcibly(); return@withContext "انتهت المهلة (120 ثانية) وأُوقف الأمر." }
         val out = try { outFile.readText(Charsets.UTF_8).take(12000) } catch (e: Throwable) { "" }
         "exit=${proc.exitValue()}\n$out"
     }
@@ -159,6 +175,12 @@ class GitHub(private val token: () -> String) {
         return Http.request("https://api.github.com$path", method, body?.toString(), mapOf(
             "Authorization" to "Bearer $t", "Accept" to "application/vnd.github+json",
             "X-GitHub-Api-Version" to "2022-11-28", "Content-Type" to "application/json"))
+    }
+    suspend fun apiRaw(method: String, path: String, body: JSONObject? = null): Pair<Int, String> =
+        api(method, path, body)
+    suspend fun login(): String? {
+        val (c, b) = api("GET", "/user")
+        return if (c == 200) JSONObject(b).optString("login").ifBlank { null } else null
     }
     suspend fun me(): String { val (c, b) = api("GET", "/user")
         return if (c == 200) "الحساب: " + JSONObject(b).optString("login") else "HTTP $c: ${b.take(300)}" }

@@ -387,13 +387,14 @@ fun analyzeWorkspaceFile(root: File, path: String): String {
 }
 
 val PRO_SERVICES_LIST = """
-عندي 67 أداة حقيقية شغالة أستعملها فعلياً أثناء عملي، مو ديكور:
+عندي أكثر من 70 أداة حقيقية شغالة أستعملها فعلياً أثناء عملي، مو ديكور:
 • بحث عميق: بحث متعدد المصادر، ويب، GitHub مستودعات وكود ومستخدمين وقضايا وإصدارات، Hacker News، arXiv، Crossref، Stack Overflow، ويكيبيديا، أرشيف الإنترنت، سلسلة تحويلات.
 • كود: حزم PyPI/npm/Maven/pub/NuGet/RubyGems، تحليل وفهم كود، Regex، JSON، فروق نصوص، cron، ألوان، طوابع زمنية، ترجمة، QR، توليد أسرار وUUID، ترميز وفك Base64/Hex/URL/ROT13/JWT، بصمات MD5/SHA، قوة كلمة سر.
 • هندسة عكسية: تحليل ثابت لملفاتك (APK/ELF/PE/DEX/ZIP): بصمات، إنتروبيا، سلاسل نصية، نوع من التوقيع، بنية APK وDEX والمكتبات والشهادات، معمارية ELF وأقسام PE.
 • أمن سيبراني دفاعي ومصرّح: DNS، RDAP نطاق وIP، معلومات IP، ترويسات HTTP وتقييم أمانها، شهادة TLS، نطاقات فرعية من شهادات الشفافية، فحص منفذ واحد مصرّح، CVE، فحص بريد وMX.
 • حاسوب وGitHub: ملفات وتيرمنال وذاكرة ودروس أخطاء، قراءة وكتابة ورفع وإنشاء مستودعات وفروع بموافقتك أو موافقتك الدائمة.
-• وسائط وملفات: صورة وفيديو حقيقيان يظهران وحدهما، نموذج 3D تفاعلي وملفه، صوت، ملفات، رؤية صور وفيديوهات وتحليل PDF ومرفقات وروابط، تقسيم وتنزيل ملفات كبيرة.
+• وسائط وملفات: صورة وفيديو موثّقا الموضوع بالوسوم يظهران وحدهما، نموذج 3D تفاعلي وملفه، صوت، ملفات، رؤية صور وفيديوهات بوسوم ML Kit على الجهاز وتحليل PDF ومرفقات وروابط، تقسيم وتنزيل ملفات كبيرة، ضغط وفك ZIP.
+• بناء ومنصات: نظام أندرويد ستوديو يبني مشروع تطبيق وAPK عبر GitHub Actions عند الربط، تنزيل يوتيوب فيديو/صوت، وتصفح محتوى عام في X وفيسبوك وإنستا وتيليغرام وتيك توك دون ربط.
 اطلب أي خدمة بصياغتك وأنفذها فعلياً.
 """.trimIndent()
 
@@ -465,6 +466,62 @@ fun generateMesh(prompt: String): Mesh3D {
                 quad(a, b, c, d)
             }
             return Mesh3D("torus", verts, faces)
+        }
+        listOf("دجاجة", "chicken", "hen", "ديك", "rooster", "بقرة", "cow", "كلب", "dog",
+            "قطة", "cat", "حصان", "horse", "خروف", "sheep", "طائر", "bird", "بطة", "duck")
+            .any { p.contains(it) } -> {
+            fun ellipsoid(cx: Float, cy: Float, cz: Float, rx: Float, ry: Float, rz: Float) {
+                val base = verts.size; val rings = 12; val segs = 18
+                for (i in 0..rings) {
+                    val phi = Math.PI * i / rings
+                    for (j in 0 until segs) {
+                        val th = 2 * Math.PI * j / segs
+                        verts.add(floatArrayOf(
+                            cx + (rx * kotlin.math.sin(phi) * kotlin.math.cos(th)).toFloat(),
+                            cy + (ry * kotlin.math.cos(phi)).toFloat(),
+                            cz + (rz * kotlin.math.sin(phi) * kotlin.math.sin(th)).toFloat()))
+                    }
+                }
+                for (i in 0 until rings) for (j in 0 until segs) {
+                    val a = base + i * segs + j; val b = base + i * segs + (j + 1) % segs
+                    quad(a, b, b + segs, a + segs)
+                }
+            }
+            val bird = listOf("دجاجة", "chicken", "hen", "ديك", "rooster", "طائر", "bird", "بطة", "duck")
+                .any { p.contains(it) }
+            ellipsoid(0f, 0f, 0f, 0.85f, 0.62f, 0.55f)            // body
+            ellipsoid(0.78f, 0.52f, 0f, 0.32f, 0.30f, 0.28f)      // head
+            ellipsoid(-0.82f, 0.38f, 0f, 0.42f, 0.34f, 0.16f)     // tail
+            if (bird) {
+                ellipsoid(-0.05f, 0.10f, 0.58f, 0.62f, 0.14f, 0.34f)  // wing R
+                ellipsoid(-0.05f, 0.10f, -0.58f, 0.62f, 0.14f, 0.34f) // wing L
+                ellipsoid(0.78f, 0.86f, 0f, 0.16f, 0.12f, 0.08f)      // comb
+            } else {
+                ellipsoid(0.62f, 0.82f, 0.30f, 0.10f, 0.22f, 0.08f)   // ear/horn R
+                ellipsoid(0.62f, 0.82f, -0.30f, 0.10f, 0.22f, 0.08f)  // ear/horn L
+            }
+            // beak / muzzle cone
+            val coneBase = verts.size
+            verts.addAll(listOf(
+                floatArrayOf(1.04f, 0.58f, 0.10f), floatArrayOf(1.04f, 0.58f, -0.10f),
+                floatArrayOf(1.04f, 0.40f, 0f), floatArrayOf(1.48f, 0.48f, 0f)))
+            faces.addAll(listOf(
+                intArrayOf(coneBase, coneBase + 1, coneBase + 3),
+                intArrayOf(coneBase + 1, coneBase + 2, coneBase + 3),
+                intArrayOf(coneBase + 2, coneBase, coneBase + 3)))
+            // legs
+            val legXs = if (bird) listOf(0.05f) else listOf(0.5f, -0.5f)
+            for (lx in legXs) for (lz in listOf(0.22f, -0.22f))
+                ellipsoid(lx, -0.78f, lz, 0.07f, 0.30f, 0.07f)
+            val name = when {
+                p.contains("دجاجة") || p.contains("chicken") || p.contains("hen") -> "chicken"
+                p.contains("بقرة") || p.contains("cow") -> "cow"
+                p.contains("كلب") || p.contains("dog") -> "dog"
+                p.contains("قطة") || p.contains("cat") -> "cat"
+                p.contains("حصان") || p.contains("horse") -> "horse"
+                else -> "animal"
+            }
+            return Mesh3D(name, verts, faces)
         }
         else -> { // crow-like abstract sculpture: body ellipsoid + head + beak + wings, merged mesh
             fun ellipsoid(cx: Float, cy: Float, cz: Float, rx: Float, ry: Float, rz: Float) {

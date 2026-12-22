@@ -20,6 +20,8 @@ import android.util.Base64
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import com.google.mlkit.vision.label.ImageLabeling
+import com.google.mlkit.vision.label.defaults.ImageLabelerOptions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -45,7 +47,7 @@ data class CreatedMedia(val file: File, val kind: String, val note: String)
 fun freeImageUrl(prompt: String, seed: Int): String {
     val q = URLEncoder.encode(prompt.ifBlank { "a black crow under a red moon" }, "UTF-8")
         .replace("+", "%20")
-    return "https://image.pollinations.ai/prompt/$q?width=768&height=768&seed=$seed&nologo=true"
+    return "https://image.pollinations.ai/prompt/$q?width=768&height=768&seed=$seed&nologo=true&private=true&safe=true"
 }
 
 /**
@@ -71,33 +73,82 @@ object CrowMedia {
     suspend fun createImage(store: CrowStore, prompt: String): CreatedMedia {
         val f = fetchGeneratedImage(store, prompt, 768)
             ?: throw IllegalStateException(
-                "خدمة توليد الصور المجانية ما ردّت هسه رغم إعادة المحاولة. جرّب بعد شوية.")
+                "ما كدرت أولّد صورة مطابقة لطلبك هسه رغم إعادة المحاولة والتحقق. جرّب بعد شوية أو صِفها بصياغة ثانية.")
         return CreatedMedia(f, "image", "")
     }
 
-    /** Fetch one AI-generated image file from the free no-key service, or null. */
+    /**
+     * Verified generation: English prompt pipeline, on-device ML Kit label
+     * check against the requested subject, regenerate on mismatch (the old
+     * raw-Arabic prompt is what returned a woman for "بقرة"). The service
+     * mark strip is cropped off; nothing is delivered unverified when the
+     * subject is checkable.
+     */
     suspend fun fetchGeneratedImage(store: CrowStore, prompt: String, size: Int): File? {
-        // Anonymous tier is rate-limited per IP: retry with fresh seeds.
-        repeat(3) { attempt ->
+        val en = englishPrompt(prompt)
+        var best: File? = null
+        repeat(4) { attempt ->
             try {
+                val variant = if (attempt == 0) en else
+                    en + ", different composition, subject unmistakably a " +
+                        (knownSubjectEn(en) ?: "main subject")
                 val url = "https://image.pollinations.ai/prompt/" +
-                    URLEncoder.encode(prompt.ifBlank { "a black crow under a red moon" }, "UTF-8")
-                        .replace("+", "%20") +
-                    "?width=$size&height=$size&seed=${Random.nextInt(1, 1_000_000)}&nologo=true"
+                    URLEncoder.encode(variant, "UTF-8").replace("+", "%20") +
+                    "?width=$size&height=$size&seed=${Random.nextInt(1, 1_000_000)}" +
+                    "&nologo=true&private=true&safe=true"
                 val (code, data) = Http.bytes(url, 120000)
-                val isJpeg = data.size > 3 && data[0] == 0xFF.toByte() && data[1] == 0xD8.toByte()
-                val isPng = data.size > 4 && data[0] == 0x89.toByte() && data[1] == 0x50.toByte()
-                if (code in 200..299 && (isJpeg || isPng) &&
-                    BitmapFactory.decodeByteArray(data, 0, data.size) != null) {
-                    val f = unique(store, "crow_image", if (isPng) "png" else "jpg")
-                    withContext(Dispatchers.IO) { f.writeBytes(data) }
-                    if (f.length() > 0) return f
+                val bmp = if (code in 200..299 && data.size > 5000)
+                    BitmapFactory.decodeByteArray(data, 0, data.size) else null
+                if (bmp != null) {
+                    val cropped = cropMarkStrip(bmp)
+                    val labels = labelBitmap(cropped)
+                    val f = unique(store, "crow_image", "jpg")
+                    withContext(Dispatchers.IO) {
+                        f.outputStream().use { cropped.compress(Bitmap.CompressFormat.JPEG, 92, it) }
+                    }
+                    if (f.length() > 0) {
+                        if (labelsMatchSubject(labels, en)) {
+                            if (best != null && best != f) best?.delete()
+                            return f
+                        }
+                        // Mismatch: keep only as a last resort candidate, retry.
+                        if (best == null) best = f else f.delete()
+                        store.recordLesson("صورة مولدة لا تطابق الطلب: ${prompt.take(60)}",
+                            "الوسوم: ${labels.take(6).joinToString()}",
+                            "أعد التوليد بوصف إنجليزي أدق وتحقق بالوسوم قبل الإرسال")
+                    }
                 }
-                if (attempt < 2) delay(if (code == 429) 20000 else 4000)
-            } catch (e: Throwable) { if (attempt < 2) delay(4000) }
+                if (attempt < 3) delay(if (code == 429 || code == 503) 15000 else 4000)
+            } catch (e: Throwable) { if (attempt < 3) delay(4000) }
         }
-        return null
+        // Checkable subject never verified -> honest failure, no wrong image.
+        if (knownSubjectEn(en) != null) { best?.delete(); return null }
+        return best
     }
+
+    /** Crop the bottom strip where the free service stamps its mark. */
+    fun cropMarkStrip(bmp: Bitmap): Bitmap {
+        val cut = (bmp.height * 0.08f).toInt().coerceAtLeast(24)
+        if (bmp.height - cut < 64) return bmp
+        return Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height - cut)
+    }
+
+    /** On-device ML Kit image labels (real vision, no key, no hallucination). */
+    suspend fun labelBitmap(bmp: Bitmap): List<String> = try {
+        val labeler = ImageLabeling.getClient(
+            ImageLabelerOptions.Builder().setConfidenceThreshold(0.45f).build())
+        val labels = suspendCancellableCoroutine<List<String>> { cont ->
+            labeler.process(InputImage.fromBitmap(bmp, 0))
+                .addOnSuccessListener { list ->
+                    if (cont.isActive) cont.resume(
+                        list.sortedByDescending { it.confidence }
+                            .map { "${it.text} ${(it.confidence * 100).toInt()}%" })
+                }
+                .addOnFailureListener { if (cont.isActive) cont.resume(emptyList()) }
+        }
+        try { labeler.close() } catch (e: Throwable) {}
+        labels
+    } catch (e: Throwable) { emptyList() }
 
     /** Seeded bloody crow artwork; the prompt shapes colours/splatter and is captioned. */
     fun drawArtwork(prompt: String, size: Int): Bitmap {
@@ -181,10 +232,11 @@ object CrowMedia {
      * crow drawing is passed off as the requested video.
      */
     suspend fun createVideo(store: CrowStore, prompt: String): CreatedMedia {
+        val en = englishPrompt(prompt)
         val scenes = listOf(
-            "$prompt, cinematic wide shot, dramatic lighting",
-            "$prompt, close-up detail, cinematic",
-            "$prompt, different angle, golden hour, cinematic")
+            "$en, cinematic wide shot, dramatic lighting, motion scene",
+            "$en, close-up detail, cinematic, motion scene",
+            "$en, different angle, golden hour, cinematic, motion scene")
         val frames = mutableListOf<Bitmap>()
         for (scene in scenes) {
             val f = fetchGeneratedImage(store, scene, 640)
@@ -192,7 +244,7 @@ object CrowMedia {
             if (frames.size >= 2 && f == null) break
         }
         if (frames.isEmpty()) throw IllegalStateException(
-            "خدمة توليد الصور المجانية ما ردّت حتى أصنع إطارات الفيديو. جرّب بعد شوية.")
+            "ما كدرت أولّد إطارات فيديو مطابقة لطلبك هسه رغم التحقق وإعادة المحاولة. جرّب بعد شوية.")
         return withContext(Dispatchers.IO) { encodeVideo(store, frames) }
     }
 
@@ -460,42 +512,21 @@ object CrowMedia {
             opts.inJustDecodeBounds = false
             BitmapFactory.decodeFile(file.absolutePath, opts)
         } ?: return "الصورة «${file.name}» لا تُفكّ على الجهاز."
-        // Vision through the Azure brain first when its key exists.
-        val key = store.secrets.get("azure_key")
-        if (key.isNotBlank() && store.azureEndpoint.isNotBlank()) {
-            try {
-                val jpeg = java.io.ByteArrayOutputStream()
-                bmp.compress(Bitmap.CompressFormat.JPEG, 82, jpeg)
-                val dataUri = "data:image/jpeg;base64," +
-                    Base64.encodeToString(jpeg.toByteArray(), Base64.NO_WRAP)
-                val url = chatUrlFor(store.azureEndpoint.trim().replace(Regex("\\s+"), ""))
-                if (url.isNotBlank()) {
-                    val content = JSONArray()
-                        .put(JSONObject().put("type", "text").put("text",
-                            "حلّل هذه الصورة بدقة بالعربية: ماذا فيها، النصوص الظاهرة، والأخطاء أو المطلوب إن وجد. سؤال صاحبها: $question"))
-                        .put(JSONObject().put("type", "image_url")
-                            .put("image_url", JSONObject().put("url", dataUri)))
-                    val body = JSONObject().put("model", store.azureModel)
-                        .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", content)))
-                        .put("max_tokens", 900)
-                    val headers = mapOf("api-key" to key, "Authorization" to "Bearer $key",
-                        "Content-Type" to "application/json")
-                    val (code, resp) = Http.request(url, "POST", body.toString(), headers, 60000)
-                    if (code in 200..299) {
-                        parseAssistantText(resp)?.let {
-                            return "تحليل الصورة «${file.name}» (${bmp.width}×${bmp.height}) بنموذج الرؤية:\n$it"
-                        }
-                    }
-                }
-            } catch (e: Throwable) { /* fall through to on-device */ }
-        }
+        // Real on-device vision first: ML Kit labels + OCR + colors.
+        // The Azure brain is a text model; sending it an image made it
+        // hallucinate (a night bridge became a sunny church), so the
+        // verified local analysis is the ground truth handed to it.
+        val labels = labelBitmap(bmp)
         val ocr = ocrBitmap(bmp)
         val colors = dominantColors(bmp)
         return buildString {
-            append("صورة «${file.name}» (${bmp.width}×${bmp.height}). ")
-            append("تحليل محلي على الجهاز (نموذج الرؤية غير متاح بمفتاحك الحالي): ألوان غالبة $colors. ")
+            append("صورة «${file.name}» (${bmp.width}×${bmp.height}) حلّلتها برؤية حقيقية على الجهاز. ")
+            if (labels.isNotEmpty())
+                append("العناصر المرئية المؤكدة (ML Kit): ${labels.joinToString("، ")}. ")
+            append("ألوان غالبة: $colors. ")
             if (ocr.isNotBlank()) append("نص مستخرج OCR (لاتيني أساساً، العربي قد يكون ضعيفاً):\n$ocr")
-            else append("لم يُستخرج نص واضح منها. أضف نقطة نهاية Azure ومفتاحها من الإعدادات لتحليل بصري أعمق إن دعم النموذج الرؤية.")
+            else append("لا نص واضح مستخرج منها.")
+            append("\n[تعليمات صارمة: صِف الصورة فقط بما تؤكده العناصر والألوان والنص أعلاه؛ لا تخترع مباني أو أشخاصاً أو أوقاتاً غير مؤكدة، وإن لم يكن العنصر مؤكداً قل إنه غير مؤكد.]")
         }
     }
 

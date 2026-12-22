@@ -44,7 +44,12 @@ fun bidiIsolate(text: String): String {
             while (j < text.length) {
                 val d = text[j]
                 val lat = d in 'a'..'z' || d in 'A'..'Z' || d in '0'..'9' ||
-                    d in "._-/@:#%+()[]"
+                    d in "._-/@:#%+()[]" ||
+                    // space inside an English phrase stays in the same isolate
+                    // ("Android Studio" must not split and flip)
+                    (d == ' ' && j + 1 < text.length &&
+                        (text[j + 1] in 'a'..'z' || text[j + 1] in 'A'..'Z' ||
+                            text[j + 1] in '0'..'9'))
                 val ar = d in '\u0600'..'\u06FF' || d == ' '
                 if (if (arabic) lat else ar) j++ else break
             }

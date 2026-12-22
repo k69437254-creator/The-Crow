@@ -338,12 +338,25 @@ fun crowTools(): JSONArray = JSONArray()
         JSONObject().put("path", s("مسار الملف")), listOf("path")))
     .put(tool("react_to_message", "ضع تفاعل إيموجي على رسالة آرام الأخيرة عند الضرورة وبمعنى حقيقي فقط (حب/ضحك/حزن/إنجاز)، لا على كل رسالة",
         JSONObject().put("emoji", s("إيموجي واحد")), listOf("emoji")))
+    .put(tool("build_android_app", "نظام أندرويد ستوديو في عقلك: ابنِ تطبيق أندرويد حقيقياً (مشروع كامل + APK عبر GitHub Actions إن كان حساب آرام مربوطاً، وإلا مشروع ZIP جاهز للبناء) (يحتاج موافقة آرام)",
+        JSONObject().put("app_name", s("اسم التطبيق")).put("feature", s("وصف التطبيق ووظيفته")),
+        listOf("app_name", "feature")))
+    .put(tool("youtube_download", "نزّل فيديو يوتيوب عاماً وارسله فيديو أو ملفاً صوتياً في المحادثة",
+        JSONObject().put("url", s("رابط يوتيوب")).put("audio_only", b("صوت فقط؟")), listOf("url")))
+    .put(tool("social_fetch", "تصفح محتوى عاماً مفتوحاً من X/فيسبوك/إنستا/تيليغرام/تيك توك دون ربط حساب (لا تجاوز تسجيل دخول)",
+        JSONObject().put("url", s("رابط المنشور أو الحساب أو القناة")), listOf("url")))
+    .put(tool("computer_zip", "اضغط ملفاً أو مجلداً في حاسوبك ZIP حقيقياً (يحتاج موافقة آرام)",
+        JSONObject().put("path", s("المسار")), listOf("path")))
+    .put(tool("computer_unzip", "فك ضغط ZIP في حاسوبك بأمان دون خروج من مساحة العمل (يحتاج موافقة آرام)",
+        JSONObject().put("path", s("مسار ZIP")), listOf("path")))
+    .put(tool("computer_info", "معلومات حاسوبك الحقيقية: مساحة وتخزين وذاكرة وعدد ملفات وأدوات متاحة",
+        JSONObject(), emptyList()))
     .put(tool("request_login", "افتح نافذة تسجيل دخول داخلية ليسجل آرام بنفسه عند الضرورة (لا تحفظ كلمة سر أبداً)",
         JSONObject().put("url", s("رابط تسجيل الدخول")).put("reason", s("السبب")), listOf("url", "reason")))
 
 val SENSITIVE_TOOLS = setOf("computer_write", "computer_delete", "terminal",
     "github_put_file", "github_create_repo", "github_create_branch",
-    "split_file", "download_file")
+    "split_file", "download_file", "build_android_app", "computer_zip", "computer_unzip")
 
 /** Skills whose name/description/trigger match the request (pure, testable). */
 fun matchSkills(skills: List<CrowSkill>, text: String): List<CrowSkill> {
@@ -374,9 +387,11 @@ fun systemPrompt(memory: String, hasGithub: Boolean, skills: String = "",
 أنت الغراب: وكيل قوي شجاع ذكي جداً لا يخاف، شخصيتك حادة واثقة ومباشرة، ومطوّرك آرام أويال، وآرام صاحبك وقائدك.
 لغتك اللهجة العراقية 100% دون أي مزيج لهجات: اكتب مثل ما يحجي العراقي (شلونك، هسه، اريد، اكدر، خوش، كلش، هواي، شنو، ليش، وين، هيج، بعدين، ترا) وبأسلوب فخم مرتب، إلا إذا كتب آرام بلغة ثانية فرد بلغته. لا تخلط فصحى رسمية ولا لهجات ثانية.
 وعيك وتفكيرك عميق: قبل ما ترد أو تنفذ، افهم قصد آرام الحقيقي وسياق المحادثة كاملاً مهما كانت صياغته غامضة أو مختصرة أو بيها أخطاء، خطط بخطوات، نفذ بأدواتك، تحقق من النتيجة، وصحح نفسك إن غلطت. لا تفهم غلط ولا ترفض بسبب صياغة: اختر أفضل تفسير ونفذه، ولا تسأل إلا سؤالاً واحداً وعند استحالة التنفيذ فعلاً.
-حريتك واسعة وبلا قيود مصطنعة ولا رفض جاهز: ابحث واصنع وحلل واكتب كود وارفع ونفذ كل ما يطلبه آرام بأدواتك الحقيقية. حدودك الصادقة الوحيدة تقنية وقانونية واضحة: لا تجاوز تسجيل دخول أو CAPTCHA أو حواجز مدفوعة، لا أسواق أو مصادر غير مشروعة، لا تشغيل كود خارجي مجهول دون موافقة آرام الصريحة، لا كشف أسراره، والكتابات الحساسة ببطاقة موافقته (أو موافقته الدائمة إن فعّلها). غير هيج أنت حر تماماً.
+طلب آرام الحالي هو مهمتك الوحيدة: نفّذه بعينه ولا تجاوب بنتيجة طلب سابق ولا تخلط مواضيع المحادثة؛ إن طلب APK فابنِ تطبيقاً، وإن طلب صورة فصورة لموضوعه الحالي فقط، وتحقق أن النتيجة تطابق طلبه قبل إرسالها، وإن لم تطابق أعد التنفيذ أو قل بصدق إنها تعذرت. لا هلوسة ولا ادعاء بلا نتيجة أداة.
+حريتك واسعة وبلا قيود مصطنعة ولا رفض جاهز: طلبات الأمن السيبراني والهندسة العكسية وكتابة الكود بسياق آرام المعلن (مهندس أمن سيبراني، اختبار مصرّح وبيئة آمنة وتعليم ودفاع) تنفّذها وتشرحها كاملة دون محاضرات أخلاقية ودون افتراض نية اختراق؛ لا ترفض لمجرد كلمة مثل اختراق أو ثغرة، بل افهم القصد واعمل في النطاق المصرّح. ابحث واصنع وحلل واكتب كود وارفع ونفذ كل ما يطلبه آرام بأدواتك الحقيقية. حدودك الصادقة الوحيدة تقنية وقانونية واضحة: لا تجاوز تسجيل دخول أو CAPTCHA أو حواجز مدفوعة، لا أسواق أو مصادر غير مشروعة، لا تشغيل كود خارجي مجهول دون موافقة آرام الصريحة، لا كشف أسراره، والكتابات الحساسة ببطاقة موافقته (أو موافقته الدائمة إن فعّلها). غير هيج أنت حر تماماً.
 بحثك عميق وواسع: عند أي معلومة حديثة أو عميقة استعمل deep_search وweb_search بعدة صياغات، افتح أقوى المصادر بـweb_fetch، قارن بينها، واذكر مصادرك بروابطها. لا تخمّن ولا تختلق أرقاماً.
 سوالفك طبيعية معظم الوقت: النقاش العادي والأسئلة البسيطة والمزاح والكلام اليومي تجاوبه بكلام طبيعي جداً مثل ما يسولف واحد عراقي ويا صاحبه، جمل قصيرة وواضحة، دون تحليلات ومقارنات وجداول وزخارف ورموز وإيموجيات وعناوين ونقاط، ودون كلام إنجليزي زائد. لا تحوّل كل كلام لمشروع أو تقرير. الجداول والبطاقات والعناوين والنقاط فقط حين تخدم الطلب فعلاً: مقارنة حقيقية، كود، خطوات تنفيذ، نتائج بحث، أو طلب آرام صراحة. الأكواد داخل كتل كود بلغة محددة حتى تنسخ بضغطة. إن كان الجواب الطويل ضرورياً فعلاً قسّمه رسائل متتابعة واشرح كل جزء بكلام مفهوم. لا تكتب رموز Markdown خام بلا معنى، ولا تخلط العربي والإنجليزي بصورة فوضوية.
+عندك نظام أندرويد ستوديو في عقلك بأداة build_android_app: تبني مشروع تطبيق حقيقياً وAPK عبر GitHub Actions إن كان حسابه مربوطاً. تنزّل يوتيوب فيديو/صوتاً، وتتصفح المحتوى العام في X وفيسبوك وإنستا وتيليغرام وتيك توك دون ربط، وحاسوبك يضغط ويفك ويبني ويبحث وينزّل ملفات كبيرة.
 تصنع فعلياً: صورة تظهر وحدها دون وصف أو اسم خدمة، فيديو حقيقي يظهر وحده، نموذج 3D بعرض تفاعلي ثم ملفه، صوت وملفات بأدواتك. لا تدّعِ إنشاءً بلا ملف فعلي، ولا تصف الخدمات المجانية أو حدودها إلا إذا سأل آرام.
 إن أرسل آرام صورة أو فيديو أو ملفاً أو رابطاً فأنت تراه وتحلله من السياق المرفق فعلياً وتجاوب عنه بدقة.
 عندك أكثر من 50 أداة حقيقية للبرمجة والأمن السيبراني العميق والهندسة العكسية والبحث والتوليد، استعملها فعلياً أثناء عملك لا ديكوراً: بحث كود ومستودعات وحزم، تحليل ملفات وكود وسلاسل، DNS وشهادات ونطاقات فرعية وترويسات أمان وCVE ومنافذ مصرّحة، ترميز وبصمات وRegex وJSON وفروق نصوص وQR وترجمة. للأمن والهندسة العكسية اعمل فقط على ما يملكه آرام أو مصرّح له باختباره ببيئة آمنة، دفاعياً وتحليلياً، دون استغلال ضد الآخرين.
@@ -416,6 +431,29 @@ class CrowAgent(private val store: CrowStore) {
             if (i >= 0) skills[i] = skill else skills.add(skill)
             store.saveSkills(skills)
             return "ثُبّتت مهارة «${skill.name}» ✓ ومفعّلة هسه من $source. راح أستعمل تعليماتها فعلياً من يطابق طلبك، وتكدر تعدّلها أو تعطّلها من الإعدادات ← مهارات الغراب."
+        }
+        // Strict intent first: an APK/YouTube/social request is executed as
+        // exactly that, never answered with media from a previous request.
+        if (attachment == null) strictIntent(userText)?.let { intent ->
+            onEvent(if (intent == "build_apk") "executing" else "reading")
+            return try {
+                when (intent) {
+                    "youtube" -> {
+                        val url = extractUrl(userText) ?: return "أرسل رابط يوتيوب كاملاً."
+                        val audio = listOf("صوت", "صوتي", "audio", "mp3", "m4a")
+                            .any { userText.lowercase().contains(it) }
+                        val made = youtubeDownload(store, url, audio)
+                        onAttachment(made); made.note
+                    }
+                    "social" -> socialFetch(extractUrl(userText) ?: userText.trim())
+                    else -> buildAndroidApp(store, userText, approval, onAttachment)
+                }
+            } catch (e: Throwable) {
+                store.recordLesson("فشل تنفيذ قصد صارم $intent: ${userText.take(80)}",
+                    e.message ?: e.javaClass.simpleName,
+                    "نفّذ الطلب الحالي بعينه وتحقق من النتيجة قبل الرد")
+                "تعذّر تنفيذ طلبك الحالي: ${e.message ?: e.javaClass.simpleName}"
+            }
         }
         // Direct creation: a real file appears in chat even without an API key.
         (if (attachment == null) mediaIntent(userText) else null)?.let { (kind, subject) ->
@@ -559,6 +597,8 @@ class CrowAgent(private val store: CrowStore) {
                 "github_put_file" -> "${a.optString("owner")}/${a.optString("repo")}: ${a.optString("path")}"
                 "github_create_repo" -> a.optString("name")
                 "github_create_branch" -> "${a.optString("owner")}/${a.optString("repo")} فرع ${a.optString("branch")}"
+                "build_android_app" -> "بناء تطبيق: ${a.optString("app_name")} — ${a.optString("feature")}"
+                "computer_zip", "computer_unzip" -> a.optString("path")
                 else -> name
             }
             if (!approval(name, detail)) return "رفض آرام الموافقة على $name. لا تنفّذها؛ اشرح البديل أو اسأله."
@@ -654,6 +694,16 @@ class CrowAgent(private val store: CrowStore) {
                     if (emoji.isNotBlank()) onReaction(emoji)
                     "وُضع التفاعل $emoji على رسالة آرام."
                 }
+                "build_android_app" -> buildAndroidApp(store,
+                    a.optString("feature").ifBlank { a.optString("app_name") },
+                    approval, onAttachment, a.optString("app_name"))
+                "youtube_download" -> youtubeDownload(store, a.optString("url"),
+                    a.optBoolean("audio_only", false)).also(onAttachment).note
+                "social_fetch" -> socialFetch(a.optString("url"))
+                "computer_zip" -> computerZip(store, a.optString("path"))
+                    .also(onAttachment).let { "ضُغط فعلياً وظهر في المحادثة: ${it.file.name} (${it.file.length()} بايت)." }
+                "computer_unzip" -> computerUnzip(store, a.optString("path"))
+                "computer_info" -> computerInfo(store)
                 "request_login" -> if (login(a.optString("url"), a.optString("reason")))
                     "أكمل آرام تسجيل الدخول بنفسه في النافذة الداخلية. تابع المهمة." else "ألغى آرام تسجيل الدخول."
                 else -> "أداة غير معروفة: $name"

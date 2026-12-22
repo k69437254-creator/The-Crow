@@ -219,4 +219,57 @@ class CrowTest {
         assertTrue(localReplyFor("هلا")!!.contains("DeepSeek-V4-Pro"))
         assertFalse(localReplyFor("هلا")!!.contains("OpenAI"))
     }
+
+    @Test fun strictIntentNeverAnswersWithOldMedia() {
+        assertEquals("build_apk", strictIntent("اصنع لي ملف Apk عن تطبيق حاسبة صغير الحجم"))
+        assertEquals("youtube", strictIntent("نزّل هذا https://youtu.be/dQw4w9WgXcQ صوت"))
+        assertEquals("social", strictIntent("شوف https://t.me/telegram"))
+        assertNull(strictIntent("اصنع لي صورة بقرة"))
+        assertEquals("dQw4w9WgXcQ", youtubeId("https://www.youtube.com/watch?v=dQw4w9WgXcQ"))
+        assertEquals("telegram", socialPlatform("https://t.me/telegram"))
+        assertEquals("tiktok", socialPlatform("https://www.tiktok.com/@x/video/1"))
+    }
+    @Test fun subjectPipelineAndVerification() {
+        assertEquals("cow", knownSubjectEn("بقرة"))
+        assertEquals("chicken", knownSubjectEn("دجاجة"))
+        assertTrue(labelsMatchSubject(listOf("Cow 92%", "Grass 80%"), "a single cow"))
+        assertFalse(labelsMatchSubject(listOf("Woman 95%", "Person 90%"), "a single cow"))
+        assertFalse(labelsMatchSubject(listOf("Sunset 90%", "Sky 85%"), "a single chicken"))
+        assertTrue(labelsMatchSubject(listOf("Chicken 88%"), "a single chicken"))
+    }
+    @Test fun bidiKeepsEnglishPhraseTogether() {
+        val out = bidiIsolate("استعمل Android Studio للبناء")
+        assertTrue(out.contains("Android Studio"))
+        assertEquals(1, out.count { it == '\u2068' })
+    }
+    @Test fun androidProjectIsCompleteAndBuildable() {
+        val files = androidProjectFiles("حاسبة الغراب", "تطبيق حاسبة صغير")
+        assertTrue(files.containsKey(".github/workflows/android.yml"))
+        assertTrue(files["app/src/main/java/com/crowbuilt/app/MainActivity.kt"]!!.contains("class MainActivity"))
+        assertTrue(files["app/build.gradle.kts"]!!.contains("com.crowbuilt.app"))
+        assertTrue(files[".github/workflows/android.yml"]!!.contains("assembleDebug"))
+    }
+    @Test fun chickenMeshIsChicken() {
+        val mesh = generateMesh("دجاجة")
+        assertEquals("chicken", mesh.name)
+        assertTrue(mesh.vertices.size > 500); assertTrue(mesh.faces.isNotEmpty())
+        assertEquals("cow", generateMesh("cow").name)
+    }
+    @Test fun youtubeFormatsParse() {
+        val json = """{"videoDetails":{"title":"T"},"streamingData":{
+          "formats":[{"url":"https://x/v.mp4","mimeType":"video/mp4","qualityLabel":"360p"}],
+          "adaptiveFormats":[{"url":"https://x/a.m4a","mimeType":"audio/mp4","bitrate":128000}]}}"""
+        val (title, formats) = parseYoutubeFormats(json)
+        assertEquals("T", title); assertEquals(2, formats.size)
+        assertTrue(formats.any { it.audioOnly }); assertTrue(formats.any { !it.audioOnly })
+    }
+    @Test fun newToolsRegistered() {
+        val names = (0 until crowTools().length()).map {
+            crowTools().getJSONObject(it).getJSONObject("function").getString("name") }
+        assertTrue("build_android_app" in names)
+        assertTrue("youtube_download" in names)
+        assertTrue("social_fetch" in names)
+        assertTrue("computer_zip" in names)
+        assertTrue("build_android_app" in SENSITIVE_TOOLS)
+    }
 }

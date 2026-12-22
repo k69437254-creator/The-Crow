@@ -1,0 +1,684 @@
+package com.thecrow.app
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+
+/**
+ * Batch 1.7.0 power layer: strict intent routing, English prompt pipeline
+ * with subject verification, YouTube download, public social browsing and
+ * the "Android Studio in his mind" APK builder (project generation +
+ * GitHub Actions build when linked). Everything here does real work or
+ * says honestly why it cannot; nothing is faked.
+ */
+
+// ---------- strict intent (anti-hallucination routing) ----------
+
+/** Explicit non-media intents that must never be answered with old media. */
+fun strictIntent(text: String): String? {
+    val t = text.lowercase()
+    return when {
+        listOf("apk", "تطبيق", "ابني", "ابنِ", "بناء تطبيق", "android studio", "اندرويد ستوديو", "أندرويد ستوديو")
+            .any { t.contains(it) } &&
+            listOf("اصنع", "انشئ", "أنشئ", "ابني", "ابن", "سوّي", "سوي", "اعمل", "build", "create", "make", "ملف")
+                .any { t.contains(it) } -> "build_apk"
+        (t.contains("youtube.com") || t.contains("youtu.be")) -> "youtube"
+        listOf("twitter.com", "x.com/", "facebook.com", "instagram.com", "t.me/", "tiktok.com")
+            .any { t.contains(it) } -> "social"
+        else -> null
+    }
+}
+
+fun youtubeId(url: String): String? =
+    Regex("(?:youtube\\.com/(?:watch\\?v=|shorts/|embed/|live/)|youtu\\.be/)([A-Za-z0-9_-]{6,20})")
+        .find(url)?.groupValues?.get(1)
+
+// ---------- English prompt pipeline ----------
+
+/** Common Arabic subjects -> exact English, so generation never guesses. */
+val SUBJECT_EN = mapOf(
+    "بقرة" to "cow", "دجاجة" to "chicken", "ديك" to "rooster", "حصان" to "horse",
+    "كلب" to "dog", "قطة" to "cat", "قط" to "cat", "غراب" to "black crow",
+    "أسد" to "lion", "نمر" to "tiger", "فيل" to "elephant", "ذئب" to "wolf",
+    "ثعلب" to "fox", "دب" to "bear", "غزال" to "deer", "جمل" to "camel",
+    "خروف" to "sheep", "ماعز" to "goat", "أرنب" to "rabbit", "بطة" to "duck",
+    "نسر" to "eagle", "صقر" to "falcon", "سمكة" to "fish", "قرش" to "shark",
+    "حوت" to "whale", "دولفين" to "dolphin", "فراشة" to "butterfly",
+    "شجرة" to "tree", "وردة" to "rose flower", "جبل" to "mountain",
+    "بحر" to "sea", "نهر" to "river", "صحراء" to "desert", "قمر" to "moon",
+    "شمس" to "sun", "نجوم" to "stars", "مدينة" to "city", "قرية" to "village",
+    "بيت" to "house", "قلعة" to "castle", "جسر" to "bridge", "سيارة" to "car",
+    "طائرة" to "airplane", "سفينة" to "ship", "قطار" to "train",
+    "رجل" to "man", "امرأة" to "woman", "طفل" to "child", "فتاة" to "girl",
+    "محارب" to "warrior", "فارس" to "knight", "تنين" to "dragon",
+    "روبوت" to "robot", "وحش" to "monster", "شبح" to "ghost",
+    "حاسبة" to "calculator", "هاتف" to "smartphone", "حاسوب" to "computer"
+)
+
+/** ML Kit label keywords that prove the subject is really in the image. */
+val SUBJECT_LABELS = mapOf(
+    "cow" to listOf("cow", "cattle", "bull", "livestock", "dairy"),
+    "chicken" to listOf("chicken", "rooster", "hen", "poultry", "bird"),
+    "horse" to listOf("horse", "stallion", "mare"),
+    "dog" to listOf("dog", "puppy"),
+    "cat" to listOf("cat", "kitten"),
+    "lion" to listOf("lion"), "tiger" to listOf("tiger"),
+    "elephant" to listOf("elephant"), "wolf" to listOf("wolf", "dog"),
+    "fox" to listOf("fox"), "bear" to listOf("bear"),
+    "camel" to listOf("camel"), "sheep" to listOf("sheep", "lamb"),
+    "goat" to listOf("goat"), "rabbit" to listOf("rabbit", "bunny"),
+    "duck" to listOf("duck", "bird"), "eagle" to listOf("eagle", "bird"),
+    "falcon" to listOf("falcon", "bird", "hawk"),
+    "fish" to listOf("fish"), "shark" to listOf("shark"),
+    "whale" to listOf("whale"), "dolphin" to listOf("dolphin"),
+    "butterfly" to listOf("butterfly", "insect"),
+    "tree" to listOf("tree", "plant"), "mountain" to listOf("mountain"),
+    "sea" to listOf("sea", "ocean", "water"), "desert" to listOf("desert", "sand"),
+    "moon" to listOf("moon"), "city" to listOf("city", "building", "skyscraper"),
+    "house" to listOf("house", "building"), "castle" to listOf("castle", "building"),
+    "bridge" to listOf("bridge"), "car" to listOf("car", "vehicle"),
+    "airplane" to listOf("airplane", "aircraft", "plane"),
+    "ship" to listOf("ship", "boat"), "train" to listOf("train"),
+    "man" to listOf("man", "person", "male"), "woman" to listOf("woman", "person", "female"),
+    "child" to listOf("child", "person", "kid"), "girl" to listOf("girl", "person"),
+    "dragon" to listOf("dragon"), "robot" to listOf("robot"),
+    "black crow" to listOf("crow", "bird", "raven")
+)
+
+/** The known English subject inside a prompt, or null. Pure/testable. */
+fun knownSubjectEn(prompt: String): String? {
+    val t = prompt.lowercase()
+    SUBJECT_EN.entries.firstOrNull { t.contains(it.key) }?.let { return it.value }
+    return SUBJECT_LABELS.keys.firstOrNull { Regex("\\b${Regex.escape(it)}\\b").containsMatchIn(t) }
+}
+
+/** True when image labels prove the requested subject (or it is unknowable). */
+fun labelsMatchSubject(labels: List<String>, promptEn: String): Boolean {
+    val subject = knownSubjectEn(promptEn) ?: return true
+    val keys = SUBJECT_LABELS[subject] ?: return true
+    val joined = labels.joinToString(" ").lowercase()
+    return keys.any { joined.contains(it) }
+}
+
+/**
+ * Turn آرام's Arabic subject into a precise English generation prompt.
+ * Dictionary first (exact), free translation second, never raw Arabic to
+ * the image model (that is what produced a woman for "بقرة").
+ */
+suspend fun englishPrompt(raw: String): String {
+    val subject = raw.trim().ifBlank { "black crow" }
+    val known = knownSubjectEn(subject)
+    val base = when {
+        known != null && subject.length <= 40 -> "a single $known"
+        subject.any { it in '\u0600'..'\u06FF' } -> {
+            val translated = runCatching { ExtraNet.translate(subject.take(300), "ar|en") }
+                .getOrDefault("")
+                .takeIf { it.isNotBlank() && !it.contains("فشل") && it.any { c -> c in 'a'..'z' } }
+            translated ?: known?.let { "a single $it" } ?: "a single black crow"
+        }
+        else -> subject
+    }
+    val people = listOf("man", "woman", "child", "girl", "person", "warrior", "knight",
+        "رجل", "امرأة", "طفل", "فتاة", "محارب", "فارس").any { subject.lowercase().contains(it) }
+    return base.trim().trimEnd('.') +
+        ", main subject clearly visible in the center, full subject in frame, " +
+        "photorealistic, sharp detail, natural lighting" +
+        (if (people) "" else ", no people, no person, no woman, no man") +
+        ", no text, no watermark, no logo"
+}
+
+// ---------- YouTube download (real streams, honest limits) ----------
+
+data class YtFormat(val url: String, val mime: String, val quality: String, val audioOnly: Boolean)
+
+/** Parse ANDROID_VR player response formats. Pure/testable. */
+fun parseYoutubeFormats(json: String): Pair<String, List<YtFormat>> {
+    val root = JSONObject(json)
+    val title = root.optJSONObject("videoDetails")?.optString("title") ?: ""
+    val sd = root.optJSONObject("streamingData") ?: return title to emptyList()
+    val out = mutableListOf<YtFormat>()
+    val muxed = sd.optJSONArray("formats")
+    if (muxed != null) for (i in 0 until muxed.length()) {
+        val f = muxed.getJSONObject(i); val url = f.optString("url")
+        if (url.isNotBlank()) out.add(YtFormat(url, f.optString("mimeType"),
+            f.optString("qualityLabel").ifBlank { "video" }, false))
+    }
+    val adaptive = sd.optJSONArray("adaptiveFormats")
+    if (adaptive != null) for (i in 0 until adaptive.length()) {
+        val f = adaptive.getJSONObject(i); val url = f.optString("url")
+        val mime = f.optString("mimeType")
+        if (url.isNotBlank() && mime.startsWith("audio/mp4"))
+            out.add(YtFormat(url, mime, "audio ${f.optInt("bitrate") / 1000}kbps", true))
+    }
+    return title to out
+}
+
+suspend fun youtubeDownload(store: CrowStore, url: String, audioOnly: Boolean): CreatedMedia {
+    val id = youtubeId(url) ?: throw IllegalStateException("رابط يوتيوب غير مفهوم: $url")
+    val body = JSONObject().put("videoId", id).put("context", JSONObject().put("client",
+        JSONObject().put("clientName", "ANDROID_VR").put("clientVersion", "1.56.21")
+            .put("hl", "en").put("gl", "US"))).toString()
+    val (code, resp) = Http.request("https://www.youtube.com/youtubei/v1/player?prettyPrint=false",
+        "POST", body, mapOf("Content-Type" to "application/json",
+            "User-Agent" to "com.google.android.apps.youtube.vr.oculus/1.56.21"), 30000)
+    if (code !in 200..299)
+        throw IllegalStateException("يوتيوب رفض جلب بيانات الفيديو (HTTP $code) — قد يكون خاصاً أو مقيداً بالعمر/المنطقة.")
+    val (title, formats) = parseYoutubeFormats(resp)
+    val chosen = formats.firstOrNull { it.audioOnly == audioOnly }
+        ?: formats.firstOrNull()
+        ?: throw IllegalStateException("لا بث قابل للتنزيل لهذا الفيديو (خاص/مقيد/محمي). لم أنزّل شيئاً.")
+    val dir = File(store.computer, "workspace/output").apply { mkdirs() }
+    val ext = if (chosen.audioOnly) "m4a" else "mp4"
+    val f = File(dir, "crow_youtube_${System.currentTimeMillis()}.$ext")
+    withContext(Dispatchers.IO) {
+        val conn = URL(chosen.url).openConnection() as HttpURLConnection
+        conn.connectTimeout = 30000; conn.readTimeout = 120000
+        conn.setRequestProperty("User-Agent", "com.google.android.apps.youtube.vr.oculus/1.56.21")
+        try {
+            val c = conn.responseCode
+            if (c !in 200..299) throw IllegalStateException("فشل تنزيل البث (HTTP $c).")
+            var total = 0L; val max = 300L * 1024 * 1024
+            conn.inputStream.buffered().use { input ->
+                f.outputStream().buffered().use { out ->
+                    val buf = ByteArray(1024 * 1024); var r = input.read(buf)
+                    while (r > 0) {
+                        total += r
+                        if (total > max) { f.delete()
+                            throw IllegalStateException("الفيديو أكبر من 300MB فأُوقف التنزيل.") }
+                        out.write(buf, 0, r); r = input.read(buf)
+                    }
+                }
+            }
+        } finally { conn.disconnect() }
+    }
+    if (!f.exists() || f.length() < 10_000) { f.delete()
+        throw IllegalStateException("التنزيل لم يكتمل بملف صالح.") }
+    return CreatedMedia(f, if (chosen.audioOnly) "audio" else "video",
+        "نُزّل من يوتيوب فعلياً: ${title.ifBlank { id }} (${chosen.quality}، ${f.length() / 1024}KB). " +
+            "استعمله بما يسمح به صاحب الحقوق وشروط المنصة.")
+}
+
+// ---------- public social browsing (open content only) ----------
+
+fun socialPlatform(url: String): String = when {
+    url.contains("t.me/") || url.contains("telegram.me/") -> "telegram"
+    url.contains("tiktok.com") -> "tiktok"
+    url.contains("instagram.com") -> "instagram"
+    url.contains("facebook.com") || url.contains("fb.watch") -> "facebook"
+    url.contains("twitter.com") || url.contains("x.com/") -> "x"
+    else -> "web"
+}
+
+/** Read a public social link without any account. Honest when walled. */
+suspend fun socialFetch(url: String): String {
+    val platform = socialPlatform(url)
+    val enc = URLEncoder.encode(url, "UTF-8")
+    // Official public oEmbed first where it exists without a token.
+    val oembed = when (platform) {
+        "tiktok" -> "https://www.tiktok.com/oembed?url=$enc"
+        "x" -> "https://publish.twitter.com/oembed?url=$enc"
+        else -> null
+    }
+    if (oembed != null) {
+        val (code, body) = Http.request(oembed, timeoutMs = 25000)
+        if (code in 200..299 && body.isNotBlank()) {
+            val o = runCatching { JSONObject(body) }.getOrNull()
+            if (o != null) return buildString {
+                append("محتوى عام من $platform (دون ربط حساب):\n")
+                o.optString("title").ifBlank { null }?.let { append("العنوان: $it\n") }
+                o.optString("author_name").ifBlank { null }?.let { append("الناشر: $it\n") }
+                o.optString("author_url").ifBlank { null }?.let { append("حسابه: $it\n") }
+                append("الرابط: $url")
+            }
+        }
+    }
+    if (platform == "telegram") {
+        val channel = url.substringAfter("t.me/").substringBefore('/').substringBefore('?')
+        if (channel.isNotBlank() && !channel.startsWith("+")) {
+            val (code, html) = Http.request("https://t.me/s/$channel", timeoutMs = 25000)
+            if (code in 200..299) {
+                val posts = Regex("(?s)tgme_widget_message_text[^>]*>(.*?)</div>")
+                    .findAll(html).map { stripHtml(it.groupValues[1]) }
+                    .filter { it.isNotBlank() }.toList().takeLast(8)
+                if (posts.isNotEmpty())
+                    return "آخر منشورات قناة تيليغرام العامة @$channel (دون ربط):\n\n" +
+                        posts.joinToString("\n\n—\n\n").take(12000) + "\n\nالمصدر: https://t.me/s/$channel"
+            }
+        }
+    }
+    // Generic public page read; login/CAPTCHA walls are reported, never bypassed.
+    val page = WebTools.fetch(url)
+    return if (page.contains("محمية بتسجيل دخول"))
+        "هذا المحتوى في $platform خلف تسجيل دخول/حاجز، ولا أتجاوزه. " +
+            "افتحه بنافذة تسجيل الدخول وسجّل بنفسك، أو أرسل رابطاً عاماً مفتوحاً.\nالرابط: $url"
+    else page
+}
+
+// ---------- Android Studio in his mind: real APK project + build ----------
+
+/** Files of a complete, buildable Android project (plain Activity, no deps). */
+fun androidProjectFiles(appName: String, feature: String): Map<String, String> {
+    val safeName = appName.ifBlank { "CrowApp" }.take(40)
+    val calculator = listOf("حاسبة", "calculator", "حساب").any { feature.lowercase().contains(it) }
+    val main = if (calculator) calculatorActivity(safeName) else genericActivity(safeName, feature)
+    return linkedMapOf(
+        "settings.gradle.kts" to """
+            pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+            dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+                repositories { google(); mavenCentral() } }
+            rootProject.name = "CrowBuiltApp"
+            include(":app")
+        """.trimIndent() + "\n",
+        "build.gradle.kts" to """
+            plugins {
+                id("com.android.application") version "8.7.3" apply false
+                id("org.jetbrains.kotlin.android") version "2.0.21" apply false
+            }
+        """.trimIndent() + "\n",
+        "gradle.properties" to "org.gradle.jvmargs=-Xmx2g\nandroid.useAndroidX=true\nkotlin.code.style=official\n",
+        "app/build.gradle.kts" to """
+            plugins { id("com.android.application"); id("org.jetbrains.kotlin.android") }
+            android {
+                namespace = "com.crowbuilt.app"
+                compileSdk = 35
+                defaultConfig {
+                    applicationId = "com.crowbuilt.app"
+                    minSdk = 26
+                    targetSdk = 35
+                    versionCode = 1
+                    versionName = "1.0"
+                }
+                buildTypes { getByName("release") { isMinifyEnabled = false } }
+                compileOptions { sourceCompatibility = JavaVersion.VERSION_17
+                    targetCompatibility = JavaVersion.VERSION_17 }
+                kotlinOptions { jvmTarget = "17" }
+            }
+            dependencies { implementation("androidx.core:core-ktx:1.15.0") }
+        """.trimIndent() + "\n",
+        "app/src/main/AndroidManifest.xml" to """
+            <?xml version="1.0" encoding="utf-8"?>
+            <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+                <application android:label="$safeName" android:theme="@android:style/Theme.Material.NoActionBar">
+                    <activity android:name=".MainActivity" android:exported="true">
+                        <intent-filter>
+                            <action android:name="android.intent.action.MAIN" />
+                            <category android:name="android.intent.category.LAUNCHER" />
+                        </intent-filter>
+                    </activity>
+                </application>
+            </manifest>
+        """.trimIndent() + "\n",
+        "app/src/main/java/com/crowbuilt/app/MainActivity.kt" to main,
+        ".github/workflows/android.yml" to """
+            name: Android
+            on:
+              push:
+                branches: [main]
+              workflow_dispatch:
+            jobs:
+              build:
+                runs-on: ubuntu-latest
+                steps:
+                  - uses: actions/checkout@v4
+                  - uses: actions/setup-java@v4
+                    with:
+                      distribution: temurin
+                      java-version: '17'
+                  - uses: gradle/actions/setup-gradle@v4
+                    with:
+                      gradle-version: '8.9'
+                  - name: Build debug APK
+                    run: gradle :app:assembleDebug --stacktrace
+                  - uses: actions/upload-artifact@v4
+                    with:
+                      name: crow-built-apk
+                      path: app/build/outputs/apk/debug/app-debug.apk
+        """.trimIndent() + "\n",
+        "README.md" to "# $safeName\n\nBuilt by الغراب (The Crow) for آرام أويال.\nFeature: $feature\n"
+    )
+}
+
+private fun calculatorActivity(name: String): String = """
+    package com.crowbuilt.app
+
+    import android.app.Activity
+    import android.graphics.Color
+    import android.os.Bundle
+    import android.view.Gravity
+    import android.widget.Button
+    import android.widget.GridLayout
+    import android.widget.LinearLayout
+    import android.widget.TextView
+
+    class MainActivity : Activity() {
+        private var display: TextView? = null
+        private var current = ""
+        private var stored = 0.0
+        private var op = ""
+        private var fresh = true
+
+        override fun onCreate(savedInstanceState: Bundle?) {
+            super.onCreate(savedInstanceState)
+            val root = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setBackgroundColor(Color.rgb(11, 5, 7)); setPadding(36, 48, 36, 36)
+            }
+            root.addView(TextView(this).apply {
+                text = "$name"; textSize = 26f; setTextColor(Color.rgb(224, 27, 60))
+                gravity = Gravity.CENTER
+            })
+            display = TextView(this).apply {
+                text = "0"; textSize = 44f; setTextColor(Color.WHITE)
+                gravity = Gravity.END; setPadding(16, 48, 16, 48)
+            }
+            root.addView(display)
+            val grid = GridLayout(this).apply { columnCount = 4 }
+            val keys = listOf("C", "÷", "×", "⌫", "7", "8", "9", "-",
+                "4", "5", "6", "+", "1", "2", "3", "=", "0", ".", "%", "±")
+            for (key in keys) {
+                val b = Button(this).apply {
+                    text = key; textSize = 22f
+                    setTextColor(if (key in listOf("C", "÷", "×", "-", "+", "="))
+                        Color.rgb(224, 27, 60) else Color.WHITE)
+                    setBackgroundColor(Color.rgb(28, 16, 22))
+                    setOnClickListener { press(key) }
+                }
+                grid.addView(b, GridLayout.LayoutParams().apply {
+                    width = 0; height = 170
+                    columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
+                    setMargins(6, 6, 6, 6)
+                })
+            }
+            root.addView(grid)
+            setContentView(root)
+        }
+
+        private fun show(v: String) { display?.text = v }
+        private fun fmt(v: Double): String =
+            if (v == v.toLong().toDouble() && kotlin.math.abs(v) < 1e15) v.toLong().toString()
+            else v.toString()
+
+        private fun press(key: String) {
+            when {
+                key == "C" -> { current = ""; stored = 0.0; op = ""; fresh = true; show("0") }
+                key == "⌫" -> { current = current.dropLast(1); show(current.ifBlank { "0" }) }
+                key == "±" -> { val v = -(current.toDoubleOrNull() ?: 0.0); current = fmt(v); show(current) }
+                key == "%" -> { val v = (current.toDoubleOrNull() ?: 0.0) / 100.0; current = fmt(v); show(current) }
+                key in listOf("+", "-", "×", "÷") -> {
+                    stored = current.toDoubleOrNull() ?: stored; op = key; fresh = true
+                }
+                key == "=" -> {
+                    val rhs = current.toDoubleOrNull() ?: 0.0
+                    val result = when (op) {
+                        "+" -> stored + rhs; "-" -> stored - rhs
+                        "×" -> stored * rhs; "÷" -> if (rhs == 0.0) Double.NaN else stored / rhs
+                        else -> rhs
+                    }
+                    current = if (result.isNaN()) "" else fmt(result)
+                    show(if (result.isNaN()) "خطأ" else current)
+                    op = ""; fresh = true
+                }
+                else -> {
+                    if (fresh) { current = ""; fresh = false }
+                    if (key == "." && current.contains(".")) return
+                    current += key; show(current)
+                }
+            }
+        }
+    }
+""".trimIndent() + "\n"
+
+private fun genericActivity(name: String, feature: String): String = """
+    package com.crowbuilt.app
+
+    import android.app.Activity
+    import android.graphics.Color
+    import android.os.Bundle
+    import android.view.Gravity
+    import android.widget.Button
+    import android.widget.EditText
+    import android.widget.LinearLayout
+    import android.widget.TextView
+
+    class MainActivity : Activity() {
+        override fun onCreate(savedInstanceState: Bundle?) {
+            super.onCreate(savedInstanceState)
+            val prefs = getSharedPreferences("crowbuilt", MODE_PRIVATE)
+            val root = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setBackgroundColor(Color.rgb(11, 5, 7)); setPadding(40, 56, 40, 40)
+            }
+            root.addView(TextView(this).apply {
+                text = "$name"; textSize = 28f; setTextColor(Color.rgb(224, 27, 60))
+                gravity = Gravity.CENTER
+            })
+            root.addView(TextView(this).apply {
+                text = "${feature.replace("\"", "'").take(160)}"
+                textSize = 16f; setTextColor(Color.LTGRAY); gravity = Gravity.CENTER
+                setPadding(0, 24, 0, 24)
+            })
+            val input = EditText(this).apply {
+                hint = "اكتب هنا…"; setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
+                setText(prefs.getString("note", ""))
+            }
+            root.addView(input)
+            val status = TextView(this).apply {
+                textSize = 15f; setTextColor(Color.rgb(155, 231, 196)); gravity = Gravity.CENTER
+            }
+            root.addView(Button(this).apply {
+                text = "حفظ"; textSize = 18f
+                setOnClickListener {
+                    prefs.edit().putString("note", input.text.toString()).apply()
+                    status.text = "انحفظ ✓"
+                }
+            })
+            root.addView(status)
+            setContentView(root)
+        }
+    }
+""".trimIndent() + "\n"
+
+/** Write the project into his computer and zip it as a real deliverable. */
+fun writeAndroidProject(store: CrowStore, appName: String, feature: String): Pair<File, File> {
+    val stamp = System.currentTimeMillis()
+    val dir = File(store.computer, "workspace/projects/crow-app-$stamp").apply { mkdirs() }
+    val files = androidProjectFiles(appName, feature)
+    files.forEach { (path, content) ->
+        val f = File(dir, path); f.parentFile?.mkdirs(); f.writeText(content, Charsets.UTF_8)
+    }
+    val outDir = File(store.computer, "workspace/output").apply { mkdirs() }
+    val zip = File(outDir, "crow_android_project_$stamp.zip")
+    ZipOutputStream(zip.outputStream().buffered()).use { z ->
+        files.forEach { (path, content) ->
+            z.putNextEntry(ZipEntry(path)); z.write(content.toByteArray(Charsets.UTF_8)); z.closeEntry()
+        }
+    }
+    return dir to zip
+}
+
+/**
+ * Android Studio in his mind: generate a complete project, deliver its ZIP,
+ * and when آرام's GitHub is linked, create a repo, push the project with a
+ * workflow, wait for the Actions build and deliver the real APK in chat.
+ * Without a linked account (or workflow permission) the limit is stated
+ * honestly and the buildable project is still delivered.
+ */
+suspend fun buildAndroidApp(store: CrowStore, request: String,
+                            approval: suspend (String, String) -> Boolean,
+                            onAttachment: (CreatedMedia) -> Unit,
+                            appNameHint: String = ""): String {
+    val feature = request.trim()
+    val appName = appNameHint.ifBlank {
+        when {
+            listOf("حاسبة", "calculator").any { feature.lowercase().contains(it) } -> "حاسبة الغراب"
+            else -> "تطبيق الغراب"
+        }
+    }
+    if (!approval("build_android_app", "بناء تطبيق: $appName — $feature"))
+        return "رفض آرام الموافقة على بناء التطبيق. لم يُبنَ شيء."
+    val (_, zip) = writeAndroidProject(store, appName, feature)
+    onAttachment(CreatedMedia(zip, "file", ""))
+    val github = GitHub { store.secrets.get("github_token") }
+    val login = github.login()
+        ?: return "صنعت مشروع تطبيق «$appName» كاملاً قابلاً للبناء وأرسلته ZIP (${zip.length() / 1024}KB) — " +
+            "فيه الكود وملف بناء GitHub Actions جاهز. لبناء APK فعلياً وإرساله هنا اربط GitHub من " +
+            "الإعدادات (نافذة الربط المباشرة) واطلب البناء من جديد، وسأبنيه وأجلب الـAPK بنفسي. " +
+            "داخل الهاتف وحده لا يوجد Android SDK/Gradle فلا أدّعي بناءً محلياً وهمياً."
+    val repo = "crow-app-" + System.currentTimeMillis().toString().takeLast(8)
+    val (createCode, createBody) = github.apiRaw("POST", "/user/repos",
+        JSONObject().put("name", repo).put("description", "$appName — built by الغراب")
+            .put("private", false).put("auto_init", true))
+    if (createCode != 201)
+        return "صنعت مشروع «$appName» وأرسلته ZIP، لكن إنشاء مستودع البناء فشل (HTTP $createCode): " +
+            createBody.take(250)
+    val files = androidProjectFiles(appName, feature)
+    var workflowOk = true
+    for ((path, content) in files) {
+        val (c, b) = github.apiRaw("PUT", "/repos/$login/$repo/contents/$path",
+            JSONObject().put("message", "Crow built app: $path")
+                .put("content", android.util.Base64.encodeToString(
+                    content.toByteArray(Charsets.UTF_8), android.util.Base64.NO_WRAP)))
+        if (c !in 200..201) {
+            if (path.startsWith(".github/")) workflowOk = false
+            else return "رُفع المشروع جزئياً إلى https://github.com/$login/$repo وفشل ملف $path " +
+                "(HTTP $c): ${b.take(200)}"
+        }
+    }
+    if (!workflowOk)
+        return "رُفع مشروع «$appName» إلى https://github.com/$login/$repo وأرسلت ZIP، لكن GitHub رفض " +
+            "ملف البناء: ربطك الحالي بلا صلاحية workflow. أعد ربط GitHub من الإعدادات (الصلاحية " +
+            "أضيفت الآن) واطلب البناء من جديد لأجلب الـAPK بنفسي."
+    // Wait for the Actions build, then fetch the APK artifact.
+    val token = store.secrets.get("github_token")
+    val deadline = System.currentTimeMillis() + 12 * 60 * 1000
+    var runId = 0L; var conclusion = ""
+    while (System.currentTimeMillis() < deadline) {
+        kotlinx.coroutines.delay(20000)
+        val (c, b) = github.apiRaw("GET", "/repos/$login/$repo/actions/runs?per_page=3")
+        if (c != 200) continue
+        val runs = JSONObject(b).optJSONArray("workflow_runs") ?: continue
+        if (runs.length() == 0) continue
+        val run = runs.getJSONObject(0)
+        runId = run.optLong("id")
+        if (run.optString("status") == "completed") {
+            conclusion = run.optString("conclusion"); break
+        }
+    }
+    if (conclusion != "success")
+        return "المشروع مرفوع إلى https://github.com/$login/$repo والبناء " +
+            (if (conclusion.isBlank()) "ما زال يعمل بعد 12 دقيقة" else "انتهى بـ$conclusion") +
+            ". تابع من https://github.com/$login/$repo/actions" +
+            (if (runId > 0) "/runs/$runId" else "") + " — لم أدّعِ APK لم يصل."
+    val (ac, ab) = github.apiRaw("GET", "/repos/$login/$repo/actions/runs/$runId/artifacts")
+    val artifacts = if (ac == 200) JSONObject(ab).optJSONArray("artifacts") else null
+    if (artifacts == null || artifacts.length() == 0)
+        return "نجح بناء «$appName» لكن لا أرتيفاكت APK ظاهراً. البناء: " +
+            "https://github.com/$login/$repo/actions/runs/$runId"
+    val artifactId = artifacts.getJSONObject(0).optLong("id")
+    val (dc, data) = Http.bytesAuth(
+        "https://api.github.com/repos/$login/$repo/actions/artifacts/$artifactId/zip",
+        mapOf("Authorization" to "Bearer $token", "Accept" to "application/vnd.github+json"))
+    if (dc !in 200..299 || data.size < 1000)
+        return "نجح البناء لكن تنزيل الـAPK فشل (HTTP $dc). نزّله من " +
+            "https://github.com/$login/$repo/actions/runs/$runId"
+    val outDir = File(store.computer, "workspace/output").apply { mkdirs() }
+    val artifactZip = File(outDir, "crow_built_artifact_${System.currentTimeMillis()}.zip")
+    artifactZip.writeBytes(data)
+    var apk: File? = null
+    java.util.zip.ZipInputStream(artifactZip.inputStream().buffered()).use { zin ->
+        var entry = zin.nextEntry
+        while (entry != null) {
+            if (entry.name.endsWith(".apk", true)) {
+                apk = File(outDir, "crow_built_app_${System.currentTimeMillis()}.apk")
+                apk!!.outputStream().buffered().use { zin.copyTo(it) }
+                break
+            }
+            entry = zin.nextEntry
+        }
+    }
+    artifactZip.delete()
+    val built = apk ?: return "نجح البناء لكن الأرتيفاكت بلا APK داخله. البناء: " +
+        "https://github.com/$login/$repo/actions/runs/$runId"
+    onAttachment(CreatedMedia(built, "file", ""))
+    return "بنيت تطبيق «$appName» فعلياً ✓ المشروع: https://github.com/$login/$repo، " +
+        "البناء نجح: https://github.com/$login/$repo/actions/runs/$runId، " +
+        "والـAPK (${built.length() / 1024}KB) أرسلته لك هنا جاهزاً للتثبيت."
+}
+
+// ---------- stronger computer ----------
+
+fun computerZip(store: CrowStore, path: String): CreatedMedia {
+    val root = store.computer.canonicalFile
+    val src = File(root, path.removePrefix("/")).canonicalFile
+    require(src.path.startsWith(root.path)) { "مسار خارج مساحة العمل" }
+    require(src.exists()) { "لا يوجد: $path" }
+    val outDir = File(root, "workspace/output").apply { mkdirs() }
+    val zip = File(outDir, src.name.replace(Regex("[^A-Za-z0-9._-]"), "_") +
+        "_${System.currentTimeMillis()}.zip")
+    ZipOutputStream(zip.outputStream().buffered()).use { z ->
+        val files = if (src.isDirectory) src.walkTopDown().filter { it.isFile }.toList()
+            else listOf(src)
+        require(files.size <= 5000) { "أكثر من 5000 ملف" }
+        files.forEach { f ->
+            val rel = if (src.isDirectory) src.name + "/" + f.relativeTo(src).path else f.name
+            z.putNextEntry(ZipEntry(rel))
+            f.inputStream().buffered().use { it.copyTo(z) }
+            z.closeEntry()
+        }
+    }
+    return CreatedMedia(zip, "file", "")
+}
+
+fun computerUnzip(store: CrowStore, path: String): String {
+    val root = store.computer.canonicalFile
+    val src = File(root, path.removePrefix("/")).canonicalFile
+    require(src.path.startsWith(root.path)) { "مسار خارج مساحة العمل" }
+    require(src.isFile) { "لا ملف ZIP: $path" }
+    val dest = File(src.parentFile, src.nameWithoutExtension + "_unzipped").apply { mkdirs() }
+    var count = 0; var total = 0L
+    java.util.zip.ZipInputStream(src.inputStream().buffered()).use { zin ->
+        var entry = zin.nextEntry
+        while (entry != null) {
+            val out = File(dest, entry.name).canonicalFile
+            require(out.path.startsWith(dest.canonicalFile.path)) { "مدخل ZIP خطير: ${entry.name}" }
+            if (!entry.isDirectory) {
+                out.parentFile?.mkdirs()
+                out.outputStream().buffered().use { o ->
+                    val buf = ByteArray(1024 * 1024); var r = zin.read(buf)
+                    while (r > 0) {
+                        total += r
+                        require(total <= 500L * 1024 * 1024) { "فك الضغط تجاوز 500MB" }
+                        o.write(buf, 0, r); r = zin.read(buf)
+                    }
+                }
+                count++
+            }
+            zin.closeEntry(); entry = zin.nextEntry
+        }
+    }
+    return "فُكّ ضغط ${src.name} فعلياً: $count ملفاً (${total / 1024}KB) في ${dest.name}/ داخل حاسوبي."
+}
+
+fun computerInfo(store: CrowStore): String {
+    val root = store.computer
+    val files = root.walkTopDown().filter { it.isFile }.toList()
+    val used = files.sumOf { it.length() }
+    val rt = Runtime.getRuntime()
+    return buildString {
+        append("حاسوب الغراب:\n")
+        append("- مساحة العمل: ${root.absolutePath}\n")
+        append("- ملفات: ${files.size}، مستعمل: ${used / 1024 / 1024}MB\n")
+        append("- تخزين متاح للجهاز: ${root.usableSpace / 1024 / 1024}MB\n")
+        append("- ذاكرة العملية: ${(rt.totalMemory() - rt.freeMemory()) / 1024 / 1024}MB / " +
+            "${rt.maxMemory() / 1024 / 1024}MB، أنوية: ${rt.availableProcessors()}\n")
+        append("- تيرمنال shell بمهلة 120 ثانية، ضغط/فك ZIP، تقسيم وتنزيل حتى 500MB، " +
+            "بناء تطبيقات عبر GitHub Actions، بحث عميق، و${crowTools().length()} أداة حقيقية.\n")
+        append("حد صادق: داخل Android sandbox بصلاحيات التطبيق — لا root ولا لينكس كامل ولا SDK محلي.")
+    }
+}

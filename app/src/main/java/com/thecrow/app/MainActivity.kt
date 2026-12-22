@@ -22,6 +22,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -53,7 +54,6 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.window.Dialog
-import android.widget.MediaController
 import android.widget.VideoView
 import android.content.ContentValues
 import android.provider.MediaStore
@@ -431,6 +431,7 @@ fun FeatherBackground() {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun MessageBubble(m: Msg) {
     val mine = m.role == "user"
@@ -439,16 +440,23 @@ fun MessageBubble(m: Msg) {
     val enter by animateFloatAsState(if (shown) 1f else 0f, tween(320), label = "enter")
     val time = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(m.time))
     val mediaOnly = m.file.isNotBlank() && m.text.isBlank()
+    val clipboard = LocalClipboardManager.current
+    var copied by remember(m.time) { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().scale(0.92f + 0.08f * enter),
         horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
         if (!mine) { CrowAvatar(28); Spacer(Modifier.width(4.dp)) }
-        Column(Modifier.widthIn(max = 320.dp)
+        Column(Modifier.widthIn(min = 56.dp, max = 320.dp).wrapContentWidth()
             .clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp,
                 bottomStart = if (mine) 14.dp else 2.dp, bottomEnd = if (mine) 2.dp else 14.dp))
-            .background(if (mine) Brush.horizontalGradient(listOf(Color(0xFF3D0A18), UserBubble)) else Brush.horizontalGradient(listOf(CrowBubble, Color(0xFF1E0A12)))).border(1.dp, if (mine) Blood.copy(alpha = 0.55f) else Color(0xFF3A1220), RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp, bottomStart = if (mine) 14.dp else 2.dp, bottomEnd = if (mine) 2.dp else 14.dp)).padding(if (mediaOnly) 4.dp else 10.dp)) {
+            .background(if (mine) Brush.horizontalGradient(listOf(Color(0xFF3D0A18), UserBubble)) else Brush.horizontalGradient(listOf(CrowBubble, Color(0xFF1E0A12)))).border(1.dp, if (mine) Blood.copy(alpha = 0.55f) else Color(0xFF3A1220), RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp, bottomStart = if (mine) 14.dp else 2.dp, bottomEnd = if (mine) 2.dp else 14.dp))
+            .combinedClickable(onClick = {}, onLongClick = {
+                if (m.text.isNotBlank()) {
+                    clipboard.setText(AnnotatedString(m.text)); copied = true
+                }
+            }).padding(if (mediaOnly) 4.dp else 10.dp)) {
             if (m.file.isNotBlank()) AttachmentView(m)
-            if (m.text.isNotBlank()) RichText(m.text)
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            if (m.text.isNotBlank()) SelectionContainer { RichText(m.text) }
+            Row(Modifier.align(Alignment.End), verticalAlignment = Alignment.CenterVertically) {
                 if (m.reaction.isNotBlank()) {
                     // iPhone-style reaction chip; glyphs come from the system
                     // emoji font (no Apple assets copied).
@@ -460,7 +468,12 @@ fun MessageBubble(m: Msg) {
                         Text(m.reaction, fontSize = 16.sp)
                     }
                 }
-                Spacer(Modifier.weight(1f))
+                if (copied) Text("اننسخ ✓ ", color = Color(0xFF9BE7C4), fontSize = 10.sp)
+                if (m.text.isNotBlank()) Icon(Icons.Filled.ContentCopy, "نسخ الرسالة",
+                    tint = Dim, modifier = Modifier.size(13.dp).clickable {
+                        clipboard.setText(AnnotatedString(m.text)); copied = true
+                    })
+                Spacer(Modifier.width(5.dp))
                 Text(if (mine) "$time ✓✓" else time, color = Dim, fontSize = 10.sp)
             }
         }
@@ -504,17 +517,16 @@ fun RichText(raw: String) {
                     is Block.Heading -> Text(inlineAnnotated(block.text), color = Color(0xFFE01B3C),
                         fontSize = when (block.level) { 1 -> 19.sp; 2 -> 17.sp; else -> 15.sp },
                         fontWeight = FontWeight.Bold, lineHeight = 23.sp,
-                        textAlign = TextAlign.Start, modifier = Modifier.fillMaxWidth())
+                        textAlign = TextAlign.Start)
                     is Block.Para -> Text(inlineAnnotated(block.text), color = Bone,
                         fontSize = 15.sp, lineHeight = 22.sp,
-                        textAlign = TextAlign.Start, modifier = Modifier.fillMaxWidth())
-                    is Block.Bullet -> Row(Modifier.fillMaxWidth()) {
+                        textAlign = TextAlign.Start)
+                    is Block.Bullet -> Row {
                         Text(if (block.ordered) "${block.index}." else "🩸",
                             color = Blood, fontSize = 13.sp)
                         Spacer(Modifier.width(6.dp))
                         Text(inlineAnnotated(block.text), color = Bone, fontSize = 15.sp,
-                            lineHeight = 22.sp, textAlign = TextAlign.Start,
-                            modifier = Modifier.weight(1f))
+                            lineHeight = 22.sp, textAlign = TextAlign.Start)
                     }
                     is Block.Quote -> Row(Modifier.fillMaxWidth()
                         .clip(RoundedCornerShape(8.dp)).background(Color(0xFF1E0A12))
@@ -883,7 +895,7 @@ suspend fun githubDeviceStart(clientId: String): Triple<String, String, String>?
     if (clientId.isBlank()) return null
     return try {
         val (code, body) = Http.request("https://github.com/login/device/code", "POST",
-            "client_id=" + java.net.URLEncoder.encode(clientId, "UTF-8") + "&scope=repo",
+            "client_id=" + java.net.URLEncoder.encode(clientId, "UTF-8") + "&scope=repo%20workflow",
             mapOf("Accept" to "application/json",
                 "Content-Type" to "application/x-www-form-urlencoded"), 25000)
         if (code !in 200..299) return null
@@ -1118,8 +1130,12 @@ fun AttachmentView(m: Msg) {
                 AndroidView(factory = { c ->
                     WebView(c).apply {
                         settings.javaScriptEnabled = true
+                        settings.allowFileAccess = true
+                        settings.domStorageEnabled = true
                         setBackgroundColor(android.graphics.Color.parseColor("#0B0507"))
-                        loadUrl("file://" + f.absolutePath)
+                        val html = try { f.readText(Charsets.UTF_8) } catch (e: Throwable) { "" }
+                        loadDataWithBaseURL("https://crow.local/", html,
+                            "text/html", "UTF-8", null)
                     }
                 }, modifier = Modifier.fillMaxWidth().height(300.dp)
                     .clip(RoundedCornerShape(12.dp)))
@@ -1183,8 +1199,12 @@ fun AttachmentView(m: Msg) {
                 AndroidView(factory = { c ->
                     VideoView(c).apply {
                         setVideoPath(f.absolutePath)
-                        setMediaController(MediaController(c).also { it.setAnchorView(this) })
-                        setOnPreparedListener { it.isLooping = true; start() }
+                        setOnPreparedListener { mp ->
+                            mp.isLooping = true
+                            try { mp.setVolume(0f, 0f) } catch (e: Throwable) {}
+                            start()
+                        }
+                        setOnClickListener { if (isPlaying) pause() else start() }
                     }
                 }, modifier = Modifier.fillMaxWidth().height(300.dp)
                     .clip(RoundedCornerShape(12.dp)))
