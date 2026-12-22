@@ -218,7 +218,18 @@ private fun tool(name: String, desc: String, props: JSONObject): JSONObject =
     tool(name, desc, props, props.keys().asSequence().toList())
 private fun b(desc: String) = JSONObject().put("type", "boolean").put("description", desc)
 
-fun crowTools(): JSONArray = JSONArray()
+fun crowTools(): JSONArray {
+    val all = JSONArray()
+    crowToolsPart1(all)
+    crowToolsPart2(all)
+    crowToolsPart3(all)
+    crowToolsPart4(all)
+    crowToolsPart5(all)
+    crowToolsPart6(all)
+    return all
+}
+private fun crowToolsPart1(all: JSONArray) {
+    all
     .put(tool("web_search", "ابحث في الإنترنت بحرية متى احتجت معلومة حديثة أو عميقة",
         JSONObject().put("query", s("استعلام البحث")), listOf("query")))
     .put(tool("web_fetch", "افتح صفحة ويب واقرأ نصها مع المصدر",
@@ -266,6 +277,9 @@ fun crowTools(): JSONArray = JSONArray()
         listOf("owner", "repo")))
     .put(tool("memory_save", "احفظ حقيقة/تفضيلاً مهماً في ذاكرتك الطويلة",
         JSONObject().put("note", s("الملاحظة")), listOf("note")))
+}
+private fun crowToolsPart2(all: JSONArray) {
+    all
     .put(tool("create_image", "أنشئ صورة حقيقية تظهر وحدها في المحادثة دون أي وصف. اكتب الوصف بالإنجليزية مفصلاً لأفضل نتيجة، ولا تصف الخدمة لآرام بعدها",
         JSONObject().put("prompt", s("وصف الصورة بالتفصيل")), listOf("prompt")))
     .put(tool("create_video", "أنشئ فيديو MP4 حقيقياً يظهر وحده في المحادثة من إطارات مولّدة للموضوع المطلوب، دون وصف خدمة",
@@ -310,6 +324,9 @@ fun crowTools(): JSONArray = JSONArray()
         JSONObject().put("title", s("العنوان")).put("lang", s("ar أو en اختياري")), listOf("title")))
     .put(tool("create_3d", "أنشئ نموذج 3D حقيقياً: عارض تفاعلي ظاهر في المحادثة يدوّره آرام بيده، ثم ملف OBJ بعده (غراب/كرة/هرم/تضاريس/حلقة)",
         JSONObject().put("prompt", s("وصف المجسم")), listOf("prompt")))
+}
+private fun crowToolsPart3(all: JSONArray) {
+    all
     .put(tool("analyze_code", "حلّل وافهم كوداً: لغة وبنية ورموز وتعقيد وأسرار مكشوفة وTODO (نص مباشر أو مسار ملف في حاسوبك)",
         JSONObject().put("name", s("اسم الملف")).put("code", s("نص الكود اختياري"))
             .put("path", s("مسار ملف في مساحة العمل اختياري")), listOf("name")))
@@ -350,6 +367,9 @@ fun crowTools(): JSONArray = JSONArray()
         JSONObject().put("query", s("الاستعلام")), listOf("query")))
     .put(tool("hackernews_search", "ابحث في Hacker News",
         JSONObject().put("query", s("الاستعلام")), listOf("query")))
+}
+private fun crowToolsPart4(all: JSONArray) {
+    all
     .put(tool("stackoverflow_search", "ابحث عن أسئلة وأجوبة Stack Overflow",
         JSONObject().put("query", s("الاستعلام")), listOf("query")))
     .put(tool("translate_text", "ترجم نصاً عبر خدمة مجانية (ar|en أو en|ar...)",
@@ -391,6 +411,9 @@ fun crowTools(): JSONArray = JSONArray()
         JSONObject().put("path", s("مسار ZIP")), listOf("path")))
     .put(tool("run_python", "شغّل كود Python 3.12 فعلياً بمفسر مدمج داخل التطبيق (requests وBeautifulSoup وPillow مثبتة). اكتب الملفات الناتجة في مجلد العمل الحالي أو output/ وستظهر ملفاتها نفسها في المحادثة. لا تقل أبداً إن Python غير موجود.",
         props("code" to strProp("كود Python كامل قابل للتشغيل"), "filename" to strProp("اسم ملف السكربت اختيارياً"))))
+}
+private fun crowToolsPart5(all: JSONArray) {
+    all
     .put(tool("run_code", "شغّل كوداً فعلياً داخل التطبيق بأي لغة مهمة: python أو javascript أو lua أو java أو sql أو shell. ملف الكود نفسه يُرسل بعد رسالتك، والملفات الناتجة تظهر نفسها في المحادثة. لا تقل أبداً إن لغة غير موجودة من هذه.",
         props("language" to strProp("python/javascript/lua/java/sql/shell"), "code" to strProp("الكود كاملاً"), "filename" to strProp("اسم الملف اختيارياً"))))
     .put(tool("send_large_file", "أرسل ملفاً كبيراً من حاسوبك إلى المحادثة: يظهر كاملاً إن أمكن، أو أجزاء مرقمة متتالية مع manifest وبصمات SHA-256 لإعادة التجميع",
@@ -424,9 +447,13 @@ fun crowTools(): JSONArray = JSONArray()
         JSONObject().put("query", s("الموضوع أو اللغة أو الخطأ")), listOf("query")))
     .put(tool("find_install_tool", "حين تحتاج أداة لا تملكها: ابحث بعمق بالإنترنت، ثبّتها داخل نظامك بعد تحقق مصدر/بصمة وبطاقة موافقة، استعملها وأخبر آرام صراحة أنك فعلت",
         JSONObject().put("need", s("الحاجة أو المهمة")).put("package", s("اسم الحزمة إن عرفته اختيارياً")), listOf("need")))
+}
+private fun crowToolsPart6(all: JSONArray) {
+    all
     .put(tool("analyze_error", "حلّل خطأك البرمجي، ابحث بعمق بمصادر الإنترنت لحله، وتعلّم منه وخزّن التعلم كمهارة تلقائياً",
         JSONObject().put("error", s("نص الخطأ أو سجل البناء")).put("context", s("سياق المهمة")), listOf("error")))
     .put(tool("tor_stop", "أوقف Tor المدمج", JSONObject(), emptyList()))
+}
 
 val SENSITIVE_TOOLS = setOf("computer_write", "computer_delete", "terminal", "linux_shell", "parallel_work", "digital_hands", "find_install_tool",
     "github_put_file", "github_create_repo", "github_create_branch",
