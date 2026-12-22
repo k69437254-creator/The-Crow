@@ -337,3 +337,9 @@ his. Docker and phone root are impossible inside proot — Linux fake root
   logins or CAPTCHA; no claim for traffic that does not actually pass.
 - Tests: torIntentOnlyOnExplicitActivation, deepSearchAndNetworkBanner.
 - No GitHub Release published; CI success is not proof on Aram's phone.
+- Luxury link cards: short elegant title (long .onion shows «رابط Tor
+  مخفي 🧅», never a broken 56-char address in the bubble or card),
+  one-line truncated address, tap opens inside Crow's own computer/live
+  browser (onion first auto-activates Tor with honest failure message),
+  copy button keeps the full URL. Raw URLs in message text are replaced
+  by their short title; the card carries the real link.

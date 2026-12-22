@@ -58,6 +58,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -548,6 +549,25 @@ fun CrowApp() {
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                             contentPadding = PaddingValues(vertical = 10.dp)) {
                             items(messages) { m -> MessageBubble(m,
+                                onOpenLink = { url ->
+                                    // Link cards open inside Crow's own
+                                    // computer/browser, never external.
+                                    scope.launch {
+                                        if (url.contains(".onion") &&
+                                            !TorState.active.value) {
+                                            val note = withContext(Dispatchers.IO) {
+                                                ensureTorAutonomously(ctx,
+                                                    "لفتح رابط onion") }
+                                            if (!TorState.active.value) {
+                                                messages.add(Msg("crow", note))
+                                                persist(); return@launch
+                                            }
+                                        }
+                                        screen = "live"
+                                        CrowBrowser.userControl.value = true
+                                        CrowBrowser.open(ctx, url)
+                                    }
+                                },
                                 onReply = { replyTo = m },
                                 onReact = { emoji ->
                                     val i = messages.indexOf(m)
@@ -685,7 +705,8 @@ fun FeatherBackground() {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun MessageBubble(m: Msg, onReply: () -> Unit = {}, onReact: (String) -> Unit = {}) {
+fun MessageBubble(m: Msg, onReply: () -> Unit = {}, onReact: (String) -> Unit = {},
+                  onOpenLink: (String) -> Unit = {}) {
     val mine = m.role == "user"
     var shown by remember(m.time, m.text) { mutableStateOf(false) }
     LaunchedEffect(m.time, m.text) { shown = true }
@@ -752,7 +773,7 @@ fun MessageBubble(m: Msg, onReply: () -> Unit = {}, onReact: (String) -> Unit = 
                 }
             }
             if (m.file.isNotBlank()) AttachmentView(m)
-            if (m.text.isNotBlank()) RichText(m.text)
+            if (m.text.isNotBlank()) RichText(m.text, onOpenLink)
             Row(Modifier.align(Alignment.End), verticalAlignment = Alignment.CenterVertically) {
                 if (m.reaction.isNotBlank()) {
                     // iPhone-style reaction chip; glyphs come from the system
@@ -797,7 +818,7 @@ fun inlineAnnotated(text: String): AnnotatedString = buildAnnotatedString {
  * English runs are bidi-isolated so mixed sentences stay readable.
  */
 @Composable
-fun RichText(raw: String) {
+fun RichText(raw: String, onOpenLink: (String) -> Unit = {}) {
     val ctx = LocalContext.current
     val clipboard = LocalClipboardManager.current
     val rtl = isArabicDominant(raw)
@@ -876,24 +897,55 @@ fun RichText(raw: String) {
                     }
                 }
             }
-            // Link cards: tap to open.
+            // Luxury link cards: short elegant title, one-line address,
+            // tap opens inside Crow's computer/browser, copy keeps full URL.
             extractLinks(raw).take(4).forEach { link ->
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                    .background(Color(0xFF14141F))
-                    .border(1.dp, Color(0xFF3A1220), RoundedCornerShape(12.dp))
-                    .clickable {
-                        try { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link.url))) }
-                        catch (e: Throwable) { /* no browser */ }
-                    }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.Link, "رابط", tint = Blood, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(bidiIsolate(link.label), color = Bone, fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold, maxLines = 1)
-                        Text(link.host, color = Dim, fontSize = 11.sp, maxLines = 1)
+                val accent = if (link.isOnion) Color(0xFFB388E0)
+                    else Color(0xFFE8A0B0)
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                    .background(Brush.horizontalGradient(listOf(
+                        if (link.isOnion) Color(0xFF1E0F2A) else Color(0xFF1A0A12),
+                        Color(0xFF101018))))
+                    .border(1.dp,
+                        if (link.isOnion) Color(0xFF7D4698) else Color(0xFF6E2438),
+                        RoundedCornerShape(14.dp))
+                    .clickable { onOpenLink(link.url) }
+                    .padding(horizontal = 10.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(36.dp).clip(CircleShape)
+                        .background(if (link.isOnion) Color(0xFF2A1440)
+                            else Color(0xFF2A0E18))
+                        .border(1.dp, accent.copy(alpha = 0.6f), CircleShape),
+                        contentAlignment = Alignment.Center) {
+                        if (link.isOnion) Text("🧅", fontSize = 16.sp)
+                        else Icon(Icons.Filled.Link, "رابط", tint = accent,
+                            modifier = Modifier.size(18.dp))
                     }
-                    Icon(Icons.Filled.OpenInNew, "فتح الرابط", tint = Dim,
-                        modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(9.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(bidiIsolate(link.title), color = Bone,
+                            fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        CompositionLocalProvider(
+                            LocalLayoutDirection provides LayoutDirection.Ltr) {
+                            Text(link.address, color = accent, fontSize = 11.sp,
+                                fontFamily = FontFamily.Monospace, maxLines = 1,
+                                overflow = TextOverflow.Ellipsis)
+                        }
+                        Text(if (link.isOnion)
+                                "اضغط للدخول عبر Tor داخل كمبيوتر الغراب"
+                            else "اضغط للدخول داخل كمبيوتر الغراب",
+                            color = Dim, fontSize = 10.sp, maxLines = 1,
+                            overflow = TextOverflow.Ellipsis)
+                    }
+                    IconButton(onClick = {
+                        clipboard.setText(AnnotatedString(link.url))
+                    }, modifier = Modifier.size(32.dp)) {
+                        Icon(Icons.Filled.ContentCopy, "نسخ الرابط الكامل",
+                            tint = Dim, modifier = Modifier.size(16.dp))
+                    }
+                    Icon(Icons.Filled.OpenInNew, "فتح داخل كمبيوتر الغراب",
+                        tint = accent, modifier = Modifier.size(17.dp))
                 }
             }
         }

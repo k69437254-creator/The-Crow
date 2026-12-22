@@ -129,15 +129,28 @@ fun parseBlocks(raw: String): List<Block> {
     return blocks.ifEmpty { listOf(Block.Para(raw.trim())) }
 }
 
-/** Strip inline markdown markers for plain display; bold/code handled by UI spans. */
+/**
+ * Strip inline markdown markers for plain display; bold/code handled by UI
+ * spans. Raw URLs never break across the bubble: a bare link becomes its
+ * short elegant title and the full address lives in the link card below.
+ */
 fun stripInline(text: String): String = text
     .replace(Regex("\\*\\*(.+?)\\*\\*"), "$1")
     .replace(Regex("__(.+?)__"), "$1")
     .replace(Regex("(?<!\\*)\\*([^*]+)\\*(?!\\*)"), "$1")
     .replace(Regex("`([^`]+)`"), "$1")
     .replace(Regex("\\[([^\\]]+)]\\((https?://[^)]+)\\)"), "$1")
+    .replace(Regex("https?://[^\\s<>\"'()\\[\\]]+")) { m ->
+        "🔗 " + linkDisplayTitle(m.value.trimEnd('.', '،', ')', ']'), "")
+    }
 
-data class LinkRef(val url: String, val label: String, val host: String)
+data class LinkRef(val url: String, val label: String, val host: String) {
+    val isOnion: Boolean get() = host.endsWith(".onion")
+    /** Short elegant card title; never a broken 56-char onion address. */
+    val title: String get() = linkDisplayTitle(url, label)
+    /** Short one-line address for the card; full URL stays copyable. */
+    val address: String get() = linkDisplayAddress(url)
+}
 
 fun extractLinks(text: String): List<LinkRef> {
     val out = linkedMapOf<String, LinkRef>()
@@ -154,6 +167,39 @@ fun extractLinks(text: String): List<LinkRef> {
 
 fun hostOf(url: String): String =
     url.removePrefix("https://").removePrefix("http://").substringBefore('/').removePrefix("www.")
+
+/** Middle-truncate a long host, keeping a .onion suffix visible. */
+fun shortHost(host: String): String = when {
+    host.endsWith(".onion") -> {
+        val label = host.removeSuffix(".onion").substringAfterLast('.')
+        if (label.length <= 14) host
+        else label.take(6) + "…" + label.takeLast(4) + ".onion"
+    }
+    host.length <= 30 -> host
+    else -> host.take(14) + "…" + host.takeLast(12)
+}
+
+fun linkDisplayTitle(url: String, label: String): String {
+    val host = hostOf(url)
+    val clean = label.trim()
+    if (clean.isNotBlank() && clean != host && clean != url &&
+        !clean.startsWith("http")) return clean
+    return if (host.endsWith(".onion")) "رابط Tor مخفي 🧅"
+        else shortHost(host)
+}
+
+fun linkDisplayAddress(url: String): String {
+    val scheme = if (url.startsWith("https://")) "https://" else "http://"
+    val rest = url.removePrefix(scheme)
+    val host = rest.substringBefore('/')
+    val path = rest.removePrefix(host)
+    val shortPath = when {
+        path.isBlank() || path == "/" -> ""
+        path.length <= 26 -> path
+        else -> path.take(16) + "…" + path.takeLast(8)
+    }
+    return scheme + shortHost(host.removePrefix("www.")) + shortPath
+}
 
 /** Split a long reply into several chat messages at paragraph boundaries.
  *  Limit is generous (6000) so a normal long answer stays one message. */

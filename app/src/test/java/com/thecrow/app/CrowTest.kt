@@ -173,6 +173,25 @@ class CrowTest {
         assertEquals("github.com", links[0].host)
         assertEquals("example.com", links[1].host)
     }
+    @Test fun luxuryLinkCardTitles() {
+        val onion = "http://" + "a".repeat(56) + ".onion/some/very/long/path/page.html"
+        val links = extractLinks("شوف $onion و https://github.com/k69437254-creator/The-Crow")
+        assertEquals(2, links.size)
+        assertTrue(links[0].isOnion)
+        assertEquals("رابط Tor مخفي 🧅", links[0].title)
+        assertTrue(links[0].address.contains(".onion"))
+        assertTrue(links[0].address.length < 60)
+        assertFalse(links[0].address.contains("a".repeat(20)))
+        assertEquals(onion, links[0].url) // full URL kept for open/copy
+        assertEquals("github.com", links[1].title)
+        // Raw long URL never breaks in the bubble text itself.
+        val shown = stripInline("افتح $onion هسه")
+        assertFalse(shown.contains("a".repeat(20)))
+        assertTrue(shown.contains("رابط Tor مخفي"))
+        val labelled = extractLinks("[موقعي](https://example.com/x)")[0]
+        assertEquals("موقعي", labelled.title)
+        assertEquals("https://example.com/x", labelled.address)
+    }
     @Test fun splitReplyAndStatus() {
         assertEquals(1, splitReply("جواب قصير").size)
         assertTrue(splitReply("").isEmpty())
