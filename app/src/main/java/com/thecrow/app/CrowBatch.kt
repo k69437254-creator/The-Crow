@@ -693,7 +693,7 @@ fun memoryScore(query: String, text: String): Int {
 /** Aram asking about the past: recall first, answer from record only. */
 fun isMemoryQuestion(text: String): Boolean {
     val t = normalizeArabic(text)
-    return listOf("تذكر", "تتذكر", "اول رساله", "أول رساله", "اول طلب",
+    return listOf("تذكر", "تتذكر", "اول رسالة", "اول رساله", "اول طلب",
         "شنو طلبت", "شنو قلت", "شنو كلت", "ماذا طلبت", "ماذا قلت",
         "قبل شنو", "سابقا", "ذاكرتك", "ذكريات", "remember", "first message")
         .any { t.contains(it) }
