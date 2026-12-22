@@ -132,12 +132,14 @@ class Computer(private val root: File) {
         return if (entries.isEmpty()) "(فارغ) $path" else entries.joinToString("\n")
     }
     fun read(path: String): String {
+        LiveWork.log("يقرأ ملفاً", path, "file")
         val f = resolve(path)
         if (!f.isFile) return "لا ملف: $path"
         if (f.length() > 512_000) return "الملف كبير (${f.length()} B)؛ اقرأ جزءاً بالتيرمنال."
         return f.readText(Charsets.UTF_8).take(20000)
     }
     fun write(path: String, content: String): String {
+        LiveWork.code(path, content)
         val f = resolve(path); f.parentFile?.mkdirs()
         f.writeText(content, Charsets.UTF_8)
         return "كُتب ${f.length()} بايت إلى $path"
@@ -148,6 +150,7 @@ class Computer(private val root: File) {
     }
     suspend fun terminal(command: String): String = withContext(Dispatchers.IO) {
         val blocked = listOf("rm -rf /", "mkfs", "shutdown", "reboot", ":(){", "dd if=", "> /dev/")
+        LiveWork.term(command)
         if (blocked.any { command.contains(it) }) return@withContext "أمر مدمّر محظور."
         val work = File(root, "workspace").apply { mkdirs() }
         // Redirect to a file: reading after waitFor deadlocks on large output.

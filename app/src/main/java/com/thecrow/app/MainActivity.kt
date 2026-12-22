@@ -196,7 +196,7 @@ fun CrowApp() {
         messages.add(Msg("user", text.ifBlank { "حلّل هذا المرفق" },
             kind = if (att == null) "text" else "attachment",
             file = att?.absolutePath ?: "", mime = attMime)); persist()
-        busy = true; activities.clear(); setActivity("thinking")
+        busy = true; activities.clear(); setActivity("thinking"); LiveWork.start(text)
         CrowWorkService.start(ctx)
         scope.launch {
             var reply = "تعثّرت لحظة. أعد الإرسال يا سيدي."
@@ -243,7 +243,7 @@ fun CrowApp() {
                         file = made.file.absolutePath, mime = mimeFor(made.file, made.kind)))
                 } }
                 persist()
-                busy = false; activities.clear(); status = "متصل"
+                busy = false; activities.clear(); status = "متصل"; LiveWork.done(reply.take(200))
                 CrowWorkService.stop(ctx)
                 CrowNotify.done(ctx, reply.ifBlank { "خلصت يا سيدي 🐦‍⬛" })
             }
@@ -266,6 +266,7 @@ fun CrowApp() {
                 }
                 screen == "settings" -> SettingsScreen(store) { screen = "chat" }
                 screen == "computer" -> ComputerScreen(store) { screen = "chat" }
+                screen == "live" -> LiveWorkScreen { screen = "chat" }
                 else -> Column(Modifier.fillMaxSize()) {
                     // WhatsApp/Matheux-style header
                     // Two-row header: buttons get their own full-width row so
@@ -334,6 +335,7 @@ fun CrowApp() {
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                             contentPadding = PaddingValues(vertical = 10.dp)) {
                             items(messages) { m -> MessageBubble(m) }
+                            if (busy) item { LiveWorkCard { screen = "live" } }
                             if (busy) item { TypingBubble(status) }
                         }
                     }
@@ -1346,4 +1348,93 @@ fun saveImageToGallery(ctx: android.content.Context, f: File) {
             f.inputStream().use { it.copyTo(out) }
         }
     } catch (e: Throwable) { logHandledError(ctx, "save-image", e) }
+}
+
+@Composable
+fun LiveWorkCard(onOpen: () -> Unit) {
+    Card(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)
+        .clickable { onOpen() },
+        colors = CardDefaults.cardColors(containerColor = Panel2),
+        shape = RoundedCornerShape(16.dp)) {
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("💻", fontSize = 26.sp)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text("الغراب يستعمل الكمبيوتر", fontWeight = FontWeight.Bold, color = Bone, fontSize = 16.sp)
+                Text(LiveWork.currentTitle.value.ifBlank { "يعمل الآن…" } +
+                    if (LiveWork.currentFile.value.isNotBlank()) " — ${LiveWork.currentFile.value}" else "",
+                    color = Dim, fontSize = 13.sp, maxLines = 1)
+            }
+            Text("شاهد live ›", color = Color(0xFFE8A0B0), fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+fun LiveWorkScreen(back: () -> Unit) {
+    val listState = rememberLazyListState()
+    LaunchedEffect(LiveWork.steps.size) {
+        if (LiveWork.steps.isNotEmpty()) listState.animateScrollToItem(LiveWork.steps.size - 1)
+    }
+    Column(Modifier.fillMaxSize().padding(14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = back) { Icon(Icons.Filled.ArrowBack, "رجوع", tint = Bone) }
+            Column {
+                Text("💻 الغراب يستعمل الكمبيوتر — live", fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold, color = Bone)
+                Text(if (LiveWork.working.value) "يعمل الآن: ${LiveWork.currentTitle.value}"
+                    else "انتهى العمل — هذا ما فعله خطوة بخطوة",
+                    color = if (LiveWork.working.value) Blood else Dim, fontSize = 13.sp)
+            }
+        }
+        if (LiveWork.currentCode.value.isNotBlank()) {
+            Spacer(Modifier.height(8.dp))
+            Text("📄 ${LiveWork.currentFile.value}", color = Color(0xFFE8A0B0),
+                fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            Card(Modifier.fillMaxWidth().heightIn(max = 220.dp),
+                colors = CardDefaults.cardColors(containerColor = Panel),
+                shape = RoundedCornerShape(12.dp)) {
+                SelectionContainer {
+                    Text(LiveWork.currentCode.value, color = Bone, fontSize = 12.sp,
+                        modifier = Modifier.padding(10.dp)
+                            .verticalScroll(rememberScrollState()))
+                }
+            }
+        }
+        if (LiveWork.terminal.value.isNotBlank()) {
+            Spacer(Modifier.height(8.dp))
+            Text("⌨️ التيرمنال", color = Color(0xFFE8A0B0), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            Card(Modifier.fillMaxWidth().heightIn(max = 150.dp),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF050505)),
+                shape = RoundedCornerShape(12.dp)) {
+                SelectionContainer {
+                    Text(LiveWork.terminal.value.trim(), color = Color(0xFF9BE29B), fontSize = 12.sp,
+                        modifier = Modifier.padding(10.dp)
+                            .verticalScroll(rememberScrollState()))
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text("الخطوات لحظة بلحظة", fontWeight = FontWeight.Bold, color = Bone)
+        LazyColumn(state = listState, modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            contentPadding = PaddingValues(vertical = 8.dp)) {
+            items(LiveWork.steps) { step ->
+                Card(Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = Panel),
+                    shape = RoundedCornerShape(12.dp)) {
+                    Column(Modifier.padding(10.dp)) {
+                        Text(when (step.kind) {
+                            "tool" -> "🛠️ "; "code" -> "✍️ "; "file" -> "📄 "
+                            "terminal" -> "⌨️ "; "result" -> "✓ "; "done" -> "🏁 "
+                            else -> "• " } + step.title,
+                            color = Bone, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        if (step.detail.isNotBlank()) SelectionContainer {
+                            Text(step.detail, color = Dim, fontSize = 12.sp, maxLines = 8)
+                        }
+                    }
+                }
+            }
+        }
+    }
 }

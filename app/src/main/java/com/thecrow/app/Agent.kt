@@ -611,8 +611,12 @@ class CrowAgent(private val store: CrowStore) {
             }
             if (!approval(name, detail)) return "رفض آرام الموافقة على $name. لا تنفّذها؛ اشرح البديل أو اسأله."
         }
+        LiveWork.tool(name, a.toString().take(600))
+        if (name in listOf("run_python", "run_code"))
+            LiveWork.code(a.optString("filename").ifBlank { "crow_code" }, a.optString("code"))
+        if (name == "create_file") LiveWork.code(a.optString("name"), a.optString("content"))
         return try {
-            when (name) {
+            val result = when (name) {
                 "web_search" -> WebTools.search(a.optString("query"))
                 "web_fetch" -> WebTools.fetch(a.optString("url"))
                 "computer_list" -> computer.list(a.optString("path"))
@@ -722,6 +726,8 @@ class CrowAgent(private val store: CrowStore) {
                     "أكمل آرام تسجيل الدخول بنفسه في النافذة الداخلية. تابع المهمة." else "ألغى آرام تسجيل الدخول."
                 else -> "أداة غير معروفة: $name"
             }
+            LiveWork.log("نتيجة $name", result.take(1200), "result")
+            result
         } catch (e: Throwable) {
             store.recordLesson("فشلت أداة $name", e.message ?: e.javaClass.simpleName,
                 "تحقق من مدخلات $name وجرّب بديلاً قبل إخبار آرام بالفشل")

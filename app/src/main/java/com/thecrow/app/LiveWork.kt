@@ -1,0 +1,48 @@
+package com.thecrow.app
+
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+
+/** Live work surface: every real step Crow takes on his computer is mirrored
+ *  here the moment it happens — tool, file, code and terminal output. */
+data class LiveStep(val time: Long, val title: String, val detail: String, val kind: String)
+
+object LiveWork {
+    val steps = mutableStateListOf<LiveStep>()
+    val working = mutableStateOf(false)
+    val currentTitle = mutableStateOf("")
+    val currentCode = mutableStateOf("")
+    val currentFile = mutableStateOf("")
+    val terminal = mutableStateOf("")
+
+    fun start(task: String) {
+        steps.clear(); working.value = true
+        currentTitle.value = "يبدأ العمل"; currentCode.value = ""
+        currentFile.value = ""; terminal.value = ""
+        log("بدأ المهمة", task.take(300), "task")
+    }
+    fun log(title: String, detail: String = "", kind: String = "step") {
+        steps.add(LiveStep(System.currentTimeMillis(), title, detail.take(4000), kind))
+        if (steps.size > 200) steps.removeAt(0)
+        currentTitle.value = title
+    }
+    fun tool(name: String, detail: String) = log("يستعمل أداة: $name", detail, "tool")
+    fun code(file: String, code: String) {
+        currentFile.value = file; currentCode.value = code.take(20000)
+        log("يكتب كوداً: $file", code.lineSequence().take(6).joinToString("\n"), "code")
+    }
+    fun file(path: String, preview: String = "") {
+        currentFile.value = path
+        if (preview.isNotBlank()) currentCode.value = preview.take(20000)
+        log("ملف: $path", preview.take(500), "file")
+    }
+    fun term(command: String, output: String = "") {
+        terminal.value = (terminal.value + "\n$ $command" +
+            if (output.isNotBlank()) "\n$output" else "").takeLast(20000)
+        log("تيرمنال", "$ $command" + if (output.isNotBlank()) "\n${output.take(800)}" else "", "terminal")
+    }
+    fun done(summary: String) {
+        working.value = false
+        log("انتهى", summary.take(300), "done")
+    }
+}
