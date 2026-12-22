@@ -20,3 +20,14 @@
   مساحة العمل ومنع الخروج منها، Azure افتراضي بلا نقطة نهاية مكتوبة، أدوات حساسة) نجحت كلها.
   بناء Gradle الكامل علق في daemon هذه البيئة (مهلة 540 ثانية دون تقدم) فلم يُنتج APK محلياً؛
   اختبارات الوحدة وAPK يتحققان في CI بعد رفع المشروع وملف workflow.
+
+## تحديث الرفع — 2026-12-22
+- أنشأ آرام مستودع `k69437254-creator/The-Crow` وربطه باختيار مستودعات Muse.
+- رُفع المشروع كاملاً (19 ملفاً، دون `local.properties` ودون أي سر أو نقطة نهاية خاصة)
+  إلى فرع `main`، الرأس `6cc7a1cdd0151d79c468a279574f88599ebcf52b` فوق كوميت ابتدائي
+  `9d07f54` (README فارغ استُبدل بـREADME المشروع).
+- ملف `.github/workflows/android.yml` رُفض رفعه من التكامل بـ403
+  (`Resource not accessible by integration`) كما هو معروف لملفات workflows؛
+  لذلك لا CI بعد. الخطوة بيد آرام: رفع `android.yml` الجاهز من
+  https://github.com/k69437254-creator/The-Crow/upload/main/.github/workflows
+  ثم ينطلق بناء Android (اختبارات وحدة + APK) تلقائياً على main.
