@@ -59,16 +59,15 @@ class CrowStore(ctx: Context) {
     private val chatFile = File(ctx.filesDir, "chat.json")
     private val memoryFile = File(computer, "memory/memory.md")
 
-    var provider: String
-        get() = prefs.getString("provider", "azure") ?: "azure"
-        set(v) = prefs.edit().putString("provider", v).apply()
     /** Azure endpoint is entered by the owner himself; never hardcoded. */
     var azureEndpoint: String
         get() = prefs.getString("azure_endpoint", "") ?: ""
         set(v) = prefs.edit().putString("azure_endpoint", v.trim()).apply()
-    fun model(p: String): String = prefs.getString("model_$p",
-        when (p) { "azure" -> "DeepSeek-V4-Pro"; "deepseek" -> "deepseek-chat"; else -> "gpt-4o-mini" })!!
-    fun setModel(p: String, m: String) = prefs.edit().putString("model_$p", m).apply()
+    /** The only brain model: Azure DeepSeek-V4-Pro, prefilled and editable. */
+    var azureModel: String
+        get() = prefs.getString("model_azure", "DeepSeek-V4-Pro")?.ifBlank { "DeepSeek-V4-Pro" }
+            ?: "DeepSeek-V4-Pro"
+        set(v) = prefs.edit().putString("model_azure", v.trim().ifBlank { "DeepSeek-V4-Pro" }).apply()
 
     fun loadChat(): MutableList<Msg> {
         if (!chatFile.exists()) return mutableListOf()

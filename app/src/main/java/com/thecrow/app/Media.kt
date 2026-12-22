@@ -49,9 +49,8 @@ fun freeImageUrl(prompt: String, seed: Int): String {
 }
 
 /**
- * Real media creation inside the chat. Image generation uses the owner's OpenAI
- * key when present; otherwise the free no-key Pollinations service is the
- * default, with an honest local artwork fallback when it is unreachable.
+ * Real media creation inside the chat. Image generation uses the free no-key
+ * Pollinations service, with an honest local artwork fallback when unreachable.
  * Video is a real MP4 encoded with MediaCodec; audio is real TTS (or a synth
  * fallback); files are written into الغراب's workspace. Nothing is claimed
  * without an actual file.
@@ -65,32 +64,7 @@ object CrowMedia {
 
     // ---------- image ----------
     suspend fun createImage(store: CrowStore, prompt: String): CreatedMedia {
-        val key = store.secrets.get("openai_key")
-        if (key.isNotBlank()) {
-            for (model in listOf("gpt-image-1", "dall-e-3")) {
-                try {
-                    val body = JSONObject().put("model", model).put("prompt", prompt)
-                        .put("size", "1024x1024").put("n", 1)
-                    if (model == "dall-e-3") body.put("response_format", "b64_json")
-                    val (code, resp) = Http.request("https://api.openai.com/v1/images/generations",
-                        "POST", body.toString(),
-                        mapOf("Authorization" to "Bearer $key", "Content-Type" to "application/json"), 90000)
-                    if (code in 200..299) {
-                        val b64 = JSONObject(resp).optJSONArray("data")?.optJSONObject(0)
-                            ?.optString("b64_json").orEmpty()
-                        if (b64.isNotBlank()) {
-                            val f = unique(store, "crow_image", "png")
-                            withContext(Dispatchers.IO) {
-                                f.writeBytes(Base64.decode(b64, Base64.DEFAULT))
-                            }
-                            if (f.length() > 0) return CreatedMedia(f, "image",
-                                "صورة مولّدة فعلياً عبر OpenAI ($model) من وصفك.")
-                        }
-                    }
-                } catch (e: Throwable) { /* fall through to free service */ }
-            }
-        }
-        // Free no-key generation (default when no OpenAI key): Pollinations.
+        // Free no-key generation: Pollinations.
         // Anonymous tier is rate-limited per IP, so one delayed retry on 429.
         repeat(2) { attempt ->
             try {
@@ -417,10 +391,9 @@ object CrowMedia {
             opts.inJustDecodeBounds = false
             BitmapFactory.decodeFile(file.absolutePath, opts)
         } ?: return "الصورة «${file.name}» لا تُفكّ على الجهاز."
-        // Vision model first when a key exists (OpenAI / Azure chat endpoint).
-        val provider = PROVIDERS.first { it.id == store.provider }
-        val key = store.secrets.get(provider.keyName)
-        if (key.isNotBlank() && provider.id != "deepseek") {
+        // Vision through the Azure brain first when its key exists.
+        val key = store.secrets.get("azure_key")
+        if (key.isNotBlank() && store.azureEndpoint.isNotBlank()) {
             try {
                 val jpeg = java.io.ByteArrayOutputStream()
                 bmp.compress(Bitmap.CompressFormat.JPEG, 82, jpeg)
@@ -434,7 +407,7 @@ object CrowMedia {
                             "حلّل هذه الصورة بدقة بالعربية: ماذا فيها، النصوص الظاهرة، والأخطاء أو المطلوب إن وجد. سؤال صاحبها: $question"))
                         .put(JSONObject().put("type", "image_url")
                             .put("image_url", JSONObject().put("url", dataUri)))
-                    val body = JSONObject().put("model", store.model(provider.id))
+                    val body = JSONObject().put("model", store.azureModel)
                         .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", content)))
                         .put("max_tokens", 900)
                     val headers = if (provider.id == "azure")
@@ -455,7 +428,7 @@ object CrowMedia {
             append("صورة «${file.name}» (${bmp.width}×${bmp.height}). ")
             append("تحليل محلي على الجهاز (نموذج الرؤية غير متاح بمفتاحك الحالي): ألوان غالبة $colors. ")
             if (ocr.isNotBlank()) append("نص مستخرج OCR (لاتيني أساساً، العربي قد يكون ضعيفاً):\n$ocr")
-            else append("لم يُستخرج نص واضح منها. أضف مفتاح OpenAI أو Azure يدعم الرؤية من الإعدادات لتحليل بصري كامل.")
+            else append("لم يُستخرج نص واضح منها. أضف نقطة نهاية Azure ومفتاحها من الإعدادات لتحليل بصري أعمق إن دعم النموذج الرؤية.")
         }
     }
 

@@ -37,3 +37,9 @@ Two-row chat header (settings can never be clipped), agent renamed الغراب 
 free no-key image generation, professional free services (code/reverse-engineering/defensive
 security), local 3D models (OBJ + HTML viewer), large-file split/download, and crash
 protection with a local error log instead of the app closing.
+
+## 1.5.0
+Settings simplified to exactly what آرام has: Azure endpoint, API key, and the
+prefilled model name DeepSeek-V4-Pro, plus optional GitHub token and skills.
+Direct DeepSeek/OpenAI providers and model lists removed. Phone back button
+returns from settings/computer/login to chat. Free no-key image generation only.

@@ -15,6 +15,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.core.content.FileProvider
 import java.io.File
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -203,6 +204,12 @@ fun CrowApp() {
             }
         }
     }
+
+    // Phone back button: leave sub-screens to chat, never exit suddenly.
+    BackHandler(enabled = loginReq != null) {
+        loginDeferred?.complete(false); loginReq = null
+    }
+    BackHandler(enabled = loginReq == null && screen != "chat") { screen = "chat" }
 
     MaterialTheme(colorScheme = darkColorScheme(
         primary = Blood, background = Bg, surface = Panel, onBackground = Bone, onSurface = Bone)) {
@@ -468,119 +475,93 @@ fun LoginScreen(url: String, reason: String, onDone: (Boolean) -> Unit) {
 @Composable
 fun SettingsScreen(store: CrowStore, back: () -> Unit) {
     val scope = rememberCoroutineScope()
-    var azureKey by remember { mutableStateOf("") }
     var azureEndpoint by remember { mutableStateOf(store.azureEndpoint) }
-    var deployment by remember { mutableStateOf(store.model("azure")) }
-    var deepseekKey by remember { mutableStateOf("") }
-    var openaiKey by remember { mutableStateOf("") }
+    var model by remember { mutableStateOf(store.azureModel) }
+    var azureKey by remember { mutableStateOf("") }
     var githubToken by remember { mutableStateOf("") }
-    var provider by remember { mutableStateOf(store.provider) }
-    var models by remember { mutableStateOf(PROVIDERS.first { it.id == provider }.fallbackModels) }
-    var model by remember { mutableStateOf(store.model(provider)) }
     var note by remember { mutableStateOf("") }
+    val crash = remember { readCrashLog(store.appContext) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
         .padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 48.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = back) { Icon(Icons.Filled.ArrowBack, "رجوع", tint = Bone) }
             Text("إعدادات الغراب", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Bone)
         }
-        Text("المفاتيح تدخلها بنفسك وتُحفظ مشفرة بمفتاح AndroidKeyStore على جهازك فقط، ولا تُكتب في الكود أبداً.",
+        Text("ثلاثة أشياء فقط لعقل الغراب، كما وصلتك بالضبط. تُحفظ مشفرة على جهازك فقط.",
             color = Dim, fontSize = 13.sp)
-        Spacer(Modifier.height(14.dp))
-        Text("المزوّد النشط", fontWeight = FontWeight.Bold, color = Bone)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            PROVIDERS.forEach { p ->
-                FilterChip(selected = provider == p.id, onClick = {
-                    provider = p.id; store.provider = p.id; model = store.model(p.id); models = p.fallbackModels
-                }, label = { Text(p.name, maxLines = 1, fontSize = 12.sp) },
-                    modifier = Modifier.weight(1f))
-            }
-        }
-        Spacer(Modifier.height(12.dp))
-        Text("Azure — DeepSeek-V4-Pro (الافتراضي)", fontWeight = FontWeight.Bold, color = Bone)
-        Text("أدخل نقطة النهاية والمفتاح بنفسك؛ لا شيء منهما مكتوب في التطبيق. مثال عام: https://your-resource.services.ai.azure.com/models",
-            color = Dim, fontSize = 12.sp)
-        Spacer(Modifier.height(6.dp))
-        OutlinedTextField(azureEndpoint, { azureEndpoint = it }, Modifier.fillMaxWidth(),
-            label = { Text("نقطة نهاية Azure") }, singleLine = true)
+        Spacer(Modifier.height(16.dp))
+        Text("🧠 عقل الغراب", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Bone)
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(deployment, { deployment = it }, Modifier.fillMaxWidth(),
-            label = { Text("اسم النشر/النموذج") }, singleLine = true)
+        OutlinedTextField(azureEndpoint, { azureEndpoint = it }, Modifier.fillMaxWidth(),
+            label = { Text("نقطة النهاية (Endpoint)") },
+            placeholder = { Text("الصق الرابط الكامل كما وصلك", color = Dim) },
+            singleLine = true)
         Spacer(Modifier.height(8.dp))
         OutlinedTextField(azureKey, { azureKey = it }, Modifier.fillMaxWidth(),
-            label = { Text(if (store.secrets.has("azure_key")) "مفتاح Azure (محفوظ ✓ — اتركه فارغاً للإبقاء)" else "مفتاح Azure") },
-            singleLine = true, visualTransformation = PasswordVisualTransformation())
-        Spacer(Modifier.height(12.dp))
-        OutlinedTextField(deepseekKey, { deepseekKey = it }, Modifier.fillMaxWidth(),
-            label = { Text(if (store.secrets.has("deepseek_key")) "مفتاح DeepSeek (محفوظ ✓ — اتركه فارغاً للإبقاء)" else "مفتاح DeepSeek") },
+            label = { Text(if (store.secrets.has("azure_key"))
+                "مفتاح API (محفوظ ✓ — اتركه فارغاً للإبقاء)" else "مفتاح API") },
             singleLine = true, visualTransformation = PasswordVisualTransformation())
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(openaiKey, { openaiKey = it }, Modifier.fillMaxWidth(),
-            label = { Text(if (store.secrets.has("openai_key")) "مفتاح OpenAI (محفوظ ✓ — اتركه فارغاً للإبقاء)" else "مفتاح OpenAI") },
-            singleLine = true, visualTransformation = PasswordVisualTransformation())
-        Spacer(Modifier.height(8.dp))
-        OutlinedTextField(githubToken, { githubToken = it }, Modifier.fillMaxWidth(),
-            label = { Text(if (store.secrets.has("github_token")) "GitHub Token (محفوظ ✓ — اتركه فارغاً للإبقاء)" else "GitHub Token (PAT)") },
-            singleLine = true, visualTransformation = PasswordVisualTransformation())
+        OutlinedTextField(model, { model = it }, Modifier.fillMaxWidth(),
+            label = { Text("اسم النموذج") }, singleLine = true)
         Spacer(Modifier.height(12.dp))
-        Column(Modifier.fillMaxWidth()) {
-            Button(onClick = {
-              try {
-                store.azureEndpoint = azureEndpoint
-                if (deployment.isNotBlank()) store.setModel("azure", deployment.trim())
+        Button(onClick = {
+            try {
+                store.azureEndpoint = azureEndpoint.trim().replace(Regex("\\s+"), "")
+                store.azureModel = model
                 if (azureKey.isNotBlank()) store.secrets.put("azure_key", azureKey.trim())
-                if (deepseekKey.isNotBlank()) store.secrets.put("deepseek_key", deepseekKey.trim())
-                if (openaiKey.isNotBlank()) store.secrets.put("openai_key", openaiKey.trim())
-                if (githubToken.isNotBlank()) store.secrets.put("github_token", githubToken.trim())
-                azureKey = ""; deepseekKey = ""; openaiKey = ""; githubToken = ""
-                note = "حُفظت مشفرة ✓"
-              } catch (e: Throwable) {
+                azureKey = ""
+                note = "حُفظ عقل الغراب مشفراً ✓"
+            } catch (e: Throwable) {
                 logHandledError(store.appContext, "settings-save", e)
                 note = "تعذّر الحفظ: ${e.message ?: e.javaClass.simpleName}. جرّب مجدداً."
-              }
-            }, modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(containerColor = Blood)) { Text("حفظ المفاتيح") }
-            Spacer(Modifier.height(8.dp))
-            OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = {
-                val p = PROVIDERS.first { it.id == provider }
-                scope.launch { models = fetchModels(p, store.secrets.get(p.keyName)); note = "نماذج ${p.name}: ${models.size}" }
-            }) { Text("جلب النماذج الحية") }
-        }
-        Spacer(Modifier.height(10.dp))
-        Text("اختبار الاتصال الحقيقي (بالمفتاح المكتوب أو المحفوظ)", fontWeight = FontWeight.Bold, color = Bone)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            OutlinedButton(modifier = Modifier.weight(1f), onClick = { scope.launch { note = "يختبر Azure…"
-                note = testConnection("azure", azureEndpoint,
-                    azureKey.ifBlank { store.secrets.get("azure_key") }, deployment) } }) { Text("Azure", maxLines = 1) }
-            OutlinedButton(modifier = Modifier.weight(1f), onClick = { scope.launch { note = "يختبر DeepSeek…"
-                note = testConnection("deepseek", "",
-                    deepseekKey.ifBlank { store.secrets.get("deepseek_key") }, "") } }) { Text("DeepSeek", maxLines = 1) }
-        }
-        Spacer(Modifier.height(6.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            OutlinedButton(modifier = Modifier.weight(1f), onClick = { scope.launch { note = "يختبر OpenAI…"
-                note = testConnection("openai", "",
-                    openaiKey.ifBlank { store.secrets.get("openai_key") }, "") } }) { Text("OpenAI", maxLines = 1) }
-            OutlinedButton(modifier = Modifier.weight(1f), onClick = { scope.launch { note = "يختبر GitHub…"
-                note = testConnection("github", "",
-                    githubToken.ifBlank { store.secrets.get("github_token") }, "") } }) { Text("GitHub", maxLines = 1) }
-        }
-        if (note.isNotBlank()) Text(note, color = Dim, modifier = Modifier.padding(top = 8.dp))
-        Spacer(Modifier.height(14.dp))
-        Text("النموذج", fontWeight = FontWeight.Bold, color = Bone)
-        models.forEach { m ->
-            Row(Modifier.fillMaxWidth().clickable { model = m; store.setModel(provider, m) }.padding(6.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                RadioButton(selected = model == m, onClick = { model = m; store.setModel(provider, m) })
-                Text(m, color = Bone)
             }
+        }, modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(containerColor = Blood)) { Text("حفظ") }
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = {
+            scope.launch {
+                note = "يختبر عقل الغراب…"
+                note = testConnection("azure", azureEndpoint,
+                    azureKey.ifBlank { store.secrets.get("azure_key") }, model)
+            }
+        }) { Text("اختبار الاتصال") }
+        Spacer(Modifier.height(22.dp))
+        Text("🐙 GitHub (اختياري)", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Bone)
+        Text("فقط إن أردت أن يكتب الغراب في مستودعاتك ويرفع إليها.",
+            color = Dim, fontSize = 13.sp)
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(githubToken, { githubToken = it }, Modifier.fillMaxWidth(),
+            label = { Text(if (store.secrets.has("github_token"))
+                "GitHub Token (محفوظ ✓ — اتركه فارغاً للإبقاء)" else "GitHub Token") },
+            singleLine = true, visualTransformation = PasswordVisualTransformation())
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = {
+                try {
+                    if (githubToken.isNotBlank()) store.secrets.put("github_token", githubToken.trim())
+                    githubToken = ""; note = "حُفظ GitHub Token مشفراً ✓"
+                } catch (e: Throwable) {
+                    logHandledError(store.appContext, "github-save", e)
+                    note = "تعذّر الحفظ: ${e.message ?: e.javaClass.simpleName}."
+                }
+            }, modifier = Modifier.weight(1f),
+                colors = ButtonDefaults.buttonColors(containerColor = Blood)) { Text("حفظ") }
+            OutlinedButton(modifier = Modifier.weight(1f), onClick = {
+                scope.launch {
+                    note = "يختبر GitHub…"
+                    note = testConnection("github", "",
+                        githubToken.ifBlank { store.secrets.get("github_token") }, "")
+                }
+            }) { Text("اختبار GitHub") }
         }
-        Spacer(Modifier.height(18.dp))
-        Text("سجل الأخطاء المحلي", fontWeight = FontWeight.Bold, color = Bone)
-        val settingsCrash = remember { readCrashLog(store.appContext) }
-        Text(if (settingsCrash.isBlank()) "لا أخطاء مسجلة ✓" else settingsCrash.take(1500),
-            color = Dim, fontSize = 11.sp)
-        Spacer(Modifier.height(18.dp))
+        if (note.isNotBlank()) Text(note, color = Dim, modifier = Modifier.padding(top = 10.dp))
+        if (crash.isNotBlank()) {
+            Spacer(Modifier.height(18.dp))
+            Text("سجل خطأ محلي", fontWeight = FontWeight.Bold, color = Bone)
+            Text(crash.take(1000), color = Dim, fontSize = 11.sp)
+        }
+        Spacer(Modifier.height(24.dp))
         SkillsSection(store)
     }
 }

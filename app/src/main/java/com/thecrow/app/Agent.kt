@@ -11,7 +11,7 @@ fun localReplyFor(text: String): String? {
     if (t.startsWith("ابحث") || t.startsWith("/بحث") || t.startsWith("http") ||
         t.contains("ملفات") || t.contains("مستودعات") ||
         t.contains("خدمات") || t.startsWith("بصمة") || t.startsWith("هاش")) return null
-    return "أنا الغراب. عقلي الكامل يحتاج مفتاحك: افتح «الإعدادات» في أعلى المحادثة وأضف نقطة نهاية ومفتاح Azure DeepSeek-V4-Pro (الافتراضي) أو مفتاح DeepSeek/OpenAI بنفسك، ويُحفظ مشفراً على جهازك فقط. " +
+    return "أنا الغراب. عقلي الكامل يحتاج مفتاحك: افتح «الإعدادات» في أعلى المحادثة وأضف نقطة نهاية Azure ومفتاح API بنفسك، واسم النموذج DeepSeek-V4-Pro جاهز، ويُحفظ مشفراً على جهازك فقط. " +
         "وبدون مفتاح أقدر الآن: «ابحث عن …»، أفتح أي رابط ترسله، أعرض «ملفات» حاسوبي، و«مستودعات» GitHub إن أضفت token من الإعدادات."
 }
 
@@ -135,7 +135,7 @@ fun parseAssistantText(resp: String): String? = try {
 
 /**
  * Real connection test with values the owner typed (never stored in code).
- * Returns a human result; network/HTTP failures are reported, never thrown.
+ * Only Azure DeepSeek-V4-Pro and GitHub remain; no direct-provider settings.
  */
 suspend fun testConnection(providerId: String, endpoint: String, key: String, model: String): String {
     if (key.isBlank()) return "أدخل المفتاح أولاً ثم اختبر."
@@ -147,7 +147,7 @@ suspend fun testConnection(providerId: String, endpoint: String, key: String, mo
                 if (code == 200) "GitHub متصل ✓ الحساب: " + JSONObject(body).optString("login")
                 else "GitHub رفض الاتصال (HTTP $code). تحقق من الـtoken وصلاحياته."
             }
-            "azure" -> {
+            else -> {
                 if (endpoint.isBlank()) return "أدخل نقطة نهاية Azure أولاً ثم اختبر."
                 val body = JSONObject().put("model", model.ifBlank { "DeepSeek-V4-Pro" })
                     .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", "ping")))
@@ -155,40 +155,11 @@ suspend fun testConnection(providerId: String, endpoint: String, key: String, mo
                 val (code, resp) = Http.request(chatUrlFor(endpoint), "POST", body.toString(),
                     mapOf("api-key" to key, "Authorization" to "Bearer $key",
                         "Content-Type" to "application/json"), 25000)
-                if (code in 200..299) "Azure DeepSeek-V4-Pro متصل ✓ (HTTP $code)"
+                if (code in 200..299) "عقل الغراب متصل ✓ DeepSeek-V4-Pro (HTTP $code)"
                 else "Azure رفض الاتصال (HTTP $code): ${resp.take(220)}"
-            }
-            else -> {
-                val p = PROVIDERS.first { it.id == providerId }
-                val (code, _) = Http.request("${p.base}/models",
-                    headers = mapOf("Authorization" to "Bearer $key"), timeoutMs = 20000)
-                if (code == 200) "${p.name} متصل ✓" else "${p.name} رفض الاتصال (HTTP $code). تحقق من المفتاح."
             }
         }
     } catch (e: Throwable) { "تعذّر الاتصال: ${e.message ?: e.javaClass.simpleName}. تحقق من الشبكة ونقطة النهاية." }
-}
-
-data class Provider(val id: String, val name: String, val base: String, val keyName: String, val fallbackModels: List<String>)
-val PROVIDERS = listOf(
-    // Azure (OpenAI-compatible) is the primary/default provider. Endpoint and key are
-    // entered by the owner in Settings; nothing private is hardcoded here.
-    Provider("azure", "Azure DeepSeek-V4-Pro", "", "azure_key",
-        listOf("DeepSeek-V4-Pro")),
-    Provider("deepseek", "DeepSeek", "https://api.deepseek.com", "deepseek_key",
-        listOf("deepseek-chat", "deepseek-reasoner")),
-    Provider("openai", "OpenAI", "https://api.openai.com/v1", "openai_key",
-        listOf("gpt-4o-mini", "gpt-4o", "gpt-4.1-mini", "o4-mini"))
-)
-
-suspend fun fetchModels(p: Provider, key: String): List<String> {
-    if (key.isBlank() || p.id == "azure") return p.fallbackModels
-    return try {
-        val (code, body) = Http.request("${p.base}/models", headers = mapOf("Authorization" to "Bearer $key"))
-        if (code != 200) return p.fallbackModels
-        val data = JSONObject(body).optJSONArray("data") ?: return p.fallbackModels
-        val ids = (0 until data.length()).map { data.getJSONObject(it).optString("id") }.filter { it.isNotBlank() }.sorted()
-        ids.ifEmpty { p.fallbackModels }
-    } catch (e: Exception) { p.fallbackModels }
 }
 
 private fun tool(name: String, desc: String, props: JSONObject, required: List<String>): JSONObject =
@@ -234,7 +205,7 @@ fun crowTools(): JSONArray = JSONArray()
         listOf("owner", "repo")))
     .put(tool("memory_save", "احفظ حقيقة/تفضيلاً مهماً في ذاكرتك الطويلة",
         JSONObject().put("note", s("الملاحظة")), listOf("note")))
-    .put(tool("create_image", "أنشئ صورة حقيقية تظهر في المحادثة (توليد عبر مفتاح OpenAI إن وجد، وإلا خدمة Pollinations المجانية دون مفتاح، ورسم محلي عند فشلها). اكتب الوصف بالإنجليزية مفصلاً لأفضل نتيجة",
+    .put(tool("create_image", "أنشئ صورة حقيقية تظهر في المحادثة (خدمة Pollinations المجانية دون مفتاح، ورسم محلي عند فشلها). اكتب الوصف بالإنجليزية مفصلاً لأفضل نتيجة",
         JSONObject().put("prompt", s("وصف الصورة بالتفصيل")), listOf("prompt")))
     .put(tool("create_video", "أنشئ فيديو MP4 حقيقياً يظهر في المحادثة من وصف/نص",
         JSONObject().put("prompt", s("وصف الفيديو ونصه")), listOf("prompt")))
@@ -359,8 +330,7 @@ class CrowAgent(private val store: CrowStore) {
         }
         // Direct creation: a real file appears in chat even without an API key.
         (if (attachment == null) mediaIntent(userText) else null)?.let { (kind, subject) ->
-            val hasKey = store.secrets.get(store.provider.let { id ->
-                PROVIDERS.first { it.id == id }.keyName }).isNotBlank()
+            val hasKey = store.secrets.get("azure_key").isNotBlank()
             if (kind != "file" || !hasKey) {
                 onEvent("يصنع $kind…")
                 return try {
@@ -396,16 +366,14 @@ class CrowAgent(private val store: CrowStore) {
                 try { WebTools.fetch(url) } catch (e: Throwable) { "تعذّرت قراءة $url: ${e.message}" }
         }
         val effectiveText = userText + context
-        val provider = PROVIDERS.first { it.id == store.provider }
-        val key = store.secrets.get(provider.keyName)
+        val key = store.secrets.get("azure_key")
         if (key.isBlank()) return localFallback(userText, context)
-        val base = if (provider.id == "azure") store.azureEndpoint.trimEnd('/') else provider.base
-        if (provider.id == "azure" && base.isBlank())
-            return "مزود Azure هو الافتراضي لكن نقطة النهاية غير مدخلة بعد. افتح الإعدادات ⚙ وأدخل نقطة نهاية Azure ومفتاحها واسم النشر DeepSeek-V4-Pro بنفسك."
-        val chatUrl = if (base.endsWith("/chat/completions")) base else "$base/chat/completions"
-        val authHeaders = if (provider.id == "azure")
-            mapOf("api-key" to key, "Authorization" to "Bearer $key", "Content-Type" to "application/json")
-        else mapOf("Authorization" to "Bearer $key", "Content-Type" to "application/json")
+        val base = store.azureEndpoint.trim().replace(Regex("\\s+"), "").trimEnd('/')
+        if (base.isBlank())
+            return "نقطة نهاية Azure غير مدخلة بعد. افتح الإعدادات ⚙ والصق نقطة النهاية ومفتاح API كما وصلك، واسم النموذج DeepSeek-V4-Pro جاهز."
+        val chatUrl = chatUrlFor(base)
+        val authHeaders = mapOf("api-key" to key, "Authorization" to "Bearer $key",
+            "Content-Type" to "application/json")
         val messages = JSONArray()
         messages.put(JSONObject().put("role", "system")
             .put("content", systemPrompt(store.readMemory(), store.secrets.has("github_token"), skillsPrompt(store.loadSkills(), userText))))
@@ -415,18 +383,18 @@ class CrowAgent(private val store: CrowStore) {
         messages.put(JSONObject().put("role", "user").put("content", effectiveText))
         repeat(12) {
             onEvent("الغراب يفكّر…")
-            val body = JSONObject().put("model", store.model(provider.id)).put("messages", messages)
+            val body = JSONObject().put("model", store.azureModel).put("messages", messages)
                 .put("tools", crowTools()).put("tool_choice", "auto").put("temperature", 0.85)
             val (code, resp) = try {
                 Http.request(chatUrl, "POST", body.toString(), authHeaders, 45000)
             } catch (e: Throwable) {
-                return "تعذّر الوصول إلى ${provider.name}: ${e.message ?: e.javaClass.simpleName}. " +
+                return "تعذّر الوصول إلى عقل الغراب (Azure): ${e.message ?: e.javaClass.simpleName}. " +
                     "تحقق من الشبكة ونقطة النهاية والمفتاح في الإعدادات، ثم أعد الإرسال."
             }
-            if (code !in 200..299) return "تعثّر ${provider.name} (HTTP $code): ${resp.take(400)}\nتحقق من المفتاح/النموذج في الإعدادات."
+            if (code !in 200..299) return "تعثّر عقل الغراب (HTTP $code): ${resp.take(400)}\nتحقق من نقطة النهاية والمفتاح في الإعدادات."
             val msg = try {
                 JSONObject(resp).optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")
-            } catch (e: Throwable) { null } ?: return "رد غير مفهوم من ${provider.name}. أعد المحاولة."
+            } catch (e: Throwable) { null } ?: return "رد غير مفهوم من عقل الغراب. أعد المحاولة."
             val calls = msg.optJSONArray("tool_calls")
             if (calls == null || calls.length() == 0) {
                 val text = msg.optString("content").trim()

@@ -142,11 +142,12 @@ class CrowTest {
         assertTrue(split.contains("3 جزءاً"))
         assertTrue(File(root, "workspace/big.bin.parts/manifest.txt").exists())
     }
-    @Test fun providersHaveFallbackModels() {
-        assertEquals("azure", PROVIDERS.first().id)
-        assertTrue(PROVIDERS.first().fallbackModels.contains("DeepSeek-V4-Pro"))
-        assertTrue(PROVIDERS.first().base.isBlank())
-        assertTrue(PROVIDERS.first { it.id == "deepseek" }.fallbackModels.contains("deepseek-chat"))
-        assertTrue(PROVIDERS.first { it.id == "openai" }.fallbackModels.isNotEmpty())
+    @Test fun azureBrainOnlyDefaults() {
+        assertEquals("https://example.services.ai.azure.com/openai/v1/chat/completions",
+            chatUrlFor("https://example.services.ai.azure.com/openai/v1/chat/completions"))
+        assertEquals("https://example.services.ai.azure.com/models/chat/completions",
+            chatUrlFor("https://example.services.ai.azure.com/models/"))
+        assertTrue(localReplyFor("هلا")!!.contains("DeepSeek-V4-Pro"))
+        assertFalse(localReplyFor("هلا")!!.contains("OpenAI"))
     }
 }
