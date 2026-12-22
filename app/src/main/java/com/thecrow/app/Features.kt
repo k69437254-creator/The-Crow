@@ -266,8 +266,7 @@ suspend fun vpnCheck(): String {
     val info = currentIpInfo() ?: return "تعذّر فحص IP الآن."
     val state = if (VpnState.activeCountry.value.isNotBlank())
         "VPN مفعّل ومتحقق (${VpnState.activeCountry.value})" else "VPN غير مفعّل/غير متحقق"
-    return "$state
-${info.label()}"
+    return "$state\n${info.label()}"
 }
 
 // ---------- media provider registry (20+ free / free-tier tools) ----------

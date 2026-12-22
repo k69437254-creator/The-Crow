@@ -160,6 +160,7 @@ fun CrowApp() {
     var pendingVpn by remember { mutableStateOf<Pair<String, String>?>(null) }
     var vpnPermLauncherRef by remember {
         mutableStateOf<androidx.activity.result.ActivityResultLauncher<Intent>?>(null) }
+    fun persist() { val snapshot = messages.toList(); scope.launch(Dispatchers.IO) { store.saveChat(snapshot) } }
     fun connectVpn(countryAr: String, countryEn: String) {
         val prep = android.net.VpnService.prepare(ctx)
         if (prep != null) {
@@ -248,7 +249,6 @@ fun CrowApp() {
         } catch (e: Throwable) { logHandledError(ctx, "notif-permission", e) }
     }
 
-    fun persist() { val snapshot = messages.toList(); scope.launch(Dispatchers.IO) { store.saveChat(snapshot) } }
     fun send() {
         val text = input.trim()
         val att = pendingFile; val attMime = pendingMime
