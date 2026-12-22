@@ -83,6 +83,19 @@ gradle.buildFinished {
             .joinToString(" <- ") { (it.message ?: it.javaClass.simpleName) }
             .replace("%", "%25").replace("\n", "%0A").replace("\r", "").take(3000)
         println("::error title=Build failure::" + chain)
+        val daemonLogs = File(gradle.gradleUserHomeDir, "daemon")
+            .walkTopDown().filter { it.isFile && it.name.endsWith(".out.log") }
+            .sortedByDescending { it.lastModified() }.take(2)
+        daemonLogs.forEach { file ->
+            file.readLines().takeLast(400)
+                .filter { it.contains("error:") || it.contains("e: file") ||
+                    it.contains("Exception") || it.contains("Caused by") ||
+                    it.contains("OutOfMemory") }
+                .takeLast(25).forEach { line ->
+                    println("::error title=Kotlin daemon::" + line
+                        .replace("%", "%25").replace("\r", "").take(1800))
+                }
+        }
         layout.buildDirectory.get().asFile.walkTopDown()
             .filter { it.isFile && it.length() in 1..2_000_000 &&
                 (it.extension == "log" || it.extension == "txt") }
