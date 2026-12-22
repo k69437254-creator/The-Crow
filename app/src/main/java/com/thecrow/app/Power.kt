@@ -773,3 +773,102 @@ suspend fun githubPushOneCommit(store: CrowStore, owner: String, repo: String,
         "https://github.com/$owner/$repo/commit/$commitSha\n" +
         "الآن راقب البناء بـgithub_watch_build حتى ينجح، وإن فشل أصلحه وارفعه بكوميت واحد جديد."
 }
+
+/** آرام sends an archive of app files and says "upload it and make the app":
+ *  unpack safely, inspect the project structure, upload in ONE commit to a
+ *  new GitHub repo, watch the build, and return the APK/result. */
+suspend fun buildFromArchive(store: CrowStore, archivePath: String,
+                             approval: suspend (String, String) -> Boolean,
+                             onAttachment: (CreatedMedia) -> Unit): String {
+    val root = store.computer.canonicalFile
+    val archive = File(root, archivePath.removePrefix("/")).canonicalFile
+    require(archive.path.startsWith(root.path)) { "الأرشيف خارج حاسوبي" }
+    require(archive.isFile) { "لا أرشيف: $archivePath" }
+    if (!approval("build_from_archive", "فك ${archive.name} ورفعه وبناؤه تطبيقاً"))
+        return "رفض آرام الموافقة. لم يُفكّ الأرشيف ولم يُرفع شيء."
+    LiveWork.log("يفك أرشيف التطبيق", archive.name, "file")
+    val dest = File(root, "projects/archive-${System.currentTimeMillis()}").apply { mkdirs() }
+    var count = 0; var total = 0L
+    java.util.zip.ZipInputStream(archive.inputStream().buffered()).use { zin ->
+        var entry = zin.nextEntry
+        while (entry != null) {
+            val out = File(dest, entry.name).canonicalFile
+            require(out.path.startsWith(dest.canonicalFile.path)) { "مدخل أرشيف خطير: ${entry.name}" }
+            if (!entry.isDirectory) {
+                out.parentFile?.mkdirs()
+                out.outputStream().buffered().use { o ->
+                    val buf = ByteArray(1024 * 1024); var r = zin.read(buf)
+                    while (r > 0) {
+                        total += r
+                        require(total <= 500L * 1024 * 1024) { "الأرشيف أكبر من 500MB" }
+                        o.write(buf, 0, r); r = zin.read(buf)
+                    }
+                }
+                count++
+            }
+            zin.closeEntry(); entry = zin.nextEntry
+        }
+    }
+    // Find the real project root (settings.gradle / pubspec / package.json).
+    val markers = listOf("settings.gradle.kts", "settings.gradle", "pubspec.yaml", "package.json")
+    val projectRoot = dest.walkTopDown().maxDepth(4)
+        .firstOrNull { it.isFile && it.name in markers }?.parentFile ?: dest
+    val kind = when {
+        File(projectRoot, "pubspec.yaml").exists() -> "Flutter"
+        File(projectRoot, "settings.gradle.kts").exists() ||
+            File(projectRoot, "settings.gradle").exists() -> "Android"
+        File(projectRoot, "package.json").exists() -> "Node/Web"
+        else -> "غير معروف"
+    }
+    val hasWorkflow = File(projectRoot, ".github/workflows").listFiles()
+        ?.any { it.name.endsWith(".yml") || it.name.endsWith(".yaml") } == true
+    LiveWork.log("فحص بنية المشروع", "$count ملفاً، نوعه $kind، workflow: $hasWorkflow", "step")
+    val textFiles = projectRoot.walkTopDown().filter { it.isFile }
+        .filter { it.length() < 512_000 }
+        .filter { f -> f.extension.lowercase() in setOf("kt","kts","java","xml","json","yml","yaml",
+            "md","txt","properties","gradle","dart","js","ts","html","css","py","sh","toml","") }
+        .take(400).toList()
+    if (kind == "غير معروف" || textFiles.isEmpty())
+        return "فككت الأرشيف ($count ملفاً) وفحصته: لا بنية مشروع تطبيق معروفة " +
+            "(لا settings.gradle ولا pubspec.yaml ولا package.json). لم أرفع شيئاً؛ أرسل أرشيف مشروع كاملاً."
+    val github = GitHub { store.secrets.get("github_token") }
+    val login = github.login()
+        ?: return "فككت الأرشيف وفحصته: مشروع $kind فيه $count ملفاً في ${projectRoot.name}/. " +
+            "لبنائه اربط GitHub من الإعدادات أولاً، ثم قل «ارفعه واصنع تطبيق» من جديد."
+    val repo = "crow-archive-app-" + System.currentTimeMillis().toString().takeLast(8)
+    val (createCode, createBody) = github.apiRaw("POST", "/user/repos",
+        JSONObject().put("name", repo).put("description", "App built by الغراب from آرام's archive")
+            .put("private", false).put("auto_init", true))
+    if (createCode != 201)
+        return "فحصت المشروع ($kind، $count ملفاً) لكن إنشاء المستودع فشل (HTTP $createCode): ${createBody.take(250)}"
+    val filesObj = JSONObject()
+    textFiles.forEach { f ->
+        filesObj.put(f.relativeTo(projectRoot).path.replace('\\', '/'),
+            try { f.readText(Charsets.UTF_8) } catch (e: Throwable) { "" })
+    }
+    if (!hasWorkflow && kind == "Android") {
+        filesObj.put(".github/workflows/android.yml", """
+            name: Android
+            on: [push, workflow_dispatch]
+            jobs:
+              build:
+                runs-on: ubuntu-latest
+                steps:
+                  - uses: actions/checkout@v4
+                  - uses: actions/setup-java@v4
+                    with: {distribution: temurin, java-version: '17'}
+                  - uses: gradle/actions/setup-gradle@v4
+                    with: {gradle-version: '8.9'}
+                  - run: gradle :app:assembleDebug --stacktrace
+                  - uses: actions/upload-artifact@v4
+                    with: {name: app-debug-apk, path: app/build/outputs/apk/debug/app-debug.apk}
+        """.trimIndent())
+    }
+    val pushed = githubPushOneCommit(store, login, repo, "main",
+        "Upload app project from آرام's archive (one complete commit)", filesObj.toString())
+    if (!pushed.contains("كوميتاً واحداً"))
+        return "فحصت المشروع ($kind) وأنشأت https://github.com/$login/$repo لكن الرفع تعثّر: $pushed"
+    val watch = githubWatchBuild(store, login, repo)
+    return "فككت أرشيفك وفحصت بنيته: مشروع $kind، $count ملفاً. رفعته كوميتاً واحداً إلى " +
+        "https://github.com/$login/$repo وراقبت البناء.\n$watch"
+}

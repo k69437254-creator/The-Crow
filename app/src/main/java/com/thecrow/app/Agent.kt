@@ -364,6 +364,8 @@ fun crowTools(): JSONArray = JSONArray()
         JSONObject().put("url", s("رابط يوتيوب")).put("audio_only", b("صوت فقط؟")), listOf("url")))
     .put(tool("github_push_one_commit", "ارفع ملفات كثيرة بكوميت واحد مكتمل فقط (ممنوع كوميتات متعددة بنفس الوقت). files JSON: {\"path\":\"content\"} ثم راقب البناء حتى ينجح",
         props("owner" to strProp("المالك"), "repo" to strProp("المستودع"), "branch" to strProp("الفرع"), "message" to strProp("رسالة الكوميت"), "files" to strProp("JSON مسار إلى محتوى"))))
+    .put(tool("build_from_archive", "حين يرسل آرام ملفاً فيه ملفات تطبيق ويقول ارفعه واصنع تطبيق: فك الأرشيف وافحص بنية المشروع وارفعه GitHub بكوميت واحد وابنِه وراقب البناء وأصلح الفشل وأرجع APK/النتيجة",
+        props("path" to strProp("مسار الأرشيف داخل حاسوبك"))))
     .put(tool("github_watch_build", "راقب بناء GitHub Actions في مستودع حتى ينتهي؛ عند الفشل ترجع الخطوة الفاشلة والتعليقات لتصلح بنفسك وترفع وتراقب من جديد حتى ينجح دون أن يطلب آرام",
         props("owner" to strProp("مالك المستودع"), "repo" to strProp("اسم المستودع"))))
     .put(tool("social_fetch", "تصفح محتوى عاماً مفتوحاً من X/فيسبوك/إنستا/تيليغرام/تيك توك دون ربط حساب (لا تجاوز تسجيل دخول)",
@@ -385,7 +387,7 @@ fun crowTools(): JSONArray = JSONArray()
 
 val SENSITIVE_TOOLS = setOf("computer_write", "computer_delete", "terminal",
     "github_put_file", "github_create_repo", "github_create_branch",
-    "split_file", "download_file", "build_android_app", "computer_zip", "computer_unzip", "run_python", "run_code", "github_push_one_commit")
+    "split_file", "download_file", "build_android_app", "computer_zip", "computer_unzip", "run_python", "run_code", "github_push_one_commit", "build_from_archive")
 
 /** Skills whose name/description/trigger match the request (pure, testable). */
 fun matchSkills(skills: List<CrowSkill>, text: String): List<CrowSkill> {
@@ -745,6 +747,7 @@ class CrowAgent(private val store: CrowStore) {
                 "social_fetch" -> socialFetch(a.optString("url"))
                 "github_push_one_commit" -> githubPushOneCommit(store, a.optString("owner"),
                     a.optString("repo"), a.optString("branch"), a.optString("message"), a.optString("files"))
+                "build_from_archive" -> buildFromArchive(store, a.optString("path"), approval, onAttachment)
                 "github_watch_build" -> githubWatchBuild(store, a.optString("owner"), a.optString("repo"))
                 "computer_zip" -> computerZip(store, a.optString("path"))
                     .also(onAttachment).let { "ضُغط فعلياً وظهر في المحادثة: ${it.file.name} (${it.file.length()} بايت)." }

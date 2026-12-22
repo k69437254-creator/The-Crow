@@ -145,6 +145,12 @@ class CrowStore(ctx: Context) {
     var proactiveCount: Int
         get() = prefs.getInt("proactive_count", 0)
         set(v) = prefs.edit().putInt("proactive_count", v).apply()
+    /** آرام's own phone number with country code, entered by him, used only
+     *  to fill login/signup forms; he enters SMS codes himself. No fake or
+     *  borrowed numbers, no verification bypass — ever. */
+    var agentPhone: String
+        get() = prefs.getString("agent_phone", "") ?: ""
+        set(v) = prefs.edit().putString("agent_phone", v.trim()).apply()
     var githubLogin: String
         get() = prefs.getString("github_login", "") ?: ""
         set(v) = prefs.edit().putString("github_login", v.trim()).apply()

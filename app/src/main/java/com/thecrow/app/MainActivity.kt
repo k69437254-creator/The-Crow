@@ -806,6 +806,16 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
                 if (it) scheduleProactive(store.appContext)
             })
         }
+        Spacer(Modifier.height(18.dp))
+        Text("رقم هاتف الوكيل", fontWeight = FontWeight.Bold, color = Bone)
+        Text("رقمك أنت مع رمز الدولة (مثل +964...). يُحفظ على جهازك ويُستعمل لتعبئة نماذج تسجيل الدخول/إنشاء الحساب، وأنت تدخل رمز التحقق بنفسك. لا أرقام وهمية ولا تجاوز تحقق SMS.",
+            color = Dim, fontSize = 12.sp)
+        var agentPhone by remember { mutableStateOf(store.agentPhone) }
+        OutlinedTextField(agentPhone, { agentPhone = it }, Modifier.fillMaxWidth(),
+            placeholder = { Text("+9647xxxxxxxxx", color = Dim) }, singleLine = true)
+        Button(onClick = { store.agentPhone = agentPhone; note = "حُفظ رقم الهاتف ✓" },
+            colors = ButtonDefaults.buttonColors(containerColor = Blood),
+            modifier = Modifier.padding(top = 8.dp)) { Text("حفظ الرقم") }
         if (note.isNotBlank()) Text(note, color = Dim, modifier = Modifier.padding(top = 10.dp))
         if (crash.isNotBlank()) {
             Spacer(Modifier.height(18.dp))
