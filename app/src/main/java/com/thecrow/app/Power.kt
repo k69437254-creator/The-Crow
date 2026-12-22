@@ -487,20 +487,60 @@ private fun genericActivity(name: String, feature: String): String = """
 fun writeAndroidProject(store: CrowStore, appName: String, feature: String): Pair<File, File> {
     val stamp = System.currentTimeMillis()
     val dir = File(store.computer, "workspace/projects/crow-app-$stamp").apply { mkdirs() }
-    val files = androidProjectFiles(appName, feature).toMutableMap()
-    // Completeness gate BEFORE any push: no partial/fragmented commits.
-    val problems = verifyProjectCompleteness(files)
+    androidProjectFiles(appName, feature).forEach { (path, content) ->
+        val f = File(dir, path); f.parentFile?.mkdirs(); f.writeText(content, Charsets.UTF_8)
+    }
+    val zip = File(store.computer, "workspace/output/crow_app_project_$stamp.zip")
+    zip.parentFile?.mkdirs()
+    ZipOutputStream(zip.outputStream().buffered()).use { z ->
+        dir.walkTopDown().filter { it.isFile }.forEach { f ->
+            z.putNextEntry(ZipEntry(f.relativeTo(dir).path.replace('\\', '/')))
+            f.inputStream().buffered().use { it.copyTo(z) }; z.closeEntry()
+        }
+    }
+    return dir to zip
+}
+
+suspend fun buildAndroidApp(store: CrowStore, request: String,
+                            approval: suspend (String, String) -> Boolean,
+                            onAttachment: (CreatedMedia) -> Unit,
+                            appNameHint: String = ""): String {
+    val feature = request.trim()
+    val appName = appNameHint.ifBlank {
+        when {
+            listOf("حاسبة", "calculator").any { feature.lowercase().contains(it) } -> "حاسبة الغراب"
+            else -> "تطبيق الغراب"
+        }
+    }
+    if (!approval("build_android_app", "بناء تطبيق: $appName — $feature"))
+        return "رفض آرام الموافقة على بناء التطبيق. لم يُبنَ شيء."
+    // Plan + completeness gate BEFORE writing/pushing anything.
+    val planned = androidProjectFiles(appName, feature).toMutableMap()
+    val problems = verifyProjectCompleteness(planned)
     if (problems.isNotEmpty())
-        return "أوقفت الرفع قبل أي كوميت: المشروع ناقص (${problems.joinToString("؛ ")}). " +
-            "أرسلت ZIP فقط، وسأصلح القالب أولاً بدل كوميتات متقطعة."
-    // Committed gradle wrapper jar (binary blob), never generated in CI.
+        return "أوقفت البناء قبل أي كوميت: المشروع ناقص (${problems.joinToString("؛ ")}). " +
+            "سأصلح القالب أولاً بدل كوميتات متقطعة، ولا أدّعي نجاحاً بلا بناء أخضر."
+    val (_, zip) = writeAndroidProject(store, appName, feature)
+    onAttachment(CreatedMedia(zip, "file", ""))
+    val github = GitHub { store.secrets.get("github_token") }
+    val login = github.login()
+        ?: return "صنعت مشروع تطبيق «$appName» كاملاً متحققاً من اكتماله وأرسلته ZIP (${zip.length() / 1024}KB). " +
+            "لبناء APK فعلياً اربط GitHub من الإعدادات واطلب البناء من جديد. " +
+            "داخل الهاتف وحده لا يوجد Android SDK/Gradle فلا أدّعي بناءً محلياً وهمياً."
+    val repo = "crow-app-" + System.currentTimeMillis().toString().takeLast(8)
+    val (createCode, createBody) = github.apiRaw("POST", "/user/repos",
+        JSONObject().put("name", repo).put("description", "$appName — built by الغراب")
+            .put("private", false).put("auto_init", true))
+    if (createCode != 201)
+        return "صنعت مشروع «$appName» وأرسلته ZIP، لكن إنشاء مستودع البناء فشل (HTTP $createCode): " +
+            createBody.take(250)
     val (jarCode, jarBytes) = Http.bytes(
         "https://raw.githubusercontent.com/gradle/gradle/v8.9.0/gradle/wrapper/gradle-wrapper.jar")
     if (jarCode in 200..299 && jarBytes.size > 10_000)
-        files["gradle/wrapper/gradle-wrapper.jar"] = "base64:" +
+        planned["gradle/wrapper/gradle-wrapper.jar"] = "base64:" +
             android.util.Base64.encodeToString(jarBytes, android.util.Base64.NO_WRAP)
     val filesObj = JSONObject()
-    files.forEach { (path, content) -> filesObj.put(path, content) }
+    planned.forEach { (path, content) -> filesObj.put(path, content) }
     val pushed = githubPushOneCommit(store, login, repo, "main",
         "Crow built app: complete project in one commit", filesObj.toString())
     if (!pushed.contains("كوميتاً واحداً"))
@@ -675,6 +715,13 @@ suspend fun githubWatchBuild(store: CrowStore, owner: String, repo: String,
                             if (ac == 200) detail.append(ab.take(3000)).append("\n")
                         }
                     }
+                    // Learn from this build failure: persist it for recall.
+                    try {
+                        val mem = File(store.computer, "memory/build-errors.md")
+                        mem.parentFile?.mkdirs()
+                        mem.appendText("\n## ${java.util.Date()} $owner/$repo run $id $conclusion\n" +
+                            detail.toString().take(2000) + "\n", Charsets.UTF_8)
+                    } catch (e: Throwable) { }
                     return "فشل البناء ($conclusion): https://github.com/$owner/$repo/actions/runs/$id\n" +
                         detail.toString().take(4000) +
                         "\n[تعليمات: أصلح سبب الفشل بنفسك الآن (اقرأ الملفات، عدّل، ارفع) ثم راقب البناء الجديد بـgithub_watch_build وكرر حتى ينجح، دون أن تطلب من آرام أو تسكت.]"
