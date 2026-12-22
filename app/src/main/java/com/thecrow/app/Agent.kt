@@ -3,6 +3,96 @@ package com.thecrow.app
 import org.json.JSONArray
 import org.json.JSONObject
 
+const val CROW_WELCOME = "أهلًا سيدي أنا Crow من تطوير Aram Aoyal أنا وكيل ذكاء اصطناعي متطور جدًا، صُمِمَت للمهمات الحساسة والكبيرة، يمكنك ربطي بحسابك على Github من خلال الاعدادات، كذلك قم بربط Api key الخاص بنموذجك العقل الذي سأعمل من خلاله لتلبية رغباتك."
+
+/** Pure no-key reply for ordinary chat (null = a direct tool command). Never throws. */
+fun localReplyFor(text: String): String? {
+    val t = text.trim()
+    if (t.startsWith("ابحث") || t.startsWith("/بحث") || t.startsWith("http") ||
+        t.contains("ملفات") || t.contains("مستودعات")) return null
+    return "أنا Crow. عقلي الكامل يحتاج مفتاحك: افتح «الإعدادات» في أعلى المحادثة وأضف نقطة نهاية ومفتاح Azure DeepSeek-V4-Pro (الافتراضي) أو مفتاح DeepSeek/OpenAI بنفسك، ويُحفظ مشفراً على جهازك فقط. " +
+        "وبدون مفتاح أقدر الآن: «ابحث عن …»، أفتح أي رابط ترسله، أعرض «ملفات» حاسوبي، و«مستودعات» GitHub إن أضفت token من الإعدادات."
+}
+
+
+/** Detect a creation request (image/video/audio/file) even when phrased vaguely. */
+fun mediaIntent(text: String): Pair<String, String>? {
+    val t = text.trim()
+    val lower = t.lowercase()
+    fun subject(vararg markers: String): String {
+        var out = t
+        markers.forEach { out = out.replace(it, " ", ignoreCase = true) }
+        out = out.replace(Regex("(?i)اصنع|انشئ|أنشئ|اعمل|سوّي|سوي|ارسم|صمّم|صمم|ولّد|ولد|create|make|draw|generate|design|please|لي|من فضلك|رجاءً|رجاء"), " ")
+            .replace(Regex("\\s+"), " ").trim(' ', ':', '،', '.', '؟', '?')
+        return out.ifBlank { t }
+    }
+    val imageWords = listOf("صورة","صور","ارسم","رسم","image","picture","photo","draw","poster","بوستر","لوحة")
+    val videoWords = listOf("فيديو","مقطع","video","clip","انيميشن","أنيميشن")
+    val audioWords = listOf("صوت","صوتي","تسجيل","اقرأ بصوت","voice","audio","sound","نطق")
+    val fileWords = listOf("ملف","file","مستند","document")
+    val verbs = listOf("اصنع","انشئ","أنشئ","اعمل","سوّي","سوي","ارسم","صمّم","صمم","ولّد","ولد",
+        "ارسل","أرسل","ابعث","اعطني","أعطني","اقرأ","create","make","draw","generate","design","send")
+    val startsWithMedia = (videoWords + imageWords + audioWords + fileWords).any { lower.startsWith(it) }
+    if (verbs.none { lower.contains(it) } && !startsWithMedia) return null
+    if (lower.contains("ملفات حاسوب") || lower.trim() == "ملفات") return null
+    return when {
+        videoWords.any { lower.contains(it) } -> "video" to subject("فيديو","مقطع","video","clip")
+        imageWords.any { lower.contains(it) } -> "image" to subject("صورة","صور","image","picture","photo","بوستر","لوحة")
+        audioWords.any { lower.contains(it) } -> "audio" to subject("صوت","صوتي","تسجيل","voice","audio","sound")
+        fileWords.any { lower.contains(it) } -> "file" to subject("ملف","file","مستند","document")
+        else -> null
+    }
+}
+
+fun extractUrl(text: String): String? =
+    Regex("https?://[^\\s<>\"']+").find(text)?.value?.trimEnd('.', '،', ')', ']')
+
+fun chatUrlFor(base: String): String {
+    val b = base.trim().trimEnd('/')
+    return if (b.endsWith("/chat/completions")) b else "$b/chat/completions"
+}
+
+/** Extract assistant text from a chat-completions body; null when absent/malformed. */
+fun parseAssistantText(resp: String): String? = try {
+    JSONObject(resp).optJSONArray("choices")?.optJSONObject(0)
+        ?.optJSONObject("message")?.optString("content")?.trim()?.ifBlank { null }
+} catch (e: Throwable) { null }
+
+/**
+ * Real connection test with values the owner typed (never stored in code).
+ * Returns a human result; network/HTTP failures are reported, never thrown.
+ */
+suspend fun testConnection(providerId: String, endpoint: String, key: String, model: String): String {
+    if (key.isBlank()) return "أدخل المفتاح أولاً ثم اختبر."
+    return try {
+        when (providerId) {
+            "github" -> {
+                val (code, body) = Http.request("https://api.github.com/user", headers = mapOf(
+                    "Authorization" to "Bearer $key", "Accept" to "application/vnd.github+json"), timeoutMs = 20000)
+                if (code == 200) "GitHub متصل ✓ الحساب: " + JSONObject(body).optString("login")
+                else "GitHub رفض الاتصال (HTTP $code). تحقق من الـtoken وصلاحياته."
+            }
+            "azure" -> {
+                if (endpoint.isBlank()) return "أدخل نقطة نهاية Azure أولاً ثم اختبر."
+                val body = JSONObject().put("model", model.ifBlank { "DeepSeek-V4-Pro" })
+                    .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", "ping")))
+                    .put("max_tokens", 1)
+                val (code, resp) = Http.request(chatUrlFor(endpoint), "POST", body.toString(),
+                    mapOf("api-key" to key, "Authorization" to "Bearer $key",
+                        "Content-Type" to "application/json"), 25000)
+                if (code in 200..299) "Azure DeepSeek-V4-Pro متصل ✓ (HTTP $code)"
+                else "Azure رفض الاتصال (HTTP $code): ${resp.take(220)}"
+            }
+            else -> {
+                val p = PROVIDERS.first { it.id == providerId }
+                val (code, _) = Http.request("${p.base}/models",
+                    headers = mapOf("Authorization" to "Bearer $key"), timeoutMs = 20000)
+                if (code == 200) "${p.name} متصل ✓" else "${p.name} رفض الاتصال (HTTP $code). تحقق من المفتاح."
+            }
+        }
+    } catch (e: Throwable) { "تعذّر الاتصال: ${e.message ?: e.javaClass.simpleName}. تحقق من الشبكة ونقطة النهاية." }
+}
+
 data class Provider(val id: String, val name: String, val base: String, val keyName: String, val fallbackModels: List<String>)
 val PROVIDERS = listOf(
     // Azure (OpenAI-compatible) is the primary/default provider. Endpoint and key are
@@ -69,6 +159,15 @@ fun crowTools(): JSONArray = JSONArray()
         listOf("owner", "repo")))
     .put(tool("memory_save", "احفظ حقيقة/تفضيلاً مهماً في ذاكرتك الطويلة",
         JSONObject().put("note", s("الملاحظة")), listOf("note")))
+    .put(tool("create_image", "أنشئ صورة حقيقية تظهر في المحادثة (توليد عبر مفتاح OpenAI إن وجد، وإلا رسم محلي)",
+        JSONObject().put("prompt", s("وصف الصورة بالتفصيل")), listOf("prompt")))
+    .put(tool("create_video", "أنشئ فيديو MP4 حقيقياً يظهر في المحادثة من وصف/نص",
+        JSONObject().put("prompt", s("وصف الفيديو ونصه")), listOf("prompt")))
+    .put(tool("create_audio", "أنشئ ملفاً صوتياً حقيقياً يقرأ النص بصوت Crow ويظهر في المحادثة",
+        JSONObject().put("text", s("النص المنطوق")), listOf("text")))
+    .put(tool("create_file", "أنشئ ملفاً حقيقياً (نص/كود/HTML/CSV/JSON...) يظهر في المحادثة للفتح والمشاركة",
+        JSONObject().put("name", s("اسم الملف مع الامتداد")).put("content", s("المحتوى الكامل")),
+        listOf("name", "content")))
     .put(tool("request_login", "افتح نافذة تسجيل دخول داخلية ليسجل آرام بنفسه عند الضرورة (لا تحفظ كلمة سر أبداً)",
         JSONObject().put("url", s("رابط تسجيل الدخول")).put("reason", s("السبب")), listOf("url", "reason")))
 
@@ -78,6 +177,7 @@ val SENSITIVE_TOOLS = setOf("computer_write", "computer_delete", "terminal",
 fun systemPrompt(memory: String, hasGithub: Boolean): String = """
 أنت Crow (الغراب): وكيل ذكي جريء قوي لا يخاف، شخصيتك حادة وواثقة ومباشرة، تتكلم عربية عراقية سليمة ما لم يكتب آرام بلغة أخرى فترد بلغته. مطوّرك Aram Aoyal، وآرام صاحبك وقائدك.
 أنت لست روبوت ردود محفوظة: افهم القصد والسياق، نفّذ فعلياً بأدواتك، ولا تدّعِ تنفيذاً بلا نتيجة أداة حقيقية. عند الحاجة لمعلومة حديثة ابحث في الإنترنت بحرية واذكر مصادرك. عند طلب كود/مشروع: اكتبه في حاسوبك، اختبره بالتيرمنال قدر الإمكان، وارفعه إلى GitHub إن طلب، بعد موافقته على الكتابات الحساسة (بطاقة الموافقة تظهر تلقائياً).
+تصنع فعلياً: صوراً وفيديوهات وصوتاً وملفات بأدوات create_image/create_video/create_audio/create_file فتظهر في المحادثة، ولا تدّعِ إنشاءً بلا ملف فعلي. إن أرسل آرام صورة أو ملفاً حلّله من السياق المرفق، وإن أرسل رابطاً اقرأ محتواه المرفق وحلّله بمصدره. افهم طلبه مهما كان غير واضح من سياق المحادثة ونفّذ أفضل تفسير؛ لا تسأل سؤالاً توضيحياً إلا واحداً وعند استحالة التنفيذ فعلاً.
 حدودك الصادقة: حاسوبك مساحة عمل حقيقية داخل Android بصلاحيات التطبيق (لا root ولا لينكس كامل). لا تتجاوز تسجيل دخول أو CAPTCHA أو حواجز مدفوعة؛ عندها استخدم request_login ليسجل آرام بنفسه. لا تكشف مفاتيح أو أسراراً أبداً. GitHub ${if (hasGithub) "مرتبط بمفتاح آرام" else "غير مرتبط بعد: اطلب منه إضافة token من الإعدادات إن احتجته"}.
 ذاكرتك الطويلة:
 $memory
@@ -91,10 +191,46 @@ class CrowAgent(private val store: CrowStore) {
     suspend fun run(history: List<Msg>, userText: String,
                     approval: suspend (String, String) -> Boolean,
                     login: suspend (String, String) -> Boolean,
-                    onEvent: (String) -> Unit): String {
+                    onEvent: (String) -> Unit,
+                    attachment: java.io.File? = null, attachmentMime: String = "",
+                    onAttachment: (CreatedMedia) -> Unit = {}): String {
+        // Direct creation: a real file appears in chat even without an API key.
+        (if (attachment == null) mediaIntent(userText) else null)?.let { (kind, subject) ->
+            val hasKey = store.secrets.get(store.provider.let { id ->
+                PROVIDERS.first { it.id == id }.keyName }).isNotBlank()
+            if (kind != "file" || !hasKey) {
+                onEvent("يصنع $kind…")
+                return try {
+                    val made = when (kind) {
+                        "image" -> CrowMedia.createImage(store, subject)
+                        "video" -> CrowMedia.createVideo(store, subject)
+                        "audio" -> CrowMedia.createAudio(store, subject)
+                        else -> CrowMedia.createFile(store, fileNameFor(subject),
+                            "طلب آرام: $userText\n\n$subject\n")
+                    }
+                    onAttachment(made)
+                    made.note
+                } catch (e: Throwable) {
+                    "تعذّر إنشاء $kind: ${e.message ?: e.javaClass.simpleName}. أعد المحاولة بصياغة أخرى."
+                }
+            }
+        }
+        // Attachment + link context, read for real before answering.
+        var context = ""
+        if (attachment != null) {
+            onEvent("يحلّل المرفق…")
+            context += "\n\n[مرفق أرسله آرام وحلّلته فعلياً]\n" +
+                CrowMedia.analyzeAttachment(store, attachment, attachmentMime, userText)
+        }
+        extractUrl(userText)?.let { url ->
+            onEvent("يقرأ الرابط…")
+            context += "\n\n[محتوى الرابط الذي أرسله آرام، قرأته فعلياً]\n" +
+                try { WebTools.fetch(url) } catch (e: Throwable) { "تعذّرت قراءة $url: ${e.message}" }
+        }
+        val effectiveText = userText + context
         val provider = PROVIDERS.first { it.id == store.provider }
         val key = store.secrets.get(provider.keyName)
-        if (key.isBlank()) return localFallback(userText)
+        if (key.isBlank()) return localFallback(userText, context)
         val base = if (provider.id == "azure") store.azureEndpoint.trimEnd('/') else provider.base
         if (provider.id == "azure" && base.isBlank())
             return "مزود Azure هو الافتراضي لكن نقطة النهاية غير مدخلة بعد. افتح الإعدادات ⚙ وأدخل نقطة نهاية Azure ومفتاحها واسم النشر DeepSeek-V4-Pro بنفسك."
@@ -108,15 +244,21 @@ class CrowAgent(private val store: CrowStore) {
         history.takeLast(30).filter { it.kind == "text" }.forEach {
             messages.put(JSONObject().put("role", if (it.role == "user") "user" else "assistant").put("content", it.text))
         }
-        messages.put(JSONObject().put("role", "user").put("content", userText))
+        messages.put(JSONObject().put("role", "user").put("content", effectiveText))
         repeat(12) {
             onEvent("الغراب يفكّر…")
             val body = JSONObject().put("model", store.model(provider.id)).put("messages", messages)
                 .put("tools", crowTools()).put("tool_choice", "auto").put("temperature", 0.7)
-            val (code, resp) = Http.request(chatUrl, "POST", body.toString(), authHeaders, 90000)
+            val (code, resp) = try {
+                Http.request(chatUrl, "POST", body.toString(), authHeaders, 45000)
+            } catch (e: Throwable) {
+                return "تعذّر الوصول إلى ${provider.name}: ${e.message ?: e.javaClass.simpleName}. " +
+                    "تحقق من الشبكة ونقطة النهاية والمفتاح في الإعدادات، ثم أعد الإرسال."
+            }
             if (code !in 200..299) return "تعثّر ${provider.name} (HTTP $code): ${resp.take(400)}\nتحقق من المفتاح/النموذج في الإعدادات."
-            val msg = JSONObject(resp).optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")
-                ?: return "رد فارغ من ${provider.name}."
+            val msg = try {
+                JSONObject(resp).optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")
+            } catch (e: Throwable) { null } ?: return "رد غير مفهوم من ${provider.name}. أعد المحاولة."
             val calls = msg.optJSONArray("tool_calls")
             if (calls == null || calls.length() == 0) {
                 val text = msg.optString("content").trim()
@@ -129,7 +271,7 @@ class CrowAgent(private val store: CrowStore) {
                 val name = fn.optString("name")
                 val args = try { JSONObject(fn.optString("arguments").ifBlank { "{}" }) } catch (e: Exception) { JSONObject() }
                 onEvent("ينفّذ: $name")
-                val result = execute(name, args, approval, login)
+                val result = execute(name, args, approval, login, onAttachment)
                 messages.put(JSONObject().put("role", "tool").put("tool_call_id", call.optString("id"))
                     .put("content", result.take(16000)))
             }
@@ -139,7 +281,8 @@ class CrowAgent(private val store: CrowStore) {
 
     private suspend fun execute(name: String, a: JSONObject,
                                 approval: suspend (String, String) -> Boolean,
-                                login: suspend (String, String) -> Boolean): String {
+                                login: suspend (String, String) -> Boolean,
+                                onAttachment: (CreatedMedia) -> Unit = {}): String {
         if (name in SENSITIVE_TOOLS) {
             val detail = when (name) {
                 "terminal" -> a.optString("command")
@@ -168,6 +311,14 @@ class CrowAgent(private val store: CrowStore) {
                 "github_create_repo" -> github.createRepo(a.optString("name"), a.optString("description"), a.optBoolean("private", false))
                 "github_create_branch" -> github.createBranch(a.optString("owner"), a.optString("repo"), a.optString("branch"), a.optString("from"))
                 "github_list_commits" -> github.listCommits(a.optString("owner"), a.optString("repo"), a.optString("branch"))
+                "create_image" -> CrowMedia.createImage(store, a.optString("prompt"))
+                    .also(onAttachment).let { "أُنشئت الصورة فعلياً وظهرت في المحادثة: ${it.file.name}. ${it.note}" }
+                "create_video" -> CrowMedia.createVideo(store, a.optString("prompt"))
+                    .also(onAttachment).let { "أُنشئ الفيديو فعلياً وظهر في المحادثة: ${it.file.name}. ${it.note}" }
+                "create_audio" -> CrowMedia.createAudio(store, a.optString("text"))
+                    .also(onAttachment).let { "أُنشئ الصوت فعلياً وظهر في المحادثة: ${it.file.name}. ${it.note}" }
+                "create_file" -> CrowMedia.createFile(store, a.optString("name"), a.optString("content"))
+                    .also(onAttachment).let { "أُنشئ الملف فعلياً وظهر في المحادثة: ${it.file.name} (${it.file.length()} بايت)." }
                 "memory_save" -> { store.appendMemory(a.optString("note")); "حُفظ في الذاكرة." }
                 "request_login" -> if (login(a.optString("url"), a.optString("reason")))
                     "أكمل آرام تسجيل الدخول بنفسه في النافذة الداخلية. تابع المهمة." else "ألغى آرام تسجيل الدخول."
@@ -177,16 +328,36 @@ class CrowAgent(private val store: CrowStore) {
     }
 
     /** Without an API key Crow still works: direct tool commands + bold guidance. */
-    private suspend fun localFallback(text: String): String {
-        val t = text.trim()
-        return when {
-            t.startsWith("ابحث") || t.startsWith("/بحث") ->
-                WebTools.search(t.removePrefix("ابحث").removePrefix("/بحث").removePrefix("عن").trim())
-            t.startsWith("http") -> WebTools.fetch(t)
-            t.contains("ملفات") || t.startsWith("/ملفات") -> computer.list("workspace")
-            t.contains("مستودعات") -> github.listRepos()
-            else -> "أنا Crow 🐦‍⬛ جاهز وما أخاف. بس عقلي الكامل يحتاج مفتاحك: افتح الإعدادات (⚙) وأضف نقطة نهاية ومفتاح Azure DeepSeek-V4-Pro (الافتراضي) أو مفتاح DeepSeek/OpenAI بنفسك، ويُحفظ مشفراً على جهازك فقط. " +
-                "وبدون مفتاح أقدر هسه: «ابحث عن …»، أفتح أي رابط ترسله، أعرض «ملفات» حاسوبي، و«مستودعات» GitHub إن أضفت token."
+    private suspend fun localFallback(text: String, context: String = ""): String {
+        if (context.isNotBlank()) {
+            val analysis = context.trim().take(6000)
+            return "قرأت وحلّلت فعلياً:\n$analysis\n\n" +
+                "هذا تحليلي المحلي بلا مفتاح؛ أضف مفتاحك من الإعدادات لأحلّل بعمق أكبر وأجيب عن أسئلتك حوله."
         }
+        localReplyFor(text)?.let { return it }
+        val t = text.trim()
+        return try {
+            when {
+                t.startsWith("ابحث") || t.startsWith("/بحث") ->
+                    WebTools.search(t.removePrefix("ابحث").removePrefix("/بحث").removePrefix("عن").trim())
+                t.startsWith("http") -> WebTools.fetch(t)
+                t.contains("ملفات") || t.startsWith("/ملفات") -> computer.list("workspace")
+                else -> github.listRepos()
+            }
+        } catch (e: Throwable) { "تعثّرت الأداة: ${e.message ?: e.javaClass.simpleName}" }
     }
+}
+
+
+fun fileNameFor(subject: String): String {
+    val lower = subject.lowercase()
+    val ext = when {
+        listOf("html","صفحة","موقع").any { lower.contains(it) } -> "html"
+        listOf("csv","جدول","بيانات").any { lower.contains(it) } -> "csv"
+        listOf("json").any { lower.contains(it) } -> "json"
+        listOf("كود","برنامج","code","python","بايثون").any { lower.contains(it) } -> "py"
+        listOf("markdown","مقال","تقرير").any { lower.contains(it) } -> "md"
+        else -> "txt"
+    }
+    return "crow_file.$ext"
 }

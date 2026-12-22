@@ -13,7 +13,8 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-data class Msg(val role: String, val text: String, val time: Long = System.currentTimeMillis(), val kind: String = "text")
+data class Msg(val role: String, val text: String, val time: Long = System.currentTimeMillis(),
+               val kind: String = "text", val file: String = "", val mime: String = "")
 
 /** Secrets are encrypted with an AndroidKeyStore AES-GCM key; never written in code or plain prefs. */
 class SecretStore(ctx: Context) {
@@ -40,12 +41,13 @@ class SecretStore(ctx: Context) {
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
             cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, Base64.decode(iv, Base64.NO_WRAP)))
             String(cipher.doFinal(Base64.decode(data, Base64.NO_WRAP)), Charsets.UTF_8)
-        } catch (e: Exception) { "" }
+        } catch (e: Throwable) { "" }
     }
-    fun has(name: String) = get(name).isNotBlank()
+    fun has(name: String) = prefs.contains(name) // cheap: never decrypt during composition
 }
 
 class CrowStore(ctx: Context) {
+    val appContext: Context = ctx.applicationContext
     val secrets = SecretStore(ctx)
     private val prefs = ctx.getSharedPreferences("crow_prefs", Context.MODE_PRIVATE)
     val computer: File = File(ctx.filesDir, "crow-computer").apply {
@@ -70,13 +72,18 @@ class CrowStore(ctx: Context) {
         return try {
             val arr = JSONArray(chatFile.readText())
             MutableList(arr.length()) { i -> val o = arr.getJSONObject(i)
-                Msg(o.optString("role"), o.optString("text"), o.optLong("time"), o.optString("kind", "text")) }
+                Msg(o.optString("role"), o.optString("text"), o.optLong("time"), o.optString("kind", "text"),
+                    o.optString("file"), o.optString("mime")) }
         } catch (e: Exception) { mutableListOf() }
     }
-    fun saveChat(msgs: List<Msg>) {
-        val arr = JSONArray()
-        msgs.takeLast(500).forEach { arr.put(JSONObject().put("role", it.role).put("text", it.text).put("time", it.time).put("kind", it.kind)) }
-        chatFile.writeText(arr.toString())
+    @Synchronized fun saveChat(msgs: List<Msg>) {
+        try {
+            val arr = JSONArray()
+            msgs.takeLast(500).forEach { arr.put(JSONObject().put("role", it.role).put("text", it.text).put("time", it.time).put("kind", it.kind).put("file", it.file).put("mime", it.mime)) }
+            val tmp = File(chatFile.parentFile, "chat.json.tmp")
+            tmp.writeText(arr.toString())
+            if (!tmp.renameTo(chatFile)) { chatFile.writeText(arr.toString()); tmp.delete() }
+        } catch (e: Throwable) { /* chat persistence must never crash the UI */ }
     }
     fun readMemory(): String = if (memoryFile.exists()) memoryFile.readText().takeLast(6000) else ""
     fun appendMemory(note: String) {

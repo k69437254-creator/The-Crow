@@ -6,6 +6,14 @@ import android.os.Bundle
 import android.webkit.CookieManager
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.content.Intent
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.core.content.FileProvider
+import java.io.File
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -30,12 +38,17 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -93,9 +106,10 @@ fun CrowApp() {
     val scope = rememberCoroutineScope()
     var screen by remember { mutableStateOf("chat") }
     val messages = remember { mutableStateListOf<Msg>().apply {
-        addAll(store.loadChat())
-        if (isEmpty()) add(Msg("crow", "أنا Crow 🐦‍⬛ الغراب المجروح… ما أخاف وما أتردد. " +
-            "أبحث بالإنترنت، أكتب الكود على حاسوبي، وأرفع على GitHubك — بس عقلي الكامل يحتاج مفتاح Azure DeepSeek-V4-Pro (الافتراضي) أو DeepSeek/OpenAI من الإعدادات ⚙. آمرني يا آرام."))
+        addAll(store.loadChat().map { m ->
+            if (m.role == "crow" && m.text.contains("المجروح")) m.copy(text = CROW_WELCOME) else m
+        })
+        if (isEmpty()) add(Msg("crow", CROW_WELCOME))
     } }
     var input by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -105,34 +119,83 @@ fun CrowApp() {
     var loginReq by remember { mutableStateOf<Pair<String, String>?>(null) }
     var loginDeferred by remember { mutableStateOf<CompletableDeferred<Boolean>?>(null) }
 
+    var pendingFile by remember { mutableStateOf<File?>(null) }
+    var pendingMime by remember { mutableStateOf("") }
+    val attachPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) scope.launch(Dispatchers.IO) {
+            try {
+                var name = "attachment"; var size = -1L
+                ctx.contentResolver.query(uri, null, null, null, null)?.use { cur ->
+                    if (cur.moveToFirst()) {
+                        val ni = cur.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                        val si = cur.getColumnIndex(OpenableColumns.SIZE)
+                        if (ni >= 0) name = cur.getString(ni) ?: name
+                        if (si >= 0) size = cur.getLong(si)
+                    }
+                }
+                val mime = ctx.contentResolver.getType(uri) ?: "application/octet-stream"
+                if (size > 25L * 1024 * 1024) {
+                    withContext(Dispatchers.Main) { status = "المرفق أكبر من 25MB" }
+                    return@launch
+                }
+                val inbox = File(store.computer, "workspace/inbox").apply { mkdirs() }
+                val dest = File(inbox, "${System.currentTimeMillis()}_" +
+                    name.replace(Regex("[^A-Za-z0-9._\\-]"), "_").take(70))
+                ctx.contentResolver.openInputStream(uri)?.use { input ->
+                    dest.outputStream().use { input.copyTo(it) }
+                }
+                if (dest.length() > 25L * 1024 * 1024) { dest.delete()
+                    withContext(Dispatchers.Main) { status = "المرفق أكبر من 25MB" }; return@launch }
+                withContext(Dispatchers.Main) { pendingFile = dest; pendingMime = mime }
+            } catch (e: Throwable) {
+                withContext(Dispatchers.Main) { status = "تعذّر إرفاق الملف" }
+            }
+        }
+    }
     val notifPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     LaunchedEffect(Unit) {
         if (Build.VERSION.SDK_INT >= 33) notifPerm.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
 
-    fun persist() { store.saveChat(messages.toList()) }
+    fun persist() { val snapshot = messages.toList(); scope.launch(Dispatchers.IO) { store.saveChat(snapshot) } }
     fun send() {
-        val text = input.trim(); if (text.isEmpty() || busy) return
-        input = ""; messages.add(Msg("user", text)); persist()
-        busy = true; status = "الغراب يعمل…"
+        val text = input.trim()
+        val att = pendingFile; val attMime = pendingMime
+        if ((text.isEmpty() && att == null) || busy) return
+        input = ""; pendingFile = null; pendingMime = ""
+        messages.add(Msg("user", text.ifBlank { "حلّل هذا المرفق" },
+            kind = if (att == null) "text" else "attachment",
+            file = att?.absolutePath ?: "", mime = attMime)); persist()
+        busy = true; status = "Crow يكتب…"
         CrowService.start(ctx, "ينفّذ: ${text.take(60)}")
         scope.launch {
-            val history = messages.dropLast(1)
-            val reply = try {
-                agent.run(history, text,
-                    approval = { title, detail ->
-                        val d = CompletableDeferred<Boolean>(); approvalDeferred = d
-                        approval = title to detail; d.await()
-                    },
-                    login = { url, reason ->
-                        val d = CompletableDeferred<Boolean>(); loginDeferred = d
-                        loginReq = url to reason; d.await()
-                    },
-                    onEvent = { status = it })
-            } catch (e: Exception) { "تعثّرت: ${e.message}" }
-            messages.add(Msg("crow", reply)); persist()
-            busy = false; status = "متصل"
-            CrowService.stop(ctx); CrowService.done(ctx, reply)
+            var reply = "تعثّرت لحظة. أعد الإرسال يا سيدي."
+            try {
+                val history = messages.dropLast(1)
+                reply = withContext(Dispatchers.IO) {
+                    agent.run(history, text,
+                        approval = { title, detail -> withContext(Dispatchers.Main) {
+                            val d = CompletableDeferred<Boolean>(); approvalDeferred = d
+                            approval = title to detail; d.await() } },
+                        login = { url, reason -> withContext(Dispatchers.Main) {
+                            val d = CompletableDeferred<Boolean>(); loginDeferred = d
+                            loginReq = url to reason; d.await() } },
+                        onEvent = { ev -> scope.launch(Dispatchers.Main) { status = ev } },
+                        attachment = att, attachmentMime = attMime,
+                        onAttachment = { made -> scope.launch(Dispatchers.Main) {
+                            messages.add(Msg("crow", made.note, kind = made.kind,
+                                file = made.file.absolutePath,
+                                mime = mimeFor(made.file, made.kind))); persist()
+                        } })
+                }
+            } catch (e: Throwable) {
+                reply = "تعثّرت: ${e.message ?: e.javaClass.simpleName}. أعد الإرسال يا سيدي."
+            } finally {
+                messages.add(Msg("crow", reply)); persist()
+                busy = false; status = "متصل"
+                CrowService.stop(ctx); CrowService.done(ctx, reply)
+            }
         }
     }
 
@@ -153,13 +216,24 @@ fun CrowApp() {
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
                             Text("Crow", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Bone)
-                            Text(if (busy) status else "متصل • الغراب المجروح", fontSize = 12.sp,
+                            Text(if (busy) status else "متصل", fontSize = 12.sp,
                                 color = if (busy) Blood else Dim)
                         }
-                        IconButton(onClick = { screen = "computer" }) {
-                            Icon(Icons.Filled.Computer, "حاسوب الغراب", tint = Bone) }
-                        IconButton(onClick = { screen = "settings" }) {
-                            Icon(Icons.Filled.Settings, "الإعدادات", tint = Bone) }
+                        Button(onClick = { screen = "computer" },
+                            colors = ButtonDefaults.buttonColors(containerColor = Panel2),
+                            shape = RoundedCornerShape(16.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)) {
+                            Icon(Icons.Filled.Computer, "حاسوب Crow", tint = Bone, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(4.dp)); Text("حاسوبي", color = Bone, fontSize = 13.sp)
+                        }
+                        Spacer(Modifier.width(6.dp))
+                        Button(onClick = { screen = "settings" },
+                            colors = ButtonDefaults.buttonColors(containerColor = Blood),
+                            shape = RoundedCornerShape(16.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)) {
+                            Icon(Icons.Filled.Settings, "الإعدادات", tint = Color.White, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(4.dp)); Text("الإعدادات", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        }
                     }
                     Box(Modifier.weight(1f)) {
                         FeatherBackground()
@@ -190,10 +264,34 @@ fun CrowApp() {
                             }
                         }
                     }
+                    pendingFile?.let { pf ->
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)
+                            .clip(RoundedCornerShape(12.dp)).background(Panel2).padding(8.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            if (pendingMime.startsWith("image/")) {
+                                val bmp = remember(pf.absolutePath) {
+                                    BitmapFactory.decodeFile(pf.absolutePath,
+                                        BitmapFactory.Options().apply { inSampleSize = 8 })
+                                }
+                                if (bmp != null) Image(bmp.asImageBitmap(), "معاينة المرفق",
+                                    Modifier.size(44.dp).clip(RoundedCornerShape(8.dp)),
+                                    contentScale = ContentScale.Crop)
+                                Spacer(Modifier.width(8.dp))
+                            }
+                            Text("📎 ${pf.name.substringAfter('_')} (${pf.length() / 1024}KB)",
+                                color = Bone, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                            IconButton(onClick = { pendingFile = null; pendingMime = "" }) {
+                                Icon(Icons.Filled.Close, "إزالة المرفق", tint = Dim) }
+                        }
+                    }
                     Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = { attachPicker.launch(arrayOf("*/*")) },
+                            modifier = Modifier.size(46.dp).clip(CircleShape).background(Panel2)) {
+                            Icon(Icons.Filled.AttachFile, "إرفاق صورة أو ملف", tint = Bone) }
+                        Spacer(Modifier.width(6.dp))
                         OutlinedTextField(value = input, onValueChange = { input = it },
                             modifier = Modifier.weight(1f),
-                            placeholder = { Text("آمر الغراب…", color = Dim) },
+                            placeholder = { Text("آمر Crow… أو أرفق صورة/ملفاً/رابطاً", color = Dim) },
                             shape = RoundedCornerShape(24.dp),
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedContainerColor = Panel, unfocusedContainerColor = Panel,
@@ -201,8 +299,11 @@ fun CrowApp() {
                                 focusedTextColor = Bone, unfocusedTextColor = Bone),
                             maxLines = 5)
                         Spacer(Modifier.width(6.dp))
+                        val pulse = rememberInfiniteTransition(label = "sendPulse")
+                        val sendScale by pulse.animateFloat(1f, if (busy) 1.14f else 1.04f,
+                            infiniteRepeatable(tween(420), RepeatMode.Reverse), label = "sendScale")
                         FloatingActionButton(onClick = { send() }, containerColor = Blood,
-                            shape = CircleShape, modifier = Modifier.size(52.dp)) {
+                            shape = CircleShape, modifier = Modifier.size(52.dp).scale(sendScale)) {
                             Icon(Icons.AutoMirrored.Filled.Send, "إرسال", tint = Color.White) }
                     }
                 }
@@ -213,28 +314,53 @@ fun CrowApp() {
 
 @Composable
 fun FeatherBackground() {
-    Canvas(Modifier.fillMaxSize()) {
+    // Bloody luxury backdrop: deep crimson glow, drips, splatter and claw marks.
+    // Static drawing (seeded) so scrolling stays smooth.
+    Canvas(Modifier.fillMaxSize().background(
+        Brush.verticalGradient(listOf(Color(0xFF0B0507), Color(0xFF16060B), Color(0xFF070708))))) {
+        drawCircle(Color(0xFF3D0714), radius = size.width * 0.55f,
+            center = Offset(size.width * 0.88f, size.height * 0.04f))
+        drawCircle(Color(0xFF24040D), radius = size.width * 0.40f,
+            center = Offset(size.width * 0.05f, size.height * 0.92f))
         val rnd = Random(42)
-        repeat(46) {
+        repeat(90) { // splatter
             val x = rnd.nextFloat() * size.width; val y = rnd.nextFloat() * size.height
-            val len = 14f + rnd.nextFloat() * 30f
-            drawLine(Color(0xFF17171F), Offset(x, y), Offset(x + len * 0.4f, y + len), strokeWidth = 2f)
+            drawCircle(Color(0xFF5E0A1C).copy(alpha = 0.16f + rnd.nextFloat() * 0.30f),
+                radius = 1.5f + rnd.nextFloat() * 5f, center = Offset(x, y))
         }
-        drawCircle(Color(0xFF101018), radius = size.width * 0.42f,
-            center = Offset(size.width * 0.85f, size.height * 0.08f))
+        repeat(14) { // blood drips from the top
+            val x = rnd.nextFloat() * size.width
+            val len = 30f + rnd.nextFloat() * 150f
+            drawLine(Color(0xFF7A0D24).copy(alpha = 0.55f), Offset(x, 0f), Offset(x, len),
+                strokeWidth = 2.5f + rnd.nextFloat() * 2.5f)
+            drawCircle(Color(0xFF8E0C26).copy(alpha = 0.7f), radius = 4f + rnd.nextFloat() * 4f,
+                center = Offset(x, len))
+        }
+        repeat(5) { i -> // claw slashes
+            val x0 = size.width * (0.12f + i * 0.035f); val y0 = size.height * 0.30f
+            drawLine(Color(0xFF4A0818).copy(alpha = 0.6f), Offset(x0, y0),
+                Offset(x0 + size.width * 0.16f, y0 + size.height * 0.20f), strokeWidth = 3f)
+        }
+        drawCircle(Color(0xFF1A1A26), radius = size.width * 0.30f,
+            center = Offset(size.width * 0.86f, size.height * 0.10f)) // pale moon
     }
 }
 
 @Composable
 fun MessageBubble(m: Msg) {
     val mine = m.role == "user"
+    var shown by remember(m.time, m.text) { mutableStateOf(false) }
+    LaunchedEffect(m.time, m.text) { shown = true }
+    val enter by animateFloatAsState(if (shown) 1f else 0f, tween(320), label = "enter")
     val time = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(m.time))
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
+    Row(Modifier.fillMaxWidth().scale(0.92f + 0.08f * enter),
+        horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
         if (!mine) { CrowAvatar(28); Spacer(Modifier.width(4.dp)) }
         Column(Modifier.widthIn(max = 300.dp)
             .clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp,
                 bottomStart = if (mine) 14.dp else 2.dp, bottomEnd = if (mine) 2.dp else 14.dp))
-            .background(if (mine) UserBubble else CrowBubble).padding(10.dp)) {
+            .background(if (mine) Brush.horizontalGradient(listOf(Color(0xFF3D0A18), UserBubble)) else Brush.horizontalGradient(listOf(CrowBubble, Color(0xFF1E0A12)))).border(1.dp, if (mine) Blood.copy(alpha = 0.55f) else Color(0xFF3A1220), RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp, bottomStart = if (mine) 14.dp else 2.dp, bottomEnd = if (mine) 2.dp else 14.dp)).padding(10.dp)) {
+            if (m.file.isNotBlank()) AttachmentView(m)
             Text(m.text, color = Bone, fontSize = 15.sp, lineHeight = 21.sp)
             Text(if (mine) "$time ✓✓" else time, color = Dim, fontSize = 10.sp,
                 modifier = Modifier.align(Alignment.End))
@@ -247,12 +373,22 @@ fun TypingBubble() {
     val transition = rememberInfiniteTransition(label = "typing")
     Row(verticalAlignment = Alignment.CenterVertically) {
         CrowAvatar(28); Spacer(Modifier.width(4.dp))
-        Row(Modifier.clip(RoundedCornerShape(14.dp)).background(CrowBubble).padding(12.dp)) {
-            repeat(3) { i ->
-                val alpha by transition.animateFloat(0.25f, 1f,
-                    infiniteRepeatable(tween(500, delayMillis = i * 160), RepeatMode.Reverse), label = "dot$i")
-                Box(Modifier.size(7.dp).clip(CircleShape).background(Blood.copy(alpha = alpha)))
-                Spacer(Modifier.width(4.dp))
+        Column(Modifier.clip(RoundedCornerShape(14.dp)).background(CrowBubble)
+            .border(1.dp, Blood.copy(alpha = 0.5f), RoundedCornerShape(14.dp)).padding(12.dp)) {
+            Row(verticalAlignment = Alignment.Top) {
+                repeat(3) { i ->
+                    val drop by transition.animateFloat(0f, 14f,
+                        infiniteRepeatable(tween(650, delayMillis = i * 180), RepeatMode.Restart), label = "drop$i")
+                    val alpha by transition.animateFloat(1f, 0.15f,
+                        infiniteRepeatable(tween(650, delayMillis = i * 180), RepeatMode.Restart), label = "fade$i")
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(Modifier.size(8.dp).clip(CircleShape).background(Color(0xFFE01B3C).copy(alpha = alpha)))
+                        Spacer(Modifier.height(drop.dp))
+                        Box(Modifier.size(5.dp).clip(CircleShape).background(Blood.copy(alpha = alpha)))
+                    }
+                    Spacer(Modifier.width(6.dp))
+                }
+                Text("Crow يكتب…", color = Color(0xFFE8A0B0), fontSize = 13.sp)
             }
         }
     }
@@ -324,19 +460,19 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
         Spacer(Modifier.height(8.dp))
         OutlinedTextField(azureKey, { azureKey = it }, Modifier.fillMaxWidth(),
             label = { Text(if (store.secrets.has("azure_key")) "مفتاح Azure (محفوظ ✓ — اتركه فارغاً للإبقاء)" else "مفتاح Azure") },
-            singleLine = true)
+            singleLine = true, visualTransformation = PasswordVisualTransformation())
         Spacer(Modifier.height(12.dp))
         OutlinedTextField(deepseekKey, { deepseekKey = it }, Modifier.fillMaxWidth(),
             label = { Text(if (store.secrets.has("deepseek_key")) "مفتاح DeepSeek (محفوظ ✓ — اتركه فارغاً للإبقاء)" else "مفتاح DeepSeek") },
-            singleLine = true)
+            singleLine = true, visualTransformation = PasswordVisualTransformation())
         Spacer(Modifier.height(8.dp))
         OutlinedTextField(openaiKey, { openaiKey = it }, Modifier.fillMaxWidth(),
             label = { Text(if (store.secrets.has("openai_key")) "مفتاح OpenAI (محفوظ ✓ — اتركه فارغاً للإبقاء)" else "مفتاح OpenAI") },
-            singleLine = true)
+            singleLine = true, visualTransformation = PasswordVisualTransformation())
         Spacer(Modifier.height(8.dp))
         OutlinedTextField(githubToken, { githubToken = it }, Modifier.fillMaxWidth(),
             label = { Text(if (store.secrets.has("github_token")) "GitHub Token (محفوظ ✓ — اتركه فارغاً للإبقاء)" else "GitHub Token (PAT)") },
-            singleLine = true)
+            singleLine = true, visualTransformation = PasswordVisualTransformation())
         Spacer(Modifier.height(12.dp))
         Row {
             Button(onClick = {
@@ -354,6 +490,22 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
                 val p = PROVIDERS.first { it.id == provider }
                 scope.launch { models = fetchModels(p, store.secrets.get(p.keyName)); note = "نماذج ${p.name}: ${models.size}" }
             }) { Text("جلب النماذج الحية") }
+        }
+        Spacer(Modifier.height(10.dp))
+        Text("اختبار الاتصال الحقيقي (بالمفتاح المكتوب أو المحفوظ)", fontWeight = FontWeight.Bold, color = Bone)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            OutlinedButton(onClick = { scope.launch { note = "يختبر Azure…"
+                note = testConnection("azure", azureEndpoint,
+                    azureKey.ifBlank { store.secrets.get("azure_key") }, deployment) } }) { Text("Azure") }
+            OutlinedButton(onClick = { scope.launch { note = "يختبر DeepSeek…"
+                note = testConnection("deepseek", "",
+                    deepseekKey.ifBlank { store.secrets.get("deepseek_key") }, "") } }) { Text("DeepSeek") }
+            OutlinedButton(onClick = { scope.launch { note = "يختبر OpenAI…"
+                note = testConnection("openai", "",
+                    openaiKey.ifBlank { store.secrets.get("openai_key") }, "") } }) { Text("OpenAI") }
+            OutlinedButton(onClick = { scope.launch { note = "يختبر GitHub…"
+                note = testConnection("github", "",
+                    githubToken.ifBlank { store.secrets.get("github_token") }, "") } }) { Text("GitHub") }
         }
         if (note.isNotBlank()) Text(note, color = Dim, modifier = Modifier.padding(top = 8.dp))
         Spacer(Modifier.height(14.dp))
@@ -401,5 +553,64 @@ fun ComputerScreen(store: CrowStore, back: () -> Unit) {
         }
         if (output.isNotBlank()) Text(output, color = Dim, fontSize = 12.sp,
             modifier = Modifier.heightIn(max = 180.dp).verticalScroll(rememberScrollState()).padding(top = 8.dp))
+    }
+}
+
+
+fun mimeFor(f: File, kind: String): String = when (f.extension.lowercase()) {
+    "png" -> "image/png"; "jpg", "jpeg" -> "image/jpeg"; "mp4" -> "video/mp4"
+    "wav" -> "audio/wav"; "mp3" -> "audio/mpeg"; "html" -> "text/html"
+    "csv" -> "text/csv"; "json" -> "application/json"; "md", "txt", "py", "kt" -> "text/plain"
+    else -> when (kind) { "image" -> "image/png"; "video" -> "video/mp4"; "audio" -> "audio/wav"
+        else -> "application/octet-stream" }
+}
+
+@Composable
+fun AttachmentView(m: Msg) {
+    val ctx = LocalContext.current
+    val f = remember(m.file) { File(m.file) }
+    if (!f.exists()) {
+        Text("📎 ملف لم يعد موجوداً على الجهاز", color = Dim, fontSize = 12.sp)
+        return
+    }
+    Column(Modifier.padding(bottom = 6.dp)) {
+        if (m.mime.startsWith("image/")) {
+            val bmp = remember(m.file) {
+                val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeFile(m.file, opts)
+                opts.inSampleSize = maxOf(1, maxOf(opts.outWidth, opts.outHeight) / 720)
+                opts.inJustDecodeBounds = false
+                BitmapFactory.decodeFile(m.file, opts)
+            }
+            if (bmp != null) Image(bmp.asImageBitmap(), f.name,
+                Modifier.fillMaxWidth().heightIn(max = 280.dp).clip(RoundedCornerShape(10.dp)),
+                contentScale = ContentScale.FillWidth)
+        } else {
+            val icon = when {
+                m.mime.startsWith("video/") -> "🎬"
+                m.mime.startsWith("audio/") -> "🎧"
+                else -> "📄"
+            }
+            Text("$icon ${f.name} (${f.length() / 1024}KB)", color = Bone,
+                fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        }
+        Row {
+            TextButton(onClick = {
+                try {
+                    val uri = FileProvider.getUriForFile(ctx, "com.thecrow.app.files", f)
+                    ctx.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, m.mime)
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+                } catch (e: Throwable) { /* no viewer installed */ }
+            }) { Text("فتح", color = Color(0xFFE8A0B0)) }
+            TextButton(onClick = {
+                try {
+                    val uri = FileProvider.getUriForFile(ctx, "com.thecrow.app.files", f)
+                    ctx.startActivity(Intent.createChooser(
+                        Intent(Intent.ACTION_SEND).setType(m.mime)
+                            .putExtra(Intent.EXTRA_STREAM, uri)
+                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "مشاركة"))
+                } catch (e: Throwable) { /* ignore */ }
+            }) { Text("مشاركة", color = Color(0xFFE8A0B0)) }
+        }
     }
 }

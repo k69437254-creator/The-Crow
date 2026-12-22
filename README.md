@@ -23,3 +23,7 @@
 
 ## البناء
 `gradle :app:assembleDebug` (JDK 17، Gradle 8.9، compileSdk 35).
+
+
+## 1.1.0
+Settings always visible in the chat header; crash-on-send fixed; bloody luxury chat; Crow creates real images (OpenAI key or honest local art), MP4 video, TTS audio and files in chat; attach images/files (vision or on-device OCR) and links for analysis.
