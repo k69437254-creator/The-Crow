@@ -65,3 +65,12 @@ val printTestFailures by tasks.registering {
     }
 }
 tasks.withType<Test>().configureEach { finalizedBy(printTestFailures) }
+
+gradle.buildFinished {
+    failure?.let { f ->
+        val chain = generateSequence(f) { it.cause }.take(6)
+            .joinToString(" <- ") { (it.message ?: it.javaClass.simpleName) }
+            .replace("%", "%25").replace("\n", "%0A").replace("\r", "").take(3000)
+        println("::error title=Build failure::" + chain)
+    }
+}
