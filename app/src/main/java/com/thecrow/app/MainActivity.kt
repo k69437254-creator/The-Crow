@@ -517,7 +517,133 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
                 Text(m, color = Bone)
             }
         }
+        Spacer(Modifier.height(18.dp))
+        SkillsSection(store)
     }
+}
+
+@Composable
+fun SkillsSection(store: CrowStore) {
+    val skills = remember { mutableStateListOf<CrowSkill>().apply { addAll(store.loadSkills()) } }
+    var editingId by remember { mutableStateOf<String?>(null) }
+    var name by remember { mutableStateOf("") }
+    var desc by remember { mutableStateOf("") }
+    var instructions by remember { mutableStateOf("") }
+    var whenToUse by remember { mutableStateOf("") }
+    var note by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    var skillUrl by remember { mutableStateOf("") }
+    var pendingSkill by remember { mutableStateOf<Pair<CrowSkill, String>?>(null) }
+    fun persist() { store.saveSkills(skills.toList()) }
+    fun clearForm() { editingId = null; name = ""; desc = ""; instructions = ""; whenToUse = "" }
+    Text("مهارات Crow 🩸", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Bone)
+    Text("أضف مهارة باسم ووصف وتعليمات ومتى تُستعمل؛ المفعّلة تدخل موجّه الوكيل فعلياً وتُطبق تعليماتها عند مطابقة طلبك. المهارات الجاهزة قابلة للتعديل والحذف.",
+        color = Dim, fontSize = 13.sp)
+    Spacer(Modifier.height(10.dp))
+    Text("تثبيت مهارة من رابط GitHub", fontWeight = FontWeight.Bold, color = Bone)
+    Text("الصق رابط مستودع أو ملف SKILL.md؛ أقرأه وأعرضه عليك، ولا يُثبّت ولا يُشغّل أي كود خارجي إلا بموافقتك.",
+        color = Dim, fontSize = 12.sp)
+    Spacer(Modifier.height(6.dp))
+    OutlinedTextField(skillUrl, { skillUrl = it }, Modifier.fillMaxWidth(),
+        label = { Text("رابط GitHub للمهارة") }, singleLine = true)
+    Spacer(Modifier.height(8.dp))
+    OutlinedButton(onClick = {
+        note = "يقرأ المهارة من GitHub…"
+        scope.launch {
+            val fetched = try { fetchSkillFromGitHub(store, skillUrl.trim()) } catch (e: Throwable) { null }
+            if (fetched == null) note = "تعذّرت قراءة مهارة من الرابط؛ تحقق منه أو أضف GitHub token للمستودعات الخاصة."
+            else { pendingSkill = fetched; note = "" }
+        }
+    }) { Text("قراءة المهارة") }
+    pendingSkill?.let { (skill, source) ->
+        Card(Modifier.fillMaxWidth().padding(top = 8.dp),
+            colors = CardDefaults.cardColors(containerColor = Panel2),
+            shape = RoundedCornerShape(14.dp)) {
+            Column(Modifier.padding(12.dp)) {
+                Text("🩸 تثبيت مهارة: ${skill.name}", color = Bone, fontWeight = FontWeight.Bold)
+                Text(skill.description, color = Dim, fontSize = 13.sp)
+                Text("المصدر: $source", color = Dim, fontSize = 12.sp)
+                Row {
+                    Button(onClick = {
+                        val i = skills.indexOfFirst { it.id == skill.id }
+                        if (i >= 0) skills[i] = skill else skills.add(skill)
+                        persist(); pendingSkill = null; skillUrl = ""
+                        note = "ثُبّتت مهارة «${skill.name}» ومفعّلة ✓"
+                    }, colors = ButtonDefaults.buttonColors(containerColor = Blood)) { Text("موافق، ثبّت") }
+                    Spacer(Modifier.width(8.dp))
+                    TextButton(onClick = { pendingSkill = null }) { Text("رفض", color = Dim) }
+                }
+            }
+        }
+    }
+    Spacer(Modifier.height(10.dp))
+    skills.forEach { skill ->
+        Card(Modifier.fillMaxWidth().padding(bottom = 8.dp),
+            colors = CardDefaults.cardColors(containerColor = Panel2),
+            shape = RoundedCornerShape(14.dp)) {
+            Column(Modifier.padding(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(skill.name, color = Bone, fontWeight = FontWeight.Bold)
+                        Text(skill.description, color = Dim, fontSize = 12.sp)
+                        Text("تُستعمل: ${skill.whenToUse}", color = Dim, fontSize = 12.sp)
+                    }
+                    Switch(checked = skill.enabled, onCheckedChange = { on ->
+                        val i = skills.indexOfFirst { it.id == skill.id }
+                        if (i >= 0) { skills[i] = skill.copy(enabled = on); persist() }
+                    })
+                }
+                Row {
+                    TextButton(onClick = {
+                        editingId = skill.id; name = skill.name; desc = skill.description
+                        instructions = skill.instructions; whenToUse = skill.whenToUse
+                    }) { Text("تعديل", color = Color(0xFFE8A0B0)) }
+                    TextButton(onClick = {
+                        skills.removeAll { it.id == skill.id }; persist()
+                        if (editingId == skill.id) clearForm()
+                        note = "حُذفت مهارة «${skill.name}»"
+                    }) { Text("حذف", color = Dim) }
+                }
+            }
+        }
+    }
+    Spacer(Modifier.height(6.dp))
+    Text(if (editingId == null) "مهارة جديدة" else "تعديل مهارة", fontWeight = FontWeight.Bold, color = Bone)
+    Spacer(Modifier.height(6.dp))
+    OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(),
+        label = { Text("اسم المهارة") }, singleLine = true)
+    Spacer(Modifier.height(8.dp))
+    OutlinedTextField(desc, { desc = it }, Modifier.fillMaxWidth(),
+        label = { Text("الوصف") }, singleLine = true)
+    Spacer(Modifier.height(8.dp))
+    OutlinedTextField(instructions, { instructions = it }, Modifier.fillMaxWidth(),
+        label = { Text("التعليمات (ماذا يفعل Crow فعلياً)") }, minLines = 2, maxLines = 5)
+    Spacer(Modifier.height(8.dp))
+    OutlinedTextField(whenToUse, { whenToUse = it }, Modifier.fillMaxWidth(),
+        label = { Text("متى تُستعمل") }, singleLine = true)
+    Spacer(Modifier.height(10.dp))
+    Row {
+        Button(onClick = {
+            if (name.isBlank() || instructions.isBlank()) {
+                note = "الاسم والتعليمات مطلوبان."
+            } else if (editingId == null) {
+                skills.add(CrowSkill("skill_${System.currentTimeMillis()}", name.trim(),
+                    desc.trim(), instructions.trim(), whenToUse.trim(), true))
+                persist(); note = "أُضيفت مهارة «${name.trim()}» ومفعّلة ✓"; clearForm()
+            } else {
+                val i = skills.indexOfFirst { it.id == editingId }
+                if (i >= 0) skills[i] = skills[i].copy(name = name.trim(), description = desc.trim(),
+                    instructions = instructions.trim(), whenToUse = whenToUse.trim())
+                persist(); note = "حُفظ تعديل المهارة ✓"; clearForm()
+            }
+        }, colors = ButtonDefaults.buttonColors(containerColor = Blood)) {
+            Text(if (editingId == null) "إضافة المهارة" else "حفظ التعديل") }
+        if (editingId != null) {
+            Spacer(Modifier.width(8.dp))
+            OutlinedButton(onClick = { clearForm() }) { Text("إلغاء") }
+        }
+    }
+    if (note.isNotBlank()) Text(note, color = Dim, modifier = Modifier.padding(top = 8.dp))
 }
 
 @Composable

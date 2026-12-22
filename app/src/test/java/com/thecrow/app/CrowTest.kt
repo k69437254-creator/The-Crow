@@ -48,6 +48,24 @@ class CrowTest {
         assertTrue(localReplyFor("هلا")!!.contains("الإعدادات"))
         assertNull(localReplyFor("ابحث عن الغربان"))
     }
+    @Test fun skillsMatchAndPrompt() {
+        val skills = defaultSkills()
+        assertTrue(skills.size >= 5)
+        assertTrue(matchSkills(skills, "اصنع لي صورة غراب").any { it.id == "media-creation" })
+        assertTrue(skillsPrompt(skills, "ابحث عن خبر حديث").contains("بحث عميق"))
+        val off = skills.map { if (it.id == "media-creation") it.copy(enabled = false) else it }
+        assertFalse(matchSkills(off, "اصنع لي صورة غراب").any { it.id == "media-creation" })
+    }
+    @Test fun skillInstallParsing() {
+        assertTrue(isSkillInstallRequest("ثبّت هذه المهارة https://github.com/a/b"))
+        assertFalse(isSkillInstallRequest("شوف https://github.com/a/b"))
+        val ref = parseGithubUrl("https://github.com/owner/repo/blob/main/skills/x/SKILL.md")
+        assertEquals("owner", ref?.owner); assertEquals("skills/x/SKILL.md", ref?.path)
+        val (name, desc, ins) = parseSkillMarkdown(
+            "---\nname: My Skill\ndescription: Does things\n---\n# My Skill\nFollow these steps.", "repo")
+        assertEquals("My Skill", name); assertEquals("Does things", desc)
+        assertTrue(ins.contains("Follow these steps"))
+    }
     @Test fun providersHaveFallbackModels() {
         assertEquals("azure", PROVIDERS.first().id)
         assertTrue(PROVIDERS.first().fallbackModels.contains("DeepSeek-V4-Pro"))

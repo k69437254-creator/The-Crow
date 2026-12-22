@@ -13,6 +13,9 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
+data class CrowSkill(val id: String, val name: String, val description: String,
+                     val instructions: String, val whenToUse: String, val enabled: Boolean = true)
+
 data class Msg(val role: String, val text: String, val time: Long = System.currentTimeMillis(),
                val kind: String = "text", val file: String = "", val mime: String = "")
 
@@ -85,9 +88,54 @@ class CrowStore(ctx: Context) {
             if (!tmp.renameTo(chatFile)) { chatFile.writeText(arr.toString()); tmp.delete() }
         } catch (e: Throwable) { /* chat persistence must never crash the UI */ }
     }
+    private val skillsFile = File(computer, "memory/skills.json")
+    fun loadSkills(): MutableList<CrowSkill> {
+        if (!skillsFile.exists()) {
+            val defaults = defaultSkills().toMutableList()
+            saveSkills(defaults)
+            return defaults
+        }
+        return try {
+            val arr = JSONArray(skillsFile.readText())
+            MutableList(arr.length()) { i -> val o = arr.getJSONObject(i)
+                CrowSkill(o.optString("id"), o.optString("name"), o.optString("description"),
+                    o.optString("instructions"), o.optString("whenToUse"), o.optBoolean("enabled", true)) }
+        } catch (e: Throwable) { defaultSkills().toMutableList() }
+    }
+    @Synchronized fun saveSkills(skills: List<CrowSkill>) {
+        try {
+            skillsFile.parentFile?.mkdirs()
+            val arr = JSONArray()
+            skills.forEach { arr.put(JSONObject().put("id", it.id).put("name", it.name)
+                .put("description", it.description).put("instructions", it.instructions)
+                .put("whenToUse", it.whenToUse).put("enabled", it.enabled)) }
+            val tmp = File(skillsFile.parentFile, "skills.json.tmp")
+            tmp.writeText(arr.toString())
+            if (!tmp.renameTo(skillsFile)) { skillsFile.writeText(arr.toString()); tmp.delete() }
+        } catch (e: Throwable) { /* skills persistence must never crash the UI */ }
+    }
     fun readMemory(): String = if (memoryFile.exists()) memoryFile.readText().takeLast(6000) else ""
     fun appendMemory(note: String) {
         memoryFile.parentFile?.mkdirs()
         memoryFile.appendText("\n- " + note.take(500) + "\n")
     }
 }
+
+
+fun defaultSkills(): List<CrowSkill> = listOf(
+    CrowSkill("deep-research", "بحث عميق بالمصادر", "بحث إنترنت واسع ومتقاطع قبل الإجابة",
+        "ابحث بعدة صياغات، افتح المصادر الأقوى، قارن بينها، واذكر مصادرك. لا تخمّن معلومة حديثة.",
+        "عند أي سؤال عن خبر أو معلومة حديثة أو مقارنة أو تحقق"),
+    CrowSkill("code-github", "كتابة كود ورفع GitHub", "بناء مشاريع وكود ورفعها لمستودعات آرام",
+        "اكتب الكود في حاسوبك، اختبره بالتيرمنال قدر الإمكان، ثم ارفعه إلى GitHub بعد موافقة آرام، واذكر رابط الكوميت.",
+        "عند طلب تطبيق أو كود أو تعديل مستودع أو رفع ملفات"),
+    CrowSkill("media-creation", "إنشاء وسائط وملفات", "صور وفيديو وصوت وملفات حقيقية في المحادثة",
+        "استعمل create_image/create_video/create_audio/create_file فعلياً، وبيّن بصدق إن كان الإنشاء محلياً أو عبر مفتاح المزود.",
+        "عند طلب صورة أو فيديو أو صوت أو ملف أو مستند"),
+    CrowSkill("attachment-analysis", "تحليل مرفقات وروابط", "فهم صور وملفات وPDF وروابط يرسلها آرام",
+        "حلّل المرفق أو محتوى الرابط المرفق بدقة، استخرج النصوص والأخطاء والمطلوب، واذكر المصدر وحدود التحليل.",
+        "عند إرسال صورة أو ملف أو PDF أو رابط"),
+    CrowSkill("arabic-writing", "كتابة عربية فخمة", "صياغة عربية عراقية قوية وواضحة",
+        "اكتب بعربية عراقية سليمة، مباشرة وجريئة، دون حشو أو ردود محفوظة، وطول يناسب الطلب.",
+        "عند طلب كتابة أو صياغة أو شرح أو رسالة")
+)

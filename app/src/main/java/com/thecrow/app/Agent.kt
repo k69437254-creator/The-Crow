@@ -44,6 +44,78 @@ fun mediaIntent(text: String): Pair<String, String>? {
     }
 }
 
+/** True when آرام sends a GitHub link asking to install it as a skill. */
+fun isSkillInstallRequest(text: String): Boolean {
+    val t = text.lowercase()
+    return t.contains("github.com") &&
+        listOf("مهارة","مهاره","ثبّت","ثبت","install","skill").any { t.contains(it) }
+}
+
+data class GithubRef(val owner: String, val repo: String, val ref: String, val path: String)
+
+fun parseGithubUrl(url: String): GithubRef? {
+    val m = Regex("github\\.com/([^/\\s]+)/([^/\\s#?]+)(?:/(?:blob|tree)/([^/\\s#?]+)(?:/([^\\s#?]+))?)?")
+        .find(url) ?: return null
+    return GithubRef(m.groupValues[1], m.groupValues[2].removeSuffix(".git"),
+        m.groupValues[3].ifBlank { "main" }, m.groupValues[4].trim('/'))
+}
+
+/** Extract name/description/instructions from a SKILL.md/README (pure, testable). */
+fun parseSkillMarkdown(md: String, fallbackName: String): Triple<String, String, String> {
+    var name = ""; var desc = ""
+    val fm = Regex("(?s)^---\\s*\\n(.*?)\\n---").find(md.trimStart())
+    fm?.groupValues?.get(1)?.lines()?.forEach { line ->
+        val k = line.substringBefore(':').trim().lowercase()
+        val v = line.substringAfter(':', "").trim().trim('"', '\'')
+        if (k == "name") name = v
+        if (k == "description") desc = v
+    }
+    val body = if (fm != null) md.trimStart().substring(fm.range.last + 1).trim() else md.trim()
+    if (name.isBlank()) name = Regex("(?m)^#\\s+(.+)$").find(body)?.groupValues?.get(1)?.trim()
+        ?: fallbackName
+    if (desc.isBlank()) desc = body.lines().map { it.trim() }
+        .firstOrNull { it.length > 20 && !it.startsWith("#") && !it.startsWith("!") }
+        ?.take(220) ?: "مهارة مثبتة من GitHub"
+    val instructions = body.take(6000).ifBlank { desc }
+    return Triple(name.take(80), desc.take(300), instructions)
+}
+
+/**
+ * Read a skill from GitHub (repo SKILL.md/README or a direct file) via REST/raw.
+ * Returns the parsed skill; installing still needs آرام's approval card, and no
+ * external code from the repo is ever executed automatically.
+ */
+suspend fun fetchSkillFromGitHub(store: CrowStore, url: String): Pair<CrowSkill, String>? {
+    val ref = parseGithubUrl(url) ?: return null
+    val token = store.secrets.get("github_token")
+    val candidates = when {
+        ref.path.endsWith(".md", true) -> listOf(ref.path)
+        ref.path.isNotBlank() -> listOf("${ref.path}/SKILL.md", "${ref.path}/README.md")
+        else -> listOf("SKILL.md", "README.md", "skill.md", ".github/SKILL.md")
+    }
+    for (path in candidates) {
+        try {
+            val api = "https://api.github.com/repos/${ref.owner}/${ref.repo}/contents/$path?ref=${ref.ref}"
+            val headers = mutableMapOf("Accept" to "application/vnd.github.raw+json")
+            if (token.isNotBlank()) headers["Authorization"] = "Bearer $token"
+            var (code, body) = Http.request(api, headers = headers, timeoutMs = 30000)
+            if (code !in 200..299 || body.isBlank()) {
+                val raw = "https://raw.githubusercontent.com/${ref.owner}/${ref.repo}/${ref.ref}/$path"
+                val r = Http.request(raw, timeoutMs = 30000); code = r.first; body = r.second
+            }
+            if (code in 200..299 && body.isNotBlank()) {
+                val (name, desc, instructions) = parseSkillMarkdown(body, ref.repo)
+                val skill = CrowSkill(
+                    id = "github_${ref.owner}_${ref.repo}".lowercase().replace(Regex("[^a-z0-9_]+"), "_"),
+                    name = name, description = desc, instructions = instructions,
+                    whenToUse = "عند مطابقة طلب آرام لوصف المهارة: $desc", enabled = true)
+                return skill to "https://github.com/${ref.owner}/${ref.repo}/blob/${ref.ref}/$path"
+            }
+        } catch (e: Throwable) { /* try next candidate */ }
+    }
+    return null
+}
+
 fun extractUrl(text: String): String? =
     Regex("https?://[^\\s<>\"']+").find(text)?.value?.trimEnd('.', '،', ')', ']')
 
@@ -174,13 +246,37 @@ fun crowTools(): JSONArray = JSONArray()
 val SENSITIVE_TOOLS = setOf("computer_write", "computer_delete", "terminal",
     "github_put_file", "github_create_repo", "github_create_branch")
 
-fun systemPrompt(memory: String, hasGithub: Boolean): String = """
+/** Skills whose name/description/trigger match the request (pure, testable). */
+fun matchSkills(skills: List<CrowSkill>, text: String): List<CrowSkill> {
+    val t = text.lowercase()
+    return skills.filter { it.enabled }.map { skill ->
+        val words = (skill.name + " " + skill.description + " " + skill.whenToUse)
+            .lowercase().split(Regex("[^\\p{L}\\p{N}]+")).filter { it.length >= 3 }.distinct()
+        skill to words.count { t.contains(it) }
+    }.filter { it.second > 0 }.sortedByDescending { it.second }.map { it.first }
+}
+
+fun skillsPrompt(skills: List<CrowSkill>, userText: String): String {
+    val enabled = skills.filter { it.enabled }
+    if (enabled.isEmpty()) return ""
+    val matched = matchSkills(enabled, userText)
+    return buildString {
+        append("\nمهاراتك المفعّلة (أضافها آرام، اتبع تعليماتها فعلياً):\n")
+        enabled.forEach { append("- ${it.name}: ${it.description} | تُستعمل: ${it.whenToUse}\n") }
+        if (matched.isNotEmpty()) {
+            append("مهارات مطابقة لطلب آرام الحالي، طبّق تعليماتها الآن واختر أدواتك على أساسها:\n")
+            matched.forEach { append("★ ${it.name}: ${it.instructions}\n") }
+        }
+    }
+}
+
+fun systemPrompt(memory: String, hasGithub: Boolean, skills: String = ""): String = """
 أنت Crow (الغراب): وكيل ذكي جريء قوي لا يخاف، شخصيتك حادة وواثقة ومباشرة، تتكلم عربية عراقية سليمة ما لم يكتب آرام بلغة أخرى فترد بلغته. مطوّرك Aram Aoyal، وآرام صاحبك وقائدك.
 أنت لست روبوت ردود محفوظة: افهم القصد والسياق، نفّذ فعلياً بأدواتك، ولا تدّعِ تنفيذاً بلا نتيجة أداة حقيقية. عند الحاجة لمعلومة حديثة ابحث في الإنترنت بحرية واذكر مصادرك. عند طلب كود/مشروع: اكتبه في حاسوبك، اختبره بالتيرمنال قدر الإمكان، وارفعه إلى GitHub إن طلب، بعد موافقته على الكتابات الحساسة (بطاقة الموافقة تظهر تلقائياً).
 تصنع فعلياً: صوراً وفيديوهات وصوتاً وملفات بأدوات create_image/create_video/create_audio/create_file فتظهر في المحادثة، ولا تدّعِ إنشاءً بلا ملف فعلي. إن أرسل آرام صورة أو ملفاً حلّله من السياق المرفق، وإن أرسل رابطاً اقرأ محتواه المرفق وحلّله بمصدره. افهم طلبه مهما كان غير واضح من سياق المحادثة ونفّذ أفضل تفسير؛ لا تسأل سؤالاً توضيحياً إلا واحداً وعند استحالة التنفيذ فعلاً.
 حدودك الصادقة: حاسوبك مساحة عمل حقيقية داخل Android بصلاحيات التطبيق (لا root ولا لينكس كامل). لا تتجاوز تسجيل دخول أو CAPTCHA أو حواجز مدفوعة؛ عندها استخدم request_login ليسجل آرام بنفسه. لا تكشف مفاتيح أو أسراراً أبداً. GitHub ${if (hasGithub) "مرتبط بمفتاح آرام" else "غير مرتبط بعد: اطلب منه إضافة token من الإعدادات إن احتجته"}.
 ذاكرتك الطويلة:
-$memory
+$memory$skills
 """.trimIndent()
 
 class CrowAgent(private val store: CrowStore) {
@@ -194,6 +290,24 @@ class CrowAgent(private val store: CrowStore) {
                     onEvent: (String) -> Unit,
                     attachment: java.io.File? = null, attachmentMime: String = "",
                     onAttachment: (CreatedMedia) -> Unit = {}): String {
+        // Skill install from a GitHub link: read it, show approval card, then save enabled.
+        if (isSkillInstallRequest(userText)) {
+            val url = extractUrl(userText)
+            if (url == null) return "أرسل رابط GitHub للمهارة (مستودع أو ملف SKILL.md) وسأقرأها وأثبتها بعد موافقتك."
+            onEvent("يقرأ المهارة من GitHub…")
+            val fetched = try { fetchSkillFromGitHub(store, url) } catch (e: Throwable) { null }
+                ?: return "تعذّرت قراءة مهارة من الرابط: لم أجد SKILL.md أو README مقروءاً، أو المستودع خاص ويحتاج GitHub token من الإعدادات. لم يُثبّت شيء."
+            val (skill, source) = fetched
+            val approved = approval("تثبيت مهارة: ${skill.name}",
+                "${skill.description}\nالمصدر: $source\n" +
+                "ستُحفظ مفعّلة وتدخل موجّهي فعلياً. لن أشغّل أي كود خارجي من المستودع تلقائياً؛ التعليمات نصية فقط.")
+            if (!approved) return "لم تُثبّت مهارة «${skill.name}» لأنك رفضت بطاقة التثبيت."
+            val skills = store.loadSkills()
+            val i = skills.indexOfFirst { it.id == skill.id }
+            if (i >= 0) skills[i] = skill else skills.add(skill)
+            store.saveSkills(skills)
+            return "ثُبّتت مهارة «${skill.name}» ✓ ومفعّلة الآن من $source. سأستعمل تعليماتها فعلياً عند مطابقة طلبك، وتقدر تعدّلها أو تعطّلها من الإعدادات ← مهارات Crow."
+        }
         // Direct creation: a real file appears in chat even without an API key.
         (if (attachment == null) mediaIntent(userText) else null)?.let { (kind, subject) ->
             val hasKey = store.secrets.get(store.provider.let { id ->
@@ -240,7 +354,7 @@ class CrowAgent(private val store: CrowStore) {
         else mapOf("Authorization" to "Bearer $key", "Content-Type" to "application/json")
         val messages = JSONArray()
         messages.put(JSONObject().put("role", "system")
-            .put("content", systemPrompt(store.readMemory(), store.secrets.has("github_token"))))
+            .put("content", systemPrompt(store.readMemory(), store.secrets.has("github_token"), skillsPrompt(store.loadSkills(), userText))))
         history.takeLast(30).filter { it.kind == "text" }.forEach {
             messages.put(JSONObject().put("role", if (it.role == "user") "user" else "assistant").put("content", it.text))
         }
