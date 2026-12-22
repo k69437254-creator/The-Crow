@@ -39,6 +39,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -205,6 +207,7 @@ fun CrowApp() {
     MaterialTheme(colorScheme = darkColorScheme(
         primary = Blood, background = Bg, surface = Panel, onBackground = Bone, onSurface = Bone)) {
         Surface(Modifier.fillMaxSize(), color = Bg) {
+          Box(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
             when {
                 loginReq != null -> LoginScreen(loginReq!!.first, loginReq!!.second) { done ->
                     loginDeferred?.complete(done); loginReq = null
@@ -215,7 +218,8 @@ fun CrowApp() {
                     // WhatsApp/Matheux-style header
                     // Two-row header: buttons get their own full-width row so
                     // they can never be clipped off a phone screen (RTL/font scale).
-                    Column(Modifier.fillMaxWidth().background(Panel).padding(10.dp)) {
+                    Column(Modifier.fillMaxWidth().zIndex(2f).clipToBounds()
+                        .background(Panel).padding(10.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             CrowAvatar(46)
                             Spacer(Modifier.width(10.dp))
@@ -235,7 +239,7 @@ fun CrowApp() {
                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)) {
                                 Icon(Icons.Filled.Settings, "الإعدادات", tint = Color.White, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("الإعدادات ⚙ أضف مفتاحك", color = Color.White, fontSize = 14.sp,
+                                Text("الإعدادات ⚙", color = Color.White, fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold, maxLines = 1)
                             }
                             Button(onClick = { screen = "computer" },
@@ -342,6 +346,7 @@ fun CrowApp() {
                     }
                 }
             }
+          }
         }
     }
 }
@@ -350,7 +355,7 @@ fun CrowApp() {
 fun FeatherBackground() {
     // Bloody luxury backdrop: deep crimson glow, drips, splatter and claw marks.
     // Static drawing (seeded) so scrolling stays smooth.
-    Canvas(Modifier.fillMaxSize().background(
+    Canvas(Modifier.fillMaxSize().clipToBounds().background(
         Brush.verticalGradient(listOf(Color(0xFF0B0507), Color(0xFF16060B), Color(0xFF070708))))) {
         drawCircle(Color(0xFF3D0714), radius = size.width * 0.55f,
             center = Offset(size.width * 0.88f, size.height * 0.04f))
@@ -473,7 +478,8 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
     var models by remember { mutableStateOf(PROVIDERS.first { it.id == provider }.fallbackModels) }
     var model by remember { mutableStateOf(store.model(provider)) }
     var note by remember { mutableStateOf("") }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+        .padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 48.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = back) { Icon(Icons.Filled.ArrowBack, "رجوع", tint = Bone) }
             Text("إعدادات الغراب", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Bone)
@@ -482,11 +488,12 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
             color = Dim, fontSize = 13.sp)
         Spacer(Modifier.height(14.dp))
         Text("المزوّد النشط", fontWeight = FontWeight.Bold, color = Bone)
-        Row {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             PROVIDERS.forEach { p ->
                 FilterChip(selected = provider == p.id, onClick = {
                     provider = p.id; store.provider = p.id; model = store.model(p.id); models = p.fallbackModels
-                }, label = { Text(p.name) }, modifier = Modifier.padding(end = 8.dp))
+                }, label = { Text(p.name, maxLines = 1, fontSize = 12.sp) },
+                    modifier = Modifier.weight(1f))
             }
         }
         Spacer(Modifier.height(12.dp))
@@ -516,7 +523,7 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
             label = { Text(if (store.secrets.has("github_token")) "GitHub Token (محفوظ ✓ — اتركه فارغاً للإبقاء)" else "GitHub Token (PAT)") },
             singleLine = true, visualTransformation = PasswordVisualTransformation())
         Spacer(Modifier.height(12.dp))
-        Row {
+        Column(Modifier.fillMaxWidth()) {
             Button(onClick = {
               try {
                 store.azureEndpoint = azureEndpoint
@@ -531,9 +538,10 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
                 logHandledError(store.appContext, "settings-save", e)
                 note = "تعذّر الحفظ: ${e.message ?: e.javaClass.simpleName}. جرّب مجدداً."
               }
-            }, colors = ButtonDefaults.buttonColors(containerColor = Blood)) { Text("حفظ المفاتيح") }
-            Spacer(Modifier.width(8.dp))
-            OutlinedButton(onClick = {
+            }, modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = Blood)) { Text("حفظ المفاتيح") }
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = {
                 val p = PROVIDERS.first { it.id == provider }
                 scope.launch { models = fetchModels(p, store.secrets.get(p.keyName)); note = "نماذج ${p.name}: ${models.size}" }
             }) { Text("جلب النماذج الحية") }
@@ -541,18 +549,21 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
         Spacer(Modifier.height(10.dp))
         Text("اختبار الاتصال الحقيقي (بالمفتاح المكتوب أو المحفوظ)", fontWeight = FontWeight.Bold, color = Bone)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            OutlinedButton(onClick = { scope.launch { note = "يختبر Azure…"
+            OutlinedButton(modifier = Modifier.weight(1f), onClick = { scope.launch { note = "يختبر Azure…"
                 note = testConnection("azure", azureEndpoint,
-                    azureKey.ifBlank { store.secrets.get("azure_key") }, deployment) } }) { Text("Azure") }
-            OutlinedButton(onClick = { scope.launch { note = "يختبر DeepSeek…"
+                    azureKey.ifBlank { store.secrets.get("azure_key") }, deployment) } }) { Text("Azure", maxLines = 1) }
+            OutlinedButton(modifier = Modifier.weight(1f), onClick = { scope.launch { note = "يختبر DeepSeek…"
                 note = testConnection("deepseek", "",
-                    deepseekKey.ifBlank { store.secrets.get("deepseek_key") }, "") } }) { Text("DeepSeek") }
-            OutlinedButton(onClick = { scope.launch { note = "يختبر OpenAI…"
+                    deepseekKey.ifBlank { store.secrets.get("deepseek_key") }, "") } }) { Text("DeepSeek", maxLines = 1) }
+        }
+        Spacer(Modifier.height(6.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            OutlinedButton(modifier = Modifier.weight(1f), onClick = { scope.launch { note = "يختبر OpenAI…"
                 note = testConnection("openai", "",
-                    openaiKey.ifBlank { store.secrets.get("openai_key") }, "") } }) { Text("OpenAI") }
-            OutlinedButton(onClick = { scope.launch { note = "يختبر GitHub…"
+                    openaiKey.ifBlank { store.secrets.get("openai_key") }, "") } }) { Text("OpenAI", maxLines = 1) }
+            OutlinedButton(modifier = Modifier.weight(1f), onClick = { scope.launch { note = "يختبر GitHub…"
                 note = testConnection("github", "",
-                    githubToken.ifBlank { store.secrets.get("github_token") }, "") } }) { Text("GitHub") }
+                    githubToken.ifBlank { store.secrets.get("github_token") }, "") } }) { Text("GitHub", maxLines = 1) }
         }
         if (note.isNotBlank()) Text(note, color = Dim, modifier = Modifier.padding(top = 8.dp))
         Spacer(Modifier.height(14.dp))
@@ -715,10 +726,13 @@ fun ComputerScreen(store: CrowStore, back: () -> Unit) {
         Text("مساحة عمل حقيقية دائمة داخل Android (workspace/projects/logs/memory) بصلاحيات التطبيق — لا root ولا لينكس كامل.",
             color = Dim, fontSize = 13.sp)
         Spacer(Modifier.height(10.dp))
-        Row {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("workspace", "projects", "logs", "memory").forEach { d ->
-                FilterChip(selected = path == d, onClick = { path = d; listing = computer.list(d) },
-                    label = { Text(d) }, modifier = Modifier.padding(end = 6.dp))
+                FilterChip(selected = path == d, onClick = {
+                    path = d
+                    listing = try { computer.list(d) } catch (e: Throwable) { "تعذّرت القراءة: ${e.message}" }
+                }, label = { Text(d, maxLines = 1, fontSize = 12.sp) },
+                    modifier = Modifier.weight(1f))
             }
         }
         Text(listing, color = Bone, fontSize = 14.sp,
