@@ -162,7 +162,95 @@ fun extractLinks(text: String): List<LinkRef> {
         val url = m.value.trimEnd('.', '،', ')', ']')
         if (url !in out) out[url] = LinkRef(url, hostOf(url), hostOf(url))
     }
+    // Bare www. addresses are links too (but not the www inside a full URL).
+    Regex("(?<![\\w/.-])www\\.[^\\s<>\"'()\\[\\]]+").findAll(text).forEach { m ->
+        val url = "https://" + m.value.trimEnd('.', '،', ',', ';', ':', '!', '?', ')', ']', '}')
+        if (url !in out) out[url] = LinkRef(url, hostOf(url), hostOf(url))
+    }
     return out.values.toList()
+}
+
+/**
+ * One link embedded inside the agent's own words: [start]..[end] is the raw
+ * span in the source text, [label] is what آرام reads (the Markdown label,
+ * or a short elegant title for a bare address) and [url] is the full
+ * address a tap opens. The link cards below the message stay as they were;
+ * this only makes the words themselves blue, underlined and tappable.
+ */
+data class InlineLink(val start: Int, val end: Int, val label: String, val url: String)
+
+fun inlineLinks(text: String): List<InlineLink> {
+    // Links inside `code` spans stay literal code, never tappable.
+    val codeRanges = Regex("`[^`]+`").findAll(text).map { it.range }.toList()
+    val pattern = Regex(
+        "\\[([^\\]]+)]\\((https?://[^)\\s]+)\\)" +
+            "|(https?://[^\\s<>\"'()\\[\\]]+)" +
+            "|(?<![\\w/.-])(www\\.[^\\s<>\"'()\\[\\]]+)")
+    val out = mutableListOf<InlineLink>()
+    for (m in pattern.findAll(text)) {
+        if (codeRanges.any { m.range.first in it }) continue
+        val mdLabel = m.groupValues[1]
+        val mdUrl = m.groupValues[2]
+        val bare = m.groupValues[3]
+        val www = m.groupValues[4]
+        when {
+            mdUrl.isNotEmpty() -> out.add(InlineLink(
+                m.range.first, m.range.last + 1,
+                mdLabel.replace("**", "").replace("`", "").trim(),
+                mdUrl.trimEnd('.', '،', ')')))
+            bare.isNotEmpty() -> {
+                val url = bare.trimEnd('.', '،', ',', ';', ':', '!', '?', ')', ']', '}', '»')
+                if (url.length > 8) out.add(InlineLink(
+                    m.range.first, m.range.first + url.length,
+                    linkDisplayTitle(url, ""), url))
+            }
+            www.isNotEmpty() -> {
+                val shown = www.trimEnd('.', '،', ',', ';', ':', '!', '?', ')', ']', '}', '»')
+                if (shown.length > 4) out.add(InlineLink(
+                    m.range.first, m.range.first + shown.length,
+                    if (shown.length <= 38) shown else linkDisplayAddress("https://$shown"),
+                    "https://$shown"))
+            }
+        }
+    }
+    return out
+}
+
+/** File-card size exactly like the reference: 512 B, 2.3kB, 85.5MB. */
+fun formatFileSize(bytes: Long): String {
+    if (bytes < 1000) return "$bytes B"
+    val units = listOf("kB", "MB", "GB", "TB")
+    var value = bytes.toDouble()
+    var unit = -1
+    while (value >= 1000 && unit < units.lastIndex) { value /= 1000; unit++ }
+    return String.format(java.util.Locale.US, "%.1f%s", value, units[unit])
+}
+
+/** File-card type label: the extension (YML), else the MIME subtype. */
+fun fileTypeLabel(name: String, mime: String): String {
+    val ext = name.substringAfterLast('.', "")
+    if (ext.isNotBlank() && ext.length <= 8 && ext != name) return ext.uppercase()
+    val sub = mime.substringAfter('/', "").removePrefix("x-")
+    return sub.ifBlank { "file" }.uppercase()
+}
+
+/** Whether a file's own text can be previewed at the top of its card. */
+fun isTextPreviewable(name: String, mime: String): Boolean {
+    if (mime.startsWith("text/") || mime in setOf(
+            "application/json", "application/xml", "application/x-yaml",
+            "application/javascript", "application/x-sh")) return true
+    return name.substringAfterLast('.', "").lowercase() in setOf(
+        "txt", "md", "yml", "yaml", "json", "xml", "csv", "log", "ini",
+        "toml", "properties", "gradle", "kts", "kt", "java", "py", "js",
+        "ts", "html", "css", "sh", "sql", "c", "h", "cpp", "rs", "go",
+        "rb", "php", "swift", "dart", "env", "gitignore", "pro", "conf")
+}
+
+/** First lines of a text file for its card preview, … when there is more. */
+fun filePreviewText(content: String, maxLines: Int = 11): String {
+    val lines = content.replace("\r\n", "\n").trimEnd().lines()
+    val shown = lines.take(maxLines).joinToString("\n").trimEnd()
+    return if (lines.size > maxLines) "$shown\n…" else shown
 }
 
 fun hostOf(url: String): String =

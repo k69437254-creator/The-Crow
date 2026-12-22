@@ -192,6 +192,46 @@ class CrowTest {
         assertEquals("موقعي", labelled.title)
         assertEquals("https://example.com/x", labelled.address)
     }
+    @Test fun inlineLinksEmbeddedInWords() {
+        val text = "افتح [صفحة Actions](https://github.com/k69437254-creator/The-Crow/actions) " +
+            "ثم شوف https://example.com/page. و www.example.org/x يا آرام"
+        val links = inlineLinks(text)
+        assertEquals(3, links.size)
+        assertEquals("صفحة Actions", links[0].label)
+        assertEquals("https://github.com/k69437254-creator/The-Crow/actions",
+            links[0].url)
+        assertEquals("[صفحة Actions](https://github.com/k69437254-creator/The-Crow/actions)",
+            text.substring(links[0].start, links[0].end))
+        // Bare address: short title shown, trailing full stop not swallowed.
+        assertEquals("example.com", links[1].label)
+        assertEquals("https://example.com/page", links[1].url)
+        assertEquals("www.example.org/x", links[2].label)
+        assertEquals("https://www.example.org/x", links[2].url)
+        // www also reaches the link cards below; code spans stay literal.
+        assertTrue(extractLinks(text).any { it.url == "https://www.example.org/x" })
+        assertTrue(inlineLinks("الكود `https://example.com` نص").isEmpty())
+        // The www inside a full URL is never double-counted.
+        assertEquals(1, inlineLinks("https://www.example.com/a").size)
+        assertEquals(1, extractLinks("https://www.example.com/a").size)
+    }
+    @Test fun fileCardStyleHelpers() {
+        assertEquals("512 B", formatFileSize(512))
+        assertEquals("2.3kB", formatFileSize(2300))
+        assertEquals("85.5MB", formatFileSize(85_472_413))
+        assertEquals("YML", fileTypeLabel("android.yml", ""))
+        assertEquals("APK", fileTypeLabel("the-crow.apk",
+            "application/vnd.android.package-archive"))
+        assertEquals("JSON", fileTypeLabel("data", "application/json"))
+        assertTrue(isTextPreviewable("android.yml", ""))
+        assertTrue(isTextPreviewable("notes", "text/plain"))
+        assertFalse(isTextPreviewable("the-crow.apk",
+            "application/vnd.android.package-archive"))
+        val preview = filePreviewText(
+            (1..20).joinToString("\n") { "line $it" }, maxLines = 3)
+        assertEquals("line 1\nline 2\nline 3\n…", preview)
+        assertEquals("name: Android\non:",
+            filePreviewText("name: Android\r\non:\r\n"))
+    }
     @Test fun taskResumeBackoffAndTransient() {
         assertEquals(5_000L, backoffDelayMs(0))
         assertEquals(15_000L, backoffDelayMs(1))

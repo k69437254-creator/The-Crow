@@ -52,12 +52,17 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -567,8 +572,63 @@ fun CrowApp() {
                     Box(Modifier.weight(1f)) {
                         FeatherBackground()
                         val listState = rememberLazyListState()
-                        LaunchedEffect(messages.size, busy) {
-                            if (messages.isNotEmpty()) listState.animateScrollToItem(messages.size - 1)
+                        // Reading old messages must never be yanked away by a
+                        // new one: auto-scroll only while آرام is already at
+                        // the bottom (or sent the message himself); otherwise
+                        // count the unseen ones for the little blue arrow.
+                        var unseen by remember { mutableStateOf(0) }
+                        var stickToBottom by remember { mutableStateOf(true) }
+                        var prevCount by remember { mutableStateOf(messages.size) }
+                        val atBottom by remember { derivedStateOf {
+                            val info = listState.layoutInfo
+                            val total = info.totalItemsCount
+                            if (total == 0) true else {
+                                val last = info.visibleItemsInfo.lastOrNull()
+                                last != null && last.index >= total - 1 &&
+                                    last.offset + last.size <=
+                                        info.viewportEndOffset + 36
+                            }
+                        } }
+                        LaunchedEffect(Unit) {
+                            if (messages.isNotEmpty())
+                                listState.scrollToItem(messages.size - 1)
+                        }
+                        LaunchedEffect(atBottom) {
+                            if (atBottom) {
+                                unseen = 0
+                                if (listState.isScrollInProgress)
+                                    stickToBottom = true
+                            } else if (listState.isScrollInProgress)
+                                stickToBottom = false
+                        }
+                        // Once آرام's own drag/fling settles, where it
+                        // landed decides stickiness; the programmatic
+                        // glide down never counts as him scrolling away.
+                        val dragged by listState.interactionSource
+                            .collectIsDraggedAsState()
+                        var userScrolling by remember { mutableStateOf(false) }
+                        LaunchedEffect(dragged) {
+                            if (dragged) userScrolling = true
+                        }
+                        LaunchedEffect(listState.isScrollInProgress) {
+                            if (!listState.isScrollInProgress && userScrolling) {
+                                stickToBottom = atBottom
+                                userScrolling = false
+                            }
+                        }
+                        LaunchedEffect(messages.size) {
+                            if (messages.size > prevCount) {
+                                val mine = messages.lastOrNull()?.role == "user"
+                                if (mine || stickToBottom) {
+                                    unseen = 0; stickToBottom = true
+                                    listState.animateScrollToItem(messages.size - 1)
+                                } else unseen += messages.size - prevCount
+                            }
+                            prevCount = messages.size
+                        }
+                        LaunchedEffect(busy) {
+                            if (busy && stickToBottom && messages.isNotEmpty())
+                                listState.animateScrollToItem(messages.size)
                         }
                         LazyColumn(state = listState, modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -599,6 +659,50 @@ fun CrowApp() {
                                     if (i >= 0) { messages[i] = messages[i].copy(reaction = emoji); persist() }
                                 }) }
                             if (busy) item { TypingBubble(status) }
+                        }
+                        // Tiny translucent-blue down arrow, only while آرام
+                        // is scrolled away from the newest messages; its
+                        // badge counts what arrived meanwhile, and a tap
+                        // glides straight down to them.
+                        AnimatedVisibility(visible = !atBottom &&
+                                !(stickToBottom && unseen == 0),
+                            modifier = Modifier.align(Alignment.BottomCenter)
+                                .padding(bottom = 12.dp),
+                            enter = fadeIn() + scaleIn(initialScale = 0.7f),
+                            exit = fadeOut() + scaleOut(targetScale = 0.7f)) {
+                            Box(contentAlignment = Alignment.TopEnd) {
+                                IconButton(onClick = {
+                                    unseen = 0; stickToBottom = true
+                                    scope.launch {
+                                        val total = messages.size +
+                                            (if (busy) 1 else 0)
+                                        if (total > 0)
+                                            listState.animateScrollToItem(total - 1)
+                                    }
+                                }, modifier = Modifier.size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFF0A84FF)
+                                        .copy(alpha = 0.88f))
+                                    .border(1.dp, Color.White.copy(alpha = 0.35f),
+                                        CircleShape)) {
+                                    Icon(Icons.Filled.KeyboardArrowDown,
+                                        if (unseen > 0)
+                                            "رسائل حديثة — انزل للأسفل"
+                                        else "انزل لآخر المحادثة",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(24.dp))
+                                }
+                                if (unseen > 0) Box(Modifier
+                                    .offset(x = 7.dp, y = (-7).dp)
+                                    .clip(CircleShape).background(Blood)
+                                    .border(1.dp, Color.White.copy(alpha = 0.5f),
+                                        CircleShape)
+                                    .padding(horizontal = 5.dp, vertical = 1.dp)) {
+                                    Text(if (unseen > 9) "9+" else "$unseen",
+                                        color = Color.White, fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold)
+                                }
+                            }
                         }
                     }
                     approval?.let { (title, detail) ->
@@ -765,7 +869,8 @@ fun MessageBubble(m: Msg, onReply: () -> Unit = {}, onReact: (String) -> Unit = 
     Row(Modifier.fillMaxWidth().scale(0.92f + 0.08f * enter),
         horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
         if (!mine) { CrowAvatar(28); Spacer(Modifier.width(4.dp)) }
-        Column(Modifier.widthIn(min = 56.dp, max = 320.dp).wrapContentWidth()
+        Column(Modifier.widthIn(min = 56.dp,
+            max = if (m.file.isNotBlank()) 348.dp else 320.dp).wrapContentWidth()
             .clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp,
                 bottomStart = if (mine) 14.dp else 2.dp, bottomEnd = if (mine) 2.dp else 14.dp))
             .background(if (mine) Brush.horizontalGradient(listOf(Color(0xFF3D0A18), UserBubble)) else Brush.horizontalGradient(listOf(CrowBubble, Color(0xFF1E0A12)))).border(1.dp, if (mine) Blood.copy(alpha = 0.55f) else Color(0xFF3A1220), RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp, bottomStart = if (mine) 14.dp else 2.dp, bottomEnd = if (mine) 2.dp else 14.dp))
@@ -838,23 +943,56 @@ fun MessageBubble(m: Msg, onReply: () -> Unit = {}, onReact: (String) -> Unit = 
     }
 }
 
-/** Inline **bold** and `code` spans, bidi-isolated. */
-fun inlineAnnotated(text: String): AnnotatedString = buildAnnotatedString {
+/**
+ * Inline rendering inside the agent's own words: links are embedded in the
+ * sentence itself — blue, underlined, tappable, opening inside Crow's
+ * computer exactly like the link cards below (which stay untouched) —
+ * alongside **bold** and `code` spans, all bidi-isolated.
+ */
+fun inlineAnnotated(text: String, onOpenLink: (String) -> Unit = {}):
+        AnnotatedString = buildAnnotatedString { appendInline(text, onOpenLink) }
+
+private fun AnnotatedString.Builder.appendInline(
+        text: String, onOpenLink: (String) -> Unit) {
+    var last = 0
+    for (link in inlineLinks(text)) {
+        appendInlinePlain(text.substring(last, link.start), onOpenLink)
+        withLink(LinkAnnotation.Clickable(
+            tag = link.url,
+            styles = TextLinkStyles(
+                style = SpanStyle(color = Color(0xFF4DA3FF),
+                    textDecoration = TextDecoration.Underline),
+                pressedStyle = SpanStyle(color = Color(0xFF8FC2FF),
+                    textDecoration = TextDecoration.Underline,
+                    background = Color(0xFF0A84FF).copy(alpha = 0.18f))),
+            linkInteractionListener = { onOpenLink(link.url) })) {
+            append(bidiIsolate(link.label))
+        }
+        last = link.end
+    }
+    appendInlinePlain(text.substring(last), onOpenLink)
+}
+
+private fun AnnotatedString.Builder.appendInlinePlain(
+        text: String, onOpenLink: (String) -> Unit) {
     val pattern = Regex("\\*\\*(.+?)\\*\\*|`([^`]+)`")
     var last = 0
     for (m in pattern.findAll(text)) {
-        append(bidiIsolate(stripInline(text.substring(last, m.range.first))))
+        append(bidiIsolate(stripInline(text.substring(last, m.range.first))
+            .replace("**", "")))
         if (m.groupValues[1].isNotEmpty()) {
-            withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = Color(0xFFFFD9E0))) {
-                append(bidiIsolate(m.groupValues[1]))
+            withStyle(SpanStyle(fontWeight = FontWeight.Bold,
+                color = Color(0xFFFFD9E0))) {
+                appendInline(m.groupValues[1], onOpenLink)
             }
         } else {
-            withStyle(SpanStyle(fontFamily = FontFamily.Monospace, color = Color(0xFF9BE7C4),
+            withStyle(SpanStyle(fontFamily = FontFamily.Monospace,
+                color = Color(0xFF9BE7C4),
                 background = Color(0xFF0D1F16))) { append(m.groupValues[2]) }
         }
         last = m.range.last + 1
     }
-    append(bidiIsolate(stripInline(text.substring(last))))
+    append(bidiIsolate(stripInline(text.substring(last)).replace("**", "")))
 }
 
 /**
@@ -872,24 +1010,24 @@ fun RichText(raw: String, onOpenLink: (String) -> Unit = {}) {
         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
             parseBlocks(raw).forEach { block ->
                 when (block) {
-                    is Block.Heading -> Text(inlineAnnotated(block.text), color = Color(0xFFE01B3C),
+                    is Block.Heading -> Text(inlineAnnotated(block.text, onOpenLink), color = Color(0xFFE01B3C),
                         fontSize = when (block.level) { 1 -> 19.sp; 2 -> 17.sp; else -> 15.sp },
                         fontWeight = FontWeight.Bold, lineHeight = 23.sp,
                         textAlign = TextAlign.Start)
-                    is Block.Para -> Text(inlineAnnotated(block.text), color = Bone,
+                    is Block.Para -> Text(inlineAnnotated(block.text, onOpenLink), color = Bone,
                         fontSize = 15.sp, lineHeight = 22.sp,
                         textAlign = TextAlign.Start)
                     is Block.Bullet -> Row {
                         Text(if (block.ordered) "${block.index}." else "🩸",
                             color = Blood, fontSize = 13.sp)
                         Spacer(Modifier.width(6.dp))
-                        Text(inlineAnnotated(block.text), color = Bone, fontSize = 15.sp,
+                        Text(inlineAnnotated(block.text, onOpenLink), color = Bone, fontSize = 15.sp,
                             lineHeight = 22.sp, textAlign = TextAlign.Start)
                     }
                     is Block.Quote -> Row(Modifier.fillMaxWidth()
                         .clip(RoundedCornerShape(8.dp)).background(Color(0xFF1E0A12))
                         .padding(8.dp)) {
-                        Text(inlineAnnotated(block.text), color = Dim, fontSize = 14.sp,
+                        Text(inlineAnnotated(block.text, onOpenLink), color = Dim, fontSize = 14.sp,
                             lineHeight = 20.sp, textAlign = TextAlign.Start)
                     }
                     is Block.Divider -> HorizontalDivider(color = Color(0xFF3A1220))
@@ -923,7 +1061,7 @@ fun RichText(raw: String, onOpenLink: (String) -> Unit = {}) {
                         Row(Modifier.fillMaxWidth().background(Color(0xFF2A0E18))
                             .padding(horizontal = 8.dp, vertical = 6.dp)) {
                             block.header.forEach { cell ->
-                                Text(inlineAnnotated(cell), color = Color(0xFFFFD9E0),
+                                Text(inlineAnnotated(cell, onOpenLink), color = Color(0xFFFFD9E0),
                                     fontSize = 13.sp, fontWeight = FontWeight.Bold,
                                     modifier = Modifier.weight(1f), textAlign = TextAlign.Start)
                             }
@@ -933,7 +1071,7 @@ fun RichText(raw: String, onOpenLink: (String) -> Unit = {}) {
                                 .background(if (ri % 2 == 0) Color.Transparent else Color(0xFF140810))
                                 .padding(horizontal = 8.dp, vertical = 5.dp)) {
                                 block.header.indices.forEach { ci ->
-                                    Text(inlineAnnotated(row.getOrElse(ci) { "" }), color = Bone,
+                                    Text(inlineAnnotated(row.getOrElse(ci) { "" }, onOpenLink), color = Bone,
                                         fontSize = 13.sp, lineHeight = 18.sp,
                                         modifier = Modifier.weight(1f), textAlign = TextAlign.Start)
                                 }
@@ -1690,22 +1828,16 @@ fun AttachmentView(m: Msg) {
                         fontSize = 14.sp, modifier = Modifier.weight(1f))
                                     }
             }
-            else -> {
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                    .background(Panel2).clickable { openFile(ctx, f, m.mime) }
-                    .padding(start = 12.dp, top = 12.dp, bottom = 12.dp, end = 52.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Text("📄", fontSize = 26.sp)
-                    Spacer(Modifier.width(8.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(f.name, color = Bone, fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold, maxLines = 2)
-                        Text("${f.length() / 1024}KB — اضغط للفتح", color = Dim, fontSize = 11.sp)
-                    }
-                }
-            }
+            else -> FileCard(m, f)
         }
-        IconButton(onClick = { saveFileToDownloads(ctx, f, m.mime) },
+        // The file card carries its own three-dot menu (open/download/
+        // share) like the reference picture, so the round download button
+        // overlays only image/video/audio/3D — never the file card.
+        val genericFile = !(m.kind == "3d" ||
+            (m.mime == "text/html" && f.name.contains("3d")) ||
+            m.mime.startsWith("image/") || m.mime.startsWith("video/") ||
+            m.mime.startsWith("audio/"))
+        if (!genericFile) IconButton(onClick = { saveFileToDownloads(ctx, f, m.mime) },
             modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(34.dp)
                 .clip(CircleShape).background(Blood.copy(alpha = 0.94f))
                 .border(1.dp, Color(0xFFFFD9E0).copy(alpha = 0.55f), CircleShape)) {
@@ -1713,6 +1845,93 @@ fun AttachmentView(m: Msg) {
                 tint = Color.White, modifier = Modifier.size(17.dp))
         }
       }
+    }
+}
+
+/**
+ * File card exactly in the reference style آرام sent: a dark card, the
+ * file's own text previewed on a black panel at the top, and below it a
+ * blue file icon with «ملف <name>», its size and type (2.3kB · YML), and a
+ * three-dot menu. Tapping the card opens the file; the menu opens,
+ * downloads to the phone, shares, or copies the name. Binary files keep
+ * the same footer without a text preview.
+ */
+@Composable
+fun FileCard(m: Msg, f: File) {
+    val ctx = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    var menu by remember(m.file) { mutableStateOf(false) }
+    val preview = remember(m.file, f.length(), f.lastModified()) {
+        if (!isTextPreviewable(f.name, m.mime)) "" else try {
+            val buf = ByteArray(8192)
+            val read = f.inputStream().use { it.read(buf) }
+            if (read <= 0) "" else filePreviewText(
+                String(buf, 0, read, Charsets.UTF_8)
+                    .replace("\uFFFD", ""))
+        } catch (e: Throwable) { "" }
+    }
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+        .background(Color(0xFF1C1C20))
+        .border(1.dp, Color(0xFF33333D), RoundedCornerShape(18.dp))
+        .clickable { openFile(ctx, f, m.mime) }
+        .padding(6.dp)) {
+        if (preview.isNotBlank()) {
+            CompositionLocalProvider(
+                LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                    .background(Color.Black)
+                    .padding(horizontal = 14.dp, vertical = 12.dp)) {
+                    Text(preview, color = Color(0xFFE6E6EA), fontSize = 12.5.sp,
+                        lineHeight = 17.sp, fontFamily = FontFamily.Monospace,
+                        maxLines = 11, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            Spacer(Modifier.height(4.dp))
+        }
+        CompositionLocalProvider(
+            LocalLayoutDirection provides LayoutDirection.Rtl) {
+            Row(Modifier.fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(46.dp).clip(RoundedCornerShape(11.dp))
+                    .background(Brush.verticalGradient(listOf(
+                        Color(0xFF2E9BFF), Color(0xFF0066D6)))),
+                    contentAlignment = Alignment.Center) {
+                    Icon(Icons.Filled.Description, "ملف", tint = Color.White,
+                        modifier = Modifier.size(27.dp))
+                }
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("ملف ${f.name}", color = Color.White, fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis)
+                    Text("${formatFileSize(f.length())} · " +
+                        fileTypeLabel(f.name, m.mime),
+                        color = Color(0xFF9A9AA5), fontSize = 12.sp, maxLines = 1)
+                }
+                Box {
+                    IconButton(onClick = { menu = true },
+                        modifier = Modifier.size(36.dp)) {
+                        Icon(Icons.Filled.MoreHoriz, "خيارات الملف",
+                            tint = Color(0xFFC9C9D1),
+                            modifier = Modifier.size(24.dp))
+                    }
+                    DropdownMenu(expanded = menu,
+                        onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(text = { Text("فتح الملف") },
+                            onClick = { menu = false; openFile(ctx, f, m.mime) })
+                        DropdownMenuItem(text = { Text("تنزيل على الهاتف") },
+                            onClick = { menu = false
+                                saveFileToDownloads(ctx, f, m.mime) })
+                        DropdownMenuItem(text = { Text("مشاركة الملف") },
+                            onClick = { menu = false; shareMsg(ctx, m) })
+                        DropdownMenuItem(text = { Text("نسخ اسم الملف") },
+                            onClick = { menu = false
+                                clipboard.setText(AnnotatedString(f.name)) })
+                    }
+                }
+            }
+        }
     }
 }
 
