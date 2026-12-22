@@ -417,3 +417,22 @@ his. Docker and phone root are impossible inside proot — Linux fake root
   artifact the-crow-debug-apk 85,928,638 bytes (~85.9 MB). Signed
   Release still awaits Aram's one-time secrets/workflow step above;
   CI green is not proof on his phone.
+- MCP client inside Crow (CrowMcp.kt): real Model Context Protocol
+  client over Streamable HTTP / JSON-RPC 2.0 — initialize handshake
+  (2025-03-26), notifications/initialized, tools/list, resources/list,
+  prompts/list, tools/call, resources/read; plain JSON and SSE parsed,
+  Mcp-Session-Id captured/replayed, errors surfaced honestly. Servers
+  persist in computer/mcp/servers.json and stay linked; DeepWiki
+  (https://mcp.deepwiki.com/mcp, verified live initialize 2026-12-23)
+  is the built-in enabled server. Enabled servers auto-connect when
+  discovery is missing/stale (>24h) before the agent loop, discovery
+  cached in computer/mcp/discovery-*.json, and discovered tools are
+  injected into the agent as mcp__<server>__<tool> with their real
+  input schemas. Agent tools: mcp_servers, mcp_discover, mcp_call,
+  mcp_resource, mcp_manage (add/remove/enable/disable https servers).
+  Desktop MCP app: server list with enable switches, connect/discover,
+  add external https server with Aram's own token stored encrypted
+  (never shown), delete. External servers and every MCP call require
+  Aram's approval; tokens never pass through chat; no unknown external
+  code is downloaded or run — remote tool invocation only, public
+  https endpoints only. Tests: mcpClientHelpers.

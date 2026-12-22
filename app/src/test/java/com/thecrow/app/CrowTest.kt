@@ -223,9 +223,9 @@ class CrowTest {
     }
     @Test fun desktopAppsAndGmailExtract() {
         assertEquals(listOf("home", "files", "browser", "tor", "vpn",
-            "gmail", "github", "phone", "trash"), DESKTOP_APPS.map { it.id })
+            "gmail", "github", "mcp", "phone", "trash"), DESKTOP_APPS.map { it.id })
         assertEquals(listOf("Home", "File Manager", "Web Browser",
-            "Tor Browser", "VPN Client", "Gmail", "GitHub", "Phone", "Trash"),
+            "Tor Browser", "VPN Client", "Gmail", "GitHub", "MCP", "Phone", "Trash"),
             DESKTOP_APPS.map { it.label })
         val mail = "Your verification code is 482913. Confirm here: " +
             "https://example.com/verify?token=abc123. Another code 771204."
@@ -233,6 +233,24 @@ class CrowTest {
         assertEquals(listOf("https://example.com/verify?token=abc123"),
             extractMailLinks(mail))
         assertTrue(desktopClock(0L).contains("Jan"))
+    }
+    @Test fun mcpClientHelpers() {
+        val sse = "event: message\ndata: {\"jsonrpc\":\"2.0\",\"id\":2," +
+            "\"result\":{\"protocolVersion\":\"2025-03-26\"}}\n\n"
+        assertEquals("2025-03-26", parseMcpResponse(sse, 2)
+            ?.getJSONObject("result")?.getString("protocolVersion"))
+        assertEquals(1, parseMcpResponse(
+            "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{}}", 1)?.getInt("id"))
+        assertNull(parseMcpResponse("not json", 1))
+        assertEquals("deepwiki", mcpSlug("DeepWiki"))
+        assertEquals("mcp__deepwiki__ask_question",
+            mcpDynamicName("DeepWiki", "ask_question"))
+        val servers = listOf(McpServer("DeepWiki",
+            "https://mcp.deepwiki.com/mcp", true, true))
+        assertEquals(servers, mcpServersFromJson(mcpServersToJson(servers)))
+        assertTrue(CrowMcp.DEFAULT_SERVERS.isNotEmpty())
+        assertTrue(CrowMcp.validateUrl("http://example.com/mcp") != null)
+        assertNull(CrowMcp.validateUrl("https://mcp.deepwiki.com/mcp"))
     }
     @Test fun splitReplyAndStatus() {
         assertEquals(1, splitReply("جواب قصير").size)
@@ -254,7 +272,7 @@ class CrowTest {
         assertEquals(names.size, names.distinct().size)
         listOf("deep_search", "github_code_search", "cert_transparency", "security_headers",
             "port_check", "arxiv_search", "qr_generate", "strings_extract", "create_3d", "gmail_check", "memory_recall",
-            "create_video", "create_image").forEach { assertTrue(it, it in names) }
+            "create_video", "create_image", "mcp_servers", "mcp_discover", "mcp_call", "mcp_manage").forEach { assertTrue(it, it in names) }
         assertTrue("tools=${names.size}", names.size > 70)
         assertTrue(PRO_SERVICES_LIST.contains("أكثر من 80 أداة"))
     }

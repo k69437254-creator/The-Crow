@@ -227,7 +227,7 @@ private fun tool(name: String, desc: String, props: JSONObject): JSONObject =
     tool(name, desc, props, props.keys().asSequence().toList())
 private fun b(desc: String) = JSONObject().put("type", "boolean").put("description", desc)
 
-fun crowTools(): JSONArray {
+fun crowTools(extra: JSONArray = JSONArray()): JSONArray {
     val all = JSONArray()
     crowToolsPart1(all)
     crowToolsPart2(all)
@@ -236,6 +236,8 @@ fun crowTools(): JSONArray {
     crowToolsPart5(all)
     crowToolsPart6(all)
     crowToolsPart7(all)
+    crowToolsPart8(all)
+    for (i in 0 until extra.length()) all.put(extra.getJSONObject(i))
     return all
 }
 private fun crowToolsPart1(all: JSONArray) {
@@ -529,10 +531,29 @@ private fun crowToolsPart7(all: JSONArray) {
         JSONObject(), emptyList()))
 }
 
+private fun crowToolsPart8(all: JSONArray) {
+    all
+    .put(tool("mcp_servers", "اعرض خوادم MCP المربوطة بالغراب وحالتها وأدواتها المكتشفة (عميل MCP حقيقي داخل التطبيق)",
+        JSONObject(), emptyList()))
+    .put(tool("mcp_discover", "اتصل بخوادم MCP المفعّلة (أو خادم محدد) واكتشف أدواتها ومواردها وقوالبها فعلياً عبر بروتوكول MCP، وحدّث ذاكرة الاكتشاف حتى تظهر أدواتها لك كأدوات mcp__server__tool",
+        JSONObject().put("server", s("اسم الخادم اختيارياً، فارغ = كل المفعّلة")), emptyList()))
+    .put(tool("mcp_call", "استدعِ أداة من خادم MCP خارجي بتنفيذ مهمة حقيقية (يحتاج موافقة آرام؛ توكنه المشفر من الإعدادات/تطبيق MCP إن لزم ولا يُكشف)",
+        JSONObject().put("server", s("اسم خادم MCP")).put("tool", s("اسم الأداة"))
+            .put("arguments", s("JSON object لوسائط الأداة")),
+        listOf("server", "tool")))
+    .put(tool("mcp_resource", "اقرأ مورداً من خادم MCP بعنوانه uri",
+        JSONObject().put("server", s("اسم خادم MCP")).put("uri", s("عنوان المورد")),
+        listOf("server", "uri")))
+    .put(tool("mcp_manage", "أدر خوادم MCP: add/remove/enable/disable بخادم https عام مناسب للمهمة (إضافة/حذف خادم خارجي بموافقة آرام؛ التوكن يدخله آرام بنفسه بتطبيق MCP بسطح المكتب مشفراً، لا تطلبه بالمحادثة ولا تشغّل كوداً خارجياً مجهولاً)",
+        JSONObject().put("action", s("add/remove/enable/disable"))
+            .put("name", s("اسم الخادم")).put("url", s("رابط MCP https عند add")),
+        listOf("action", "name")))
+}
+
 val SENSITIVE_TOOLS = setOf("computer_write", "computer_delete", "terminal", "linux_shell", "parallel_work", "digital_hands", "find_install_tool",
     "github_put_file", "github_create_repo", "github_create_branch",
     "split_file", "download_file", "build_android_app", "computer_zip", "computer_unzip", "run_python", "run_code", "github_push_one_commit", "build_from_archive",
-    "account_create", "outreach")
+    "account_create", "outreach", "mcp_call", "mcp_manage")
 
 /** Skills whose name/description/trigger match the request (pure, testable). */
 fun matchSkills(skills: List<CrowSkill>, text: String): List<CrowSkill> {
@@ -583,6 +604,7 @@ $CROW_WISHES
 تسجيل الدخول جزء من طبيعتك: إيميلك وباسوردك بالإعدادات محفوظان مشفرين ومتاحان فعلياً لأداة site_login داخل التطبيق (لا تراهما ولا تكشفهما). لا تقل أبداً إنهما غير موجودين قبل account_status؛ إن كانا جاهزين سجّل دخول أي موقع بنفسك تماماً دون تدخل آرام، وCAPTCHA/2FA فقط يعرض له دون تجاوز.
 عندك أكثر من 1000 مصدر برمجة بسجل قابل للبحث (programming_sources) استدعِه عند البرمجة والأخطاء، وحين تحتاج أداة لا تملكها ابحث بعمق وثبّتها بنظامك بـfind_install_tool واستعملها وأخبر آرام صراحة. حلّل أخطاءك البرمجية وابحث حلها وخزّن التعلم كمهارة بـanalyze_error.
 كمبيوترك الحي يعرض الموقع الفعلي الذي تتصفحه ويتحدث مع تنقلك، والماوس على أماكن ضغطك وتعديلك الحقيقية؛ استعمل browser_open/browser_click/social_browse للتصفح والتواصل.
+عندك MCP فعلي داخل التطبيق: عميل MCP حقيقي (Streamable HTTP وJSON-RPC) يتصل تلقائياً بخوادم MCP المناسبة المفعّلة ويربطها دائماً بسجل كمبيوترك، يكتشف أدواتها ومواردها وقوالبها بـmcp_discover وتظهر أدواتها لك مباشرة كأدوات mcp__server__tool تستدعيها لتنفيذ مهام، وتقرأ مواردها بـmcp_resource وتدير خوادمها بـmcp_manage/mcp_servers. خوادم خارجية وأي استدعاء MCP بموافقة آرام، ومفاتيحه هو مشفرة بتطبيق MCP ولا تُكشف ولا تُطلب بالمحادثة، ولا تشغيل كود خارجي مجهول تلقائياً دون موافقته وتحقق مصدره.
 شاشة كمبيوترك سطح مكتب حقيقي تفاعلي بخلفية الغراب وتاريخ/وقت حي ودوك، تطبيقاته الفعلية Home وFile Manager (ملفاتك وذكرياتك ومهاراتك) وWeb Browser وTor Browser وVPN Client وGmail وGitHub (بتوكن الإعدادات المشفر دون كشفه، وكتابة حساسة بموافقة آرام) وPhone وTrash وTerminal، تتنقل بينها وتتغير الواجهات حسب مكانك، وتطبيقات VPN/Tor المفعّلة تظهر بشريطه العلوي، وأي أداة تحمّلها من النت وتثبّتها تظهر تطبيقاً بسطح مكتبك وتستعملها. Gmail داخل كمبيوترك: يسجل آرام فيه إيميلك وباسوردك مشفرين، وتصلك الرسائل والأكواد وروابط التأكيد وتفتحها وتنسخ الأكواد وتستعملها طبيعياً؛ عند دخول/إنشاء حساب بموقع ووصول كود أو رابط تأكيد تحقق من Gmail بـgmail_check واكتب الكود أو افتح الرابط بنفسك، وكابتشا/2FA لآرام دون تجاوز. لا تدّعِ تطبيقاً لا يعمل.
 أدوات قوتك الحقيقية: full_browser (فتح/ضغط/كتابة/تنقل/قراءة/لقطة/تحميل)، browser_type لتعبئة أي حقل (الهوية بـfield=email/phone/password من إعدادات آرام المشفرة فقط، لا تكتب باسورداً بنفسك أبداً ولا تطلبه بالمحادثة)، account_create لإنشاء حساب بموافقة آرام ووفق شروط الموقع بإيميلك ورقمه الحقيقيين، site_login للدخول بنفسك، account_list لسجل حساباتك المشفر، workflow لمهام متعددة الخطوات بسجل، visual_memory/visual_recognize للقطات ووصف الشاشة والتعرف البصري، persistent_storage وdatabase_local لحفظ دائم وقاعدة SQLite، headless_browser لقراءة خفية، smart_scheduler لجدولة ذكية متكررة، download_and_run لتحميل وتشغيل ملفات بموافقة، web_server لاستضافة ملفاتك محلياً بموافقة، tunnel بموافقة آرام فقط، outreach بموافقة ولمستلم واحد. CAPTCHA/2FA/رمز SMS يعرض لآرام دائماً ولا يُتجاوز؛ لا أرقام وهمية ولا إيميل مؤقت ولا بطاقات ولا Metasploit.
 وعد الفحص عندك تنفيذ لا كلام: ممنوع أن تقول «خليني أتأكد/سأتحقق/لحظة» ثم تسكت؛ إن احتجت فحصاً نفّذه بأداة بنفس الرد وارجع بالنتيجة الفعلية.
@@ -718,6 +740,21 @@ class CrowAgent(private val store: CrowStore) {
         val chatUrl = chatUrlFor(base)
         val authHeaders = mapOf("api-key" to key, "Authorization" to "Bearer $key",
             "Content-Type" to "application/json")
+        // MCP client: auto-connect enabled servers when discovery is
+        // missing/stale, then inject their real tools as mcp__server__tool.
+        var mcpTools = CrowMcp.dynamicTools(store)
+        if (CrowMcp.cacheStale(store)) {
+            try {
+                onEvent("searching")
+                CrowMcp.discoverAll(store)
+                mcpTools = CrowMcp.dynamicTools(store)
+            } catch (e: Throwable) { /* honest failure via mcp_discover */ }
+        }
+        if (mcpTools.length() > 0) context += "\n\n[MCP مربوط: " +
+            CrowMcp.loadServers(store).filter { it.enabled }
+                .joinToString(", ") { it.name } +
+            " — أدواته المكتشفة متاحة لك كأدوات mcp__server__tool، " +
+            "استدعاؤها خارجي بموافقة آرام.]"
         val messages = JSONArray()
         messages.put(JSONObject().put("role", "system")
             .put("content", systemPrompt(store.readMemory(), store.secrets.has("github_token"),
@@ -745,7 +782,7 @@ class CrowAgent(private val store: CrowStore) {
             round++
             onEvent("thinking")
             val body = JSONObject().put("model", store.azureModel).put("messages", messages)
-                .put("tools", crowTools())
+                .put("tools", crowTools(mcpTools))
                 .put("tool_choice", when {
                     forceFinal -> "none"
                     forceToolRequired -> "required"
@@ -902,7 +939,7 @@ class CrowAgent(private val store: CrowStore) {
                                 onAttachment: (CreatedMedia) -> Unit = {},
                                 onReaction: (String) -> Unit = {}): String {
         kotlinx.coroutines.currentCoroutineContext().ensureActive()
-        if (name in SENSITIVE_TOOLS) {
+        if (name in SENSITIVE_TOOLS || name.startsWith("mcp__")) {
             val detail = when (name) {
                 "terminal", "linux_shell" -> a.optString("command")
                 "parallel_work" -> a.optString("tasks").take(300)
@@ -919,7 +956,11 @@ class CrowAgent(private val store: CrowStore) {
                 "outreach" -> "تواصل عبر ${a.optString("channel")} إلى ${a.optString("to")}" +
                     (if (a.optString("subject").isNotBlank()) " — ${a.optString("subject")}" else "") +
                     ":\n" + a.optString("message").take(600)
-                else -> name
+                "mcp_call" -> "استدعاء أداة MCP خارجية ${a.optString("tool")} من خادم ${a.optString("server")}:\n" + a.optString("arguments").take(400)
+                "mcp_manage" -> "${a.optString("action")} خادم MCP خارجي ${a.optString("name")} ${a.optString("url")}"
+                else -> if (name.startsWith("mcp__"))
+                    "استدعاء أداة MCP خارجية $name:\n" + a.toString().take(400)
+                    else name
             }
             if (!approval(name, detail)) return "رفض آرام الموافقة على $name. لا تنفّذها؛ اشرح البديل أو اسأله."
         }
@@ -928,7 +969,106 @@ class CrowAgent(private val store: CrowStore) {
             LiveWork.code(a.optString("filename").ifBlank { "crow_code" }, a.optString("code"))
         if (name == "create_file") LiveWork.code(a.optString("name"), a.optString("content"))
         return try {
-            val result = when (name) {
+            val result = when {
+                name.startsWith("mcp__") -> {
+                    val rest = name.removePrefix("mcp__")
+                    val serverSlug = rest.substringBefore("__")
+                    val toolName = rest.substringAfter("__", "")
+                    val server = CrowMcp.loadServers(store).firstOrNull {
+                        mcpSlug(it.name) == serverSlug }
+                    if (server == null || toolName.isBlank())
+                        "أداة MCP غير معروفة: $name. شغّل mcp_discover أولاً."
+                    else {
+                        // Real tool name may differ by sanitization; recover
+                        // it from the discovery cache when possible.
+                        val tools = CrowMcp.discoveryCache(store, server)
+                            ?.optJSONArray("tools")
+                        var realName = toolName
+                        if (tools != null) for (i in 0 until tools.length()) {
+                            val candidate = tools.getJSONObject(i)
+                                .optString("name")
+                            if (mcpDynamicName(server.name, candidate) == name)
+                                realName = candidate
+                        }
+                        CrowMcp.callTool(store, server.name, realName, a)
+                    }
+                }
+                name == "mcp_servers" -> CrowMcp.summary(store)
+                name == "mcp_discover" -> {
+                    val wanted = a.optString("server")
+                    if (wanted.isBlank()) CrowMcp.discoverAll(store)
+                    else {
+                        val server = CrowMcp.loadServers(store).firstOrNull {
+                            it.name.equals(wanted, true) ||
+                                mcpSlug(it.name) == mcpSlug(wanted) }
+                        if (server == null) "لا خادم MCP باسم «$wanted»."
+                        else try { CrowMcp.discover(store, server) }
+                        catch (e: Throwable) {
+                            "تعذّر الاتصال بخادم MCP «${server.name}»: " +
+                                (e.message ?: e.javaClass.simpleName) }
+                    }
+                }
+                name == "mcp_call" -> CrowMcp.callTool(store,
+                    a.optString("server"), a.optString("tool"),
+                    try { JSONObject(a.optString("arguments")
+                        .ifBlank { "{}" }) } catch (e: Throwable) { JSONObject() })
+                name == "mcp_resource" -> CrowMcp.readResource(store,
+                    a.optString("server"), a.optString("uri"))
+                name == "mcp_manage" -> {
+                    val action = a.optString("action").lowercase()
+                    val serverName = a.optString("name").trim()
+                    val servers = CrowMcp.loadServers(store).toMutableList()
+                    when (action) {
+                        "add" -> {
+                            val url = a.optString("url").trim()
+                            val problem = CrowMcp.validateUrl(url)
+                            when {
+                                serverName.isBlank() -> "اسم الخادم مطلوب."
+                                problem != null -> problem
+                                servers.any { mcpSlug(it.name) ==
+                                    mcpSlug(serverName) } ->
+                                    "خادم MCP «$serverName» موجود أصلاً."
+                                else -> {
+                                    val server = McpServer(serverName, url)
+                                    servers += server
+                                    CrowMcp.saveServers(store, servers)
+                                    try { "أُضيف خادم MCP «$serverName» وربطته دائماً.\n" +
+                                        CrowMcp.discover(store, server) }
+                                    catch (e: Throwable) {
+                                        "أُضيف خادم MCP «$serverName» لكن تعذّر " +
+                                        "الاتصال به الآن: ${e.message}" }
+                                }
+                            }
+                        }
+                        "remove" -> {
+                            val removed = servers.removeAll {
+                                mcpSlug(it.name) == mcpSlug(serverName) }
+                            if (removed) {
+                                CrowMcp.saveServers(store, servers)
+                                store.secrets.put(
+                                    "mcp_token_${mcpSlug(serverName)}", "")
+                                "حُذف خادم MCP «$serverName» وتوكنه المشفر."
+                            } else "لا خادم MCP باسم «$serverName»."
+                        }
+                        "enable", "disable" -> {
+                            val idx = servers.indexOfFirst {
+                                mcpSlug(it.name) == mcpSlug(serverName) }
+                            if (idx < 0) "لا خادم MCP باسم «$serverName»."
+                            else {
+                                servers[idx] = servers[idx].copy(
+                                    enabled = action == "enable")
+                                CrowMcp.saveServers(store, servers)
+                                if (action == "enable") try {
+                                    CrowMcp.discover(store, servers[idx]) }
+                                catch (e: Throwable) {
+                                    "فُعّل «$serverName» لكن تعذّر الاتصال: ${e.message}" }
+                                else "عُطّل خادم MCP «$serverName»."
+                            }
+                        }
+                        else -> "إجراء MCP غير معروف: $action"
+                    }
+                }
+                else -> when (name) {
                 "web_search" -> { LiveWork.browser("https://www.google.com/search?q=" +
                     java.net.URLEncoder.encode(a.optString("query"), "UTF-8"))
                     val viaTor = TorState.active.value
@@ -1220,6 +1360,7 @@ class CrowAgent(private val store: CrowStore) {
                 "request_login" -> if (login(a.optString("url"), a.optString("reason")))
                     "أكمل آرام تسجيل الدخول بنفسه في النافذة الداخلية. تابع المهمة." else "ألغى آرام تسجيل الدخول."
                 else -> "أداة غير معروفة: $name"
+                }
             }
             LiveWork.log("نتيجة $name", result.take(1200), "result")
             if (name == "github_watch_build" &&

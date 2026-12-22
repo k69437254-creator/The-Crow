@@ -79,6 +79,7 @@ val DESKTOP_APPS = listOf(
     DesktopApp("vpn", "VPN Client", Icons.Filled.Shield, Color(0xFF9BE7C4)),
     DesktopApp("gmail", "Gmail", Icons.Filled.Mail, Color(0xFFE85D5D)),
     DesktopApp("github", "GitHub", Icons.Filled.Code, Color(0xFFD8DCE6)),
+    DesktopApp("mcp", "MCP", Icons.Filled.Hub, Color(0xFF7CE7D4)),
     DesktopApp("phone", "Phone", Icons.Filled.Phone, Color(0xFF5DB9E8)),
     DesktopApp("trash", "Trash", Icons.Filled.Delete, Color(0xFFB9C4D6))
 )
@@ -229,6 +230,7 @@ fun CrowDesktopScreen(store: CrowStore, back: () -> Unit,
                                 app == "vpn" -> DesktopVpn(store)
                                 app == "gmail" -> DesktopGmail(store) { open("browser") }
                                 app == "github" -> DesktopGitHub(store)
+                                app == "mcp" -> DesktopMcp(store)
                                 app == "phone" -> DesktopPhone(store)
                                 app == "trash" -> DesktopTrash(store)
                                 app == "terminal" -> DesktopTerminal(store)
@@ -320,7 +322,9 @@ private fun DesktopHome(store: CrowStore, open: (String) -> Unit) {
             ("✉️ Gmail الغراب: " + if (store.secrets.has("agent_email"))
                 store.secrets.get("agent_email") else "غير مضبوط بعد") to "gmail",
             ("🐙 GitHub: " + if (store.secrets.has("github_token"))
-                "مربوط بتوكن الإعدادات المشفر" else "غير مربوط بعد") to "github"
+                "مربوط بتوكن الإعدادات المشفر" else "غير مربوط بعد") to "github",
+            ("🔌 MCP: " + CrowMcp.loadServers(store)
+                .count { it.enabled } + " خادم مفعّل مربوط دائماً") to "mcp"
         ).forEach { (label, target) ->
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
                 .background(Panel2).clickable { open(target) }
@@ -942,6 +946,117 @@ private fun DesktopGitHub(store: CrowStore) {
                 enabled = !busy && newRepo.isNotBlank()) {
                 Text("أنشئ — بموافقة") }
         }
+        SelectionContainer {
+            Text(status, color = Bone, fontSize = 12.sp,
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                    .background(Panel2).padding(10.dp))
+        }
+    }
+}
+
+@Composable
+private fun DesktopMcp(store: CrowStore) {
+    val scope = rememberCoroutineScope()
+    var servers by remember { mutableStateOf(CrowMcp.loadServers(store)) }
+    var name by remember { mutableStateOf("") }
+    var url by remember { mutableStateOf("") }
+    var token by remember { mutableStateOf("") }
+    var status by remember { mutableStateOf(CrowMcp.summary(store)) }
+    var busy by remember { mutableStateOf(false) }
+    fun refresh() { servers = CrowMcp.loadServers(store) }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("🔌 MCP Client", color = Bone, fontSize = 19.sp,
+            fontWeight = FontWeight.Bold)
+        Text("عميل MCP حقيقي داخل الغراب: يتصل بخوادم MCP المناسبة ويربطها " +
+            "دائماً، يكتشف أدواتها ومواردها، وأدواتها تظهر للغراب مباشرة. " +
+            "توكنك مشفر ولا يظهر، والاستدعاء الخارجي بموافقتك، ولا كود " +
+            "خارجي مجهول يشتغل تلقائياً.", color = Dim, fontSize = 12.sp)
+        servers.forEach { server ->
+            val cache = CrowMcp.discoveryCache(store, server)
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                .background(Panel2).padding(10.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(server.name + if (server.builtin) " (مدمج)" else "",
+                        color = Bone, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text(server.url, color = Dim, fontSize = 11.sp, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis)
+                    Text((if (store.secrets.has(CrowMcp.tokenKey(server)))
+                        "توكن مشفر مضبوط" else "بلا توكن") +
+                        if (cache != null) " — ${cache.optJSONArray("tools")?.length() ?: 0} أداة مكتشفة"
+                        else " — لم يُكتشف بعد",
+                        color = Dim, fontSize = 11.sp)
+                }
+                Switch(checked = server.enabled, onCheckedChange = { on ->
+                    val updated = servers.map {
+                        if (it.name == server.name) it.copy(enabled = on) else it }
+                    CrowMcp.saveServers(store, updated); refresh()
+                })
+                TextButton(onClick = {
+                    busy = true
+                    scope.launch {
+                        status = try { CrowMcp.discover(store, server) }
+                        catch (e: Throwable) {
+                            "تعذّر الاتصال بـ«${server.name}»: ${e.message}" }
+                        busy = false; refresh()
+                    }
+                }, enabled = !busy) { Text("اتصل واكتشف") }
+                if (!server.builtin) IconButton(onClick = {
+                    CrowMcp.saveServers(store,
+                        servers.filter { it.name != server.name })
+                    store.secrets.put(CrowMcp.tokenKey(server), "")
+                    refresh(); status = CrowMcp.summary(store)
+                }, modifier = Modifier.size(32.dp)) {
+                    Icon(Icons.Filled.Delete, "حذف الخادم", tint = Dim,
+                        modifier = Modifier.size(17.dp))
+                }
+            }
+        }
+        Button(onClick = {
+            busy = true
+            scope.launch {
+                status = CrowMcp.discoverAll(store); busy = false; refresh()
+            }
+        }, enabled = !busy,
+            colors = ButtonDefaults.buttonColors(containerColor = Blood)) {
+            Text(if (busy) "يتصل ويكتشف…" else "اتصل بكل الخوادم المفعّلة واكتشف أدواتها") }
+        Text("إضافة خادم MCP خارجي (https عام، بموافقتك):", color = Bone,
+            fontWeight = FontWeight.Bold, fontSize = 13.sp)
+        OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(),
+            label = { Text("اسم الخادم") }, singleLine = true)
+        OutlinedTextField(url, { url = it }, Modifier.fillMaxWidth(),
+            label = { Text("رابط MCP https://…/mcp") }, singleLine = true)
+        OutlinedTextField(token, { token = it }, Modifier.fillMaxWidth(),
+            label = { Text("توكنك اختيارياً — يُحفظ مشفراً ولا يظهر") },
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation())
+        Button(onClick = {
+            val problem = CrowMcp.validateUrl(url)
+            when {
+                name.isBlank() -> status = "اسم الخادم مطلوب."
+                problem != null -> status = problem
+                servers.any { mcpSlug(it.name) == mcpSlug(name) } ->
+                    status = "خادم بهذا الاسم موجود أصلاً."
+                else -> {
+                    val server = McpServer(name.trim(), url.trim())
+                    CrowMcp.saveServers(store, servers + server)
+                    if (token.isNotBlank())
+                        store.secrets.put(CrowMcp.tokenKey(server), token.trim())
+                    token = ""; refresh(); busy = true
+                    scope.launch {
+                        status = try {
+                            "أُضيف وربط دائماً.\n" + CrowMcp.discover(store, server) }
+                        catch (e: Throwable) {
+                            "أُضيف الخادم لكن تعذّر الاتصال به الآن: ${e.message}" }
+                        busy = false; refresh()
+                    }
+                }
+            }
+        }, enabled = !busy,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Color(0xFF0E5A4C))) {
+            Text("أضف واربط واكتشف") }
         SelectionContainer {
             Text(status, color = Bone, fontSize = 12.sp,
                 modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
