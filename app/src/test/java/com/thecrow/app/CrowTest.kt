@@ -399,4 +399,26 @@ class CrowTest {
             classifyProgrammingError("Gradle sync failed AGP").first)
         assertTrue("find_install_tool" in SENSITIVE_TOOLS)
     }
+    @Test fun crowLinuxFakeRoot() {
+        assertEquals("aarch64", linuxArchForAbi("arm64-v8a"))
+        assertEquals("x86_64", linuxArchForAbi("x86_64"))
+        assertNull(linuxArchForAbi("armeabi-v7a"))
+        val args = prootArgs("/lib/libproot.so", "/data/rootfs",
+            "/data/workspace", "/data/projects", "id")
+        assertTrue("-0" in args) // fake root uid=0 inside the guest
+        assertTrue(args.contains("/data/rootfs"))
+        assertTrue(args.any { it.endsWith(":/root/workspace") })
+        assertEquals("id", args.last())
+        assertTrue(tarEntrySafe("./bin/busybox"))
+        assertFalse(tarEntrySafe("../etc/passwd"))
+        assertFalse(tarEntrySafe("/etc/passwd"))
+        assertTrue(linuxHonestyNote().contains("ليس روت جهاز"))
+        val names = (0 until crowTools().length()).map {
+            crowTools().getJSONObject(it).getJSONObject("function")
+                .getString("name") }
+        assertTrue("linux_shell" in names)
+        assertTrue("linux_status" in names)
+        assertTrue("linux_shell" in SENSITIVE_TOOLS)
+        assertFalse("linux_status" in SENSITIVE_TOOLS)
+    }
 }

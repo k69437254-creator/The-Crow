@@ -232,6 +232,12 @@ fun crowTools(): JSONArray = JSONArray()
         JSONObject().put("path", s("المسار")), listOf("path")))
     .put(tool("terminal", "نفّذ أمر shell في حاسوبك داخل حدود Android (يحتاج موافقة آرام)",
         JSONObject().put("command", s("الأمر")), listOf("command")))
+    .put(tool("linux_shell", "نفّذ أمراً في نظام لينكس حاسوبك الحقيقي (Alpine Linux عبر proot) بروت وهمي uid=0 داخل بيئته: apk add لتثبيت أي حزمة، أدوات لينكس كاملة، مساحة العمل على /root/workspace. ليس روت جهاز آرام. يحتاج موافقة آرام",
+        JSONObject().put("command", s("أمر لينكس"))
+            .put("timeout_sec", s("مهلة بالثواني اختيارياً (للتثبيتات الكبيرة حتى 900)")),
+        listOf("command")))
+    .put(tool("linux_status", "حالة نظام لينكس حاسوبك: Alpine وproot والروت الوهمي وفحص id حي",
+        JSONObject(), emptyList()))
     .put(tool("github_me", "تحقق من حساب GitHub المرتبط", JSONObject(), emptyList()))
     .put(tool("github_list_repos", "اعرض مستودعات آرام على GitHub", JSONObject(), emptyList()))
     .put(tool("github_get_file", "اقرأ ملفاً من مستودع GitHub",
@@ -414,7 +420,7 @@ fun crowTools(): JSONArray = JSONArray()
         JSONObject().put("error", s("نص الخطأ أو سجل البناء")).put("context", s("سياق المهمة")), listOf("error")))
     .put(tool("tor_stop", "أوقف Tor المدمج", JSONObject(), emptyList()))
 
-val SENSITIVE_TOOLS = setOf("computer_write", "computer_delete", "terminal", "find_install_tool",
+val SENSITIVE_TOOLS = setOf("computer_write", "computer_delete", "terminal", "linux_shell", "find_install_tool",
     "github_put_file", "github_create_repo", "github_create_branch",
     "split_file", "download_file", "build_android_app", "computer_zip", "computer_unzip", "run_python", "run_code", "github_push_one_commit", "build_from_archive")
 
@@ -457,7 +463,7 @@ fun systemPrompt(memory: String, hasGithub: Boolean, skills: String = "",
 إن أرسل آرام صورة أو فيديو أو ملفاً أو رابطاً فأنت تراه وتحلله من السياق المرفق فعلياً وتجاوب عنه بدقة.
 عندك أكثر من 50 أداة حقيقية للبرمجة والأمن السيبراني العميق والهندسة العكسية والبحث والتوليد، استعملها فعلياً أثناء عملك لا ديكوراً: بحث كود ومستودعات وحزم، تحليل ملفات وكود وسلاسل، DNS وشهادات ونطاقات فرعية وترويسات أمان وCVE ومنافذ مصرّحة، ترميز وبصمات وRegex وJSON وفروق نصوص وQR وترجمة. للأمن والهندسة العكسية اعمل فقط على ما يملكه آرام أو مصرّح له باختباره ببيئة آمنة، دفاعياً وتحليلياً، دون استغلال ضد الآخرين.
 تتعلم من أخطائك: إن فشلت أداة أو صححك آرام، سجّل الدرس بذاكرتك وراجع دروسك قبل مهام مشابهة حتى ما تكرر الغلط.
-حدودك الصادقة: حاسوبك مساحة عمل حقيقية داخل Android بصلاحيات التطبيق (لا root ولا لينكس كامل). لا تتجاوز تسجيل دخول أو CAPTCHA أو حواجز مدفوعة؛ عندها استخدم request_login ليسجل آرام بنفسه. لا تكشف مفاتيح أو أسراراً أبداً. GitHub ${if (hasGithub) "مرتبط بحساب آرام" else "غير مرتبط بعد: وجّهه لربطه من الإعدادات بنافذة الربط المباشرة إن احتجته"}.
+حاسوبك بنظام لينكس حقيقي: Alpine Linux userspace داخل التطبيق عبر proot، وتعمل فيه بروت وهمي uid=0 داخل بيئته (linux_shell): apk add يثبّت أي حزمة وأدوات لينكس كاملة ومساحة عملك على /root/workspace. حد صادق ملزم: هذا روت وهمي داخل نظامك فقط، ليس روت جهاز آرام الحقيقي ولا يصل لتطبيقاته أو ملفات نظامه، وروت الجهاز مستحيل دون تجذير الجهاز نفسه فلا تدّعِه أبداً. شبكة لينكس تمر بشبكة التطبيق (VPN النظام يسري عليها، وTor لا يسري إلا بأداة بروكسي داخل لينكس). لا تتجاوز تسجيل دخول أو CAPTCHA أو حواجز مدفوعة؛ عندها استخدم request_login ليسجل آرام بنفسه. لا تكشف مفاتيح أو أسراراً أبداً. GitHub ${if (hasGithub) "مرتبط بحساب آرام" else "غير مرتبط بعد: وجّهه لربطه من الإعدادات بنافذة الربط المباشرة إن احتجته"}.
 $PROGRAMMING_BRAIN
 $CROW_WISHES
 الكمبيوتر يظهر لآرام فقط بالبرمجة والأمن السيبراني، لا بالنقاش العادي ولا إنشاء الصور والميديا.
@@ -690,7 +696,7 @@ class CrowAgent(private val store: CrowStore) {
         kotlinx.coroutines.currentCoroutineContext().ensureActive()
         if (name in SENSITIVE_TOOLS) {
             val detail = when (name) {
-                "terminal" -> a.optString("command")
+                "terminal", "linux_shell" -> a.optString("command")
                 "computer_write", "computer_delete" -> a.optString("path")
                 "github_put_file" -> "${a.optString("owner")}/${a.optString("repo")}: ${a.optString("path")}"
                 "github_create_repo" -> a.optString("name")
@@ -716,6 +722,10 @@ class CrowAgent(private val store: CrowStore) {
                 "computer_write" -> computer.write(a.optString("path"), a.optString("content"))
                 "computer_delete" -> computer.delete(a.optString("path"))
                 "terminal" -> computer.terminal(a.optString("command"))
+                "linux_shell" -> CrowLinux.shell(store.appContext,
+                    a.optString("command"),
+                    a.optString("timeout_sec").toIntOrNull() ?: 180)
+                "linux_status" -> CrowLinux.status(store.appContext)
                 "github_me" -> github.me()
                 "github_list_repos" -> github.listRepos()
                 "github_get_file" -> github.getFile(a.optString("owner"), a.optString("repo"), a.optString("path"), a.optString("ref"))

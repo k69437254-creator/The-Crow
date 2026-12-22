@@ -1463,10 +1463,10 @@ fun ComputerScreen(store: CrowStore, back: () -> Unit) {
         Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(command, { command = it }, Modifier.weight(1f),
-                placeholder = { Text("أمر shell…", color = Dim) }, singleLine = true)
+                placeholder = { Text("أمر لينكس — root@crow# …", color = Dim) }, singleLine = true)
             Spacer(Modifier.width(6.dp))
             Button(onClick = { scope.launch {
-                output = try { withContext(Dispatchers.IO) { computer.terminal(command) } }
+                output = try { CrowLinux.shell(ctx, command) }
                     catch (e: Throwable) { "تعذّر تنفيذ الأمر: ${e.message ?: e.javaClass.simpleName}" }
             } }, colors = ButtonDefaults.buttonColors(containerColor = Blood)) { Text("نفّذ") }
         }

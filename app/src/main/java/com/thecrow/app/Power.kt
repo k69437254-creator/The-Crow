@@ -705,9 +705,11 @@ fun computerInfo(store: CrowStore): String {
         append("- تخزين متاح للجهاز: ${root.usableSpace / 1024 / 1024}MB\n")
         append("- ذاكرة العملية: ${(rt.totalMemory() - rt.freeMemory()) / 1024 / 1024}MB / " +
             "${rt.maxMemory() / 1024 / 1024}MB، أنوية: ${rt.availableProcessors()}\n")
-        append("- تيرمنال shell بمهلة 120 ثانية، ضغط/فك ZIP، تقسيم وتنزيل حتى 500MB، " +
+        append("- نظام لينكس حقيقي Alpine 3.25.1 عبر proot بروت وهمي uid=0 داخل بيئته " +
+            "(linux_shell/linux_status، apk يعمل، /root/workspace مربوط بمساحة العمل).\n")
+        append("- تيرمنال shell، ضغط/فك ZIP، تقسيم وتنزيل حتى 500MB، " +
             "بناء تطبيقات عبر GitHub Actions، بحث عميق، و${crowTools().length()} أداة حقيقية.\n")
-        append("حد صادق: داخل Android sandbox بصلاحيات التطبيق — لا root ولا لينكس كامل ولا SDK محلي.")
+        append("حد صادق: " + linuxHonestyNote() + " لا SDK أندرويد محلي.")
     }
 }
 
