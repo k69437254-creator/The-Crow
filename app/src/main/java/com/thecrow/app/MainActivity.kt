@@ -107,7 +107,8 @@ fun CrowApp() {
     var screen by remember { mutableStateOf("chat") }
     val messages = remember { mutableStateListOf<Msg>().apply {
         addAll(store.loadChat().map { m ->
-            if (m.role == "crow" && m.text.contains("المجروح")) m.copy(text = CROW_WELCOME) else m
+            if (m.role == "crow" && (m.text.contains("المجروح") || m.text.contains("Aram Aoyal")))
+                m.copy(text = CROW_WELCOME) else m
         })
         if (isEmpty()) add(Msg("crow", CROW_WELCOME))
     } }
@@ -118,6 +119,7 @@ fun CrowApp() {
     var approvalDeferred by remember { mutableStateOf<CompletableDeferred<Boolean>?>(null) }
     var loginReq by remember { mutableStateOf<Pair<String, String>?>(null) }
     var loginDeferred by remember { mutableStateOf<CompletableDeferred<Boolean>?>(null) }
+    var crashLog by remember { mutableStateOf(readCrashLog(ctx)) }
 
     var pendingFile by remember { mutableStateOf<File?>(null) }
     var pendingMime by remember { mutableStateOf("") }
@@ -135,8 +137,8 @@ fun CrowApp() {
                     }
                 }
                 val mime = ctx.contentResolver.getType(uri) ?: "application/octet-stream"
-                if (size > 25L * 1024 * 1024) {
-                    withContext(Dispatchers.Main) { status = "المرفق أكبر من 25MB" }
+                if (size > 200L * 1024 * 1024) {
+                    withContext(Dispatchers.Main) { status = "المرفق أكبر من 200MB" }
                     return@launch
                 }
                 val inbox = File(store.computer, "workspace/inbox").apply { mkdirs() }
@@ -145,8 +147,8 @@ fun CrowApp() {
                 ctx.contentResolver.openInputStream(uri)?.use { input ->
                     dest.outputStream().use { input.copyTo(it) }
                 }
-                if (dest.length() > 25L * 1024 * 1024) { dest.delete()
-                    withContext(Dispatchers.Main) { status = "المرفق أكبر من 25MB" }; return@launch }
+                if (dest.length() > 200L * 1024 * 1024) { dest.delete()
+                    withContext(Dispatchers.Main) { status = "المرفق أكبر من 200MB" }; return@launch }
                 withContext(Dispatchers.Main) { pendingFile = dest; pendingMime = mime }
             } catch (e: Throwable) {
                 withContext(Dispatchers.Main) { status = "تعذّر إرفاق الملف" }
@@ -155,7 +157,9 @@ fun CrowApp() {
     }
     val notifPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     LaunchedEffect(Unit) {
-        if (Build.VERSION.SDK_INT >= 33) notifPerm.launch(Manifest.permission.POST_NOTIFICATIONS)
+        if (Build.VERSION.SDK_INT >= 33) try {
+            notifPerm.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } catch (e: Throwable) { logHandledError(ctx, "notif-permission", e) }
     }
 
     fun persist() { val snapshot = messages.toList(); scope.launch(Dispatchers.IO) { store.saveChat(snapshot) } }
@@ -167,8 +171,7 @@ fun CrowApp() {
         messages.add(Msg("user", text.ifBlank { "حلّل هذا المرفق" },
             kind = if (att == null) "text" else "attachment",
             file = att?.absolutePath ?: "", mime = attMime)); persist()
-        busy = true; status = "Crow يكتب…"
-        CrowService.start(ctx, "ينفّذ: ${text.take(60)}")
+        busy = true; status = "الغراب يكتب…"
         scope.launch {
             var reply = "تعثّرت لحظة. أعد الإرسال يا سيدي."
             try {
@@ -194,7 +197,7 @@ fun CrowApp() {
             } finally {
                 messages.add(Msg("crow", reply)); persist()
                 busy = false; status = "متصل"
-                CrowService.stop(ctx); CrowService.done(ctx, reply)
+                CrowNotify.done(ctx, reply)
             }
         }
     }
@@ -210,29 +213,59 @@ fun CrowApp() {
                 screen == "computer" -> ComputerScreen(store) { screen = "chat" }
                 else -> Column(Modifier.fillMaxSize()) {
                     // WhatsApp/Matheux-style header
-                    Row(Modifier.fillMaxWidth().background(Panel).padding(10.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        CrowAvatar(46)
-                        Spacer(Modifier.width(10.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text("Crow", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Bone)
-                            Text(if (busy) status else "متصل", fontSize = 12.sp,
-                                color = if (busy) Blood else Dim)
+                    // Two-row header: buttons get their own full-width row so
+                    // they can never be clipped off a phone screen (RTL/font scale).
+                    Column(Modifier.fillMaxWidth().background(Panel).padding(10.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            CrowAvatar(46)
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text("الغراب", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Bone)
+                                Text(if (busy) status else "متصل", fontSize = 12.sp,
+                                    color = if (busy) Blood else Dim)
+                            }
                         }
-                        Button(onClick = { screen = "computer" },
-                            colors = ButtonDefaults.buttonColors(containerColor = Panel2),
-                            shape = RoundedCornerShape(16.dp),
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)) {
-                            Icon(Icons.Filled.Computer, "حاسوب Crow", tint = Bone, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(4.dp)); Text("حاسوبي", color = Bone, fontSize = 13.sp)
+                        Spacer(Modifier.height(8.dp))
+                        Row(Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = { screen = "settings" },
+                                modifier = Modifier.weight(1f),
+                                colors = ButtonDefaults.buttonColors(containerColor = Blood),
+                                shape = RoundedCornerShape(16.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)) {
+                                Icon(Icons.Filled.Settings, "الإعدادات", tint = Color.White, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("الإعدادات ⚙ أضف مفتاحك", color = Color.White, fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold, maxLines = 1)
+                            }
+                            Button(onClick = { screen = "computer" },
+                                modifier = Modifier.weight(1f),
+                                colors = ButtonDefaults.buttonColors(containerColor = Panel2),
+                                shape = RoundedCornerShape(16.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)) {
+                                Icon(Icons.Filled.Computer, "حاسوب الغراب", tint = Bone, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("حاسوبي", color = Bone, fontSize = 14.sp, maxLines = 1)
+                            }
                         }
-                        Spacer(Modifier.width(6.dp))
-                        Button(onClick = { screen = "settings" },
-                            colors = ButtonDefaults.buttonColors(containerColor = Blood),
-                            shape = RoundedCornerShape(16.dp),
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)) {
-                            Icon(Icons.Filled.Settings, "الإعدادات", tint = Color.White, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(4.dp)); Text("الإعدادات", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    }
+                    if (crashLog.isNotBlank()) {
+                        Card(Modifier.fillMaxWidth().padding(8.dp),
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFF2A0E18)),
+                            shape = RoundedCornerShape(14.dp)) {
+                            Column(Modifier.padding(12.dp)) {
+                                Text("🩸 سجل خطأ محلي (لم يُغلق التطبيق عليك)",
+                                    fontWeight = FontWeight.Bold, color = Bone)
+                                Text(crashLog.take(700), color = Dim, fontSize = 11.sp,
+                                    modifier = Modifier.heightIn(max = 140.dp)
+                                        .verticalScroll(rememberScrollState()))
+                                Row {
+                                    TextButton(onClick = { clearCrashLog(ctx); crashLog = "" }) {
+                                        Text("إخفاء ومسح السجل", color = Color(0xFFE8A0B0)) }
+                                    TextButton(onClick = { screen = "settings" }) {
+                                        Text("فتح الإعدادات", color = Dim) }
+                                }
+                            }
                         }
                     }
                     Box(Modifier.weight(1f)) {
@@ -270,8 +303,9 @@ fun CrowApp() {
                             verticalAlignment = Alignment.CenterVertically) {
                             if (pendingMime.startsWith("image/")) {
                                 val bmp = remember(pf.absolutePath) {
-                                    BitmapFactory.decodeFile(pf.absolutePath,
-                                        BitmapFactory.Options().apply { inSampleSize = 8 })
+                                    try { BitmapFactory.decodeFile(pf.absolutePath,
+                                        BitmapFactory.Options().apply { inSampleSize = 8 }) }
+                                    catch (e: Throwable) { null }
                                 }
                                 if (bmp != null) Image(bmp.asImageBitmap(), "معاينة المرفق",
                                     Modifier.size(44.dp).clip(RoundedCornerShape(8.dp)),
@@ -291,7 +325,7 @@ fun CrowApp() {
                         Spacer(Modifier.width(6.dp))
                         OutlinedTextField(value = input, onValueChange = { input = it },
                             modifier = Modifier.weight(1f),
-                            placeholder = { Text("آمر Crow… أو أرفق صورة/ملفاً/رابطاً", color = Dim) },
+                            placeholder = { Text("آمر الغراب… أو أرفق صورة/ملفاً/رابطاً", color = Dim) },
                             shape = RoundedCornerShape(24.dp),
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedContainerColor = Panel, unfocusedContainerColor = Panel,
@@ -388,7 +422,7 @@ fun TypingBubble() {
                     }
                     Spacer(Modifier.width(6.dp))
                 }
-                Text("Crow يكتب…", color = Color(0xFFE8A0B0), fontSize = 13.sp)
+                Text("الغراب يكتب…", color = Color(0xFFE8A0B0), fontSize = 13.sp)
             }
         }
     }
@@ -407,12 +441,20 @@ fun LoginScreen(url: String, reason: String, onDone: (Boolean) -> Unit) {
                 Text("أكملت الدخول") }
         }
         AndroidView(factory = { ctx ->
-            WebView(ctx).apply {
-                settings.javaScriptEnabled = true
-                settings.domStorageEnabled = true
-                CookieManager.getInstance().setAcceptCookie(true)
-                webViewClient = WebViewClient()
-                loadUrl(url)
+            try {
+                WebView(ctx).apply {
+                    settings.javaScriptEnabled = true
+                    settings.domStorageEnabled = true
+                    CookieManager.getInstance().setAcceptCookie(true)
+                    webViewClient = WebViewClient()
+                    loadUrl(url)
+                }
+            } catch (e: Throwable) {
+                logHandledError(ctx, "webview", e)
+                android.widget.TextView(ctx).apply {
+                    text = "تعذّر فتح نافذة تسجيل الدخول على هذا الجهاز: ${e.message}"
+                    setTextColor(android.graphics.Color.WHITE); setPadding(40, 40, 40, 40)
+                }
             }
         }, modifier = Modifier.fillMaxSize())
     }
@@ -476,6 +518,7 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
         Spacer(Modifier.height(12.dp))
         Row {
             Button(onClick = {
+              try {
                 store.azureEndpoint = azureEndpoint
                 if (deployment.isNotBlank()) store.setModel("azure", deployment.trim())
                 if (azureKey.isNotBlank()) store.secrets.put("azure_key", azureKey.trim())
@@ -484,6 +527,10 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
                 if (githubToken.isNotBlank()) store.secrets.put("github_token", githubToken.trim())
                 azureKey = ""; deepseekKey = ""; openaiKey = ""; githubToken = ""
                 note = "حُفظت مشفرة ✓"
+              } catch (e: Throwable) {
+                logHandledError(store.appContext, "settings-save", e)
+                note = "تعذّر الحفظ: ${e.message ?: e.javaClass.simpleName}. جرّب مجدداً."
+              }
             }, colors = ButtonDefaults.buttonColors(containerColor = Blood)) { Text("حفظ المفاتيح") }
             Spacer(Modifier.width(8.dp))
             OutlinedButton(onClick = {
@@ -518,6 +565,11 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
             }
         }
         Spacer(Modifier.height(18.dp))
+        Text("سجل الأخطاء المحلي", fontWeight = FontWeight.Bold, color = Bone)
+        val settingsCrash = remember { readCrashLog(store.appContext) }
+        Text(if (settingsCrash.isBlank()) "لا أخطاء مسجلة ✓" else settingsCrash.take(1500),
+            color = Dim, fontSize = 11.sp)
+        Spacer(Modifier.height(18.dp))
         SkillsSection(store)
     }
 }
@@ -536,7 +588,7 @@ fun SkillsSection(store: CrowStore) {
     var pendingSkill by remember { mutableStateOf<Pair<CrowSkill, String>?>(null) }
     fun persist() { store.saveSkills(skills.toList()) }
     fun clearForm() { editingId = null; name = ""; desc = ""; instructions = ""; whenToUse = "" }
-    Text("مهارات Crow 🩸", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Bone)
+    Text("مهارات الغراب 🩸", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Bone)
     Text("أضف مهارة باسم ووصف وتعليمات ومتى تُستعمل؛ المفعّلة تدخل موجّه الوكيل فعلياً وتُطبق تعليماتها عند مطابقة طلبك. المهارات الجاهزة قابلة للتعديل والحذف.",
         color = Dim, fontSize = 13.sp)
     Spacer(Modifier.height(10.dp))
@@ -617,7 +669,7 @@ fun SkillsSection(store: CrowStore) {
         label = { Text("الوصف") }, singleLine = true)
     Spacer(Modifier.height(8.dp))
     OutlinedTextField(instructions, { instructions = it }, Modifier.fillMaxWidth(),
-        label = { Text("التعليمات (ماذا يفعل Crow فعلياً)") }, minLines = 2, maxLines = 5)
+        label = { Text("التعليمات (ماذا يفعل الغراب فعلياً)") }, minLines = 2, maxLines = 5)
     Spacer(Modifier.height(8.dp))
     OutlinedTextField(whenToUse, { whenToUse = it }, Modifier.fillMaxWidth(),
         label = { Text("متى تُستعمل") }, singleLine = true)
@@ -650,7 +702,8 @@ fun SkillsSection(store: CrowStore) {
 fun ComputerScreen(store: CrowStore, back: () -> Unit) {
     val computer = remember { Computer(store.computer) }
     var path by remember { mutableStateOf("workspace") }
-    var listing by remember { mutableStateOf(computer.list(path)) }
+    var listing by remember { mutableStateOf(try { computer.list(path) }
+        catch (e: Throwable) { "تعذّرت قراءة المجلد: ${e.message}" }) }
     var command by remember { mutableStateOf("") }
     var output by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
@@ -674,7 +727,10 @@ fun ComputerScreen(store: CrowStore, back: () -> Unit) {
             OutlinedTextField(command, { command = it }, Modifier.weight(1f),
                 placeholder = { Text("أمر shell…", color = Dim) }, singleLine = true)
             Spacer(Modifier.width(6.dp))
-            Button(onClick = { scope.launch { output = computer.terminal(command) } },
+            Button(onClick = { scope.launch {
+                output = try { computer.terminal(command) }
+                    catch (e: Throwable) { "تعذّر تنفيذ الأمر: ${e.message ?: e.javaClass.simpleName}" }
+            } },
                 colors = ButtonDefaults.buttonColors(containerColor = Blood)) { Text("نفّذ") }
         }
         if (output.isNotBlank()) Text(output, color = Dim, fontSize = 12.sp,
@@ -702,11 +758,13 @@ fun AttachmentView(m: Msg) {
     Column(Modifier.padding(bottom = 6.dp)) {
         if (m.mime.startsWith("image/")) {
             val bmp = remember(m.file) {
-                val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                BitmapFactory.decodeFile(m.file, opts)
-                opts.inSampleSize = maxOf(1, maxOf(opts.outWidth, opts.outHeight) / 720)
-                opts.inJustDecodeBounds = false
-                BitmapFactory.decodeFile(m.file, opts)
+                try {
+                    val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    BitmapFactory.decodeFile(m.file, opts)
+                    opts.inSampleSize = maxOf(1, maxOf(opts.outWidth, opts.outHeight) / 720)
+                    opts.inJustDecodeBounds = false
+                    BitmapFactory.decodeFile(m.file, opts)
+                } catch (e: Throwable) { null }
             }
             if (bmp != null) Image(bmp.asImageBitmap(), f.name,
                 Modifier.fillMaxWidth().heightIn(max = 280.dp).clip(RoundedCornerShape(10.dp)),

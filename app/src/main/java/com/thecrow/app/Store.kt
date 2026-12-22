@@ -97,9 +97,13 @@ class CrowStore(ctx: Context) {
         }
         return try {
             val arr = JSONArray(skillsFile.readText())
-            MutableList(arr.length()) { i -> val o = arr.getJSONObject(i)
+            val loaded = MutableList(arr.length()) { i -> val o = arr.getJSONObject(i)
                 CrowSkill(o.optString("id"), o.optString("name"), o.optString("description"),
                     o.optString("instructions"), o.optString("whenToUse"), o.optBoolean("enabled", true)) }
+            // Merge in newly shipped default skills without touching آرام's own edits.
+            val missing = defaultSkills().filter { d -> loaded.none { it.id == d.id } }
+            if (missing.isNotEmpty()) { loaded.addAll(missing); saveSkills(loaded) }
+            loaded
         } catch (e: Throwable) { defaultSkills().toMutableList() }
     }
     @Synchronized fun saveSkills(skills: List<CrowSkill>) {
@@ -137,5 +141,14 @@ fun defaultSkills(): List<CrowSkill> = listOf(
         "عند إرسال صورة أو ملف أو PDF أو رابط"),
     CrowSkill("arabic-writing", "كتابة عربية فخمة", "صياغة عربية عراقية قوية وواضحة",
         "اكتب بعربية عراقية سليمة، مباشرة وجريئة، دون حشو أو ردود محفوظة، وطول يناسب الطلب.",
-        "عند طلب كتابة أو صياغة أو شرح أو رسالة")
+        "عند طلب كتابة أو صياغة أو شرح أو رسالة"),
+    CrowSkill("code-engineering", "هندسة كود احترافية", "بحث مستودعات وحزم واختبار كود وبناء مشاريع",
+        "ابحث في مستودعات GitHub وحزم PyPI/npm/Maven بأدواتك المجانية، اكتب كوداً نظيفاً في حاسوبك، اختبره بالتيرمنال وRegex وJSON، واذكر ما تحققت منه فعلاً.",
+        "عند كتابة كود أو اختيار مكتبة أو إصلاح خطأ برمجي أو بناء مشروع"),
+    CrowSkill("reverse-engineering", "هندسة عكسية تحليلية", "تحليل ثابت لملفات APK/ELF/PE يملكها آرام",
+        "حلّل الملف المرفوع بأداة analyze_file: بصمات وإنتروبيا وسلاسل وبنية، وفسّر النتائج وحدودها. فقط ملفات يملكها آرام أو مصرّح له بتحليلها.",
+        "عند إرفاق APK أو ملف تنفيذي أو مكتبة وطلب تحليلها أو فهم بنيتها"),
+    CrowSkill("cybersecurity", "أمن سيبراني دفاعي", "فحص DNS/TLS/ترويسات/CVE لنطاقات مصرّحة",
+        "استعمل dns_lookup وrdap_domain وip_info وhttp_headers وtls_check وcve_lookup دفاعياً على ما يملكه آرام أو مصرّح له باختباره في بيئة آمنة، دون تجاوز حواجز أو استغلال ضد الآخرين، واذكر المصدر والحدود.",
+        "عند فحص نطاق أو شهادة أو ثغرة CVE أو ترويسات أمان أو معلومات IP")
 )

@@ -1,7 +1,7 @@
 # The Crow — الغراب 🐦‍⬛
 
 تطبيق Android (Kotlin + Jetpack Compose) بمحادثة مثل واتساب وبستايل Matheux الظلامي المرعب،
-ووكيل ذكي اسمه **Crow**: جريء قوي لا يخاف، ينفّذ فعلياً ولا يدّعي بلا نتيجة أداة.
+ووكيل ذكي اسمه **الغراب** من تطوير **آرام أويال**: جريء قوي لا يخاف، ينفّذ فعلياً ولا يدّعي بلا نتيجة أداة.
 
 ## القدرات الحقيقية
 - محادثة محفوظة، فقاعات متقابلة، مؤشر كتابة، تنقلات سلسة، أيقونة غراب أسود مجروح.
@@ -13,7 +13,11 @@
   رفع/تحديث ملفات (كوميت)، إنشاء مستودع وفرع، آخر الكوميتات.
 - **بطاقة موافقة** قبل كل كتابة حساسة/خارجية، و**نافذة تسجيل دخول داخلية**
   يسجل فيها المالك بنفسه عند الضرورة (لا حفظ كلمة سر، لا تجاوز CAPTCHA/حواجز).
-- خدمة خلفية أثناء التنفيذ + إشعار عند الإنهاء.
+- إشعار عند إنهاء المهمة، وحماية انهيار بسجل خطأ محلي يظهر في المحادثة والإعدادات بدل إغلاق التطبيق.
+- **خدمات احترافية مجانية دون مفاتيح**: توليد صور (Pollinations) وفيديو MP4 ونموذج 3D (OBJ + عارض HTML دوّار) وصوت وملفات،
+  بحث مستودعات GitHub وحزم PyPI/npm/Maven، تحليل وفهم كود، تحليل ثابت APK/ELF/PE (بصمات/إنتروبيا/سلاسل/بنية)،
+  DNS/RDAP/IP/ترويسات HTTP/شهادة TLS/CVE، ترميز وفك وبصمات وRegex وJSON، تقسيم ملفات كبيرة وتنزيلها بتدفق آمن،
+  ومرفقات حتى 200MB تُحلَّل بحدود ذاكرة آمنة.
 - بدون مفتاح API يعمل بوضع مباشر: «ابحث عن …»، فتح الروابط، ملفات الحاسوب، مستودعات GitHub.
 
 ## حدود صادقة
@@ -26,4 +30,10 @@
 
 
 ## 1.1.0
-Settings always visible in the chat header; crash-on-send fixed; bloody luxury chat; Crow creates real images (OpenAI key or honest local art), MP4 video, TTS audio and files in chat; attach images/files (vision or on-device OCR) and links for analysis.
+Settings always visible in the chat header; crash-on-send fixed; bloody luxury chat; الغراب creates real images (OpenAI key or honest local art), MP4 video, TTS audio and files in chat; attach images/files (vision or on-device OCR) and links for analysis.
+
+## 1.4.0
+Two-row chat header (settings can never be clipped), agent renamed الغراب / آرام أويال,
+free no-key image generation, professional free services (code/reverse-engineering/defensive
+security), local 3D models (OBJ + HTML viewer), large-file split/download, and crash
+protection with a local error log instead of the app closing.

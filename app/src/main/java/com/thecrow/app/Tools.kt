@@ -20,7 +20,7 @@ object Http {
             conn.requestMethod = method
             conn.connectTimeout = timeoutMs; conn.readTimeout = timeoutMs
             conn.instanceFollowRedirects = true
-            conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) TheCrow/1.0")
+            conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) TheCrow/1.4")
             headers.forEach { (k, v) -> conn.setRequestProperty(k, v) }
             if (body != null) {
                 conn.doOutput = true
@@ -40,7 +40,7 @@ object Http {
             conn.requestMethod = "GET"
             conn.connectTimeout = timeoutMs; conn.readTimeout = timeoutMs
             conn.instanceFollowRedirects = true
-            conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) TheCrow/1.3")
+            conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) TheCrow/1.4")
             val code = conn.responseCode
             val stream = if (code in 200..399) conn.inputStream else conn.errorStream
             val data = stream?.use { it.readBytes() } ?: ByteArray(0)
@@ -100,7 +100,7 @@ object WebTools {
     }
 }
 
-/** The Crow's computer: a real persistent workspace inside Android app sandbox. */
+/** الغراب's computer: a real persistent workspace inside Android app sandbox. */
 class Computer(private val root: File) {
     private fun resolve(path: String): File {
         val f = File(root, path.removePrefix("/")).canonicalFile
@@ -134,13 +134,19 @@ class Computer(private val root: File) {
         val blocked = listOf("rm -rf /", "mkfs", "shutdown", "reboot", ":(){", "dd if=", "> /dev/")
         if (blocked.any { command.contains(it) }) return@withContext "أمر مدمّر محظور."
         val work = File(root, "workspace").apply { mkdirs() }
-        val proc = ProcessBuilder("/system/bin/sh", "-c", command)
-            .directory(work).redirectErrorStream(true)
-            .apply { environment()["HOME"] = root.absolutePath; environment()["CROW_COMPUTER"] = root.absolutePath }
-            .start()
+        // Redirect to a file: reading after waitFor deadlocks on large output.
+        val outFile = File(root, "logs/terminal_out.txt").apply { parentFile?.mkdirs() }
+        val proc = try {
+            ProcessBuilder("/system/bin/sh", "-c", command)
+                .directory(work).redirectErrorStream(true).redirectOutput(outFile)
+                .apply { environment()["HOME"] = root.absolutePath; environment()["CROW_COMPUTER"] = root.absolutePath }
+                .start()
+        } catch (e: Throwable) {
+            return@withContext "تعذّر تشغيل التيرمنال: ${e.message ?: e.javaClass.simpleName}"
+        }
         val finished = proc.waitFor(30, TimeUnit.SECONDS)
         if (!finished) { proc.destroyForcibly(); return@withContext "انتهت المهلة (30 ثانية) وأُوقف الأمر." }
-        val out = proc.inputStream.bufferedReader().readText().take(12000)
+        val out = try { outFile.readText(Charsets.UTF_8).take(12000) } catch (e: Throwable) { "" }
         "exit=${proc.exitValue()}\n$out"
     }
 }

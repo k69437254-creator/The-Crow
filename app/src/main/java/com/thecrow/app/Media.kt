@@ -53,7 +53,7 @@ fun freeImageUrl(prompt: String, seed: Int): String {
  * key when present; otherwise the free no-key Pollinations service is the
  * default, with an honest local artwork fallback when it is unreachable.
  * Video is a real MP4 encoded with MediaCodec; audio is real TTS (or a synth
- * fallback); files are written into Crow's workspace. Nothing is claimed
+ * fallback); files are written into الغراب's workspace. Nothing is claimed
  * without an actual file.
  */
 object CrowMedia {
@@ -113,7 +113,7 @@ object CrowMedia {
         withContext(Dispatchers.IO) { drawArtwork(prompt, 1024).compress(Bitmap.CompressFormat.PNG, 100, FileOutputStream(f)) }
         return CreatedMedia(f, "image",
             "خدمة الصور المجانية ما ردّت هسه، فرسمت لك هذه الصورة محلياً على جهازك " +
-            "(فن دامي بأسلوب Crow). جرّب بعد شوية وأولّدها لك بالذكاء الاصطناعي مجاناً.")
+            "(فن دامي بأسلوب الغراب). جرّب بعد شوية وأولّدها لك بالذكاء الاصطناعي مجاناً.")
     }
 
     /** Seeded bloody crow artwork; the prompt shapes colours/splatter and is captioned. */
@@ -310,7 +310,7 @@ object CrowMedia {
             }
         } ?: false
         if (ok && f.exists() && f.length() > 1000)
-            return CreatedMedia(f, "audio", "ملف صوتي حقيقي بصوت Crow يقرأ نصّك.")
+            return CreatedMedia(f, "audio", "ملف صوتي حقيقي بصوت الغراب يقرأ نصّك.")
         // Honest fallback: dark ambient synth WAV generated on-device.
         withContext(Dispatchers.IO) { writeAmbientWav(f, text.hashCode()) }
         return CreatedMedia(f, "audio",
@@ -340,6 +340,23 @@ object CrowMedia {
         }
     }
 
+    // ---------- 3D (free, generated locally) ----------
+    /** Real 3D: OBJ model file + standalone rotatable HTML viewer, both in chat. */
+    suspend fun create3D(store: CrowStore, prompt: String): List<CreatedMedia> =
+        withContext(Dispatchers.IO) {
+            val mesh = generateMesh(prompt)
+            val obj = unique(store, "crow_3d", "obj")
+            obj.writeText(meshToObj(mesh, prompt), Charsets.UTF_8)
+            val viewer = unique(store, "crow_3d_viewer", "html")
+            viewer.writeText(meshViewerHtml(mesh, prompt), Charsets.UTF_8)
+            listOf(
+                CreatedMedia(viewer, "file",
+                    "نموذج 3D حقيقي (${mesh.name}: ${mesh.vertices.size} رأساً و${mesh.faces.size} وجهاً) " +
+                    "مولّد محلياً مجاناً دون مفتاح. افتح هذا العارض ودوّره بيدك."),
+                CreatedMedia(obj, "file",
+                    "ملف النموذج OBJ للتنزيل والاستعمال في Blender وغيره: ${obj.name} (${obj.length()} بايت)."))
+        }
+
     // ---------- files ----------
     fun createFile(store: CrowStore, name: String, content: String): CreatedMedia {
         val safe = name.substringAfterLast('/').substringAfterLast('\\')
@@ -349,7 +366,7 @@ object CrowMedia {
         if (f.exists()) f = File(dir, "${safe.substringBeforeLast('.')}_${System.currentTimeMillis()}" +
             (if ('.' in safe) "." + safe.substringAfterLast('.') else ""))
         f.writeText(content, Charsets.UTF_8)
-        return CreatedMedia(f, "file", "أُنشئ الملف فعلياً: ${f.name} (${f.length()} بايت) في مساحة عمل Crow.")
+        return CreatedMedia(f, "file", "أُنشئ الملف فعلياً: ${f.name} (${f.length()} بايت) في مساحة عمل الغراب.")
     }
 
     // ---------- attachment analysis ----------
@@ -445,22 +462,29 @@ object CrowMedia {
     private suspend fun analyzePdf(file: File): String = withContext(Dispatchers.IO) {
         val fd = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
         val renderer = PdfRenderer(fd)
+        try {
         val pages = renderer.pageCount
         val sb = StringBuilder("PDF «${file.name}» — $pages صفحة. ")
         val limit = minOf(pages, 3)
         for (i in 0 until limit) {
             val page = renderer.openPage(i)
-            val bmp = Bitmap.createBitmap(page.width * 2, page.height * 2, Bitmap.Config.ARGB_8888)
+            // Cap render size: a huge page at 2x can OOM and kill the app.
+            val scale = minOf(2f, 1600f / maxOf(1, page.width))
+            val bmp = Bitmap.createBitmap(
+                maxOf(1, (page.width * scale).toInt()),
+                maxOf(1, (page.height * scale).toInt()), Bitmap.Config.ARGB_8888)
             bmp.eraseColor(AColor.WHITE)
             page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
             page.close()
             val text = ocrBitmap(bmp)
+            bmp.recycle()
             if (text.isNotBlank()) sb.append("\n--- صفحة ${i + 1} (OCR) ---\n").append(text.take(6000))
         }
-        renderer.close(); fd.close()
         if (pages > limit) sb.append("\n[حُلّلت أول $limit صفحات من $pages]")
         if (sb.length < 80) sb.append("لم يُستخرج نص واضح؛ قد يكون PDF صوراً ممسوحة.")
         sb.toString()
+        } finally { try { renderer.close() } catch (e: Throwable) {}
+            try { fd.close() } catch (e: Throwable) {} }
     }
 
     suspend fun ocrBitmap(bmp: Bitmap): String = try {
@@ -470,7 +494,7 @@ object CrowMedia {
                 .addOnSuccessListener { if (cont.isActive) cont.resume(it.text.trim()) }
                 .addOnFailureListener { if (cont.isActive) cont.resume("") }
         }
-        recognizer.close()
+        try { recognizer.close() } catch (e: Throwable) {}
         result
     } catch (e: Throwable) { "" }
 
