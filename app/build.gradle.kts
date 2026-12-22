@@ -45,3 +45,22 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
 }
+
+// Surface unit-test failures as CI annotations (logs need admin rights).
+tasks.withType<Test>().configureEach {
+    doLast {
+        val dir = layout.buildDirectory.dir("test-results").get().asFile
+        dir.walkTopDown().filter { it.name.startsWith("TEST-") && it.extension == "xml" }
+            .forEach { f ->
+                val text = f.readText()
+                Regex("(?s)<failure[^>]*message=\"([^\"]*)\"[^>]*>(.*?)</failure>")
+                    .findAll(text).forEach { m ->
+                        val msg = (m.groupValues[1] + " " + m.groupValues[2])
+                            .replace(Regex("<[^>]+>"), " ")
+                            .replace("%", "%25").replace("\n", "%0A").replace("\r", "")
+                            .take(1500)
+                        println("::error title=Unit test failure::" + msg)
+                    }
+            }
+    }
+}
