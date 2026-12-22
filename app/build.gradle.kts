@@ -87,7 +87,7 @@ gradle.buildFinished {
             .filter { it.isFile && it.length() in 1..2_000_000 &&
                 (it.extension == "log" || it.extension == "txt") }
             .forEach { file ->
-                file.readLines().filter { it.contains("error:") }.take(20).forEach { line ->
+                file.readLines().filter { it.contains("error:") || it.contains("e: file") || it.contains("Internal compiler error") || it.contains("OutOfMemory") }.take(20).forEach { line ->
                     println("::error title=Kotlin compile::" + line
                         .replace("%", "%25").replace("\r", "").take(2000))
                 }

@@ -421,4 +421,19 @@ class CrowTest {
         assertTrue("linux_shell" in SENSITIVE_TOOLS)
         assertFalse("linux_status" in SENSITIVE_TOOLS)
     }
+    @Test fun crowWishesBoundaries() {
+        assertTrue(digitalHandsBoundary("payment").contains("لا دفع ذاتي"))
+        assertTrue(digitalHandsBoundary("server").contains("لا نشر"))
+        assertTrue(digitalHandsBoundary("client").contains("موافقة آرام"))
+        assertEquals(listOf("linux", "search", "fetch", "terminal"),
+            parallelKinds())
+        val names = (0 until crowTools().length()).map {
+            crowTools().getJSONObject(it).getJSONObject("function")
+                .getString("name") }
+        listOf("parallel_work", "digital_hands", "self_learn")
+            .forEach { assertTrue(it, it in names) }
+        assertTrue("parallel_work" in SENSITIVE_TOOLS)
+        assertTrue("digital_hands" in SENSITIVE_TOOLS)
+        assertFalse("self_learn" in SENSITIVE_TOOLS)
+    }
 }

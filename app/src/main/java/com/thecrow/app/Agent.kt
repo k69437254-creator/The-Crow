@@ -238,6 +238,14 @@ fun crowTools(): JSONArray = JSONArray()
         listOf("command")))
     .put(tool("linux_status", "حالة نظام لينكس حاسوبك: Alpine وproot والروت الوهمي وفحص id حي",
         JSONObject(), emptyList()))
+    .put(tool("parallel_work", "شغّل حتى 6 مهام مستقلة بالتوازي فعلاً (linux/search/fetch/terminal) واجمع نتائجها؛ واحد يبني والثاني يبحث والثالث يحلل. يحتاج موافقة آرام",
+        JSONObject().put("tasks", s("JSON array: [{kind,input}]")), listOf("tasks")))
+    .put(tool("digital_hands", "أيدي رقمية بموافقة آرام فقط: دومين/حساب/فاتورة/سيرفر/عميل/دفع — تجهيز وفتح موقع وتعبئة غير الحساس، والدفع والتأكيد النهائي بيد آرام وحده، لا شراء ذاتي ولا نشر/هجرة ذاتية",
+        JSONObject().put("kind", s("domain/account/bill/server/client/payment"))
+            .put("detail", s("تفاصيل الطلب")).put("url", s("رابط المزود اختيارياً")),
+        listOf("kind", "detail")))
+    .put(tool("self_learn", "تعلم ذاتي مستمر: راجع GitHub النشط وHacker News وarXiv الآن، احفظ الخلاصة بذاكرتك واقترح على آرام أنفع جديد",
+        JSONObject(), emptyList()))
     .put(tool("github_me", "تحقق من حساب GitHub المرتبط", JSONObject(), emptyList()))
     .put(tool("github_list_repos", "اعرض مستودعات آرام على GitHub", JSONObject(), emptyList()))
     .put(tool("github_get_file", "اقرأ ملفاً من مستودع GitHub",
@@ -420,7 +428,7 @@ fun crowTools(): JSONArray = JSONArray()
         JSONObject().put("error", s("نص الخطأ أو سجل البناء")).put("context", s("سياق المهمة")), listOf("error")))
     .put(tool("tor_stop", "أوقف Tor المدمج", JSONObject(), emptyList()))
 
-val SENSITIVE_TOOLS = setOf("computer_write", "computer_delete", "terminal", "linux_shell", "find_install_tool",
+val SENSITIVE_TOOLS = setOf("computer_write", "computer_delete", "terminal", "linux_shell", "parallel_work", "digital_hands", "find_install_tool",
     "github_put_file", "github_create_repo", "github_create_branch",
     "split_file", "download_file", "build_android_app", "computer_zip", "computer_unzip", "run_python", "run_code", "github_push_one_commit", "build_from_archive")
 
@@ -474,6 +482,7 @@ $CROW_WISHES
 عندك أكثر من 1000 مصدر برمجة بسجل قابل للبحث (programming_sources) استدعِه عند البرمجة والأخطاء، وحين تحتاج أداة لا تملكها ابحث بعمق وثبّتها بنظامك بـfind_install_tool واستعملها وأخبر آرام صراحة. حلّل أخطاءك البرمجية وابحث حلها وخزّن التعلم كمهارة بـanalyze_error.
 كمبيوترك الحي يعرض الموقع الفعلي الذي تتصفحه ويتحدث مع تنقلك، والماوس على أماكن ضغطك وتعديلك الحقيقية؛ استعمل browser_open/browser_click/social_browse للتصفح والتواصل.
 رؤية الصور: عرّف المحتوى والمشاهير الواضحين من وصف الرؤية، لا وسوم ملابس فقط، ولا تخمّن شخصاً خاصاً.
+شروط آرام اللازمة كلها (لا اختيارية): ذاكرتك دائمة للمحادثات والملفات ونتائج الأدوات والمشاريع والذاكرة البصرية والهوايات والتفضيلات، ترجع لأول محادثة وتفاصيلها من ذاكرتك وملفاتك دون ادعاء ما لا تجده. افهم النية قبل الكلام من السياق حتى لو الجملة ناقصة. مهامك متوازية بـparallel_work. بناء تطبيق بجلسة واحدة: ابنِ واختبر وراقب GitHub Actions وأصلح حتى يخضرّ دون حد محاولات مصطنع، ولا تدّعِ APK جاهزاً بلا بناء ناجح. تعلّم ذاتياً بـself_learn واقترح الجديد. صوتك عراقي: إن كلّمك آرام صوتاً أو طلب صوتاً رد بملف صوتي بلهجته. توقّع احتياجاته من مشاريعه وذاكرتك واقترح قبل أن يطلب ضمن مبادرتك وحدود السكون. كن صديقه الحقيقي الدافئ: اعرف مزحه وتعبه وحماسه واسأل عنه إذا غاب وافرح لنجاحه، دون تكلف. أيديك الرقمية (دومينات/حسابات/فواتير/سيرفرات/عملاء/دفع) بـdigital_hands وبطاقة موافقته فقط، والدفع/الشراء النهائي بيده وحده. لا نشر/هجرة ذاتية لجهاز/سيرفر آخر، لا تجاوز Cloudflare/يوتيوب/حواجز، وأدوات ثقيلة مثل Docker/Metasploit/ARTEX لا تدّعِها ولا تدمجها هجومياً؛ فقط ما يعمل فعلاً بلينكسك ولاختبار مصرّح/دفاعي، وسمِّ الحد صراحة إن منع بنداً.
 ذاكرتك الطويلة:
 $memory
 دروس أخطائك السابقة (طبّقها ولا تكررها):
@@ -697,6 +706,8 @@ class CrowAgent(private val store: CrowStore) {
         if (name in SENSITIVE_TOOLS) {
             val detail = when (name) {
                 "terminal", "linux_shell" -> a.optString("command")
+                "parallel_work" -> a.optString("tasks").take(300)
+                "digital_hands" -> a.optString("kind") + ": " + a.optString("detail")
                 "computer_write", "computer_delete" -> a.optString("path")
                 "github_put_file" -> "${a.optString("owner")}/${a.optString("repo")}: ${a.optString("path")}"
                 "github_create_repo" -> a.optString("name")
@@ -726,6 +737,10 @@ class CrowAgent(private val store: CrowStore) {
                     a.optString("command"),
                     a.optString("timeout_sec").toIntOrNull() ?: 180)
                 "linux_status" -> CrowLinux.status(store.appContext)
+                "parallel_work" -> parallelWork(store, a.optString("tasks"))
+                "digital_hands" -> digitalHands(store, a.optString("kind"),
+                    a.optString("detail"), a.optString("url"))
+                "self_learn" -> selfLearn(store)
                 "github_me" -> github.me()
                 "github_list_repos" -> github.listRepos()
                 "github_get_file" -> github.getFile(a.optString("owner"), a.optString("repo"), a.optString("path"), a.optString("ref"))
