@@ -7,6 +7,19 @@ import org.json.JSONObject
 
 const val CROW_WELCOME = "أهلًا سيدي أنا الغراب من تطوير آرام أويال أنا وكيل ذكاء اصطناعي متطور جدًا، صُمِمَت للمهمات الحساسة والكبيرة، يمكنك ربطي بحسابك على Github من خلال الاعدادات، كذلك قم بربط Api key الخاص بنموذجك العقل الذي سأعمل من خلاله لتلبية رغباتك."
 
+/** A reply that only promises to check/do something later must never end
+ *  the turn in silence: the loop forces Crow to execute it and report. */
+fun isUnkeptPromise(text: String): Boolean {
+    val t = text.trim()
+    if (t.length > 400) return false
+    return listOf("خليني أتأكد", "خليني اتأكد", "خلّيني أتأكد", "سأتأكد", "راح أتأكد",
+        "سأتحقق", "راح أتحقق", "خليني أتحقق", "دعني أتحقق", "دعني أتأكد",
+        "لحظة واحدة", "انتظر لحظة", "انتظرني", "سأفحص", "راح أفحص", "خليني أفحص",
+        "سأجرب الآن", "راح أجرب", "سأبدأ الآن", "let me check", "i'll check",
+        "i will check", "one moment", "wait a moment")
+        .any { t.lowercase().contains(it) }
+}
+
 /** Pure no-key reply for ordinary chat (null = a direct tool command). Never throws. */
 fun localReplyFor(text: String): String? {
     val t = text.trim()
@@ -545,8 +558,16 @@ class CrowAgent(private val store: CrowStore) {
             } catch (e: Throwable) { null } ?: return "رد غير مفهوم من عقل الغراب. أعد المحاولة."
             val calls = msg.optJSONArray("tool_calls")
             if (calls == null || calls.length() == 0 || forceFinal) {
-                onEvent("writing")
                 val text = msg.optString("content").trim()
+                // Never go silent after a promise: execute it now, then answer.
+                if (!forceFinal && isUnkeptPromise(text)) {
+                    LiveWork.log("وعد متابعة — ينفّذه الآن ولا يسكت", text.take(200), "step")
+                    messages.put(msg)
+                    messages.put(JSONObject().put("role", "system").put("content",
+                        "قلتَ إنك ستتحقق/تفحص ثم توقفت. ممنوع السكوت بعد وعد: نفّذ الفحص الآن فوراً بأدواتك الحقيقية (مثلاً github_me للتحقق من ربط الحساب) وارجع لآرام بالنتيجة الفعلية في نفس الرد."))
+                    continue
+                }
+                onEvent("writing")
                 return text.ifBlank { "خلصت يا سيدي." }
             }
             messages.put(msg)

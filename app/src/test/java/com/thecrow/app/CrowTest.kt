@@ -263,6 +263,12 @@ class CrowTest {
         assertEquals("T", title); assertEquals(2, formats.size)
         assertTrue(formats.any { it.audioOnly }); assertTrue(formats.any { !it.audioOnly })
     }
+    @Test fun unkeptPromiseNeverEndsTurn() {
+        assertTrue(isUnkeptPromise("خليني أتأكد إذا صار الحساب مربوط فعلاً..."))
+        assertTrue(isUnkeptPromise("سأتحقق الآن وأرجع لك"))
+        assertFalse(isUnkeptPromise("تأكدت: حسابك مربوط فعلاً باسم k69437254-creator ✓"))
+        assertFalse(isUnkeptPromise("هلا بيك يا سيدي، شلونك اليوم؟"))
+    }
     @Test fun newToolsRegistered() {
         val names = (0 until crowTools().length()).map {
             crowTools().getJSONObject(it).getJSONObject("function").getString("name") }
