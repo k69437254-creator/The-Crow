@@ -694,35 +694,55 @@ fun CrowApp() {
 
 @Composable
 fun FeatherBackground() {
-    // Bloody luxury backdrop: deep crimson glow, drips, splatter and claw marks.
-    // Static drawing (seeded) so scrolling stays smooth.
-    Canvas(Modifier.fillMaxSize().clipToBounds().background(
-        Brush.verticalGradient(listOf(Color(0xFF0B0507), Color(0xFF16060B), Color(0xFF070708))))) {
-        drawCircle(Color(0xFF3D0714), radius = size.width * 0.55f,
-            center = Offset(size.width * 0.88f, size.height * 0.04f))
-        drawCircle(Color(0xFF24040D), radius = size.width * 0.40f,
-            center = Offset(size.width * 0.05f, size.height * 0.92f))
-        val rnd = Random(42)
-        repeat(90) { // splatter
-            val x = rnd.nextFloat() * size.width; val y = rnd.nextFloat() * size.height
-            drawCircle(Color(0xFF5E0A1C).copy(alpha = 0.16f + rnd.nextFloat() * 0.30f),
-                radius = 1.5f + rnd.nextFloat() * 5f, center = Offset(x, y))
+    // Aram's crow artwork (black crow, wings spread over fog) as the chat
+    // backdrop, professionally darkened with a crimson-black gradient so
+    // messages stay perfectly readable and the horror identity remains.
+    // Stored as base64 asset (snapshot-safe) and decoded once.
+    val ctx = LocalContext.current
+    val bitmap = remember {
+        try {
+            val b64 = ctx.assets.open("crow_background.b64")
+                .bufferedReader().readText().replace("\n", "").trim()
+            val bytes = android.util.Base64.decode(b64, android.util.Base64.DEFAULT)
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+        } catch (e: Throwable) { null }
+    }
+    Box(Modifier.fillMaxSize().clipToBounds()
+        .background(Brush.verticalGradient(listOf(
+            Color(0xFF0B0507), Color(0xFF16060B), Color(0xFF070708))))) {
+        if (bitmap != null) {
+            Image(bitmap.asImageBitmap(), contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize())
         }
-        repeat(14) { // blood drips from the top
-            val x = rnd.nextFloat() * size.width
-            val len = 30f + rnd.nextFloat() * 150f
-            drawLine(Color(0xFF7A0D24).copy(alpha = 0.55f), Offset(x, 0f), Offset(x, len),
-                strokeWidth = 2.5f + rnd.nextFloat() * 2.5f)
-            drawCircle(Color(0xFF8E0C26).copy(alpha = 0.7f), radius = 4f + rnd.nextFloat() * 4f,
-                center = Offset(x, len))
+        // Darkening + crimson gradient: crow silhouette stays visible in
+        // the fog while bubble text keeps full contrast.
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(
+            Color(0xFF050203).copy(alpha = 0.82f),
+            Color(0xFF12040A).copy(alpha = 0.66f),
+            Color(0xFF050203).copy(alpha = 0.88f)))))
+        Canvas(Modifier.fillMaxSize()) {
+            drawCircle(Color(0xFF3D0714).copy(alpha = 0.55f),
+                radius = size.width * 0.55f,
+                center = Offset(size.width * 0.88f, size.height * 0.04f))
+            val rnd = Random(42)
+            repeat(50) { // subtle splatter over the artwork
+                val x = rnd.nextFloat() * size.width
+                val y = rnd.nextFloat() * size.height
+                drawCircle(Color(0xFF5E0A1C)
+                    .copy(alpha = 0.10f + rnd.nextFloat() * 0.20f),
+                    radius = 1.5f + rnd.nextFloat() * 4f, center = Offset(x, y))
+            }
+            repeat(8) { // faint blood drips from the top
+                val x = rnd.nextFloat() * size.width
+                val len = 30f + rnd.nextFloat() * 120f
+                drawLine(Color(0xFF7A0D24).copy(alpha = 0.35f),
+                    Offset(x, 0f), Offset(x, len),
+                    strokeWidth = 2f + rnd.nextFloat() * 2f)
+                drawCircle(Color(0xFF8E0C26).copy(alpha = 0.45f),
+                    radius = 3f + rnd.nextFloat() * 3f, center = Offset(x, len))
+            }
         }
-        repeat(5) { i -> // claw slashes
-            val x0 = size.width * (0.12f + i * 0.035f); val y0 = size.height * 0.30f
-            drawLine(Color(0xFF4A0818).copy(alpha = 0.6f), Offset(x0, y0),
-                Offset(x0 + size.width * 0.16f, y0 + size.height * 0.20f), strokeWidth = 3f)
-        }
-        drawCircle(Color(0xFF1A1A26), radius = size.width * 0.30f,
-            center = Offset(size.width * 0.86f, size.height * 0.10f)) // pale moon
     }
 }
 

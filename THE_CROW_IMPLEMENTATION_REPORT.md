@@ -353,3 +353,8 @@ his. Docker and phone root are impossible inside proot — Linux fake root
   notification; completion notifies as before. Stop button clears the
   checkpoint. Honest limit: force-stop/battery kill can still end the
   process; resume then happens on next app open, not while killed.
+- Chat background: Aram's attached artwork (black crow, wings spread
+  over fog, 736x1308) is the conversation backdrop, decoded once from a
+  base64 asset, crop-filled, darkened with a crimson-black gradient
+  (0.82/0.66/0.88 alpha) plus subtle splatter/drips so messages stay
+  readable and the dark horror identity remains.
