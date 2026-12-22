@@ -11,8 +11,8 @@ android {
         applicationId = "com.thecrow.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 16
-        versionName = "1.13.0"
+        versionCode = 17
+        versionName = "1.14.0"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
     buildTypes { getByName("release") { isMinifyEnabled = false } }
@@ -44,6 +44,7 @@ dependencies {
     implementation("io.github.dokar3:quickjs-kt-android:1.1.4")
     implementation("org.luaj:luaj-jse:3.0.1")
     implementation("org.apache-extras.beanshell:bsh:2.0b6")
+    implementation("androidx.work:work-runtime-ktx:2.10.0")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
 }

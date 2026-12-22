@@ -127,6 +127,24 @@ class CrowStore(ctx: Context) {
     var githubClientId: String
         get() = prefs.getString("github_client_id", "") ?: ""
         set(v) = prefs.edit().putString("github_client_id", v.trim()).apply()
+    /** Proactive awareness: pending-task alerts + respectful suggestions. */
+    var proactive: Boolean
+        get() = prefs.getBoolean("proactive", true)
+        set(v) = prefs.edit().putBoolean("proactive", v).apply()
+    var pendingTask: String
+        get() = prefs.getString("pending_task", "") ?: ""
+        set(v) = prefs.edit().putString("pending_task", v.take(300))
+            .putLong("pending_since", if (v.isBlank()) 0 else System.currentTimeMillis()).apply()
+    val pendingSince: Long get() = prefs.getLong("pending_since", 0)
+    var recentRequests: String
+        get() = prefs.getString("recent_requests", "") ?: ""
+        set(v) = prefs.edit().putString("recent_requests", v.take(2000)).apply()
+    var proactiveDay: Int
+        get() = prefs.getInt("proactive_day", -1)
+        set(v) = prefs.edit().putInt("proactive_day", v).apply()
+    var proactiveCount: Int
+        get() = prefs.getInt("proactive_count", 0)
+        set(v) = prefs.edit().putInt("proactive_count", v).apply()
     var githubLogin: String
         get() = prefs.getString("github_login", "") ?: ""
         set(v) = prefs.edit().putString("github_login", v.trim()).apply()

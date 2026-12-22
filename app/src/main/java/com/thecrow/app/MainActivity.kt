@@ -197,6 +197,7 @@ fun CrowApp() {
             kind = if (att == null) "text" else "attachment",
             file = att?.absolutePath ?: "", mime = attMime)); persist()
         busy = true; activities.clear(); setActivity("thinking"); LiveWork.start(text)
+        store.pendingTask = text; store.recentRequests = (text + "\n" + store.recentRequests).take(2000); scheduleProactive(ctx)
         CrowWorkService.start(ctx)
         scope.launch {
             var reply = "تعثّرت لحظة. أعد الإرسال يا سيدي."
@@ -243,7 +244,7 @@ fun CrowApp() {
                         file = made.file.absolutePath, mime = mimeFor(made.file, made.kind)))
                 } }
                 persist()
-                busy = false; activities.clear(); status = "متصل"; LiveWork.done(reply.take(200))
+                busy = false; activities.clear(); status = "متصل"; LiveWork.done(reply.take(200)); store.pendingTask = ""
                 CrowWorkService.stop(ctx)
                 CrowNotify.done(ctx, reply.ifBlank { "خلصت يا سيدي 🐦‍⬛" })
             }
@@ -747,6 +748,19 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
             var approveAlways by remember { mutableStateOf(store.approveAlways) }
             Switch(checked = approveAlways, onCheckedChange = {
                 approveAlways = it; store.approveAlways = it
+            })
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 14.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("وعي الغراب ومبادرته", fontWeight = FontWeight.Bold, color = Bone)
+                Text("يراسلك من تلقاء نفسه إذا ظلت مهمة معلقة، ويقترح أفكاراً من طلباتك الأخيرة بإشعارات محترمة (مرتان باليوم كحد أقصى، وسكون 11 ليلاً–8 صباحاً).",
+                    color = Dim, fontSize = 12.sp)
+            }
+            var proactive by remember { mutableStateOf(store.proactive) }
+            Switch(checked = proactive, onCheckedChange = {
+                proactive = it; store.proactive = it
+                if (it) scheduleProactive(store.appContext)
             })
         }
         if (note.isNotBlank()) Text(note, color = Dim, modifier = Modifier.padding(top = 10.dp))
