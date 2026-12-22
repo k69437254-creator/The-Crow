@@ -78,6 +78,7 @@ val DESKTOP_APPS = listOf(
     DesktopApp("tor", "Tor Browser", Icons.Filled.Radar, Color(0xFFB388E0)),
     DesktopApp("vpn", "VPN Client", Icons.Filled.Shield, Color(0xFF9BE7C4)),
     DesktopApp("gmail", "Gmail", Icons.Filled.Mail, Color(0xFFE85D5D)),
+    DesktopApp("github", "GitHub", Icons.Filled.Code, Color(0xFFD8DCE6)),
     DesktopApp("phone", "Phone", Icons.Filled.Phone, Color(0xFF5DB9E8)),
     DesktopApp("trash", "Trash", Icons.Filled.Delete, Color(0xFFB9C4D6))
 )
@@ -182,7 +183,7 @@ fun CrowDesktopScreen(store: CrowStore, back: () -> Unit,
                     }
                 }
                 // Open window.
-                AnimatedVisibility(app.isNotBlank(),
+                androidx.compose.animation.AnimatedVisibility(app.isNotBlank(),
                     enter = fadeIn() + scaleIn(initialScale = 0.96f),
                     modifier = Modifier.align(Alignment.Center)
                         .padding(start = 76.dp, end = 10.dp, top = 10.dp, bottom = 8.dp)) {
@@ -227,6 +228,7 @@ fun CrowDesktopScreen(store: CrowStore, back: () -> Unit,
                                 app == "tor" -> DesktopTor(store) { open("browser") }
                                 app == "vpn" -> DesktopVpn(store)
                                 app == "gmail" -> DesktopGmail(store) { open("browser") }
+                                app == "github" -> DesktopGitHub(store)
                                 app == "phone" -> DesktopPhone(store)
                                 app == "trash" -> DesktopTrash(store)
                                 app == "terminal" -> DesktopTerminal(store)
@@ -247,7 +249,7 @@ fun CrowDesktopScreen(store: CrowStore, back: () -> Unit,
                 .padding(horizontal = 12.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                listOf("browser", "files", "tor", "vpn", "gmail", "phone")
+                listOf("browser", "files", "tor", "vpn", "gmail", "github", "phone")
                     .forEach { id ->
                         val d = DESKTOP_APPS.first { it.id == id }
                         DockIcon(d, app == id) { open(id) }
@@ -309,14 +311,16 @@ private fun DesktopHome(store: CrowStore, open: (String) -> Unit) {
             "🧠 ذكريات المحادثة الدائمة: $memories رسالة" to "files",
             "🩸 مهارات مفعّلة: $skills" to "files",
             "📁 ملفات مساحة العمل: $files" to "files",
-            "🧅 Tor: " + if (TorState.active.value)
+            ("🧅 Tor: " + if (TorState.active.value)
                 "يستخدمه الوكيل الآن — خروج ${TorState.exitIp.value}"
-                else "متوقف — فعّله من تطبيق Tor" to "tor",
-            "🛡️ VPN: " + if (VpnState.activeCountry.value.isNotBlank())
+                else "متوقف — فعّله من تطبيق Tor") to "tor",
+            ("🛡️ VPN: " + if (VpnState.activeCountry.value.isNotBlank())
                 "يستخدمه الوكيل — ${VpnState.activeCountry.value} (${VpnState.verifiedIp.value})"
-                else "متوقف — فعّله من تطبيق VPN" to "vpn",
-            "✉️ Gmail الغراب: " + if (store.secrets.has("agent_email"))
-                store.secrets.get("agent_email") else "غير مضبوط بعد" to "gmail"
+                else "متوقف — فعّله من تطبيق VPN") to "vpn",
+            ("✉️ Gmail الغراب: " + if (store.secrets.has("agent_email"))
+                store.secrets.get("agent_email") else "غير مضبوط بعد") to "gmail",
+            ("🐙 GitHub: " + if (store.secrets.has("github_token"))
+                "مربوط بتوكن الإعدادات المشفر" else "غير مربوط بعد") to "github"
         ).forEach { (label, target) ->
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
                 .background(Panel2).clickable { open(target) }
@@ -809,6 +813,139 @@ private fun DesktopTerminal(store: CrowStore) {
             }, colors = ButtonDefaults.buttonColors(containerColor = Blood)) {
                 Text("نفّذ")
             }
+        }
+    }
+}
+
+@Composable
+private fun DesktopGitHub(store: CrowStore) {
+    val scope = rememberCoroutineScope()
+    val github = remember { GitHub { store.secrets.get("github_token") } }
+    var token by remember { mutableStateOf("") }
+    var status by remember { mutableStateOf(
+        if (store.secrets.has("github_token"))
+            "GitHub مربوط بتوكن الإعدادات المشفر — التوكن لا يظهر أبداً."
+        else "ألصق توكن GitHub هنا أو اربطه من الإعدادات؛ يُحفظ مشفراً ولا يظهر.") }
+    var owner by remember { mutableStateOf("") }
+    var repo by remember { mutableStateOf("") }
+    var path by remember { mutableStateOf("README.md") }
+    var branch by remember { mutableStateOf("") }
+    var content by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf("Update from Crow desktop") }
+    var newRepo by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    // Sensitive writes wait for Aram's explicit approval dialog.
+    var pendingWrite by remember { mutableStateOf<String?>(null) }
+    fun run(block: suspend () -> String) {
+        busy = true
+        scope.launch {
+            status = try { withContext(Dispatchers.IO) { block() } }
+            catch (e: Throwable) { "تعذّر: ${e.message ?: e.javaClass.simpleName}" }
+            busy = false
+        }
+    }
+    if (pendingWrite != null) {
+        val action = pendingWrite!!
+        AlertDialog(onDismissRequest = { pendingWrite = null },
+            title = { Text("موافقة كتابة حساسة على GitHub") },
+            text = { Text(when (action) {
+                "put" -> "رفع/تحديث الملف $path في $owner/$repo" +
+                    (if (branch.isNotBlank()) " على فرع $branch" else "") +
+                    "\nرسالة الكوميت: $message"
+                else -> "إنشاء مستودع جديد باسم $newRepo"
+            }) },
+            confirmButton = {
+                Button(onClick = {
+                    pendingWrite = null
+                    if (action == "put") run {
+                        github.putFile(owner.trim(), repo.trim(), path.trim(),
+                            content, message, branch.trim()) }
+                    else run { github.createRepo(newRepo.trim(),
+                        "Created from Crow desktop", false) }
+                }, colors = ButtonDefaults.buttonColors(containerColor = Blood)) {
+                    Text("وافق ونفّذ") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingWrite = null }) { Text("إلغاء") }
+            })
+    }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("🐙 GitHub", color = Bone, fontSize = 19.sp,
+            fontWeight = FontWeight.Bold)
+        Text("يستعمله الغراب حقيقياً بتوكن الإعدادات المشفر دون كشفه أبداً؛ " +
+            "القراءة مباشرة، وأي كتابة حساسة بموافقتك الصريحة أولاً.",
+            color = Dim, fontSize = 12.sp)
+        OutlinedTextField(token, { token = it }, Modifier.fillMaxWidth(),
+            label = { Text(if (store.secrets.has("github_token"))
+                "التوكن محفوظ مشفراً — ألصق جديداً للتغيير" else "GitHub token") },
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation())
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = {
+                if (token.isNotBlank()) {
+                    store.secrets.put("github_token", token.trim()); token = ""
+                    status = "حُفظ التوكن مشفراً ✓ — تحقق من الحساب الآن."
+                }
+            }, colors = ButtonDefaults.buttonColors(containerColor = Blood)) {
+                Text("حفظ التوكن مشفراً") }
+            OutlinedButton(onClick = { run { github.me() } }, enabled = !busy) {
+                Text("تحقق الحساب") }
+            OutlinedButton(onClick = { run { github.listRepos() } },
+                enabled = !busy) { Text("مستودعاتي") }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(owner, { owner = it }, Modifier.weight(1f),
+                label = { Text("المالك") }, singleLine = true)
+            OutlinedTextField(repo, { repo = it }, Modifier.weight(1f),
+                label = { Text("المستودع") }, singleLine = true)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(path, { path = it }, Modifier.weight(2f),
+                label = { Text("مسار الملف") }, singleLine = true)
+            OutlinedTextField(branch, { branch = it }, Modifier.weight(1f),
+                label = { Text("فرع اختياري") }, singleLine = true)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = {
+                busy = true
+                scope.launch {
+                    content = try { withContext(Dispatchers.IO) {
+                        github.getFile(owner.trim(), repo.trim(),
+                            path.trim(), branch.trim()) } }
+                    catch (e: Throwable) { "تعذّرت القراءة: ${e.message}" }
+                    status = "قُرئ $path من $owner/$repo فعلياً."
+                    busy = false
+                }
+            }, enabled = !busy && owner.isNotBlank() && repo.isNotBlank()) {
+                Text("اقرأ الملف") }
+            OutlinedButton(onClick = {
+                run { github.listCommits(owner.trim(), repo.trim(), branch.trim()) }
+            }, enabled = !busy && owner.isNotBlank() && repo.isNotBlank()) {
+                Text("آخر الكوميتات") }
+        }
+        OutlinedTextField(content, { content = it },
+            Modifier.fillMaxWidth().heightIn(min = 110.dp, max = 220.dp),
+            label = { Text("محتوى الملف") })
+        OutlinedTextField(message, { message = it }, Modifier.fillMaxWidth(),
+            label = { Text("رسالة الكوميت") }, singleLine = true)
+        Button(onClick = { pendingWrite = "put" },
+            enabled = !busy && owner.isNotBlank() && repo.isNotBlank() &&
+                path.isNotBlank(),
+            colors = ButtonDefaults.buttonColors(containerColor = Blood)) {
+            Text(if (busy) "ينفّذ…" else "ارفع الملف — بموافقة") }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(newRepo, { newRepo = it }, Modifier.weight(1f),
+                label = { Text("اسم مستودع جديد") }, singleLine = true)
+            OutlinedButton(onClick = { pendingWrite = "create" },
+                enabled = !busy && newRepo.isNotBlank()) {
+                Text("أنشئ — بموافقة") }
+        }
+        SelectionContainer {
+            Text(status, color = Bone, fontSize = 12.sp,
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                    .background(Panel2).padding(10.dp))
         }
     }
 }

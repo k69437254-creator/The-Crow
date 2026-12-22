@@ -223,9 +223,9 @@ class CrowTest {
     }
     @Test fun desktopAppsAndGmailExtract() {
         assertEquals(listOf("home", "files", "browser", "tor", "vpn",
-            "gmail", "phone", "trash"), DESKTOP_APPS.map { it.id })
+            "gmail", "github", "phone", "trash"), DESKTOP_APPS.map { it.id })
         assertEquals(listOf("Home", "File Manager", "Web Browser",
-            "Tor Browser", "VPN Client", "Gmail", "Phone", "Trash"),
+            "Tor Browser", "VPN Client", "Gmail", "GitHub", "Phone", "Trash"),
             DESKTOP_APPS.map { it.label })
         val mail = "Your verification code is 482913. Confirm here: " +
             "https://example.com/verify?token=abc123. Another code 771204."

@@ -404,3 +404,8 @@ his. Docker and phone root are impossible inside proot — Linux fake root
   latest mail, extracts codes/links so Crow writes the code into the
   site or opens the confirm link himself. Live-work screen gained a
   desktop entry button. Tests: desktopAppsAndGmailExtract.
+- GitHub desktop app: real GitHub REST from the desktop using the
+  encrypted settings token (never displayed; Aram can paste/replace it
+  in the app, stored encrypted), account check, repo list, file read,
+  latest commits; sensitive writes (file upload/update, repo creation)
+  wait for Aram's explicit approval dialog naming repo/path/message.
