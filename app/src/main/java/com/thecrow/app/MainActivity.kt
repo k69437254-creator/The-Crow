@@ -689,48 +689,18 @@ fun CrowApp() {
                                 }) }
                             if (busy) item { TypingBubble(status) }
                         }
-                        // Tiny translucent-blue down arrow, only while آرام
-                        // is scrolled away from the newest messages; its
-                        // badge counts what arrived meanwhile, and a tap
-                        // glides straight down to them.
-                        AnimatedVisibility(visible = !atBottom &&
+                        NewMessagesButton(
+                            visible = !atBottom &&
                                 !(stickToBottom && unseen == 0),
+                            unseen = unseen,
                             modifier = Modifier.align(Alignment.BottomCenter)
-                                .padding(bottom = 12.dp),
-                            enter = fadeIn() + scaleIn(initialScale = 0.7f),
-                            exit = fadeOut() + scaleOut(targetScale = 0.7f)) {
-                            Box(contentAlignment = Alignment.TopEnd) {
-                                IconButton(onClick = {
-                                    unseen = 0; stickToBottom = true
-                                    scope.launch {
-                                        val total = messages.size +
-                                            (if (busy) 1 else 0)
-                                        if (total > 0)
-                                            listState.animateScrollToItem(total - 1)
-                                    }
-                                }, modifier = Modifier.size(36.dp)
-                                    .clip(CircleShape)
-                                    .background(Color(0xFF0A84FF)
-                                        .copy(alpha = 0.88f))
-                                    .border(1.dp, Color.White.copy(alpha = 0.35f),
-                                        CircleShape)) {
-                                    Icon(Icons.Filled.KeyboardArrowDown,
-                                        if (unseen > 0)
-                                            "رسائل حديثة — انزل للأسفل"
-                                        else "انزل لآخر المحادثة",
-                                        tint = Color.White,
-                                        modifier = Modifier.size(24.dp))
-                                }
-                                if (unseen > 0) Box(Modifier
-                                    .offset(x = 7.dp, y = (-7).dp)
-                                    .clip(CircleShape).background(Blood)
-                                    .border(1.dp, Color.White.copy(alpha = 0.5f),
-                                        CircleShape)
-                                    .padding(horizontal = 5.dp, vertical = 1.dp)) {
-                                    Text(if (unseen > 9) "9+" else "$unseen",
-                                        color = Color.White, fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold)
-                                }
+                                .padding(bottom = 12.dp)) {
+                            unseen = 0; stickToBottom = true
+                            scope.launch {
+                                val total = messages.size +
+                                    (if (busy) 1 else 0)
+                                if (total > 0)
+                                    listState.animateScrollToItem(total - 1)
                             }
                         }
                     }
@@ -920,6 +890,41 @@ fun FeatherBackground() {
                     strokeWidth = 2f + rnd.nextFloat() * 2f)
                 drawCircle(Color(0xFF8E0C26).copy(alpha = 0.45f),
                     radius = 3f + rnd.nextFloat() * 3f, center = Offset(x, len))
+            }
+        }
+    }
+}
+
+/**
+ * Tiny translucent-blue down arrow, only while آرام is scrolled away from
+ * the newest messages; its badge counts what arrived meanwhile, and a tap
+ * glides straight down to them. Its own composable so AnimatedVisibility
+ * never hits the ColumnScope/BoxScope receiver ambiguity.
+ */
+@Composable
+fun NewMessagesButton(visible: Boolean, unseen: Int,
+                      modifier: Modifier = Modifier, onClick: () -> Unit) {
+    AnimatedVisibility(visible = visible, modifier = modifier,
+        enter = fadeIn() + scaleIn(initialScale = 0.7f),
+        exit = fadeOut() + scaleOut(targetScale = 0.7f)) {
+        Box(contentAlignment = Alignment.TopEnd) {
+            IconButton(onClick = onClick,
+                modifier = Modifier.size(36.dp).clip(CircleShape)
+                    .background(Color(0xFF0A84FF).copy(alpha = 0.88f))
+                    .border(1.dp, Color.White.copy(alpha = 0.35f),
+                        CircleShape)) {
+                Icon(Icons.Filled.KeyboardArrowDown,
+                    if (unseen > 0) "رسائل حديثة — انزل للأسفل"
+                    else "انزل لآخر المحادثة",
+                    tint = Color.White, modifier = Modifier.size(24.dp))
+            }
+            if (unseen > 0) Box(Modifier.offset(x = 7.dp, y = (-7).dp)
+                .clip(CircleShape).background(Blood)
+                .border(1.dp, Color.White.copy(alpha = 0.5f), CircleShape)
+                .padding(horizontal = 5.dp, vertical = 1.dp)) {
+                Text(if (unseen > 9) "9+" else "$unseen",
+                    color = Color.White, fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold)
             }
         }
     }
