@@ -254,12 +254,14 @@ object CrowMcp {
     suspend fun discoverAll(store: CrowStore): String {
         val enabled = loadServers(store).filter { it.enabled }
         if (enabled.isEmpty()) return "لا خوادم MCP مفعّلة."
-        return enabled.joinToString("\n\n") { server ->
-            try { discover(store, server) }
+        val parts = mutableListOf<String>()
+        for (server in enabled) {
+            parts += try { discover(store, server) }
             catch (e: Throwable) {
                 "تعذّر الاتصال بخادم MCP «${server.name}» (${server.url}): " +
                     (e.message ?: e.javaClass.simpleName) }
         }
+        return parts.joinToString("\n\n")
     }
 
     /** Discovered tools as agent tool definitions (mcp__server__tool). */
