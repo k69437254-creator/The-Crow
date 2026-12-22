@@ -440,3 +440,46 @@ his. Docker and phone root are impossible inside proot — Linux fake root
   failed compile (suspend call in joinToString lambda), fixed in
   ba42a6b; CI #76 green:
   https://github.com/k69437254-creator/The-Crow/actions/runs/51179234578
+- Chat UI batch (Aram's pictures, 2026-12-23): (1) File display exactly in
+  the reference style — dark card, the file's own text previewed on a black
+  panel at the top (first 11 lines, … when longer; binary files keep the
+  footer only), below it a blue file icon with «ملف <name>», size and type
+  (2.3kB · YML), and a three-dot menu (open / download to phone / share /
+  copy name); tapping the card opens the file. The round download overlay
+  stays only on image/video/audio/3D. (2) Tiny translucent-blue down-arrow
+  button appears only while Aram is scrolled away from the newest
+  messages, with a badge counting unseen arrivals; a tap glides to them.
+  New messages no longer yank him away while he reads old ones —
+  auto-scroll only when already at the bottom or he sent the message.
+  (3) Links embedded inside the agent's own words: Markdown labels, bare
+  URLs and www. addresses render blue, underlined and tappable inside the
+  sentence (opening in Crow's computer, onion via Tor as before), while
+  the luxury link cards below stay exactly as they were; the system prompt
+  now tells Crow to embed links in his explanation words. (4) The old
+  attach button is deleted: a + inside the message pill opens a dark
+  rounded menu — الكاميرا (camera itself, TakePicture into the inbox),
+  الصور (photo picker, images only), مقاطع الفيديو (photo picker, videos
+  only), الملفات (file picker for documents/archives/audio/code, no
+  photos/videos) — each option only to its own place, never mixed.
+  (5) Approval requests in the Muse style in Crow's dark/blood identity:
+  «الغراب — بحاجة إلى موافقة» pill over the card, service icon beside
+  «هل تريد السماح للغراب بتنفيذ هذا الإجراء…؟», a precise description of
+  what the agent will do, a details box with exact rows (action, account/
+  repository owner, repository, file, branch, commit message, content/
+  code/command/message preview), then full-width «السماح» and «رفض»
+  below. Sensitive-tool details now carry those exact rows; the desktop
+  GitHub write dialog uses the same card. With «الموافقة التلقائية»
+  enabled in Settings the agent acts directly and the card never shows
+  (chat and desktop); disabled, it shows before every sensitive action.
+  Tests: inlineLinksEmbeddedInWords, fileCardStyleHelpers,
+  approvalCardViewAndAutoGate, attachPlacesStaySeparate.
+- Chat UI batch CI: ce42d4b (#80) and 1f5326b (#81) failed compile
+  (AnimatedVisibility ColumnScope/BoxScope receiver ambiguity), fixed by
+  extracting NewMessagesButton in 3b491a7; CI #82 green (2m29s):
+  https://github.com/k69437254-creator/The-Crow/actions/runs/51186589226
+  Note: two Android workflows now run per push (#82 and #4 for 3b491a7,
+  both completed) since Aram's upload; the workflow file was not touched
+  and no Release was published — the signed release still awaits Aram
+  re-uploading the signing workflow himself. CI green is not proof on
+  his phone; camera/photo/video pickers and the approval card need his
+  live test.
