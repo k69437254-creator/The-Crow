@@ -171,6 +171,41 @@ class CrowStore(ctx: Context) {
     fun readLessons(): String =
         if (lessonsFile.exists()) lessonsFile.readText().takeLast(5000) else ""
 
+    var vpnCountry: String
+        get() = prefs.getString("vpn_country", "") ?: ""
+        set(v) = prefs.edit().putString("vpn_country", v).apply()
+    var mediaProvider: String
+        get() = prefs.getString("media_provider", "") ?: ""
+        set(v) = prefs.edit().putString("media_provider", v.trim().lowercase()).apply()
+    fun loadSchedules(): MutableList<CrowSchedule> {
+        val raw = prefs.getString("schedules", "[]") ?: "[]"
+        return try { val a = JSONArray(raw); MutableList(a.length()) { i ->
+            val o=a.getJSONObject(i); CrowSchedule(o.optString("id"),o.optString("task"),o.optLong("at")) }
+            .filter { it.atMillis > System.currentTimeMillis() - 86400000 }.toMutableList()
+        } catch (e: Throwable) { mutableListOf() }
+    }
+    @Synchronized fun saveSchedule(s: CrowSchedule) {
+        val list = loadSchedules().filter { it.id != s.id } + s
+        val a = JSONArray(); list.forEach { a.put(JSONObject().put("id",it.id).put("task",it.task).put("at",it.atMillis)) }
+        prefs.edit().putString("schedules", a.toString()).apply()
+        appendMemory("مهمة مجدولة: ${s.task} — ${scheduleLabel(s.atMillis)}")
+    }
+    @Synchronized fun removeSchedule(id: String) {
+        val list = loadSchedules().filter { it.id != id }
+        val a = JSONArray(); list.forEach { a.put(JSONObject().put("id",it.id).put("task",it.task).put("at",it.atMillis)) }
+        prefs.edit().putString("schedules", a.toString()).apply()
+    }
+    /** Visual memory: what آرام showed/generated, retrievable later. */
+    fun rememberVisual(kind: String, description: String) {
+        try { val f = File(computer, "memory/visual-memory.md"); f.parentFile?.mkdirs()
+            f.appendText("- [$kind] ${description.take(600)}\n")
+            val lines=f.readLines().takeLast(80); f.writeText(lines.joinToString("\n")+"\n")
+        } catch (e: Throwable) {}
+    }
+    fun readVisualMemory(): String {
+        val f = File(computer, "memory/visual-memory.md")
+        return if (f.exists()) f.readText().takeLast(3000) else ""
+    }
     fun readMemory(): String = if (memoryFile.exists()) memoryFile.readText().takeLast(6000) else ""
     fun appendMemory(note: String) {
         memoryFile.parentFile?.mkdirs()

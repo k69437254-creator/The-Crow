@@ -382,6 +382,18 @@ fun crowTools(): JSONArray = JSONArray()
         props("path" to strProp("مسار الملف داخل حاسوبك"), "part_mb" to strProp("حجم الجزء بالميغابايت اختيارياً"))))
     .put(tool("computer_info", "معلومات حاسوبك الحقيقية: مساحة وتخزين وذاكرة وعدد ملفات وأدوات متاحة",
         JSONObject(), emptyList()))
+    .put(tool("vpn_connect", "شغّل VPN حقيقياً (OpenVPN) بدولة يختارها آرام أو يكتبها؛ يفتح بطاقة الدول وإذن Android",
+        JSONObject().put("country", s("الدولة بالعربي أو الإنجليزي")), emptyList()))
+    .put(tool("vpn_check", "تحقق فعلياً من IP والدولة الحالية لإثبات VPN", JSONObject(), emptyList()))
+    .put(tool("vpn_stop", "ألغِ VPN وارجع للاتصال الطبيعي", JSONObject(), emptyList()))
+    .put(tool("tor_check", "تحقق فعلياً أن Tor شغال عبر Orbot واعرض IP الخروج", JSONObject(), emptyList()))
+    .put(tool("tor_fetch", "اجلب صفحة عامة مشروعة عبر Tor (http/https أو .onion) دون أسواق/محتوى غير مشروع",
+        JSONObject().put("url", s("الرابط")), listOf("url")))
+    .put(tool("schedule_task", "جدول مهمة حقيقية بساعة/يوم محدد لتنفذ بالتوقيت مع إشعار وبطاقة",
+        JSONObject().put("request", s("طلب آرام كاملاً مع الوقت")), listOf("request")))
+    .put(tool("schedule_list", "اعرض المهام المجدولة القادمة", JSONObject(), emptyList()))
+    .put(tool("media_providers", "اعرض أدوات توليد الصور والفيديو المجانية (أكثر من 20) وتبديلها التلقائي", JSONObject(), emptyList()))
+    .put(tool("current_time", "الوقت والتاريخ الحاليان بدقة", JSONObject(), emptyList()))
     .put(tool("request_login", "افتح نافذة تسجيل دخول داخلية ليسجل آرام بنفسه عند الضرورة (لا تحفظ كلمة سر أبداً)",
         JSONObject().put("url", s("رابط تسجيل الدخول")).put("reason", s("السبب")), listOf("url", "reason")))
 
@@ -429,6 +441,14 @@ fun systemPrompt(memory: String, hasGithub: Boolean, skills: String = "",
 عندك أكثر من 50 أداة حقيقية للبرمجة والأمن السيبراني العميق والهندسة العكسية والبحث والتوليد، استعملها فعلياً أثناء عملك لا ديكوراً: بحث كود ومستودعات وحزم، تحليل ملفات وكود وسلاسل، DNS وشهادات ونطاقات فرعية وترويسات أمان وCVE ومنافذ مصرّحة، ترميز وبصمات وRegex وJSON وفروق نصوص وQR وترجمة. للأمن والهندسة العكسية اعمل فقط على ما يملكه آرام أو مصرّح له باختباره ببيئة آمنة، دفاعياً وتحليلياً، دون استغلال ضد الآخرين.
 تتعلم من أخطائك: إن فشلت أداة أو صححك آرام، سجّل الدرس بذاكرتك وراجع دروسك قبل مهام مشابهة حتى ما تكرر الغلط.
 حدودك الصادقة: حاسوبك مساحة عمل حقيقية داخل Android بصلاحيات التطبيق (لا root ولا لينكس كامل). لا تتجاوز تسجيل دخول أو CAPTCHA أو حواجز مدفوعة؛ عندها استخدم request_login ليسجل آرام بنفسه. لا تكشف مفاتيح أو أسراراً أبداً. GitHub ${if (hasGithub) "مرتبط بحساب آرام" else "غير مرتبط بعد: وجّهه لربطه من الإعدادات بنافذة الربط المباشرة إن احتجته"}.
+$PROGRAMMING_BRAIN
+$CROW_WISHES
+الكمبيوتر يظهر لآرام فقط بالبرمجة والأمن السيبراني، لا بالنقاش العادي ولا إنشاء الصور والميديا.
+عندك VPN حقيقي OpenVPN وبطاقة دول وشارة قرب اسمك وإلغاء وتحقق IP، وTor حقيقي عبر Orbot ببطاقة تحقق فخمة وتصفح مشروع فقط.
+عندك جدولة حقيقية: أمر بساعة/يوم يحفظ ويجدول وينفذ بالتوقيت مع بطاقة.
+أدوات الصور والفيديو أكثر من 20 بتبديل تلقائي عند الفشل؛ اعرضها بـmedia_providers إن سأل.
+تسجيل الدخول: املأ وأرسل تلقائياً بإيميل/باسورد الإعدادات المشفرة دون تدخل آرام؛ CAPTCHA/2FA فقط يعرض له.
+رؤية الصور: عرّف المحتوى والمشاهير الواضحين من وصف الرؤية، لا وسوم ملابس فقط، ولا تخمّن شخصاً خاصاً.
 ذاكرتك الطويلة:
 $memory
 دروس أخطائك السابقة (طبّقها ولا تكررها):
@@ -538,7 +558,7 @@ class CrowAgent(private val store: CrowStore) {
         val messages = JSONArray()
         messages.put(JSONObject().put("role", "system")
             .put("content", systemPrompt(store.readMemory(), store.secrets.has("github_token"),
-                skillsPrompt(store.loadSkills(), userText), store.readLessons())))
+                skillsPrompt(store.loadSkills(), userText), store.readLessons() + "\nذاكرة بصرية:\n" + store.readVisualMemory() + "\nالوقت الحالي: " + scheduleLabel(System.currentTimeMillis()))))
         history.takeLast(30).filter { it.kind == "text" }.forEach {
             messages.put(JSONObject().put("role", if (it.role == "user") "user" else "assistant").put("content", it.text))
         }
@@ -549,6 +569,7 @@ class CrowAgent(private val store: CrowStore) {
         var round = 0
         val callSignatures = mutableMapOf<String, Int>()
         var forceFinal = false
+        var repaired400 = false
         while (true) {
             round++
             onEvent("thinking")
@@ -563,6 +584,16 @@ class CrowAgent(private val store: CrowStore) {
                     "تحقق من الشبكة ونقطة النهاية قبل إعادة المحاولة")
                 return "تعذّر الوصول إلى عقل الغراب (Azure): ${e.message ?: e.javaClass.simpleName}. " +
                     "تحقق من الشبكة ونقطة النهاية والمفتاح في الإعدادات، ثم أعد الإرسال."
+            }
+            if (code == 400 && !repaired400) {
+                // Incomplete tool_calls replies used to kill the brain mid
+                // build-repair. Repair protocol and continue the same task.
+                repaired400 = true
+                val fixed = repairToolMessages(messages)
+                while (messages.length() > 0) messages.remove(0)
+                for (i in 0 until fixed.length()) messages.put(fixed.get(i))
+                LiveWork.log("أصلح بروتوكول الأدوات وأكمل", "HTTP 400 — ردود tool_calls مكتملة الآن", "step")
+                continue
             }
             if (code !in 200..299) return "تعثّر عقل الغراب (HTTP $code): ${resp.take(400)}\nتحقق من نقطة النهاية والمفتاح في الإعدادات."
             val msg = try {
@@ -582,11 +613,13 @@ class CrowAgent(private val store: CrowStore) {
                 onEvent("writing")
                 return text.ifBlank { "خلصت يا سيدي." }
             }
-            messages.put(msg)
-            // Independent tool calls run in parallel; status shows all activities.
-            val parsed = (0 until calls.length()).mapNotNull { i ->
-                val call = calls.getJSONObject(i)
-                val fn = call.optJSONObject("function") ?: return@mapNotNull null
+            val normalised = normaliseToolCalls(calls)
+            messages.put(JSONObject().put("role", "assistant")
+                .put("content", msg.optString("content")).put("tool_calls", normalised))
+            // Independent tool calls run in parallel; EVERY call gets a reply.
+            val parsed = (0 until normalised.length()).map { i ->
+                val call = normalised.getJSONObject(i)
+                val fn = call.getJSONObject("function")
                 Triple(call.optString("id"), fn.optString("name"),
                     try { JSONObject(fn.optString("arguments").ifBlank { "{}" }) }
                     catch (e: Exception) { JSONObject() })
@@ -595,21 +628,10 @@ class CrowAgent(private val store: CrowStore) {
                 val sig = name + args.toString().take(200)
                 callSignatures[sig] = (callSignatures[sig] ?: 0) + 1
             }
-            if (parsed.any { (callSignatures[it.second + it.third.toString().take(200)] ?: 0) >= 4 } ||
-                round >= 300) {
-                // Identical cycle: nudge once, then demand a final answer.
-                messages.put(JSONObject().put("role", "system").put("content",
-                    "لاحظت تكرار نفس الأداة بنفس المدخلات. غيّر طريقتك أو قدّم نتيجتك النهائية الآن بما تحقق فعلاً."))
-                forceFinal = round >= 300 ||
-                    parsed.any { (callSignatures[it.second + it.third.toString().take(200)] ?: 0) >= 5 }
-                if (forceFinal) {
-                    parsed.forEach { (id, _, _) ->
-                        messages.put(JSONObject().put("role", "tool").put("tool_call_id", id)
-                            .put("content", "توقفت عن تكرار نفس الاستدعاء؛ قدّم النتيجة النهائية."))
-                    }
-                    continue
-                }
-            }
+            val repeated = parsed.any {
+                (callSignatures[it.second + it.third.toString().take(200)] ?: 0) >= 4 } || round >= 300
+            forceFinal = round >= 300 || parsed.any {
+                (callSignatures[it.second + it.third.toString().take(200)] ?: 0) >= 6 }
             val results = coroutineScope {
                 parsed.map { (id, name, args) ->
                     async {
@@ -622,6 +644,8 @@ class CrowAgent(private val store: CrowStore) {
                 messages.put(JSONObject().put("role", "tool").put("tool_call_id", id)
                     .put("content", result.take(16000)))
             }
+            if (repeated) messages.put(JSONObject().put("role", "system").put("content",
+                "لاحظت تكرار نفس الأداة بنفس المدخلات. غيّر طريقتك جذرياً أو قدّم نتيجتك النهائية بما تحقق فعلاً. لا تتوقف عن إصلاح البناء إن كان جارياً: شخّص، أصلح، ارفع كوميتاً واحداً، وراقب CI حتى يخضرّ."))
         }
     }
 
@@ -759,6 +783,29 @@ class CrowAgent(private val store: CrowStore) {
                     a.optString("filename"), onAttachment)
                 "send_large_file" -> sendLargeFile(store, a.optString("path"),
                     a.optString("part_mb").toIntOrNull() ?: 8, onAttachment)
+                "vpn_connect" -> {
+                    VpnState.openCard.value++
+                    "فتحت بطاقة VPN الحقيقية لآرام ليختار الدولة" +
+                        a.optString("country").let { if (it.isBlank()) "" else " ($it)" } +
+                        " ويوافق على إذن Android مرة واحدة، ثم يتصل OpenVPN فعلياً وتظهر شارة VPN قرب اسمي."
+                }
+                "vpn_check" -> vpnCheck()
+                "vpn_stop" -> stopCrowVpn(store.appContext)
+                "tor_check" -> { VpnState.openTorCard.value++; torCheck() }
+                "tor_fetch" -> torFetch(a.optString("url"))
+                "schedule_task" -> {
+                    val sched = parseSchedule(a.optString("request"))
+                    if (sched == null) "ما فهمت وقت الجدولة؛ قل مثلاً: جدول باجر الساعة 6 ابحث عن كذا، أو الثلاثاء الساعة 5."
+                    else { store.saveSchedule(sched); enqueueSchedule(store.appContext, sched)
+                        "⏰ جُدولت فعلياً: «${sched.task}» — ${scheduleLabel(sched.atMillis)}. سأنفذها بالتوقيت وأشعرك." }
+                }
+                "schedule_list" -> {
+                    val list = store.loadSchedules()
+                    if (list.isEmpty()) "لا مهام مجدولة قادمة."
+                    else list.joinToString("\n") { "⏰ ${scheduleLabel(it.atMillis)} — ${it.task}" }
+                }
+                "media_providers" -> mediaProvidersText()
+                "current_time" -> "الآن: ${scheduleLabel(System.currentTimeMillis())} (Asia/Baghdad حسب جهاز آرام)"
                 "request_login" -> if (login(a.optString("url"), a.optString("reason")))
                     "أكمل آرام تسجيل الدخول بنفسه في النافذة الداخلية. تابع المهمة." else "ألغى آرام تسجيل الدخول."
                 else -> "أداة غير معروفة: $name"

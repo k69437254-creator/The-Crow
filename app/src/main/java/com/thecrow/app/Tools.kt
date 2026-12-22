@@ -49,6 +49,21 @@ object Http {
             code to data
         }
 
+    suspend fun requestBytes(url: String, body: String, headers: Map<String, String>,
+                             timeoutMs: Int = 180000): Pair<Int, ByteArray> =
+        withContext(Dispatchers.IO) {
+            val conn = URL(url).openConnection() as HttpURLConnection
+            conn.requestMethod = "POST"; conn.doOutput = true
+            conn.connectTimeout = timeoutMs; conn.readTimeout = timeoutMs
+            conn.instanceFollowRedirects = true
+            headers.forEach { (k, v) -> conn.setRequestProperty(k, v) }
+            conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+            val code = conn.responseCode
+            val stream = if (code in 200..399) conn.inputStream else conn.errorStream
+            val data = stream?.use { it.readBytes() } ?: ByteArray(0)
+            conn.disconnect(); code to data
+        }
+
     /** Binary download (images/media); returns status code to raw bytes. */
     suspend fun bytes(url: String, timeoutMs: Int = 90000): Pair<Int, ByteArray> =
         withContext(Dispatchers.IO) {

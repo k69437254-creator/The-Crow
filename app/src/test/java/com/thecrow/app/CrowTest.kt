@@ -195,7 +195,7 @@ class CrowTest {
             "port_check", "arxiv_search", "qr_generate", "strings_extract", "create_3d",
             "create_video", "create_image").forEach { assertTrue(it, it in names) }
         assertTrue("tools=${names.size}", names.size > 70)
-        assertTrue(PRO_SERVICES_LIST.contains("أكثر من 70 أداة"))
+        assertTrue(PRO_SERVICES_LIST.contains("أكثر من 80 أداة"))
     }
     @Test fun extraLocalTools() {
         assertTrue(textDiff("أ\nب", "أ\nج").contains("+ ج"))
@@ -281,5 +281,78 @@ class CrowTest {
         assertTrue("social_fetch" in names)
         assertTrue("computer_zip" in names)
         assertTrue("build_android_app" in SENSITIVE_TOOLS)
+    }
+
+    @Test fun toolCallRepairCompletesEveryReply() {
+        val msgs = org.json.JSONArray()
+            .put(org.json.JSONObject().put("role", "user").put("content", "اصلح البناء"))
+            .put(org.json.JSONObject().put("role", "assistant").put("content", "")
+                .put("tool_calls", org.json.JSONArray()
+                    .put(org.json.JSONObject().put("id", "a").put("type", "function")
+                        .put("function", org.json.JSONObject().put("name", "github_watch_build").put("arguments", "{}")))
+                    .put(org.json.JSONObject().put("id", "b").put("type", "function")
+                        .put("function", org.json.JSONObject().put("name", "terminal").put("arguments", "{}")))))
+            .put(org.json.JSONObject().put("role", "system").put("content", "nudge"))
+            .put(org.json.JSONObject().put("role", "tool").put("tool_call_id", "a").put("content", "ok"))
+        val fixed = repairToolMessages(msgs)
+        val roles = (0 until fixed.length()).map { fixed.getJSONObject(it).optString("role") }
+        assertEquals(listOf("user", "assistant", "tool", "tool", "system"), roles)
+        val ids = (0 until fixed.length()).map { fixed.getJSONObject(it).optString("tool_call_id") }
+        assertTrue("a" in ids && "b" in ids)
+        val norm = normaliseToolCalls(org.json.JSONArray()
+            .put(org.json.JSONObject().put("id", "x"))
+            .put(org.json.JSONObject().put("id", "x")))
+        assertEquals(2, norm.length())
+        assertTrue(norm.getJSONObject(0).optString("id") != norm.getJSONObject(1).optString("id"))
+        assertEquals("unknown_tool",
+            norm.getJSONObject(0).getJSONObject("function").optString("name"))
+    }
+    @Test fun computerOnlyForProgrammingAndSecurity() {
+        assertTrue(isComputerTask("اصلح خطأ بناء التطبيق على GitHub"))
+        assertTrue(isComputerTask("افحص DNS وشهادة TLS"))
+        assertFalse(isComputerTask("اصنع لي صورة سمكة"))
+        assertFalse(isComputerTask("اصنع فيديو دجاجة"))
+        assertFalse(isComputerTask("شلونك حبيبي شنو اخبارك"))
+    }
+    @Test fun scheduleParsing() {
+        val now = java.util.Calendar.getInstance().apply {
+            set(2026, 11, 22, 10, 0, 0); set(java.util.Calendar.MILLISECOND, 0)
+        }.timeInMillis // Tuesday 2026-12-22
+        val s1 = parseSchedule("جدول الساعة 6 مساء ابحث عن اخبار", now)!!
+        assertTrue(s1.atMillis > now)
+        assertTrue(scheduleLabel(s1.atMillis).contains("18:00"))
+        val s2 = parseSchedule("ذكرني الثلاثاء الساعة 5", now)!!
+        assertTrue(scheduleLabel(s2.atMillis).contains("الثلاثاء"))
+        assertTrue(s2.atMillis > now)
+        val s3 = parseSchedule("بعد نص ساعة ذكرني اشرب ماي", now)!!
+        assertEquals(now + 30 * 60_000L, s3.atMillis)
+        assertNull(parseSchedule("شلونك", now))
+    }
+    @Test fun vpnGateAndMediaRegistry() {
+        val csv = "# comment\n" +
+            "host1,1.2.3.4,100,10,5000000,Japan,JP,10,20,30,40,50,60,61," +
+            "A".repeat(200) + "\n" +
+            "host2,5.6.7.8,100,10,9000000,Germany,DE,10,20,30,40,50,60,61," +
+            "B".repeat(200)
+        val servers = parseVpnGate(csv)
+        assertEquals(2, servers.size)
+        assertEquals("Germany", servers[0].country)
+        assertEquals("Japan", vpnCountryEn("اليابان"))
+        assertTrue(MEDIA_PROVIDERS.size > 20)
+        assertTrue(MEDIA_PROVIDERS.any { it.kind == "video" })
+        assertTrue(mediaProvidersText().contains("أبدّل تلقائياً"))
+    }
+    @Test fun youtubePlayabilityReason() {
+        val json = """{"playabilityStatus":{"status":"LOGIN_REQUIRED",
+            "reason":"Sign in to confirm you're not a bot"}}"""
+        assertTrue(youtubePlayability(json).contains("LOGIN_REQUIRED"))
+    }
+    @Test fun newBatchToolsRegistered() {
+        val names = (0 until crowTools().length()).map {
+            crowTools().getJSONObject(it).getJSONObject("function").getString("name") }
+        listOf("vpn_connect", "vpn_check", "vpn_stop", "tor_check", "tor_fetch",
+            "schedule_task", "schedule_list", "media_providers", "current_time")
+            .forEach { assertTrue(it, it in names) }
+        assertTrue("tools=${names.size}", names.size > 80)
     }
 }

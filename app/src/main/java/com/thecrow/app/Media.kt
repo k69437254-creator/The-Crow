@@ -87,39 +87,15 @@ object CrowMedia {
     suspend fun fetchGeneratedImage(store: CrowStore, prompt: String, size: Int): File? {
         val en = englishPrompt(prompt)
         var best: File? = null
-        repeat(4) { attempt ->
+        repeat(6) { attempt ->
             try {
                 val variant = if (attempt == 0) en else
                     en + ", different composition, subject unmistakably a " +
                         (knownSubjectEn(en) ?: "main subject")
-                val url = "https://image.pollinations.ai/prompt/" +
-                    URLEncoder.encode(variant, "UTF-8").replace("+", "%20") +
-                    "?width=$size&height=$size&seed=${Random.nextInt(1, 1_000_000)}" +
-                    "&nologo=true&private=true&safe=true"
-                val (code, data) = Http.bytes(url, 120000)
-                val bmp = if (code in 200..299 && data.size > 5000)
-                    BitmapFactory.decodeByteArray(data, 0, data.size) else null
-                if (bmp != null) {
-                    val cropped = cropMarkStrip(bmp)
-                    val labels = labelBitmap(cropped)
-                    val f = unique(store, "crow_image", "jpg")
-                    withContext(Dispatchers.IO) {
-                        f.outputStream().use { cropped.compress(Bitmap.CompressFormat.JPEG, 92, it) }
-                    }
-                    if (f.length() > 0) {
-                        if (labelsMatchSubject(labels, en)) {
-                            if (best != null && best != f) best?.delete()
-                            return f
-                        }
-                        // Mismatch: keep only as a last resort candidate, retry.
-                        if (best == null) best = f else f.delete()
-                        store.recordLesson("صورة مولدة لا تطابق الطلب: ${prompt.take(60)}",
-                            "الوسوم: ${labels.take(6).joinToString()}",
-                            "أعد التوليد بوصف إنجليزي أدق وتحقق بالوسوم قبل الإرسال")
-                    }
-                }
-                if (attempt < 3) delay(if (code == 429 || code == 503) 15000 else 4000)
-            } catch (e: Throwable) { if (attempt < 3) delay(4000) }
+                val rawBmp = generatedBitmapAttempt(store, variant, size, attempt)
+                val bmp = rawBmp
+                if (attempt < 5) delay(3000)
+            } catch (e: Throwable) { if (attempt < 5) delay(3000) }
         }
         // Checkable subject never verified -> honest failure, no wrong image.
         if (knownSubjectEn(en) != null) { best?.delete(); return null }
@@ -512,21 +488,27 @@ object CrowMedia {
             opts.inJustDecodeBounds = false
             BitmapFactory.decodeFile(file.absolutePath, opts)
         } ?: return "الصورة «${file.name}» لا تُفكّ على الجهاز."
-        // Real on-device vision first: ML Kit labels + OCR + colors.
-        // The Azure brain is a text model; sending it an image made it
-        // hallucinate (a night bridge became a sunny church), so the
-        // verified local analysis is the ground truth handed to it.
+        // Real vision: آرام's Azure model looks at the image itself first,
+        // AI Horde caption second, ML Kit labels/OCR as verified support.
+        // (Labels alone once reduced a famous footballer to clothing tags.)
+        val vision = azureVision(store, bmp, question)
+        val caption = if (vision.isBlank()) hordeCaption(bmp) else ""
         val labels = labelBitmap(bmp)
         val ocr = ocrBitmap(bmp)
         val colors = dominantColors(bmp)
+        val description = vision.ifBlank { caption }
+        if (description.isNotBlank())
+            store.rememberVisual("صورة أرسلها آرام", description.take(400))
         return buildString {
-            append("صورة «${file.name}» (${bmp.width}×${bmp.height}) حلّلتها برؤية حقيقية على الجهاز. ")
+            append("صورة «${file.name}» (${bmp.width}×${bmp.height}). ")
+            if (description.isNotBlank())
+                append("وصف رؤية حقيقي للصورة نفسها: $description ")
             if (labels.isNotEmpty())
-                append("العناصر المرئية المؤكدة (ML Kit): ${labels.joinToString("، ")}. ")
+                append("عناصر مؤكدة على الجهاز (ML Kit): ${labels.joinToString("، ")}. ")
             append("ألوان غالبة: $colors. ")
-            if (ocr.isNotBlank()) append("نص مستخرج OCR (لاتيني أساساً، العربي قد يكون ضعيفاً):\n$ocr")
+            if (ocr.isNotBlank()) append("نص مستخرج OCR:\n$ocr")
             else append("لا نص واضح مستخرج منها.")
-            append("\n[تعليمات صارمة: صِف الصورة فقط بما تؤكده العناصر والألوان والنص أعلاه؛ لا تخترع مباني أو أشخاصاً أو أوقاتاً غير مؤكدة، وإن لم يكن العنصر مؤكداً قل إنه غير مؤكد.]")
+            append("\n[تعليمات: جاوب عن محتوى الصورة من وصف الرؤية أولاً. إن كان الشخص مشهوراً عالمياً وواضحاً من الوصف/السياق (قميص، اسم، حدث) اذكر اسمه بثقة؛ لا تكتفِ بوسوم ملابس ونسب، ولا تخمّن هوية شخص خاص غير مؤكد. لا تخترع ما لا يؤكده الوصف والعناصر والنص.]")
         }
     }
 

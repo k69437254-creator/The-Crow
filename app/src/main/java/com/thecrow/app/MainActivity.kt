@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontFamily
@@ -145,6 +146,12 @@ fun CrowApp() {
     var loginReq by remember { mutableStateOf<Pair<String, String>?>(null) }
     var loginDeferred by remember { mutableStateOf<CompletableDeferred<Boolean>?>(null) }
     var crashLog by remember { mutableStateOf(readCrashLog(ctx)) }
+    var replyTo by remember { mutableStateOf<Msg?>(null) }
+    var showVpn by remember { mutableStateOf(false) }
+    var showTor by remember { mutableStateOf(false) }
+    var lastComputerTask by remember { mutableStateOf(false) }
+    LaunchedEffect(VpnState.openCard.value) { if (VpnState.openCard.value > 0) showVpn = true }
+    LaunchedEffect(VpnState.openTorCard.value) { if (VpnState.openTorCard.value > 0) showTor = true }
 
     var pendingFile by remember { mutableStateOf<File?>(null) }
     var pendingMime by remember { mutableStateOf("") }
@@ -193,6 +200,46 @@ fun CrowApp() {
         val att = pendingFile; val attMime = pendingMime
         if ((text.isEmpty() && att == null) || busy) return
         input = ""; pendingFile = null; pendingMime = ""
+        lastComputerTask = isComputerTask(text)
+        val replyPrefix = replyTo?.let { "رداً على: «${it.text.take(120)}»\n" } ?: ""
+        replyTo = null
+        // Real local systems first: VPN / Tor / scheduling cards.
+        val low = text.lowercase()
+        if (att == null && (low.contains("vpn") || low.contains("في بي ان") || low.contains("في بي إن"))) {
+            messages.add(Msg("user", text)); persist()
+            when {
+                listOf("الغ", "ألغ", "وقف", "اطفي", "أطفي", "stop", "cancel").any { low.contains(it) } -> {
+                    messages.add(Msg("crow", stopCrowVpn(ctx))); store.vpnCountry = ""
+                }
+                listOf("تحقق", "تأكد", "فحص", "check").any { low.contains(it) } -> scope.launch {
+                    messages.add(Msg("crow", "🛡️ تحقق VPN\n" + withContext(Dispatchers.IO) { vpnCheck() })); persist()
+                }
+                else -> showVpn = true
+            }
+            persist(); return
+        }
+        if (att == null && (low.contains("tor") || low.contains("تور") || low.contains(".onion"))) {
+            messages.add(Msg("user", text)); persist()
+            val url = extractUrl(text)
+            if (url != null && listOf("افتح", "اجلب", "تصفح", "fetch").any { low.contains(it) }) {
+                scope.launch {
+                    messages.add(Msg("crow", withContext(Dispatchers.IO) { torFetch(url) })); persist()
+                }
+            } else showTor = true
+            persist(); return
+        }
+        if (att == null) parseSchedule(text)?.let { sched ->
+            if (listOf("جدول", "جدولة", "ذكرني", "ذكّرني", "تذكير").any { low.contains(it) } ||
+                Regex("الساعة\\s*\\d").containsMatchIn(text)) {
+                messages.add(Msg("user", text))
+                store.saveSchedule(sched); enqueueSchedule(ctx, sched)
+                messages.add(Msg("crow",
+                    "⏰ بطاقة جدولة\nالمهمة: ${sched.task}\nالموعد: ${scheduleLabel(sched.atMillis)}\n" +
+                    "حُفظت بذاكرتي وجُدولت فعلياً؛ أنفذها بالتوقيت وأشعرك بالنتيجة.",
+                    kind = "schedule"))
+                persist(); return
+            }
+        }
         messages.add(Msg("user", text.ifBlank { "حلّل هذا المرفق" },
             kind = if (att == null) "text" else "attachment",
             file = att?.absolutePath ?: "", mime = attMime)); persist()
@@ -205,7 +252,7 @@ fun CrowApp() {
             try {
                 val history = messages.dropLast(1)
                 reply = withContext(Dispatchers.IO) {
-                    agent.run(history, text,
+                    agent.run(history, replyPrefix + text,
                         approval = { title, detail ->
                             if (store.approveAlways) true
                             else withContext(Dispatchers.Main) {
@@ -278,7 +325,26 @@ fun CrowApp() {
                             CrowAvatar(46)
                             Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {
-                                Text("الغراب", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Bone)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text("الغراب", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Bone)
+                                    if (VpnState.activeCountry.value.isNotBlank()) {
+                                        Spacer(Modifier.width(8.dp))
+                                        Row(Modifier.clip(RoundedCornerShape(10.dp))
+                                            .background(Color(0xFF0D2A18))
+                                            .border(1.dp, Color(0xFF2E7D4F), RoundedCornerShape(10.dp))
+                                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                                            verticalAlignment = Alignment.CenterVertically) {
+                                            Text("🛡️ VPN ${VpnState.activeCountry.value}",
+                                                color = Color(0xFF9BE7C4), fontSize = 11.sp,
+                                                fontWeight = FontWeight.Bold)
+                                            Spacer(Modifier.width(6.dp))
+                                            Text("إلغاء", color = Color(0xFFE8A0B0), fontSize = 11.sp,
+                                                modifier = Modifier.clickable {
+                                                    stopCrowVpn(ctx); store.vpnCountry = ""
+                                                })
+                                        }
+                                    }
+                                }
                                 Text(if (busy) status else "متصل", fontSize = 12.sp,
                                     color = if (busy) Blood else Dim)
                             }
@@ -326,6 +392,7 @@ fun CrowApp() {
                             }
                         }
                     }
+                    if (busy && lastComputerTask) LiveWorkCard { screen = "live" }
                     Box(Modifier.weight(1f)) {
                         FeatherBackground()
                         val listState = rememberLazyListState()
@@ -335,8 +402,12 @@ fun CrowApp() {
                         LazyColumn(state = listState, modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                             contentPadding = PaddingValues(vertical = 10.dp)) {
-                            items(messages) { m -> MessageBubble(m) }
-                            if (busy) item { LiveWorkCard { screen = "live" } }
+                            items(messages) { m -> MessageBubble(m,
+                                onReply = { replyTo = m },
+                                onReact = { emoji ->
+                                    val i = messages.indexOf(m)
+                                    if (i >= 0) { messages[i] = messages[i].copy(reaction = emoji); persist() }
+                                }) }
                             if (busy) item { TypingBubble(status) }
                         }
                     }
@@ -382,6 +453,16 @@ fun CrowApp() {
                                 Icon(Icons.Filled.Close, "إزالة المرفق", tint = Dim) }
                         }
                     }
+                    replyTo?.let { rt ->
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)
+                            .clip(RoundedCornerShape(12.dp)).background(Panel2).padding(8.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Text("↩ رد على: ${rt.text.take(80)}", color = Bone, fontSize = 12.sp,
+                                modifier = Modifier.weight(1f), maxLines = 1)
+                            IconButton(onClick = { replyTo = null }) {
+                                Icon(Icons.Filled.Close, "إلغاء الرد", tint = Dim) }
+                        }
+                    }
                     Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = { attachPicker.launch(arrayOf("*/*")) },
                             modifier = Modifier.size(46.dp).clip(CircleShape).background(Panel2)) {
@@ -389,7 +470,7 @@ fun CrowApp() {
                         Spacer(Modifier.width(6.dp))
                         OutlinedTextField(value = input, onValueChange = { input = it },
                             modifier = Modifier.weight(1f),
-                            placeholder = { Text("آمر الغراب… أو أرفق صورة/ملفاً/رابطاً", color = Dim) },
+                            
                             shape = RoundedCornerShape(24.dp),
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedContainerColor = Panel, unfocusedContainerColor = Panel,
@@ -404,6 +485,8 @@ fun CrowApp() {
                             shape = CircleShape, modifier = Modifier.size(52.dp).scale(sendScale)) {
                             Icon(Icons.AutoMirrored.Filled.Send, "إرسال", tint = Color.White) }
                     }
+                    if (showVpn) VpnCard(store) { showVpn = false }
+                    if (showTor) TorCard { showTor = false }
                 }
             }
           }
@@ -447,7 +530,7 @@ fun FeatherBackground() {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun MessageBubble(m: Msg) {
+fun MessageBubble(m: Msg, onReply: () -> Unit = {}, onReact: (String) -> Unit = {}) {
     val mine = m.role == "user"
     var shown by remember(m.time, m.text) { mutableStateOf(false) }
     LaunchedEffect(m.time, m.text) { shown = true }
@@ -455,7 +538,9 @@ fun MessageBubble(m: Msg) {
     val time = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(m.time))
     val mediaOnly = m.file.isNotBlank() && m.text.isBlank()
     val clipboard = LocalClipboardManager.current
-    var copied by remember(m.time) { mutableStateOf(false) }
+    val ctx = LocalContext.current
+    var menu by remember(m.time) { mutableStateOf(false) }
+    var selecting by remember(m.time) { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().scale(0.92f + 0.08f * enter),
         horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
         if (!mine) { CrowAvatar(28); Spacer(Modifier.width(4.dp)) }
@@ -463,11 +548,50 @@ fun MessageBubble(m: Msg) {
             .clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp,
                 bottomStart = if (mine) 14.dp else 2.dp, bottomEnd = if (mine) 2.dp else 14.dp))
             .background(if (mine) Brush.horizontalGradient(listOf(Color(0xFF3D0A18), UserBubble)) else Brush.horizontalGradient(listOf(CrowBubble, Color(0xFF1E0A12)))).border(1.dp, if (mine) Blood.copy(alpha = 0.55f) else Color(0xFF3A1220), RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp, bottomStart = if (mine) 14.dp else 2.dp, bottomEnd = if (mine) 2.dp else 14.dp))
-            .combinedClickable(onClick = {}, onLongClick = {
-                if (m.text.isNotBlank()) {
-                    clipboard.setText(AnnotatedString(m.text)); copied = true
+            .combinedClickable(onClick = {}, onLongClick = { menu = true })
+            .padding(if (mediaOnly) 4.dp else 10.dp)) {
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                Row(Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    listOf("❤️", "😂", "🔥", "👍", "😮", "🩸").forEach { e ->
+                        Text(e, fontSize = 22.sp, modifier = Modifier.clickable {
+                            onReact(e); menu = false })
+                    }
                 }
-            }).padding(if (mediaOnly) 4.dp else 10.dp)) {
+                HorizontalDivider()
+                DropdownMenuItem(text = { Text("رد") }, onClick = { menu = false; onReply() })
+                if (m.text.isNotBlank()) {
+                    DropdownMenuItem(text = { Text("نسخ") }, onClick = {
+                        clipboard.setText(AnnotatedString(m.text)); menu = false })
+                    DropdownMenuItem(text = { Text("تحديد النص") }, onClick = {
+                        menu = false; selecting = true })
+                }
+                DropdownMenuItem(text = { Text("مشاركة") }, onClick = {
+                    menu = false; shareMsg(ctx, m) })
+                if (m.file.isNotBlank()) {
+                    HorizontalDivider()
+                    DropdownMenuItem(text = { Text("حفظ الملف") }, onClick = {
+                        menu = false; saveFileToDownloads(ctx, File(m.file), m.mime) })
+                    DropdownMenuItem(text = { Text("فتح الملف") }, onClick = {
+                        menu = false; openFile(ctx, File(m.file), m.mime) })
+                    DropdownMenuItem(text = { Text("مشاركة الملف") }, onClick = {
+                        menu = false; shareMsg(ctx, m) })
+                }
+            }
+            if (selecting) Dialog(onDismissRequest = { selecting = false }) {
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                    .background(Panel).padding(16.dp)) {
+                    Text("تحديد النص", fontWeight = FontWeight.Bold, color = Bone)
+                    Spacer(Modifier.height(8.dp))
+                    SelectionContainer {
+                        Text(m.text, color = Bone, fontSize = 15.sp,
+                            modifier = Modifier.heightIn(max = 420.dp)
+                                .verticalScroll(rememberScrollState()))
+                    }
+                    TextButton(onClick = { selecting = false },
+                        modifier = Modifier.align(Alignment.End)) { Text("إغلاق") }
+                }
+            }
             if (m.file.isNotBlank()) AttachmentView(m)
             if (m.text.isNotBlank()) SelectionContainer { RichText(m.text) }
             Row(Modifier.align(Alignment.End), verticalAlignment = Alignment.CenterVertically) {
@@ -482,12 +606,7 @@ fun MessageBubble(m: Msg) {
                         Text(m.reaction, fontSize = 16.sp)
                     }
                 }
-                if (copied) Text("اننسخ ✓ ", color = Color(0xFF9BE7C4), fontSize = 10.sp)
-                if (m.text.isNotBlank()) Icon(Icons.Filled.ContentCopy, "نسخ الرسالة",
-                    tint = Dim, modifier = Modifier.size(13.dp).clickable {
-                        clipboard.setText(AnnotatedString(m.text)); copied = true
-                    })
-                Spacer(Modifier.width(5.dp))
+
                 Text(if (mine) "$time ✓✓" else time, color = Dim, fontSize = 10.sp)
             }
         }
@@ -653,11 +772,13 @@ fun LoginScreen(store: CrowStore, url: String, reason: String, onDone: (Boolean)
     val ctx = LocalContext.current
     var currentUrl by remember { mutableStateOf(url) }
     var blocked by remember { mutableStateOf(false) }
+    var needsUser by remember { mutableStateOf(false) }
+    var autoSubmitted by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().background(Panel).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("تسجيل دخول بيدك يا آرام", fontWeight = FontWeight.Bold, color = Bone)
-                Text(reason + " — جلسة تبقى محفوظة بالكوكيز، ولا تُحفظ كلمة سر أبداً.",
+                Text("الغراب يسجّل دخوله بنفسه", fontWeight = FontWeight.Bold, color = Bone)
+                Text(reason + " — يملأ ويرسل تلقائياً بإيميله المشفر؛ تدخّلك فقط عند CAPTCHA/تحقق إضافي.",
                     color = Dim, fontSize = 12.sp)
             }
             TextButton(onClick = { onDone(false) }) { Text("إلغاء", color = Dim) }
@@ -665,6 +786,11 @@ fun LoginScreen(store: CrowStore, url: String, reason: String, onDone: (Boolean)
                 CookieManager.getInstance().flush(); onDone(true)
             }, colors = ButtonDefaults.buttonColors(containerColor = Blood)) {
                 Text("أكملت الدخول") }
+        }
+        if (needsUser) Row(Modifier.fillMaxWidth().background(Color(0xFF2A0E18)).padding(10.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Text("الموقع طلب CAPTCHA أو تحققاً إضافياً — أكمله أنت هنا يا آرام، ولا أتجاوزه. بعدها أتابع وحدي.",
+                color = Color(0xFFE8A0B0), fontSize = 12.sp, modifier = Modifier.weight(1f))
         }
         if (blocked) Row(Modifier.fillMaxWidth().background(Panel2).padding(10.dp),
             verticalAlignment = Alignment.CenterVertically) {
@@ -703,20 +829,37 @@ fun LoginScreen(store: CrowStore, url: String, reason: String, onDone: (Boolean)
                                     pageUrl.contains("signin/rejected")) blocked = true
                             }
                             CookieManager.getInstance().flush()
-                            // Crow signs in himself with his own email when
-                            // آرام saved it: fill email/password fields only,
-                            // never bypass CAPTCHA or extra verification.
+                            // Crow signs in himself: fill + submit with his
+                            // encrypted email/password, no intervention.
+                            // CAPTCHA/2FA is shown to آرام, never bypassed.
                             val email = store.secrets.get("agent_email")
                             val pass = store.secrets.get("agent_email_pass")
                             if (email.isNotBlank() && view != null) {
                                 val jsEmail = org.json.JSONObject.quote(email)
                                 val jsPass = org.json.JSONObject.quote(pass)
                                 view.evaluateJavascript(
-                                    "(function(){var e=document.querySelector('input[type=email],input[name*=email i],input[id*=email i],input[autocomplete=username]');" +
-                                    "if(e&&!e.value){e.focus();e.value=" + jsEmail + ";e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));}" +
+                                    "(function(){var t=document.body?document.body.innerText.toLowerCase():'';" +
+                                    "var captcha=!!document.querySelector('iframe[src*=captcha i],iframe[src*=recaptcha i],.g-recaptcha,[class*=captcha i]')||t.indexOf('verify you are human')>=0;" +
+                                    "var otp=!!document.querySelector('input[autocomplete=one-time-code],input[name*=otp i],input[name*=code i]');" +
+                                    "if(captcha||otp)return 'needs-user';" +
+                                    "function setVal(e,v){if(!e||e.value)return;e.focus();" +
+                                    "var s=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;s.call(e,v);" +
+                                    "e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));}" +
+                                    "setVal(document.querySelector('input[type=email],input[name*=email i],input[id*=email i],input[autocomplete=username],input[name*=user i]')," + jsEmail + ");" +
                                     "var p=document.querySelector('input[type=password]');" +
-                                    "if(p&&!p.value&&" + jsPass + "){p.focus();p.value=" + jsPass + ";p.dispatchEvent(new Event('input',{bubbles:true}));p.dispatchEvent(new Event('change',{bubbles:true}));}})()",
-                                    null)
+                                    "if(p)setVal(p," + jsPass + ");" +
+                                    "if(p&&p.value){var b=document.querySelector('button[type=submit],input[type=submit],button:not([type=button])');" +
+                                    "if(b){setTimeout(function(){b.click();},700);return 'submitted';}" +
+                                    "var f=p.form;if(f){setTimeout(function(){f.requestSubmit?f.requestSubmit():f.submit();},700);return 'submitted';}}" +
+                                    "return p?'filled':'no-password';})()") { result ->
+                                    when {
+                                        result.contains("needs-user") -> needsUser = true
+                                        result.contains("submitted") -> autoSubmitted = true
+                                        result.contains("no-password") && autoSubmitted -> {
+                                            CookieManager.getInstance().flush(); onDone(true)
+                                        }
+                                    }
+                                }
                             }
                         }
                         override fun onReceivedError(view: WebView?,
@@ -851,6 +994,26 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
             agentEmailPass = ""; note = "حُفظ إيميل الغراب مشفراً ✓"
         }, colors = ButtonDefaults.buttonColors(containerColor = Blood),
             modifier = Modifier.padding(top = 8.dp)) { Text("حفظ الإيميل") }
+        Spacer(Modifier.height(18.dp))
+        Text("🎨 مفتاح وسائط مجاني (اختياري)", fontWeight = FontWeight.Bold, color = Bone)
+        Text("عندي أكثر من 20 أداة صور وفيديو بتبديل تلقائي. بلا مفتاح أستعمل المجاني المتاح، " +
+            "وإن أضفت مفتاحاً مجانياً واحداً (pollinations أو zhipu أو siliconflow أو together أو fal أو huggingface أو cloudflare:account) " +
+            "تصير الصور أسرع وأثبت. يُحفظ مشفراً.", color = Dim, fontSize = 12.sp)
+        var mediaProvider by remember { mutableStateOf(store.mediaProvider) }
+        var mediaKey by remember { mutableStateOf("") }
+        OutlinedTextField(mediaProvider, { mediaProvider = it }, Modifier.fillMaxWidth(),
+            label = { Text("المزود: pollinations / zhipu / siliconflow / together / fal / huggingface") },
+            singleLine = true)
+        OutlinedTextField(mediaKey, { mediaKey = it }, Modifier.fillMaxWidth(),
+            label = { Text(if (store.secrets.has("media_key"))
+                "مفتاح الوسائط (محفوظ ✓ — فارغ للإبقاء)" else "مفتاح الوسائط المجاني") },
+            singleLine = true, visualTransformation = PasswordVisualTransformation())
+        Button(onClick = {
+            store.mediaProvider = mediaProvider
+            if (mediaKey.isNotBlank()) store.secrets.put("media_key", mediaKey.trim())
+            mediaKey = ""; note = "حُفظ مفتاح الوسائط مشفراً ✓"
+        }, colors = ButtonDefaults.buttonColors(containerColor = Blood),
+            modifier = Modifier.padding(top = 8.dp)) { Text("حفظ مفتاح الوسائط") }
         if (note.isNotBlank()) Text(note, color = Dim, modifier = Modifier.padding(top = 10.dp))
         if (crash.isNotBlank()) {
             Spacer(Modifier.height(18.dp))
@@ -1454,20 +1617,65 @@ fun saveImageToGallery(ctx: android.content.Context, f: File) {
 
 @Composable
 fun LiveWorkCard(onOpen: () -> Unit) {
-    Card(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)
+    // Professional computer screen at the very top: browser chrome, address
+    // bar, animated mouse cursor, tidy live steps. Programming/security only.
+    val transition = rememberInfiniteTransition(label = "cursor")
+    val cx by transition.animateFloat(0.15f, 0.78f,
+        infiniteRepeatable(tween(2600), RepeatMode.Reverse), label = "cx")
+    val cy by transition.animateFloat(0.25f, 0.72f,
+        infiniteRepeatable(tween(3400), RepeatMode.Reverse), label = "cy")
+    Card(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp)
         .clickable { onOpen() },
-        colors = CardDefaults.cardColors(containerColor = Panel2),
-        shape = RoundedCornerShape(16.dp)) {
-        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("💻", fontSize = 26.sp)
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text("الغراب يستعمل الكمبيوتر", fontWeight = FontWeight.Bold, color = Bone, fontSize = 16.sp)
-                Text(LiveWork.currentTitle.value.ifBlank { "يعمل الآن…" } +
-                    if (LiveWork.currentFile.value.isNotBlank()) " — ${LiveWork.currentFile.value}" else "",
-                    color = Dim, fontSize = 13.sp, maxLines = 1)
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF0D0D14)),
+        shape = RoundedCornerShape(18.dp),
+        border = BorderStroke(1.dp, Blood.copy(alpha = 0.65f))) {
+        Column {
+            Row(Modifier.fillMaxWidth().background(Color(0xFF171722))
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                listOf(Color(0xFFE01B3C), Color(0xFFE8B93C), Color(0xFF2ECC71)).forEach { c ->
+                    Box(Modifier.size(10.dp).clip(CircleShape).background(c))
+                    Spacer(Modifier.width(6.dp))
+                }
+                Row(Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
+                    .background(Color(0xFF0A0A10)).padding(horizontal = 10.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.Lock, "اتصال آمن", tint = Color(0xFF9BE7C4),
+                        modifier = Modifier.size(12.dp))
+                    Spacer(Modifier.width(5.dp))
+                    Text("crow://computer/" + LiveWork.currentFile.value.ifBlank { "workspace" },
+                        color = Dim, fontSize = 11.sp, maxLines = 1,
+                        fontFamily = FontFamily.Monospace)
+                }
+                Spacer(Modifier.width(8.dp))
+                Text("💻 الغراب يستعمل الكمبيوتر", color = Bone, fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold, maxLines = 1)
             }
-            Text("شاهد live ›", color = Color(0xFFE8A0B0), fontWeight = FontWeight.Bold)
+            Box(Modifier.fillMaxWidth().height(118.dp)
+                .background(Brush.verticalGradient(listOf(Color(0xFF12060B), Color(0xFF0A0A10))))) {
+                Column(Modifier.padding(12.dp)) {
+                    Text(LiveWork.currentTitle.value.ifBlank { "يعمل الآن…" },
+                        color = Color(0xFFFFD9E0), fontWeight = FontWeight.Bold, fontSize = 14.sp,
+                        maxLines = 1)
+                    Spacer(Modifier.height(4.dp))
+                    LiveWork.steps.takeLast(3).forEach { step ->
+                        Text("▸ ${step.title}", color = Dim, fontSize = 11.sp, maxLines = 1)
+                    }
+                    if (LiveWork.terminal.value.isNotBlank())
+                        Text(LiveWork.terminal.value.trim().lines().lastOrNull().orEmpty(),
+                            color = Color(0xFF9BE29B), fontSize = 11.sp, maxLines = 1,
+                            fontFamily = FontFamily.Monospace)
+                }
+                // animated mouse cursor navigating the screen
+                BoxWithConstraints(Modifier.fillMaxSize()) {
+                    Text("➤", color = Color.White, fontSize = 16.sp,
+                        modifier = Modifier.offset(x = maxWidth * cx, y = maxHeight * cy)
+                            .rotate(35f))
+                }
+                Text("شاهد live ›", color = Color(0xFFE8A0B0), fontWeight = FontWeight.Bold,
+                    fontSize = 12.sp, modifier = Modifier.align(Alignment.BottomEnd)
+                        .padding(10.dp))
+            }
         }
     }
 }
@@ -1537,6 +1745,233 @@ fun LiveWorkScreen(back: () -> Unit) {
                     }
                 }
             }
+        }
+    }
+}
+
+fun shareMsg(ctx: android.content.Context, m: Msg) {
+    try {
+        val intent = if (m.file.isNotBlank() && File(m.file).exists()) {
+            val uri = FileProvider.getUriForFile(ctx, "com.thecrow.app.files", File(m.file))
+            Intent(Intent.ACTION_SEND).setType(m.mime.ifBlank { "*/*" })
+                .putExtra(Intent.EXTRA_STREAM, uri)
+                .putExtra(Intent.EXTRA_TEXT, m.text)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        } else Intent(Intent.ACTION_SEND).setType("text/plain")
+            .putExtra(Intent.EXTRA_TEXT, m.text)
+        ctx.startActivity(Intent.createChooser(intent, "مشاركة"))
+    } catch (e: Throwable) { }
+}
+
+/** Save any chat file into Downloads/الغراب via MediaStore. */
+fun saveFileToDownloads(ctx: android.content.Context, f: File, mime: String) {
+    try {
+        if (mime.startsWith("image/")) { saveImageToGallery(ctx, f); return }
+        val values = ContentValues().apply {
+            put(MediaStore.Downloads.DISPLAY_NAME, f.name)
+            put(MediaStore.Downloads.MIME_TYPE, mime.ifBlank { "application/octet-stream" })
+            if (Build.VERSION.SDK_INT >= 29)
+                put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/الغراب")
+        }
+        val uri = ctx.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return
+        ctx.contentResolver.openOutputStream(uri)?.use { out ->
+            f.inputStream().use { it.copyTo(out) }
+        }
+    } catch (e: Throwable) { logHandledError(ctx, "save-file", e) }
+}
+
+/** Luxury real-VPN card: countries or typed country, OpenVPN + VPNGate. */
+@Composable
+fun VpnCard(store: CrowStore, onClose: () -> Unit) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var custom by remember { mutableStateOf("") }
+    var ownConfig by remember { mutableStateOf("") }
+    var status by remember { mutableStateOf("") }
+    var pending by remember { mutableStateOf<Pair<String, String>?>(null) } // country to config
+    val permLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()) { result ->
+        val p = pending
+        if (result.resultCode == android.app.Activity.RESULT_OK && p != null) {
+            status = startCrowVpn(ctx, p.first, p.second)
+            store.vpnCountry = p.first
+        } else status = "ما وافقت على إذن VPN من Android، فما اشتغل. وافق مرة واحدة ويشتغل."
+        pending = null
+    }
+    fun connect(countryAr: String, countryEn: String) {
+        scope.launch {
+            status = "أجلب خوادم $countryAr المجانية الحقيقية…"
+            val servers = withContext(Dispatchers.IO) { fetchVpnServers(countryEn) }
+            if (servers.isEmpty()) {
+                status = "ما وصلت قائمة خوادم VPNGate المجانية هسه (الشبكة/الخدمة). " +
+                    "الصق إعداد OpenVPN (.ovpn) خاصاً بك بالأسفل وأشغّله فعلياً، أو جرّب بعد شوية."
+                return@launch
+            }
+            var started = false
+            for (server in servers.take(4)) {
+                val config = try {
+                    String(android.util.Base64.decode(server.configB64, android.util.Base64.DEFAULT),
+                        Charsets.UTF_8)
+                } catch (e: Throwable) { "" }
+                if (!config.contains("remote")) continue
+                val prep = android.net.VpnService.prepare(ctx)
+                if (prep != null) {
+                    pending = countryAr to config
+                    status = "وافق على إذن VPN من Android مرة واحدة…"
+                    permLauncher.launch(prep)
+                } else {
+                    status = startCrowVpn(ctx, countryAr, config) +
+                        "\nالخادم: ${server.host} (${server.country})"
+                    store.vpnCountry = countryAr
+                }
+                started = true; break
+            }
+            if (!started) status = "خوادم $countryAr وصلت بس إعداداتها غير صالحة؛ جرّب دولة ثانية."
+        }
+    }
+    Dialog(onDismissRequest = onClose) {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+            .background(Panel).border(1.dp, Blood.copy(alpha = 0.6f), RoundedCornerShape(20.dp))
+            .padding(16.dp).verticalScroll(rememberScrollState())) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("🛡️", fontSize = 28.sp); Spacer(Modifier.width(8.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("VPN الغراب الحقيقي", fontSize = 19.sp,
+                        fontWeight = FontWeight.Bold, color = Bone)
+                    Text("OpenVPN فعلي بخوادم مجانية عامة؛ تصفحك يمر عبره وتظهر شارة VPN قرب اسمي.",
+                        color = Dim, fontSize = 12.sp)
+                }
+                IconButton(onClick = onClose) { Icon(Icons.Filled.Close, "إغلاق", tint = Dim) }
+            }
+            if (VpnState.activeCountry.value.isNotBlank()) {
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                    .background(Color(0xFF0D2A18)).padding(10.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text("مفعّل: ${VpnState.activeCountry.value}", color = Color(0xFF9BE7C4),
+                        fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    TextButton(onClick = {
+                        status = stopCrowVpn(ctx); store.vpnCountry = ""
+                    }) { Text("إلغاء VPN", color = Color(0xFFE8A0B0)) }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            VPN_COUNTRIES.chunked(3).forEach { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    row.forEach { (ar, en) ->
+                        OutlinedButton(onClick = { connect(ar, en) },
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)) {
+                            Text(ar, fontSize = 13.sp, maxLines = 1)
+                        }
+                    }
+                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+                Spacer(Modifier.height(6.dp))
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(custom, { custom = it }, Modifier.weight(1f),
+                    label = { Text("أو اكتب الدولة") }, singleLine = true)
+                Spacer(Modifier.width(8.dp))
+                Button(onClick = {
+                    val en = vpnCountryEn(custom)
+                    if (en != null) connect(custom.ifBlank { en }, en)
+                }, colors = ButtonDefaults.buttonColors(containerColor = Blood)) { Text("اتصال") }
+            }
+            Spacer(Modifier.height(10.dp))
+            OutlinedTextField(ownConfig, { ownConfig = it }, Modifier.fillMaxWidth()
+                .heightIn(min = 70.dp, max = 130.dp),
+                label = { Text("إعداد OpenVPN خاص بك (.ovpn) — اختياري") })
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = {
+                    scope.launch {
+                        status = "أتحقق…\n" + withContext(Dispatchers.IO) { vpnCheck() }
+                    }
+                }) { Text("تحقق من IP والدولة") }
+                Button(onClick = {
+                    if (!ownConfig.contains("remote")) {
+                        status = "الصق إعداد .ovpn كاملاً فيه سطر remote."
+                    } else {
+                        val prep = android.net.VpnService.prepare(ctx)
+                        if (prep != null) { pending = "خادمي" to ownConfig; permLauncher.launch(prep) }
+                        else { status = startCrowVpn(ctx, "خادمي", ownConfig); store.vpnCountry = "خادمي" }
+                    }
+                }, colors = ButtonDefaults.buttonColors(containerColor = Blood)) {
+                    Text("تشغيل إعدادي") }
+            }
+            if (status.isNotBlank()) Text(status, color = Color(0xFFE8A0B0), fontSize = 13.sp,
+                modifier = Modifier.padding(top = 8.dp))
+            Text("صدقاً: الخوادم المجانية العامة قد تبطئ أو تتوقف، وموثوقيتها أقل من خادمك الخاص؛ " +
+                "لا أسمّي أي اتصال VPN إلا بعد تشغيل OpenVPN والتحقق من IP.",
+                color = Dim, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
+        }
+    }
+}
+
+/** Luxury Tor verification card: real Orbot SOCKS check, lawful use only. */
+@Composable
+fun TorCard(onClose: () -> Unit) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var status by remember { mutableStateOf("أتحقق من Tor فعلياً…") }
+    var checking by remember { mutableStateOf(true) }
+    fun check() {
+        checking = true; status = "أتحقق عبر check.torproject.org من داخل شبكة Tor…"
+        scope.launch {
+            status = withContext(Dispatchers.IO) { torCheck() }
+            checking = false
+        }
+    }
+    LaunchedEffect(Unit) { check() }
+    Dialog(onDismissRequest = onClose) {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+            .background(Panel).border(1.dp, Color(0xFF7D4698), RoundedCornerShape(20.dp))
+            .padding(18.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("🧅", fontSize = 30.sp); Spacer(Modifier.width(8.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Tor الحقيقي", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Bone)
+                    Text("تصفح عميق/مظلم مشروع فقط عبر Orbot؛ لا أسواق ولا محتوى غير مشروع ولا تجاوز حواجز.",
+                        color = Dim, fontSize = 12.sp)
+                }
+                IconButton(onClick = onClose) { Icon(Icons.Filled.Close, "إغلاق", tint = Dim) }
+            }
+            Spacer(Modifier.height(12.dp))
+            Card(Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF160A1E)),
+                shape = RoundedCornerShape(14.dp)) {
+                Column(Modifier.padding(14.dp)) {
+                    Text(if (status.contains("شغال فعلياً")) "✓ Tor متصل ومثبت" else "حالة Tor",
+                        color = if (status.contains("شغال فعلياً")) Color(0xFF9BE7C4)
+                            else Color(0xFFE8A0B0),
+                        fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Spacer(Modifier.height(6.dp))
+                    Text(status, color = Bone, fontSize = 13.sp)
+                    Text("Orbot: ${if (orbotInstalled(ctx)) "مثبّت ✓" else "غير مثبّت"} — SOCKS 127.0.0.1:9050",
+                        color = Dim, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { check() }, enabled = !checking, modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7D4698))) {
+                    Text("تحقق من جديد") }
+                if (orbotInstalled(ctx)) OutlinedButton(onClick = {
+                    if (!startOrbot(ctx)) status = "تعذّر فتح Orbot؛ افتحه يدوياً وشغّل الاتصال."
+                    else status = "فتحت Orbot؛ انتظر اكتمال الاتصال ثم «تحقق من جديد»."
+                }, modifier = Modifier.weight(1f)) { Text("تشغيل Orbot") }
+                else OutlinedButton(onClick = {
+                    try { ctx.startActivity(Intent(Intent.ACTION_VIEW,
+                        Uri.parse("market://details?id=org.torproject.android"))) }
+                    catch (e: Throwable) {
+                        try { ctx.startActivity(Intent(Intent.ACTION_VIEW,
+                            Uri.parse("https://play.google.com/store/apps/details?id=org.torproject.android"))) }
+                        catch (e2: Throwable) { }
+                    }
+                }, modifier = Modifier.weight(1f)) { Text("تثبيت Orbot") }
+            }
+            Text("بعد الاتصال قل: «افتح عبر Tor» + الرابط، وأجلب الصفحة العامة المشروعة من داخل الشبكة.",
+                color = Dim, fontSize = 11.sp, modifier = Modifier.padding(top = 10.dp))
         }
     }
 }

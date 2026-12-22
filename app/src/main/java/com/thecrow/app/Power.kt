@@ -159,27 +159,62 @@ fun parseYoutubeFormats(json: String): Pair<String, List<YtFormat>> {
     return title to out
 }
 
+/** Playability reason from a player response. Pure/testable. */
+fun youtubePlayability(json: String): String = try {
+    val ps = JSONObject(json).optJSONObject("playabilityStatus")
+    listOf(ps?.optString("status").orEmpty(), ps?.optString("reason").orEmpty())
+        .filter { it.isNotBlank() }.joinToString(": ")
+} catch (e: Throwable) { "" }
+
 suspend fun youtubeDownload(store: CrowStore, url: String, audioOnly: Boolean): CreatedMedia {
     val id = youtubeId(url) ?: throw IllegalStateException("رابط يوتيوب غير مفهوم: $url")
-    val body = JSONObject().put("videoId", id).put("context", JSONObject().put("client",
-        JSONObject().put("clientName", "ANDROID_VR").put("clientVersion", "1.56.21")
-            .put("hl", "en").put("gl", "US"))).toString()
-    val (code, resp) = Http.request("https://www.youtube.com/youtubei/v1/player?prettyPrint=false",
-        "POST", body, mapOf("Content-Type" to "application/json",
-            "User-Agent" to "com.google.android.apps.youtube.vr.oculus/1.56.21"), 30000)
-    if (code !in 200..299)
-        throw IllegalStateException("يوتيوب رفض جلب بيانات الفيديو (HTTP $code) — قد يكون خاصاً أو مقيداً بالعمر/المنطقة.")
-    val (title, formats) = parseYoutubeFormats(resp)
-    val chosen = formats.firstOrNull { it.audioOnly == audioOnly }
-        ?: formats.firstOrNull()
-        ?: throw IllegalStateException("لا بث قابل للتنزيل لهذا الفيديو (خاص/مقيد/محمي). لم أنزّل شيئاً.")
+    // Public metadata first: proves public vs private without guessing.
+    var publicTitle = ""
+    try {
+        val enc = URLEncoder.encode("https://www.youtube.com/watch?v=$id", "UTF-8")
+        val (oc, ob) = Http.request("https://www.youtube.com/oembed?url=$enc&format=json", timeoutMs = 20000)
+        if (oc in 200..299) publicTitle =
+            runCatching { JSONObject(ob).optString("title") }.getOrDefault("")
+    } catch (e: Throwable) { }
+    val clients = listOf(
+        Triple("ANDROID_VR", "1.56.21", "com.google.android.apps.youtube.vr.oculus/1.56.21"),
+        Triple("ANDROID", "19.09.37", "com.google.android.youtube/19.09.37"),
+        Triple("IOS", "19.09.3", "com.google.ios.youtube/19.09.3"),
+        Triple("TVHTML5", "7.20240724.13.00", "Mozilla/5.0 (SMART-TV; Linux; Tizen 6.5)"),
+        Triple("WEB", "2.20240726.00.00", "Mozilla/5.0 (Linux; Android 14) Chrome/131 Mobile Safari/537.36"))
+    var title = publicTitle; var formats: List<YtFormat> = emptyList(); var reason = ""
+    for ((client, version, ua) in clients) {
+        try {
+            val body = JSONObject().put("videoId", id).put("context", JSONObject().put("client",
+                JSONObject().put("clientName", client).put("clientVersion", version)
+                    .put("hl", "en").put("gl", "US"))).toString()
+            val (code, resp) = Http.request(
+                "https://www.youtube.com/youtubei/v1/player?prettyPrint=false",
+                "POST", body, mapOf("Content-Type" to "application/json", "User-Agent" to ua), 30000)
+            if (code !in 200..299) { reason = "HTTP $code ($client)"; continue }
+            val (t, f) = parseYoutubeFormats(resp)
+            if (t.isNotBlank()) title = t
+            if (f.isNotEmpty()) { formats = f; break }
+            val pr = youtubePlayability(resp)
+            if (pr.isNotBlank()) reason = pr
+        } catch (e: Throwable) { reason = e.message ?: e.javaClass.simpleName }
+    }
+    val chosen = formats.firstOrNull { it.audioOnly == audioOnly } ?: formats.firstOrNull()
+        ?: throw IllegalStateException(
+            if (publicTitle.isNotBlank())
+                "الفيديو «$publicTitle» عام فعلاً، بس يوتيوب منع جلب البث من هذا الجهاز/الشبكة" +
+                (if (reason.isNotBlank()) " ($reason)" else "") +
+                " — غالباً تأكيد ضد الروبوت. جرّب من شبكة ثانية أو VPN بدولة ثانية، ولا أتجاوز حماية يوتيوب."
+            else "تعذّر جلب بث هذا الفيديو" +
+                (if (reason.isNotBlank()) " ($reason)" else "") +
+                ". قد يكون خاصاً/محذوفاً/مقيداً. لم أنزّل شيئاً.")
     val dir = File(store.computer, "workspace/output").apply { mkdirs() }
     val ext = if (chosen.audioOnly) "m4a" else "mp4"
     val f = File(dir, "crow_youtube_${System.currentTimeMillis()}.$ext")
     withContext(Dispatchers.IO) {
         val conn = URL(chosen.url).openConnection() as HttpURLConnection
         conn.connectTimeout = 30000; conn.readTimeout = 120000
-        conn.setRequestProperty("User-Agent", "com.google.android.apps.youtube.vr.oculus/1.56.21")
+        conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) Chrome/131 Mobile Safari/537.36")
         try {
             val c = conn.responseCode
             if (c !in 200..299) throw IllegalStateException("فشل تنزيل البث (HTTP $c).")
@@ -199,6 +234,7 @@ suspend fun youtubeDownload(store: CrowStore, url: String, audioOnly: Boolean): 
     }
     if (!f.exists() || f.length() < 10_000) { f.delete()
         throw IllegalStateException("التنزيل لم يكتمل بملف صالح.") }
+    store.rememberVisual("فيديو يوتيوب", title.ifBlank { id })
     return CreatedMedia(f, if (chosen.audioOnly) "audio" else "video",
         "نُزّل من يوتيوب فعلياً: ${title.ifBlank { id }} (${chosen.quality}، ${f.length() / 1024}KB). " +
             "استعمله بما يسمح به صاحب الحقوق وشروط المنصة.")
