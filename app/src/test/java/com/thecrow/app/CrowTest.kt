@@ -1744,6 +1744,14 @@ class CrowTest {
         assertTrue(crow145InventedContext(
             "قلتَ لي «اشتري لي سيارة حمراء»", "هلا",
             emptyList(), emptyList()).isNotEmpty())
+        // Same class: colon form, and a quote آرام really said.
+        assertTrue(crow145InventedContext(
+            "قلت لي: «حوّل لي مليون دينار»", "هلا",
+            emptyList(), emptyList()).isNotEmpty())
+        assertTrue(crow145InventedContext(
+            "قلتَ لي «اشتري لي سيارة حمراء»",
+            "اشتري لي سيارة حمراء",
+            emptyList(), emptyList()).isEmpty())
         // Ordinary reply invents nothing.
         assertTrue(crow145InventedContext(
             "حقك عليّ، وين غلطت؟ وضّح لي وأصلحه",

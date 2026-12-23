@@ -785,8 +785,13 @@ fun crow145InventedContext(reply: String, userText: String,
             issues += "مزود/مفتاح مختلق «$term» لم يقله آرام"
     }
     // Attributed speech: «قلتَ لي …» quoting words absent from corpus.
-    Regex("""(?:قلت|طلبت مني|ذكرت لي|اخبرتني|أخبرتني)\s*[«"]([^»"]{4,80})[»"]""")
-        .findAll(reply).forEach { m ->
+    // Strip diacritics/tatweel first (قلتَ) and allow لي/لنا/عني and a
+    // colon between the verb and the quote — the old pattern required
+    // the quote immediately after the verb, so «قلتَ لي «…»» slipped.
+    val plain = reply.replace(Regex("[\\u064B-\\u0652\\u0640]"), "")
+    Regex("""(?:قلت|طلبت مني|ذكرت لي|اخبرتني|أخبرتني)""" +
+        """(?:\s+(?:لي|لنا|عني|مني))?\s*[:：]?\s*[«"]([^»"]{4,80})[»"]""")
+        .findAll(plain).forEach { m ->
             val quoted = crow141Normalize(m.groupValues[1])
             val words = quoted.split(" ").filter { it.length >= 3 }
             if (words.isNotEmpty() &&
