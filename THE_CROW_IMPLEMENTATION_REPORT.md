@@ -768,3 +768,48 @@ his. Docker and phone root are impossible inside proot — Linux fake root
   memory exhausted, daemon died); CI on the pushed head is the proof.
   CI green is not proof on Aram's phone; no Release published — Aram
   installs the signed update himself via the new release.yml workflow.
+
+## 1.29.0 — Aram's 14 live-test fixes (2026-12-23)
+- Hallucination root fixes: «ثبّت تيليغرام» is now executed
+  deterministically by the app (install_desktop_app + registry
+  read-back proof), never narrated by the model; a claim guard verifies
+  every action claim (install/screenshot/VPN/Tor/login/download/build)
+  against real tool results from the same turn, forces a real tool
+  call, or honestly corrects the claim.
+- Screenshots: auto-screenshots while browsing are disabled at every
+  tool and at the single chat choke point; only Aram's explicit request
+  in the current turn sends one. Root bug fixed: «لا ترسل سكرينات
+  نهائياً» contained the word سكرين and triggered a screenshot.
+- Desktop: scrollable icon column with dock clearance (no app hidden
+  behind icons/dock), luxurious gradient tiles, square app windows at
+  half the old height, real Telegram/Instagram/Facebook/YouTube desktop
+  apps (locally drawn brand-coloured icons, persistent sessions,
+  autonomous verified VPN for blocked hosts), install read-back and
+  delete-on-request preserved.
+- VPN root repair: TCP/443 servers ranked first (UDP blackholed on
+  Iraqi 3G cut his net without changing IP), TCP reachability probe
+  before starting the tunnel so dead servers never blackhole his
+  connection, minimal config normalisation (forced data-ciphers broke
+  negotiation with VPNGate servers), 10 servers, faster fail-safe,
+  verified IP/country before any claim, watchdog preserved. Free
+  servers may still fail on his network and are reported honestly.
+- Social-login catalog (Telegram/Instagram/Facebook/X/YouTube/Google/
+  GitHub/DeepSeek/WhatsApp/Discord/TikTok) consulted by site_login and
+  exposed as social_login_guide; real Chromium-V8 JavaScript tool
+  (browser_js, approval) inside the live WebView for React/Next/Vue,
+  buttons and modern forms; CAPTCHA/2FA shown to Aram, then resume
+  from the same point; persistent session, no IP switching mid-login.
+- Blocked sites (Telegram/WhatsApp/Discord/X/Instagram/Facebook/
+  TikTok/YouTube/Reddit/Signal): autonomous verified VPN before
+  opening (full_browser, site_login, social desktop apps,
+  blocked_site_check), announced plainly; mere mention of VPN
+  activates nothing.
+- Live computer scene redraws every 120ms while Crow works (mouse,
+  window, page, terminal as they happen), idle-stopped for battery.
+- Intelligence as testable behaviour: intent in his dialect, plan,
+  execute, result-vs-request review, self-critique, error rules,
+  root-cause strategy change — no multiplier promise.
+- versionCode 33 / 1.29.0 installs as an update over 1.28.0 with the
+  same signing key; no Release published — Aram runs Android Release
+  Signed himself and downloads the-crow-signed-apk. CI is not proof
+  on his phone.

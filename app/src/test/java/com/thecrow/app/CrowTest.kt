@@ -835,4 +835,52 @@ class CrowTest {
         assertTrue(isStalled(1000, 1000 + CROW_STALL_MS))
         assertFalse(isStalled(0, Long.MAX_VALUE / 2))
     }
+
+    @Test fun crow129ScreenshotGateAndClaims() {
+        // Prohibition containing the word سكرين must never trigger one.
+        assertTrue(screenshotForbidden("لا ترسل سكرينات الي نهائيًا"))
+        assertFalse(screenshotExplicitlyRequested("لا ترسل سكرينات الي نهائيًا"))
+        assertNull(isScreenshotRequest("لا ترسل سكرينات الي نهائيًا"))
+        assertTrue(screenshotExplicitlyRequested("دز سكرين لسطح مكتبك"))
+        assertEquals("desktop", isScreenshotRequest("دز سكرين لسطح مكتبك"))
+        ScreenshotGate.beginTurn("افتح تيليغرام وسجل دخول")
+        assertFalse(ScreenshotGate.maySend())
+        ScreenshotGate.beginTurn("دز سكرين للمتصفح")
+        assertTrue(ScreenshotGate.maySend())
+        // Install claim without tool evidence is unsupported; with the
+        // registry read-back evidence it is supported.
+        assertTrue(unsupportedClaims("ثبّتّ تيليغرام وأيقونته ظاهرة",
+            emptyList()).isNotEmpty())
+        assertTrue(unsupportedClaims("ثبّتّ تيليغرام",
+            listOf("ثبّتُّ «Telegram» فعلاً — تحقق السجل")).isEmpty())
+        assertTrue(unsupportedClaims("أرسلت سكرين سطح مكتبي",
+            emptyList()).isNotEmpty())
+        // Deterministic install intent.
+        assertEquals("Telegram", installIntentApp("ثبت تيليغرام على سطح مكتبك"))
+        assertEquals("Instagram", installIntentApp("install instagram"))
+        assertNull(installIntentApp("شنو رأيك بتيليغرام؟"))
+        assertNull(installIntentApp("ثبت مهارة من github.com/x/y"))
+    }
+
+    @Test fun crow129CatalogBlockedAndVpnRanking() {
+        assertEquals("Telegram", socialGuideFor("سجل دخول تيليغرام")?.name)
+        assertEquals("DeepSeek", socialGuideFor("platform.deepseek.com")?.name)
+        assertTrue(socialLoginCatalogText("instagram").contains("Instagram"))
+        assertTrue(isBlockedHost("https://web.telegram.org/k/"))
+        assertTrue(isBlockedHost("https://www.youtube.com/watch?v=x"))
+        assertFalse(isBlockedHost("https://example.com/"))
+        // TCP/443 outranks UDP even at higher speed (Iraqi 3G blackhole).
+        val tcp = "client\nproto tcp\nremote vpn.example.com 443\n"
+        val udp = "client\nproto udp\nremote vpn.example.com 1194\n"
+        assertTrue(vpnServerScore(tcp, 300, 1_000_000) >
+            vpnServerScore(udp, 50, 900_000_000))
+        assertEquals(Triple("vpn.example.com", 443, "tcp"), vpnRemoteOf(tcp))
+        // Minimal normalisation: no forced data-ciphers negotiation break.
+        val cfg = normaliseVpnConfig(
+            "client\ndev tun\nproto tcp\nremote h 443\ncipher AES-128-CBC\nauth SHA1\n",
+            publicVpnGate = true)
+        assertTrue(cfg.contains("<auth-user-pass>"))
+        assertTrue(cfg.contains("redirect-gateway def1"))
+        assertFalse(cfg.contains("data-ciphers"))
+    }
 }

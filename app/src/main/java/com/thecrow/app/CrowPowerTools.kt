@@ -523,6 +523,12 @@ suspend fun powerAccountCreate(store: CrowStore, url: String, purpose: String,
         return "أعطني رابط صفحة إنشاء الحساب الكامل (أو اسم موقع معروف) لأفتحه فعلياً."
     val id = crowIdentity(store)
     identityMissing(id)?.let { return it }
+    // 1.29: consult the social-login catalog + autonomous VPN for
+    // blocked hosts before opening the login page.
+    val guide = socialGuideFor(target)
+    if (guide != null) LiveWork.log("دليل دخول ${guide.name}",
+        guide.steps.take(300), "step")
+    ensureVpnForBlockedSite(store, target)
     LiveWork.browser(target)
     CrowBrowser.open(store.appContext, target)
     delay(1200)
@@ -733,8 +739,11 @@ suspend fun powerFullBrowser(store: CrowStore, action: String, url: String,
     return when (action.lowercase()) {
         "open", "goto", "navigate" -> {
             val target = if (url.startsWith("http")) url else "https://$url"
+            // 1.29: blocked site -> autonomous verified VPN first.
+            val vpnNote = ensureVpnForBlockedSite(store, target)
             val ok = CrowBrowser.open(store.appContext, target)
             delay(800)
+            (if (vpnNote.isNotBlank()) vpnNote + "\n" else "") +
             (if (ok) "فتحت فعلياً" else "فتحت مع تحميل غير مكتمل (${CrowBrowser.lastError.value})") +
                 ":\n" + stateSummary(powerPageState(store))
         }
@@ -780,9 +789,13 @@ suspend fun powerFullBrowser(store: CrowStore, action: String, url: String,
         }
         "read", "state" -> stateSummary(powerPageState(store), 6000)
         "screenshot" -> {
+            // 1.29: no auto-screenshots while browsing — Aram's explicit
+            // request this turn only.
+            if (!ScreenshotGate.maySend()) ScreenshotGate.refusal else {
             val shot = powerScreenshot(store, text)
             onAttachment(shot)
             shot.note + " وحفظتها بذاكرتي البصرية: workspace/output/screenshots/${shot.file.name}"
+            }
         }
         "download" -> {
             val href = when {
@@ -855,10 +868,12 @@ suspend fun powerVisualMemory(store: CrowStore, action: String, note: String,
                               onAttachment: (CreatedMedia) -> Unit): String =
     when (action.lowercase()) {
         "save", "capture", "screenshot" -> {
+            if (!ScreenshotGate.maySend()) ScreenshotGate.refusal else {
             val shot = powerScreenshot(store, note)
             onAttachment(shot)
             shot.note + " — حُفظت اللقطة ووصفها بذاكرتي البصرية " +
                 "(workspace/output/screenshots/${shot.file.name})."
+            }
         }
         "note" -> {
             if (note.isBlank()) "اكتب الوصف الذي أحفظه بذاكرتي البصرية."

@@ -83,7 +83,21 @@ val DESKTOP_APPS = listOf(
     DesktopApp("github", "GitHub", Icons.Filled.Code, Color(0xFFD8DCE6)),
     DesktopApp("mcp", "MCP", Icons.Filled.Hub, Color(0xFF7CE7D4)),
     DesktopApp("phone", "Phone", Icons.Filled.Phone, Color(0xFF5DB9E8)),
-    DesktopApp("trash", "Trash", Icons.Filled.Delete, Color(0xFFB9C4D6))
+    DesktopApp("trash", "Trash", Icons.Filled.Delete, Color(0xFFB9C4D6)),
+    // 1.29 social apps: real working windows, brand-coloured local icons
+    // (drawn locally, no copied protected assets), persistent sessions.
+    DesktopApp("telegram", "Telegram", Icons.Filled.Send, Color(0xFF2AABEE)),
+    DesktopApp("instagram", "Instagram", Icons.Filled.PhotoCamera, Color(0xFFE1306C)),
+    DesktopApp("facebook", "Facebook", Icons.Filled.Facebook, Color(0xFF1877F2)),
+    DesktopApp("youtube", "YouTube", Icons.Filled.PlayArrow, Color(0xFFFF0033))
+)
+
+/** Built-in social desktop apps -> their real web app (session persists). */
+val SOCIAL_DESKTOP_URLS = mapOf(
+    "telegram" to "https://web.telegram.org/k/",
+    "instagram" to "https://www.instagram.com/",
+    "facebook" to "https://www.facebook.com/",
+    "youtube" to "https://www.youtube.com/"
 )
 
 fun desktopClock(now: Long): String =
@@ -201,9 +215,13 @@ fun CrowDesktopScreen(store: CrowStore, back: () -> Unit,
             }
             Box(Modifier.weight(1f)) {
                 // Desktop icons, left column like the picture.
+                // 1.29: scrollable column with dock clearance — no app
+                // hides behind another icon or behind the dock any more.
                 Column(Modifier.align(Alignment.TopStart)
-                    .padding(start = 8.dp, top = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    .fillMaxHeight()
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = 8.dp, top = 10.dp, bottom = 84.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     DESKTOP_APPS.forEach { d ->
                         DesktopIcon(d, app == d.id) { open(d.id) }
                     }
@@ -212,7 +230,9 @@ fun CrowDesktopScreen(store: CrowStore, back: () -> Unit,
                             Icons.Filled.Extension, Color(0xFFE8B93C)),
                             app == "tool:$name") { open("tool:$name") }
                     }
-                    webApps.forEach { (id, label) ->
+                    webApps.filter { (_, label) ->
+                        DESKTOP_APPS.none { it.label.equals(label, true) }
+                    }.forEach { (id, label) ->
                         DesktopIcon(DesktopApp(id, label,
                             Icons.Filled.Language, Color(0xFF7FC8E8)),
                             app == id) { open(id) }
@@ -221,8 +241,11 @@ fun CrowDesktopScreen(store: CrowStore, back: () -> Unit,
                 // Open window.
                 androidx.compose.animation.AnimatedVisibility(app.isNotBlank(),
                     enter = fadeIn() + scaleIn(initialScale = 0.96f),
+                    // 1.29: square window at half the old height, centred.
                     modifier = Modifier.align(Alignment.Center)
-                        .padding(start = 76.dp, end = 10.dp, top = 10.dp, bottom = 8.dp)) {
+                        .padding(start = 76.dp, end = 10.dp)
+                        .fillMaxWidth()
+                        .aspectRatio(1f)) {
                     val title = (DESKTOP_APPS + CROW126_DESKTOP_APPS + CROW127_DESKTOP_APPS).firstOrNull { it.id == app }?.label
                         ?: when {
                             app == "apps" -> "Applications"
@@ -272,6 +295,8 @@ fun CrowDesktopScreen(store: CrowStore, back: () -> Unit,
                                 app == "trash" -> DesktopTrash(store)
                                 app == "terminal" -> DesktopTerminal(store)
                                 app == "apps" -> DesktopAppsGrid(toolApps, webApps) { open(it) }
+                                app in SOCIAL_DESKTOP_URLS ->
+                                    DesktopSocialApp(store, SOCIAL_DESKTOP_URLS[app]!!)
                                 app.startsWith("web:") -> DesktopWebApp(store, app)
                                 app.startsWith("tool:") ->
                                     DesktopTool(store, app.removePrefix("tool:"))
@@ -313,11 +338,14 @@ private fun DesktopIcon(d: DesktopApp, active: Boolean, onClick: () -> Unit) {
         .background(if (active) Blood.copy(alpha = 0.35f) else Color.Transparent)
         .clickable { onClick() }.padding(vertical = 5.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(38.dp).clip(RoundedCornerShape(11.dp))
-            .background(Color.Black.copy(alpha = 0.45f))
-            .border(1.dp, d.tint.copy(alpha = 0.55f), RoundedCornerShape(11.dp)),
+        Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp))
+            .background(Brush.linearGradient(listOf(
+                d.tint.copy(alpha = 0.85f), d.tint.copy(alpha = 0.35f),
+                Color.Black.copy(alpha = 0.55f))))
+            .border(1.dp, d.tint.copy(alpha = 0.8f), RoundedCornerShape(13.dp)),
             contentAlignment = Alignment.Center) {
-            Icon(d.icon, d.label, tint = d.tint, modifier = Modifier.size(22.dp))
+            Icon(d.icon, d.label, tint = Color.White,
+                modifier = Modifier.size(24.dp))
         }
         Text(d.label, color = Color.White, fontSize = 10.sp, maxLines = 1,
             overflow = TextOverflow.Ellipsis)
@@ -1129,4 +1157,25 @@ private fun DesktopWebApp(store: CrowStore, id: String) {
     if (url.isBlank())
         Text("هذا التطبيق لم يعد مثبّتاً على سطح المكتب.", color = Dim, fontSize = 13.sp)
     else CrowBrowserBox(Modifier.fillMaxSize())
+}
+
+
+/** 1.29 social desktop app: the real site in Crow's live browser with a
+ *  persistent session; blocked hosts get autonomous verified VPN first. */
+@Composable
+private fun DesktopSocialApp(store: CrowStore, url: String) {
+    val scope = rememberCoroutineScope()
+    var note by remember(url) { mutableStateOf("") }
+    LaunchedEffect(url) {
+        scope.launch {
+            note = ensureVpnForBlockedSite(store, url)
+            if (CrowBrowser.url.value != url)
+                CrowBrowser.open(store.appContext, url)
+        }
+    }
+    Column(Modifier.fillMaxSize()) {
+        if (note.isNotBlank()) Text(note, color = Color(0xFF9BE7C4),
+            fontSize = 11.sp, modifier = Modifier.padding(bottom = 6.dp))
+        CrowBrowserBox(Modifier.fillMaxSize())
+    }
 }

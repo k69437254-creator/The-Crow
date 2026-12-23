@@ -179,18 +179,16 @@ fun normaliseVpnConfig(config: String, publicVpnGate: Boolean = false): String {
     val auth = if (publicVpnGate)
         listOf("<auth-user-pass>", "vpn", "vpn", "</auth-user-pass>")
     else listOf("auth-user-pass")
+    // 1.29 minimal normalisation: forcing data-ciphers/connect options
+    // broke negotiation with VPNGate's older servers (tunnel blackholed
+    // Aram's net, IP never changed). Keep the server's own cipher/auth;
+    // add only credentials, full routing, DNS and keepalive.
     return (lines + auth + listOf(
-        "redirect-gateway def1 bypass-dhcp",
+        "redirect-gateway def1",
         "dhcp-option DNS 1.1.1.1",
         "dhcp-option DNS 8.8.8.8",
-        "connect-timeout 20",
-        "connect-retry 2 5",
-        "hand-window 40",
         "ping 10",
-        "ping-restart 90",
-        "data-ciphers AES-256-GCM:AES-128-GCM:AES-128-CBC",
-        "data-ciphers-fallback AES-128-CBC",
-        "resolv-retry 2",
+        "ping-restart 60",
         "nobind",
         "verb 3"
     )).joinToString("\n") + "\n"
@@ -357,7 +355,7 @@ object CrowVpnController {
                     "فما فعّلت شيئاً وهمياً. جرّب دولة ثانية أو إعداد .ovpn خاصاً."
             }
             val failures = mutableListOf<String>()
-            val attempts = servers.take(8)
+            val attempts = servers.take(10)
             for ((index, server) in attempts.withIndex()) {
                 if (cancelled()) return "أُلغي اتصال VPN فوراً."
                 currentCoroutineContext().ensureActive()
@@ -367,6 +365,15 @@ object CrowVpnController {
                 } catch (_: Throwable) { "" }
                 if (!raw.contains("remote") || !raw.contains("client")) {
                     failures += "${server.host}: إعداد غير صالح"; continue
+                }
+                // 1.29: probe TCP servers BEFORE starting the tunnel so
+                // a dead server never blackholes Aram's connection.
+                val (remoteHost, remotePort, remoteProto) = vpnRemoteOf(raw)
+                if (remoteProto.startsWith("tcp") &&
+                    !vpnServerReachable(remoteHost, remotePort)) {
+                    failures += "${server.host}: غير قابل للوصول " +
+                        "($remoteHost:$remotePort) فتخطيته دون قطع نتك"
+                    continue
                 }
                 onStatus("أجرّب خادم ${index + 1}/${attempts.size}: " +
                     "${server.host} (${server.country}) وأتحقق من IP…")
@@ -390,13 +397,13 @@ object CrowVpnController {
                 // ~50 ثانية، ولا نحسب «موت النت» إلا بعد 20 ثانية
                 // وثلاثة قياسات ميتة متتالية (فشل آمن دون قتل مبكر).
                 val startedAt = System.currentTimeMillis()
-                while (polls < 22 && !cancelled()) {
+                while (polls < 20 && !cancelled()) {
                     delay(2000); polls++
                     currentCoroutineContext().ensureActive()
                     after = currentIpInfo(timeoutMs = 3000)
                     if (vpnVerified(before, after, countryEn)) break
                     if (after == null) {
-                        if (System.currentTimeMillis() - startedAt > 20_000) {
+                        if (System.currentTimeMillis() - startedAt > 14_000) {
                             deadMeasures++
                             if (deadMeasures >= 3) break
                         }

@@ -724,7 +724,8 @@ private suspend fun c126Browser(store: CrowStore, a: JSONObject,
             a.optString("selector").trim(), a.optBoolean("submit", false))
         "text" -> "الصفحة الحالية: ${CrowBrowser.title.value} — ${CrowBrowser.url.value}\n" +
             CrowBrowser.extractText().take(9000)
-        "screenshot" -> c126Screenshot(store, onAttachment)
+        "screenshot" -> if (!ScreenshotGate.maySend()) ScreenshotGate.refusal
+            else c126Screenshot(store, onAttachment)
         "elements" -> c126FormatElements(c126EvalJs(store, C126_ELEMENTS_JS))
         "back" -> {
             val moved = withContext(Dispatchers.Main) {
@@ -2284,7 +2285,8 @@ suspend fun captureCrowWindow(store: CrowStore, label: String,
 
 private suspend fun c126ScreenshotTool(store: CrowStore, a: JSONObject,
                                       onAttachment: (CreatedMedia) -> Unit): String =
-    when (a.optString("target", "chat").lowercase()) {
+    if (!ScreenshotGate.maySend()) ScreenshotGate.refusal
+    else when (a.optString("target", "chat").lowercase()) {
         "browser", "web", "site", "موقع", "متصفح" -> c126Screenshot(store, onAttachment)
         "desktop", "computer", "سطح المكتب", "كمبيوتر" ->
             captureCrowWindow(store, "سكرين سطح مكتب الغراب كما يظهر الآن", onAttachment)
@@ -2292,6 +2294,9 @@ private suspend fun c126ScreenshotTool(store: CrowStore, a: JSONObject,
     }
 
 fun isScreenshotRequest(text: String): String? {
+    // 1.29 root fix: «لا ترسل سكرينات نهائياً» contains سكرين but is a
+    // prohibition — it must never trigger a screenshot.
+    if (screenshotForbidden(text)) return null
     val t = text.lowercase()
     if (!listOf("سكرين", "لقطة شاشة", "screenshot", "صوّر الشاشة", "صور الشاشة",
             "التقط صورة للشاشة").any { t.contains(it) }) return null

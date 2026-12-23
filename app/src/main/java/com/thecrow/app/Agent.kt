@@ -237,6 +237,7 @@ fun crowTools(extra: JSONArray = JSONArray()): JSONArray {
     crowToolsPart6(all)
     crowToolsPart7(all)
     crowToolsPart8(all)
+    crow129Tools(all)
     val c126 = crow126ToolDefs()
     for (i in 0 until c126.length()) all.put(c126.getJSONObject(i))
     val c127 = crow127ToolDefs()
@@ -633,6 +634,7 @@ $memory
 $lessons$skills
 ${crow126PromptNote()}
 ${crow127PromptNote()}
+${crow129PromptNote()}
 تطبيقات سطح مكتبك الآن 29 تطبيقاً فعلياً: العشرة الأصلية (Home/File Manager/Web Browser/Tor Browser/VPN Client/Gmail/GitHub/MCP/Phone/Trash) وTerminal و12 بقائمة Applications (Code Lab وSecurity Center وProject Dashboard وDatabase Explorer وMedia Studio وNotes & Docs وTask Scheduler وNetwork Tools وPassword Vault وAutomation Studio وLearning Center وScreenshot Manager) و6 تطبيقات ذكاء 1.27 (Self Verify وSkill Lab وKnowledge Graph وAgenda وEncrypted Backup وResource Manager)، وكلها تعمل فعلياً. تثبيت تطبيق جديد على سطح مكتبك بـinstall_desktop_app بموافقة آرام وتحقق بصمة فيظهر أيقونة ويعمل. فتح الكمبيوتر يفتح على سطح المكتب نفسه دائماً.
 """.trimIndent()
 
@@ -649,6 +651,21 @@ class CrowAgent(private val store: CrowStore) {
                     onAttachment: (CreatedMedia) -> Unit = {},
                     onReaction: (String) -> Unit = {}): String {
         reactionFor(userText)?.let(onReaction)
+        // 1.29: screenshots only on Aram's explicit request this turn.
+        ScreenshotGate.beginTurn(userText)
+        // 1.29: «ثبّت تيليغرام» executed by the app itself with registry
+        // read-back — the model never narrates an install (hallucination
+        // root: it claimed Telegram installed with no icon at all).
+        if (attachment == null) installIntentApp(userText)?.let { appName ->
+            onEvent("executing")
+            val result = crow126Tool(store, "install_desktop_app",
+                JSONObject().put("name", appName), approval, onAttachment)
+                ?: "تعذّر تثبيت $appName."
+            val verified = desktopRegistryHas(store, appName)
+            return result + if (verified)
+                "\nتحقق السجل: «$appName» مسجّل فعلاً بسطح مكتبي وأيقونته ظاهرة وتعمل بجلسة محفوظة."
+            else "\nتحقق السجل: «$appName» غير مسجّل بسطح مكتبي، فلا أدّعي تثبيته."
+        }
         // Skill install from a GitHub link: read it, show approval card, then save enabled.
         if (isSkillInstallRequest(userText)) {
             val url = extractUrl(userText)
@@ -799,6 +816,8 @@ class CrowAgent(private val store: CrowStore) {
         // next round (tool_choice=required, with a safe 400 fallback), and if
         // the model still refuses, the loop executes the verification itself.
         var promiseForces = 0
+        val toolEvidence = mutableListOf<String>()
+        var claimForces = 0
         var forceToolRequired = false
         var requiredFellBack = false
         while (true) {
@@ -934,6 +953,31 @@ class CrowAgent(private val store: CrowStore) {
                     return (if (networkNote.isNotBlank()) networkNote + "\n" else "") +
                         "تأكدت فعلياً يا سيدي ونفّذت الفحص بنفسي:\n$verified"
                 }
+                // 1.29 claim guard: an action claim with no real tool
+                // result this turn forces a real tool call; if the model
+                // still cannot prove it, the claim is honestly corrected.
+                val unsupported = unsupportedClaims(text, toolEvidence)
+                if (unsupported.isNotEmpty() && !forceFinal) {
+                    if (claimForces < 2) {
+                        claimForces++
+                        forceToolRequired = true
+                        onEvent("verifying")
+                        LiveWork.log("حارس الادعاء: ادعاء بلا دليل أداة",
+                            unsupported.joinToString("، "), "step")
+                        messages.put(msg)
+                        messages.put(JSONObject().put("role", "system").put("content",
+                            "ادعيتَ فعلاً دون نتيجة أداة حقيقية بهذه المهمة: " +
+                            unsupported.joinToString("، ") +
+                            ". ممنوع الادعاء: نفّذ الفعل الآن بأداة حقيقية " +
+                            "(install_desktop_app للتثبيت، screenshot فقط إن " +
+                            "طلب آرام سكريناً صراحة، vpn_connect/vpn_check " +
+                            "لـVPN، site_login للدخول) وارجع بالدليل، أو قل " +
+                            "بصدق إنك لم تنفّذه وسببك."))
+                        continue
+                    }
+                    onEvent("writing")
+                    return honestClaimCorrection(text, unsupported)
+                }
                 onEvent("writing")
                 val finalText = text.ifBlank { "خلصت يا سيدي." }
                 return if (networkNote.isNotBlank() &&
@@ -971,6 +1015,7 @@ class CrowAgent(private val store: CrowStore) {
                 }.map { it.await() }
             }
             results.forEach { (id, result) ->
+                toolEvidence += result
                 messages.put(JSONObject().put("role", "tool").put("tool_call_id", id)
                     .put("content", result.take(16000)))
             }
@@ -997,7 +1042,7 @@ suspend fun execute(name: String, a: JSONObject,
                                 onAttachment: (CreatedMedia) -> Unit = {},
                                 onReaction: (String) -> Unit = {}): String {
         kotlinx.coroutines.currentCoroutineContext().ensureActive()
-        if (name in SENSITIVE_TOOLS || name in CROW126_SENSITIVE || name in CROW127_SENSITIVE || name.startsWith("mcp__")) {
+        if (name in SENSITIVE_TOOLS || name in CROW126_SENSITIVE || name in CROW127_SENSITIVE || name in CROW129_SENSITIVE || name.startsWith("mcp__")) {
             // Precise approval text: what Crow will do, on which
             // account/files/content — rows (▸ label: value) fill the
             // details box of the allow/deny card exactly.
@@ -1503,7 +1548,8 @@ suspend fun execute(name: String, a: JSONObject,
                 "current_time" -> "الآن: ${scheduleLabel(System.currentTimeMillis())} (Asia/Baghdad حسب جهاز آرام)"
                 "request_login" -> if (login(a.optString("url"), a.optString("reason")))
                     "أكمل آرام تسجيل الدخول بنفسه في النافذة الداخلية. تابع المهمة." else "ألغى آرام تسجيل الدخول."
-                else -> crow127Tool(store, name, a, approval, onAttachment)
+                else -> crow129Tool(store, name, a, approval, onAttachment)
+                    ?: crow127Tool(store, name, a, approval, onAttachment)
                     ?: crow126Tool(store, name, a, approval, onAttachment)
                     ?: "أداة غير معروفة: $name"
                 }

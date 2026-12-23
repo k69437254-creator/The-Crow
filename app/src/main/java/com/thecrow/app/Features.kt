@@ -241,7 +241,8 @@ fun enqueueSchedule(ctx: Context, s: CrowSchedule) {
 
 // ---------- VPN (real OpenVPN + VPNGate free servers / own config) ----------
 data class VpnServer(val country: String, val code: String, val host: String,
-                     val ip: String, val speed: Long, val configB64: String)
+                     val ip: String, val speed: Long, val configB64: String,
+                     val pingMs: Long = 0)
 
 val VPN_COUNTRIES = listOf(
     "اليابان" to "Japan", "أمريكا" to "United States", "بريطانيا" to "United Kingdom",
@@ -284,7 +285,7 @@ fun parseVpnGate(csv: String): List<VpnServer> {
         if (cfg.length < 100 || p[0].isBlank() || p[5].isBlank() ||
             !cfg.all { it.isLetterOrDigit() || it in "+/=_-" }) return@forEach
         out.add(VpnServer(p[5].trim(), p[6].trim(), p[0].trim(), p[1].trim(),
-            p[4].toLongOrNull() ?: 0, cfg))
+            p[4].toLongOrNull() ?: 0, cfg, p[3].toLongOrNull() ?: 0))
     }
     return out.sortedByDescending { it.speed }
 }
@@ -308,12 +309,20 @@ suspend fun fetchVpnServers(countryEn: String): List<VpnServer> {
     }
     // الدولة المطلوبة حصراً (مطابقة دقيقة/بادئة): الرجوع لدول أخرى أو
     // مطابقة جزئية فضفاضة («United») يجعل الشارة تكذب.
+    // 1.29 ranking: TCP/443 first (UDP blackholed on Iraqi 3G cut the
+    // connection without changing IP), then ping, then speed.
     return all
         .filter { it.country.equals(countryEn, true) ||
             it.country.startsWith(countryEn, true) ||
             countryEn.startsWith(it.country, true) }
         .distinctBy { it.host.lowercase() + "|" + it.ip }
-        .sortedByDescending { it.speed }
+        .sortedByDescending { server ->
+            val cfg = runCatching {
+                String(android.util.Base64.decode(server.configB64,
+                    android.util.Base64.DEFAULT), Charsets.UTF_8)
+            }.getOrDefault("")
+            vpnServerScore(cfg, server.pingMs, server.speed)
+        }
 }
 
 object VpnState {

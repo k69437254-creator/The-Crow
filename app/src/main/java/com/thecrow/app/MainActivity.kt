@@ -355,6 +355,9 @@ fun CrowApp() {
         val att = pendingFile; val attMime = pendingMime
         if ((text.isEmpty() && att == null) || busy) return
         input = ""; pendingFile = null; pendingMime = ""
+        // 1.29: screenshot gate resets every turn; only an explicit
+        // request in THIS message may send one.
+        ScreenshotGate.beginTurn(text)
         lastComputerTask = isComputerTask(text)
         val replyPrefix = replyTo?.let { "رداً على: «${it.text.take(120)}»\n" } ?: ""
         replyTo = null
@@ -492,6 +495,15 @@ fun CrowApp() {
                             if (i >= 0) { messages[i] = messages[i].copy(reaction = emoji); persist() }
                         } },
                         onAttachment = { made ->
+                            // 1.29 choke point: a screenshot reaches chat
+                            // ONLY on Aram's explicit request this turn.
+                            if ((made.note.contains("لقطة") ||
+                                    made.note.contains("سكرين") ||
+                                    made.file.path.contains("screenshots")) &&
+                                !ScreenshotGate.maySend()) {
+                                LiveWork.log("حُجبت لقطة تلقائية",
+                                    "السكرينات بطلب آرام الصريح فقط", "step")
+                            } else
                             // Code/tool files arrive AFTER Crow's message.
                             if (made.kind == "file" && made.file.extension.lowercase() in
                                 setOf("py","js","lua","java","sql","sh","kt","rb","php","c","cpp","go","rs","html","json","csv","txt","md","zip","apk","part001"))
@@ -2411,11 +2423,21 @@ fun CrowBrowserBox(modifier: Modifier = Modifier, showControl: Boolean = true,
                     onTap: (() -> Unit)? = null) {
     val ctx = LocalContext.current
     val userControl = CrowBrowser.userControl.value
+    // 1.29 live scene: while Crow works, redraw the real WebView every
+    // 120ms so Aram watches navigation/typing/clicks as they happen,
+    // not a stale frame. Stops when idle (battery).
+    var liveTick by remember { mutableIntStateOf(0) }
+    LaunchedEffect(LiveWork.working.value) {
+        while (LiveWork.working.value) {
+            liveTick++; kotlinx.coroutines.delay(120)
+        }
+    }
     Box(modifier.clip(RoundedCornerShape(12.dp)).background(Panel2)) {
         // The ONE real shared WebView: same page/cookies in card, live
         // screen and login card, renewing as Crow (or آرام) navigates.
         AndroidView(factory = { CrowBrowser.obtain(ctx) },
             update = { wv ->
+                if (liveTick >= 0) wv.invalidate()
                 // الـWebView المشترك قد يحتفظ بعرض سطح أصغر سابق
                 // فيترك شريطاً أبيض؛ أجبره على ملء النافذة كل مرة.
                 wv.layoutParams = android.widget.FrameLayout.LayoutParams(

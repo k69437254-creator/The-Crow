@@ -1908,7 +1908,8 @@ private suspend fun c127ComputerControl(store: CrowStore, a: JSONObject,
         }
         "scroll" -> c127Scroll(store, a.optString("direction", "down"),
             a.optDouble("amount", 600.0).toInt())
-        "screenshot" -> c127Screenshot(store, onAttachment)
+        "screenshot" -> if (!ScreenshotGate.maySend()) ScreenshotGate.refusal
+            else c127Screenshot(store, onAttachment)
         "elements" -> c127FormatElements(c127EvalJs(store, C127_ELEMENTS_JS))
         "info" -> "المتصفح الحي: ${CrowBrowser.title.value.ifBlank { "(بلا عنوان)" }} — " +
             "${CrowBrowser.url.value.ifBlank { "(لا صفحة مفتوحة)" }} | تحميل: " +
