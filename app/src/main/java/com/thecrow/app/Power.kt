@@ -59,16 +59,71 @@ fun isPlaybackStopRequest(text: String): Boolean {
             "song", "music", "video").any { t.contains(it) }
 }
 
-/** اسم الأغنية/المقطع من طلب التشغيل بعد حذف كلمات الأمر. */
+/** اسم الأغنية/المقطع من طلب التشغيل بعد حذف كلمات الأمر والحشو. */
 fun youtubePlayQuery(text: String): String {
     var q = text
     listOf("شغل لي", "شغّل لي", "شغللي", "شغل", "شغّل", "اسمعني",
-        "سمعني", "اسمع", "من يوتيوب", "على يوتيوب", "يوتيوب",
+        "سمعني", "اسمع", "من يوتيوب", "على يوتيوب", "بال يوتيوب",
+        "باليوتيوب", "افتح اليوتيوب", "افتح يوتيوب", "يوتيوب",
         "youtube", "اغنية", "أغنية", "اغنيه", "فيديو", "مقطع",
-        "وخليه مشتغل", "خليه مشتغل", "يبقى مشتغل", "play")
+        "وخليه مشتغل", "خليه مشتغل", "يبقى مشتغل", "play",
+        // حشو كلام آرام الطبيعي لا يدخل البحث (سبب فشل «بين ما احدثك
+        // شغلي اغنية على ذوقك بس اريدها حلوة»): قصد وسياق لا عنوان.
+        "بين ما احدثك", "بين ما أحدثك", "بينما احدثك", "على ذوقك",
+        "ع ذوقك", "ذوقك", "بس اريدها حلوة", "اريدها حلوة", "أريدها حلوة",
+        "حلوة", "حلوه", "شي حلو", "شيء حلو", "اي شي", "أي شي",
+        "اختار انت", "اختر انت", "انت اختار", "براحتك", "كيفك")
         .forEach { q = q.replace(it, " ", ignoreCase = true) }
     q = q.replace(Regex("https?://[^\\s]+"), " ")
     return q.replace(Regex("\\s+"), " ").trim(' ', '،', '.', '؟', '?')
+}
+
+/** آرام فوّض الاختيار لذوق الغراب أو لم يسمِّ عنواناً أصلاً. */
+fun youtubeDelegatedChoice(text: String): Boolean {
+    val t = text.lowercase()
+    return listOf("على ذوقك", "ع ذوقك", "ذوقك", "اختار انت", "اختر انت",
+        "انت اختار", "براحتك", "اي اغنية", "أي أغنية", "اي شي حلو",
+        "شي حلو").any { t.contains(it) } ||
+        youtubePlayQuery(text).length < 3
+}
+
+/** أغانٍ حلوة يختار منها الغراب بذوقه حين يفوّضه آرام (تدوير باليوم). */
+val CROW_TASTE_SONGS = listOf(
+    "فيروز نسّم علينا الهوى", "أم كلثوم ألف ليلة وليلة",
+    "كاظم الساهر قولي أحبك", "ماجدة الرومي كلمات",
+    "عبد الحليم حافظ قارئة الفنجان", "فيروز كيفك إنت",
+    "Fairuz Nassam Alayna El Hawa", "Kadim Al Sahir Qouli Ohibbuka")
+
+fun crowTasteSong(nowMs: Long = System.currentTimeMillis()): String =
+    CROW_TASTE_SONGS[((nowMs / 86_400_000L) % CROW_TASTE_SONGS.size).toInt()]
+
+/** تصحيح أخطاء إملائية شائعة عربي/إنجليزي قبل البحث (ayes=eyes). */
+fun correctSongSpelling(query: String): String {
+    var q = " " + query.lowercase() + " "
+    mapOf(" ayes " to " eyes ", " eys " to " eyes ", " cloes " to " close ",
+        " clos " to " close ", " wen " to " when ", " whn " to " when ",
+        " luv " to " love ", " hart " to " heart ", " nite " to " night ",
+        " اغنيه " to " أغنية ", " فيروزز " to " فيروز ")
+        .forEach { (a, b) -> q = q.replace(a, b) }
+    return q.trim()
+}
+
+/**
+ * صيغ بحث متعددة من طلب واحد: العنوان المصحح، الأصلي، ومع كلمات
+ * مساعدة — لا تعذّر بصيغة منسوخة بعد محاولة واحدة. التفويض لذوق
+ * الغراب يختار أغنية حلوة بنفسه دون طلب اسم دقيق.
+ */
+fun youtubeQueryVariants(text: String): List<String> {
+    if (youtubeDelegatedChoice(text)) {
+        val pick = crowTasteSong()
+        return listOf(pick, "$pick official audio", "فيروز نسّم علينا الهوى")
+            .distinct()
+    }
+    val raw = youtubePlayQuery(text)
+    val fixed = correctSongSpelling(raw)
+    return listOf(fixed, raw, "$fixed song", "$fixed official audio",
+        "$fixed lyrics").map { it.trim() }
+        .filter { it.length >= 2 }.distinct()
 }
 
 fun youtubeId(url: String): String? =
@@ -277,16 +332,28 @@ suspend fun youtubeDownload(store: CrowStore, url: String, audioOnly: Boolean): 
 }
 
 /** أول نتيجة بحث يوتيوب عامة لاسم أغنية/مقطع، أو null بصدق. */
-suspend fun youtubeSearchFirst(query: String): String? {
-    if (query.isBlank()) return null
+/** أول نتائج بحث يوتيوب الحقيقية (حتى 5) بصيغة بحث واحدة. */
+suspend fun youtubeSearchIds(query: String): List<String> {
+    if (query.isBlank()) return emptyList()
     val enc = URLEncoder.encode(query, "UTF-8")
-    val (code, body) = Http.request(
-        "https://www.youtube.com/results?search_query=$enc",
-        timeoutMs = 30000)
-    if (code !in 200..299) return null
-    return Regex("\"videoId\":\"([A-Za-z0-9_-]{11})\"")
-        .find(body)?.groupValues?.get(1)
+    val urls = listOf(
+        "https://www.youtube.com/results?search_query=$enc&hl=en&gl=US",
+        "https://music.youtube.com/search?q=$enc")
+    for (url in urls) {
+        val (code, body) = try {
+            Http.request(url, timeoutMs = 30000)
+        } catch (_: Throwable) { 0 to "" }
+        if (code !in 200..299 || body.isBlank()) continue
+        val ids = Regex("\"videoId\":\"([A-Za-z0-9_-]{11})\"")
+            .findAll(body).map { it.groupValues[1] }.distinct().take(5)
+            .toList()
+        if (ids.isNotEmpty()) return ids
+    }
+    return emptyList()
 }
+
+suspend fun youtubeSearchFirst(query: String): String? =
+    youtubeSearchIds(query).firstOrNull()
 
 /**
  * تشغيل حقيقي: يجلب بث الفيديو المدمج (صورة+صوت) ويرسله مشغّلاً
@@ -296,16 +363,36 @@ suspend fun youtubeSearchFirst(query: String): String? {
  */
 suspend fun youtubePlay(store: CrowStore, urlOrQuery: String): CreatedMedia {
     val direct = youtubeId(urlOrQuery)
-    val id = direct ?: youtubeSearchFirst(
-        youtubePlayQuery(urlOrQuery).ifBlank { urlOrQuery })
-        ?: throw IllegalStateException(
-            "ما لقيت نتيجة يوتيوب عامة لـ«$urlOrQuery» حتى أشغّلها. " +
-                "أرسل اسم الأغنية بدقة أو رابطها وأشغّلها فوراً.")
-    val made = youtubeDownload(store, "https://www.youtube.com/watch?v=$id", false)
-    return CreatedMedia(made.file, "video",
-        "▶ ${made.note} يشتغل هسه قدامك بالمحادثة بصوته ويبقى " +
-            "مشتغلاً ويعيد نفسه حتى توقفه: اضغط عليه للإيقاف/التشغيل " +
-            "أو قلّي «أوقف الأغنية». ما غادرت المقطع.")
+    // فهم قصد وسياق وأخطاء إملائية وتفويض ذوق: صيغ بحث متعددة ونتائج
+    // متعددة تُجرَّب فعلياً، ولا طلب اسم دقيق إلا بعد فشلها كلها بصدق.
+    val variants = if (direct != null) listOf(urlOrQuery)
+        else youtubeQueryVariants(urlOrQuery)
+    val candidateIds = linkedSetOf<String>()
+    if (direct != null) candidateIds += direct
+    else for (variant in variants) {
+        candidateIds += youtubeSearchIds(variant)
+        if (candidateIds.size >= 5) break
+    }
+    var lastError = ""
+    for (id in candidateIds.take(5)) {
+        try {
+            val made = youtubeDownload(store,
+                "https://www.youtube.com/watch?v=$id", false)
+            val chosen = if (youtubeDelegatedChoice(urlOrQuery))
+                "اخترت لك على ذوقي يا آرام 🎵 " else ""
+            return CreatedMedia(made.file, "video",
+                "▶ $chosen${made.note} يشتغل هسه قدامك بالمحادثة بصوته " +
+                    "ويبقى مشتغلاً ويعيد نفسه حتى توقفه: اضغط عليه " +
+                    "للإيقاف/التشغيل أو قلّي «أوقف الأغنية». ما غادرت المقطع.")
+        } catch (e: Throwable) {
+            lastError = e.message ?: e.javaClass.simpleName
+        }
+    }
+    throw IllegalStateException(
+        "جرّبت فعلياً ${variants.size} صيغ بحث (${variants.joinToString("، ")}) " +
+            "و${candidateIds.size} نتائج يوتيوب وما اشتغلت وحدة هسه" +
+            (if (lastError.isNotBlank()) " — آخر سبب: $lastError" else "") +
+            ". جرّب بعد شوية أو دزلي رابط المقطع وأشغّله فوراً.")
 }
 
 // ---------- public social browsing (open content only) ----------

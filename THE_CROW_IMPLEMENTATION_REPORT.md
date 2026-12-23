@@ -813,3 +813,11 @@ his. Docker and phone root are impossible inside proot — Linux fake root
   same signing key; no Release published — Aram runs Android Release
   Signed himself and downloads the-crow-signed-apk. CI is not proof
   on his phone.
+- In-execution addition (Aram screenshot): YouTube intent understanding
+  — «بين ما احدثك شغلي اغنية على ذوقك بس اريدها حلوة» now delegates the
+  choice to Crow's taste (curated rotation) and plays it; «when i close
+  my ayes» is spelling-corrected to eyes; filler/context words never
+  enter the search; multiple query variants and up to 5 result videos
+  are really tried before any honest failure, and no exact-name demand
+  or copied refusal. Generalised in the prompt to every request:
+  intent, context, pronouns and Arabic/English spelling mistakes.

@@ -883,4 +883,22 @@ class CrowTest {
         assertTrue(cfg.contains("redirect-gateway def1"))
         assertFalse(cfg.contains("data-ciphers"))
     }
+
+    @Test fun crow129YoutubeIntentUnderstanding() {
+        // Delegated taste: chooses himself, never asks for an exact name.
+        val delegated = "بين ما احدثك شغلي اغنية على ذوقك باليوتيوب بس اريدها حلوة"
+        assertTrue(isYoutubePlayRequest(delegated))
+        assertTrue(youtubeDelegatedChoice(delegated))
+        assertTrue(youtubeQueryVariants(delegated).isNotEmpty())
+        assertFalse(youtubeQueryVariants(delegated)
+            .any { it.contains("بين ما") || it.contains("ذوقك") })
+        // Spelling mistake ayes=eyes corrected, multiple variants tried.
+        val typo = "افتح اليوتيوب وشغل اغنية when i close my ayes"
+        assertTrue(isYoutubePlayRequest(typo))
+        assertEquals("when i close my eyes",
+            correctSongSpelling(youtubePlayQuery(typo)))
+        assertTrue(youtubeQueryVariants(typo)
+            .any { it.contains("when i close my eyes") })
+        assertTrue(youtubeQueryVariants(typo).size >= 3)
+    }
 }
