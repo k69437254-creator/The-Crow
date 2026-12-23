@@ -312,7 +312,7 @@ suspend fun runJsV8(code: String, timeoutSec: Int): String {
 // ---------------------------------------------------------- APK reverse
 
 /** Printable strings from a binary blob (DEX/resources), bounded. */
-fun extractStrings(bytes: ByteArray, minLen: Int = 6,
+fun crowExtractStrings(bytes: ByteArray, minLen: Int = 6,
                    maxCount: Int = 4000): List<String> {
     val out = LinkedHashSet<String>()
     val sb = StringBuilder()
@@ -399,14 +399,14 @@ fun analyzeApkFile(ctx: Context, file: File): String {
             for (e in dex.take(6)) {
                 zip.getInputStream(e).use { input ->
                     val bytes = input.readBytes()
-                    strings += extractStrings(bytes, 6, 6000)
+                    strings += crowExtractStrings(bytes, 6, 6000)
                 }
                 if (strings.size > 20000) break
             }
             // resources.arsc strings often carry endpoints too.
             entries.firstOrNull { it.name == "resources.arsc" }?.let { e ->
                 if (e.size in 1..30_000_000) zip.getInputStream(e).use {
-                    strings += extractStrings(it.readBytes(), 6, 4000) }
+                    strings += crowExtractStrings(it.readBytes(), 6, 4000) }
             }
             val all = strings.joinToString("\n")
             val streams = STREAM_URL_RE.findAll(all).map { it.value }

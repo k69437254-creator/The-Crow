@@ -922,7 +922,7 @@ class CrowTest {
         // Reverse-engineering string/URL extraction.
         val blob = "xxhttps://cdn.example.com/live/stream.m3u8?token=1yy" +
             "\u0000https://api.example.com/v1/channels\u0000".toByteArray()
-        val strings = extractStrings(blob, 6, 100)
+        val strings = crowExtractStrings(blob, 6, 100)
         assertTrue(strings.any { it.contains("stream.m3u8") })
         assertTrue(STREAM_URL_RE.containsMatchIn(strings.joinToString("\n")))
     }

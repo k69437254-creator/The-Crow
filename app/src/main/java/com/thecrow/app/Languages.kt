@@ -2,8 +2,6 @@ package com.thecrow.app
 
 import android.database.sqlite.SQLiteDatabase
 import bsh.Interpreter
-import org.mozilla.javascript.Context
-import org.mozilla.javascript.ScriptableObject
 import kotlinx.coroutines.runBlocking
 import org.luaj.vm2.Globals
 import org.luaj.vm2.LuaValue
@@ -46,30 +44,7 @@ suspend fun runCode(store: CrowStore, language: String, code: String, filename: 
         .associate { it.absolutePath to it.lastModified() }
     val result = try {
         when (ext) {
-            "js" -> {
-                val cx = Context.enter()
-                try {
-                    cx.optimizationLevel = -1
-                    val scope = cx.initStandardObjects()
-                    val logs = mutableListOf<String>()
-                    val console = cx.newObject(scope)
-                    ScriptableObject.putProperty(console, "log",
-                        object : org.mozilla.javascript.BaseFunction() {
-                            override fun call(c: Context, sc: org.mozilla.javascript.Scriptable,
-                                              thisObj: org.mozilla.javascript.Scriptable,
-                                              args: Array<Any>): Any {
-                                logs += args.joinToString(" ") { Context.toString(it) }
-                                return org.mozilla.javascript.Undefined.instance
-                            }
-                        })
-                    ScriptableObject.putProperty(scope, "console", console)
-                    val value = cx.evaluateString(scope, code, name, 1, null)
-                    (logs + listOfNotNull(
-                        if (value is org.mozilla.javascript.Undefined) null
-                        else Context.toString(value)))
-                        .joinToString("\n").ifBlank { "(بلا مخرجات)" }
-                } finally { Context.exit() }
-            }
+            "js" -> runJsV8(code, 30)
             "lua" -> {
                 val globals: Globals = JsePlatform.standardGlobals()
                 val logs = mutableListOf<String>()
