@@ -246,15 +246,10 @@ fun crow136ConversationIntent(text: String, hasSession: Boolean,
     return null
 }
 
-fun crow136IsStopRequest(text: String): Boolean {
-    val t = text.trim().lowercase()
-    if (t.length > 60) return false
-    return t in setOf("توقف", "أوقف", "اوقف", "وقف", "stop") ||
-        listOf("أوقف المحادثة", "اوقف المحادثة", "وقف المحادثة",
-            "أوقف المهمة", "اوقف المهمة", "توقف عن المحادثة",
-            "انهي المحادثة", "أنهي المحادثة", "خلاص توقف")
-            .any { t.contains(it) }
-}
+/** 1.41: stop in any phrasing of its class («لا تراسل احد» too),
+ *  normalised for hamza/ة/ى and misspellings; «لا توقف» never. */
+fun crow136IsStopRequest(text: String): Boolean =
+    crow141IsStopRequest(text)
 
 fun crow136IsGeneratingLabel(text: String): Boolean {
     val t = text.trim().lowercase()
@@ -397,8 +392,26 @@ private class Crow136Session {
 private fun crow136SessionFile(store: CrowStore) =
     File(store.computer, "memory/model-conversation.json")
 
-fun crow136HasSession(store: CrowStore): Boolean =
-    crow136SessionFile(store).exists()
+/** 1.41: a stopped/done session is NOT a live session — it must
+ *  never hijack a later turn back into the loop or feed proactive
+ *  reopening. Blocked/cap sessions stay resumable on «استمر». */
+fun crow136HasSession(store: CrowStore): Boolean {
+    if (crow141StopLatched(store)) return false
+    val s = crow136LoadSession(store) ?: return false
+    return s.phase in setOf("ready_to_send", "waiting_reply",
+        "ready_to_reply", "blocked", "cap")
+}
+
+/** 1.41: mark the saved session stopped (transcript/exchanges kept
+ *  for memory), pending text dropped, no resume checkpoint. */
+fun crow136MarkStopped(store: CrowStore, reason: String) {
+    val s = crow136LoadSession(store) ?: return
+    s.phase = "stopped"
+    s.pendingText = ""
+    s.reason = reason.ifBlank { "أوقف آرام المحادثة" }
+    crow136SaveSession(store, s)
+    store.clearCheckpoint()
+}
 
 private fun crow136LoadSession(store: CrowStore): Crow136Session? {
     val f = crow136SessionFile(store)
@@ -461,8 +474,10 @@ private fun crow136SaveSession(store: CrowStore, s: Crow136Session) {
         tmp.writeText(o.toString())
         if (!tmp.renameTo(f)) { f.writeText(o.toString()); tmp.delete() }
         // Checkpoint: process death / net drop resumes THIS session.
+        // 1.41: a latched stop never re-saves a resume checkpoint,
+        // even from the dying loop's last save after cancellation.
         if (s.phase in setOf("ready_to_send", "waiting_reply",
-                "ready_to_reply"))
+                "ready_to_reply") && !crow141StopLatched(store))
             store.saveCheckpoint(
                 "استأنف محادثة النموذج الطويلة من جلستها المحفوظة " +
                 "دون إعادة من الصفر", s.round)
@@ -701,6 +716,7 @@ private suspend fun crow136BrainReplyResilient(
     var attempt = 0
     while (true) {
         currentCoroutineContext().ensureActive()
+        crow141CheckStop(store)
         try {
             val r = crow136BrainReply(store, s, latest)
             if (r.reply.isNotBlank() || r.done) return r
@@ -758,6 +774,7 @@ private suspend fun crow136WaitReply(store: CrowStore,
         "يفحص وينتظر اكتمال رد ${s.host} — الجولة ${s.round}")
     while (true) {
         currentCoroutineContext().ensureActive()
+        crow141CheckStop(store)
         val now = System.currentTimeMillis()
         CrowTaskState.lastProgressAt = now
         // Visible executing state the whole wait, never «متصل»
@@ -829,6 +846,9 @@ private fun crow136Summary(s: Crow136Session, headline: String): String =
 suspend fun crow136Tool(store: CrowStore, name: String,
                         a: JSONObject): String? {
     if (name != "model_conversation") return null
+    // 1.41: latched stop — never reopen, whatever routed here.
+    if (crow141StopLatched(store)) return "model_conversation: " +
+        crow141StoppedReply()
     val resume = a.optString("resume").lowercase() in
         setOf("true", "1", "yes", "نعم")
     val saved = crow136LoadSession(store)
@@ -998,6 +1018,7 @@ suspend fun crow136Tool(store: CrowStore, name: String,
         }
         while (true) {
             currentCoroutineContext().ensureActive()
+            crow141CheckStop(store)
             when (s.phase) {
                 "waiting_reply" -> {
                     val wait = crow136WaitReply(store, s, waitMinutes)
@@ -1154,6 +1175,7 @@ suspend fun crow136Tool(store: CrowStore, name: String,
                     while (true) {
                         attempt++
                         currentCoroutineContext().ensureActive()
+                        crow141CheckStop(store)
                         snap = crow136Snapshot()
                         if (snap.captcha || snap.otp ||
                             (snap.loginForm && !snap.hasComposer)) {
@@ -1303,9 +1325,16 @@ suspend fun crow136Tool(store: CrowStore, name: String,
             }
         }
     } catch (e: CancellationException) {
-        s.phase = if (s.phase == "done") "done" else s.phase
+        // 1.41 root: this save used to keep the LIVE phase and
+        // re-save the resume checkpoint after stopWork cleared it,
+        // so the stopped conversation could reopen by itself.
+        s.phase = if (s.phase == "done") "done" else "stopped"
+        s.pendingText = ""
         s.reason = "أوقف آرام المحادثة"
         crow136SaveSession(store, s)
+        store.clearCheckpoint()
+        CrowPresence.close()
+        CrowTaskState.idle()
         LiveWork.log("أوقف آرام محادثة النموذج",
             "الجلسة محفوظة عند الجولة ${s.round}", "done")
         throw e

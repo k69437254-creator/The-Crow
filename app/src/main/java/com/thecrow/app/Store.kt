@@ -263,6 +263,17 @@ class CrowStore(ctx: Context) {
         prefs.edit().remove("checkpoint_task").remove("checkpoint_attempt")
             .remove("checkpoint_at").apply()
     }
+    /** 1.41 durable stop latch: Aram said «توقف» — no loop, typing,
+     *  polling, resume or proactive reopening of the stopped work
+     *  until his new explicit conversation order clears it. Survives
+     *  process death so auto-resume can never resurrect it. */
+    var stopLatchAt: Long
+        get() = prefs.getLong("crow141_stop_at", 0)
+        set(v) = prefs.edit().putLong("crow141_stop_at", v).apply()
+    var stopLatchReason: String
+        get() = prefs.getString("crow141_stop_reason", "") ?: ""
+        set(v) = prefs.edit().putString("crow141_stop_reason",
+            v.take(300)).apply()
     /** 1.28 open-task registry pointer: the one task Crow still owes
      *  Aram a result for; survives process death, cleared only when the
      *  result/failure is delivered. */

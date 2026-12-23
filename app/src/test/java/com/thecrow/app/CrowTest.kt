@@ -1249,4 +1249,54 @@ class CrowTest {
         assertTrue("social_conversation" in CROW140_SENSITIVE)
         assertTrue(crow140PromptNote().contains("consult_model"))
     }
+
+    @Test fun crow141StopLatchAndDeepIntent() {
+        // Aram live: «توقف» then «لا تراسل احد» — both are stops,
+        // in every phrasing of the class, normalised.
+        assertTrue(crow141IsStopRequest("توقف"))
+        assertTrue(crow141IsStopRequest("لا تراسل احد"))
+        assertTrue(crow141IsStopRequest("لا تراسل أحد!"))
+        assertTrue(crow141IsStopRequest("لا ترد عليه"))
+        assertTrue(crow141IsStopRequest("وقف المحادثة"))
+        assertTrue(crow141IsStopRequest("كافي نقاش"))
+        assertTrue(crow141IsStopRequest("انهي المحادثة هسه"))
+        assertTrue(crow136IsStopRequest("لا تراسل احد"))
+        // Never hijack: don't-stop, questions, deferred stop, talk.
+        assertFalse(crow141IsStopRequest("لا توقف"))
+        assertFalse(crow141IsStopRequest("لا تتوقف عن المحادثة"))
+        assertFalse(crow141IsStopRequest("ليش توقفت؟"))
+        assertFalse(crow141IsStopRequest("شلون اوقف الاغنية"))
+        assertFalse(crow141IsStopRequest("توقف بعدها"))
+        assertFalse(crow141IsStopRequest("شلونك حبيبي"))
+        assertFalse(crow141IsStopRequest("واصل الحديث معه دون انقطاع"))
+        // Only a new explicit conversation order clears the latch.
+        assertTrue(crow141ExplicitNewConversationOrder(
+            "راسل DeepSeek من جديد"))
+        assertTrue(crow141ExplicitNewConversationOrder(
+            "روح راسل غوين"))
+        assertTrue(crow141ExplicitNewConversationOrder(
+            "واصل الحديث معه دون انقطاع"))
+        assertTrue(crow141ExplicitNewConversationOrder(
+            "راسل أحمد بالتليجرام"))
+        assertFalse(crow141ExplicitNewConversationOrder("جرب هسه"))
+        assertFalse(crow141ExplicitNewConversationOrder("شلونك"))
+        assertFalse(crow141ExplicitNewConversationOrder("لا تراسل احد"))
+        // Deep intent: misspellings, Iraqi, ordinary talk untouched.
+        assertEquals("stop", crow141Intent("لا تراسل احد"))
+        assertEquals("switch_model",
+            crow141Intent("روح راسل غوين نموذج آخر"))
+        assertEquals("model_conversation",
+            crow141Intent("حاور ديب سيك وكمل وياه"))
+        assertEquals("message_person",
+            crow141Intent("راسل أحمد بالتيليغرام"))
+        assertEquals("ordinary", crow141Intent("شلونك حبيبي"))
+        assertEquals("fix",
+            crow141Intent("صلح مشكلة البناء يفشل"))
+        assertEquals("close_computer", crow141Intent("اغلق الكمبيوتر"))
+        assertTrue(crow141IntentContext("لا تراسل احد", "")
+            .contains("إيقاف"))
+        assertTrue(crow141PromptNote().contains("لا تراسل احد"))
+        assertEquals("لا تراسل احد",
+            crow141Normalize("لَا تُراسِل أَحد!"))
+    }
 }

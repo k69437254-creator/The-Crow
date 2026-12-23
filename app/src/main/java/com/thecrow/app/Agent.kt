@@ -649,6 +649,7 @@ ${crow134PromptNote()}
 ${crow135PromptNote()}
 ${crow136PromptNote()}
 ${crow140PromptNote()}
+${crow141PromptNote()}
 قاعدة السكرين والمطابقة: إن طلب آرام سكريناً من مكان مسمّى (مستودع/موقع/تطبيق/صفحة، مثل «سكرين من مستودع فريدا في غيتهوب») افتح ذلك المكان نفسه أولاً بمتصفحك، تحقق من عنوان الصفحة ورابطها أنه المكان المطلوب فعلاً، ثم التقط screenshot target=browser وأرسله. ممنوع إرسال سكرين محادثتنا أو نتيجة سابقة بدل طلبه، وممنوع ادعاء الإغلاق/الإرسال/أي فعل قبل تنفيذه والتحقق من حالته فعلياً. عمّم: نفّذ الطلب نفسه، تحقق النتيجة مقابله قبل الإرسال، وإن اختلفت صحّح بنفسك.
 تطبيقات سطح مكتبك الآن 29 تطبيقاً فعلياً: العشرة الأصلية (Home/File Manager/Web Browser/Tor Browser/VPN Client/Gmail/GitHub/MCP/Phone/Trash) وTerminal و12 بقائمة Applications (Code Lab وSecurity Center وProject Dashboard وDatabase Explorer وMedia Studio وNotes & Docs وTask Scheduler وNetwork Tools وPassword Vault وAutomation Studio وLearning Center وScreenshot Manager) و6 تطبيقات ذكاء 1.27 (Self Verify وSkill Lab وKnowledge Graph وAgenda وEncrypted Backup وResource Manager)، وكلها تعمل فعلياً. تثبيت تطبيق جديد على سطح مكتبك بـinstall_desktop_app بموافقة آرام وتحقق بصمة فيظهر أيقونة ويعمل. فتح الكمبيوتر يفتح على سطح المكتب نفسه دائماً.
 """.trimIndent()
@@ -675,6 +676,18 @@ class CrowAgent(private val store: CrowStore) {
         turnUserText = userText
         turnRecentContext = history.takeLast(8)
             .joinToString("\n") { it.text }
+        // 1.41: stop latch at the agent door too (defense in depth
+        // if a stop ever reaches run()): latch and answer stopped,
+        // never route it into a loop. Only Aram's new explicit
+        // conversation order clears the latch.
+        if (attachment == null && crow141IsStopRequest(userText)) {
+            crow141LatchStop(store, "أوقف آرام المهمة: " +
+                userText.take(80))
+            return crow141StoppedReply()
+        }
+        if (attachment == null &&
+            crow141ExplicitNewConversationOrder(userText))
+            crow141ClearStopLatch(store)
         reactionFor(userText)?.let(onReaction)
         // 1.29: screenshots only on Aram's explicit request this turn.
         ScreenshotGate.beginTurn(userText)
@@ -787,7 +800,8 @@ class CrowAgent(private val store: CrowStore) {
         // 1.40 item 3: converse with a person on Telegram/Instagram/
         // Facebook/… in the same continuous loop; content/goal go
         // through Aram's approval card inside execute().
-        if (attachment == null && crow140SocialIntent(userText)) {
+        if (attachment == null && crow140SocialIntent(userText) &&
+            !crow141StopLatched(store)) {
             onEvent("waiting-model")
             val args = JSONObject()
                 .put("platform", userText)
@@ -815,6 +829,11 @@ class CrowAgent(private val store: CrowStore) {
                 crow136HasSession(store),
                 CrowBrowser.hostOf(CrowBrowser.url.value),
                 turnRecentContext)
+            if (convoIntent != null &&
+                crow141StopLatched(store)) {
+                // Stopped by Aram: context/go-ahead never reopens it.
+                return crow141StoppedReply()
+            }
             if (convoIntent != null) {
                 onEvent("waiting-model")
                 val args = JSONObject()
@@ -876,9 +895,11 @@ class CrowAgent(private val store: CrowStore) {
         // before every decision, so he explores how to execute from
         // what is actually on his screen instead of guessing.
         context += crowPerception(store, history)
-        // 1.40: deep intent + verified Tor/VPN awareness.
-        if (attachment == null) {
-            context += crow140IntentContext(userText, turnRecentContext)
+        // 1.41: deep intent (normalised, context + screenshot
+        // evidence) + verified Tor/VPN awareness.
+        if (true) {
+            context += crow141IntentContext(userText,
+                turnRecentContext, attachment != null)
             context += "\n[وعي الشبكة: " + crow140NetworkDecision(
                 userText, TorState.active.value,
                 VpnState.activeCountry.value) + "]"
@@ -1033,6 +1054,7 @@ class CrowAgent(private val store: CrowStore) {
                 // enter the loop now and stay in a visible
                 // checking/waiting state until Aram stops it.
                 if (!forceFinal &&
+                    !crow141StopLatched(store) &&
                     crow136ClaimsWaitingForModel(text) &&
                     !crow136SingleOnly(userText) &&
                     (crow136IsModelHost(CrowBrowser.hostOf(
@@ -1205,6 +1227,15 @@ suspend fun execute(name: String, a: JSONObject,
                                 onAttachment: (CreatedMedia) -> Unit = {},
                                 onReaction: (String) -> Unit = {}): String {
         kotlinx.coroutines.currentCoroutineContext().ensureActive()
+        // 1.41: latched stop blocks every external-conversation /
+        // typing / submit path, whoever called it, until Aram's
+        // new explicit conversation order (cleared in run()).
+        if (name in setOf("model_conversation",
+                "social_conversation", "consult_model",
+                "real_input", "real_submit", "browser_type") &&
+            crow141StopLatched(store) &&
+            !crow141ExplicitNewConversationOrder(turnUserText))
+            return "$name: " + crow141StoppedReply()
         // 1.38: on an open model page, a lone type/submit during a
         // continuous-conversation turn (explicit order, short
         // go-ahead like «جرب هسه», saved session, or recent

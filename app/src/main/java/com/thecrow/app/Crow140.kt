@@ -470,6 +470,7 @@ suspend fun crow140ModelApiChat(store: CrowStore, provider: String,
 
 private suspend fun crow140Consult(store: CrowStore,
                                    a: JSONObject): String {
+    if (crow141StopLatched(store)) return crow141StoppedReply()
     val problem = a.optString("problem").trim()
     if (problem.isBlank()) return "consult_model: حدّد المشكلة الدقيقة أولاً."
     val context = redactSecrets(a.optString("context")).take(6000)
@@ -529,6 +530,7 @@ private suspend fun crow140Consult(store: CrowStore,
 
 private suspend fun crow140Social(store: CrowStore,
                                   a: JSONObject): String {
+    if (crow141StopLatched(store)) return crow141StoppedReply()
     val platform = a.optString("platform").trim()
     val person = a.optString("person").trim()
     val goal = a.optString("goal").trim()
@@ -802,6 +804,11 @@ private fun crow140VisualSearch(store: CrowStore,
  *  with the prepared next step, deduped, quiet hours respected by
  *  the caller. Returns the alert text or null. */
 suspend fun crow140ProactiveReview(store: CrowStore): String? {
+    // 1.41: proactive review never reopens stopped work.
+    if (crow141StopLatched(store)) {
+        store.clearCheckpoint(); store.pendingTask = ""
+        return null
+    }
     val findings = mutableListOf<String>()
     val prepared = mutableListOf<String>()
     crow127ProactiveCheck(store)?.let { findings += it }
@@ -891,6 +898,10 @@ class Crow140ResumeWorker(ctx: Context, params: WorkerParameters) :
     CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result {
         val store = CrowStore(applicationContext)
+        if (crow141StopLatched(store)) {
+            store.clearCheckpoint(); store.pendingTask = ""
+            return Result.success()
+        }
         val hasWork = store.checkpointTask.isNotBlank() ||
             crow136HasSession(store) || store.pendingTask.isNotBlank()
         if (hasWork) CrowNotify.done(applicationContext,

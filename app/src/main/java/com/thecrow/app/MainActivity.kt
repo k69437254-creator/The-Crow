@@ -295,16 +295,23 @@ fun CrowApp() {
         }
     }
     fun stopWork() {
+        // 1.41 root: latch FIRST (durable), then cancel — the dying
+        // loop's last session save can no longer resurrect a resume
+        // checkpoint, and no later turn/proactive/resume path can
+        // reopen what Aram stopped. Popup closes, header idle.
+        crow141LatchStop(store, "أوقف آرام المهمة بنفسه")
         workJob?.cancel()
         approvalDeferred?.complete(false); approval = null
         loginDeferred?.complete(false); loginReq = null
         LiveWork.stop()
         CrowBrowser.userControl.value = false
+        closePopup()
         busy = false; activities.clear(); status = "متصل"
         CrowTaskState.fail(store, "أوقف آرام المهمة بنفسه")
+        CrowTaskState.idle()
         store.pendingTask = ""; store.clearCheckpoint()
         CrowWorkService.stop(ctx)
-        messages.add(Msg("crow", "أوقفت المهمة فوراً يا آرام. المحادثة سليمة، وقلّي شنو تريد بعدها."))
+        messages.add(Msg("crow", crow141StoppedReply()))
         persist()
     }
     // No programmatic card opening: VPN/Tor interfaces open ONLY on
@@ -402,10 +409,13 @@ fun CrowApp() {
                 else "حاولت أغلق النافذة بس بعدها ظاهرة يا آرام؛ اضغط ✕ جواها وأصلحها."))
             persist(); return
         }
-        // 1.36: «توقف» typed during a long task (e.g. the model
-        // conversation loop) stops it at once — Aram never queues
-        // behind a running loop to end it.
-        if (att == null && busy && crow136IsStopRequest(text)) {
+        // 1.41: «توقف» / «لا تراسل احد» in any phrasing stops
+        // everything at once, busy or not — Aram's live case: the
+        // first stop set busy=false, so «لا تراسل احد» entered as a
+        // new turn and routing reopened DeepSeek. Stop is handled
+        // here, latched, and never reaches the model or the loop.
+        if (att == null && text.isNotEmpty() &&
+            crow141IsStopRequest(text)) {
             input = ""
             messages.add(Msg("user", text)); persist()
             stopWork(); return
@@ -655,7 +665,13 @@ fun CrowApp() {
     // Auto-resume a checkpointed task after net drop / process death:
     // saved state + chat history carry it forward, not from zero.
     LaunchedEffect(Unit) {
-        val saved = store.checkpointTask.ifBlank { store.openTaskText }
+        // 1.41: a latched stop is never auto-resumed on relaunch.
+        if (crow141StopLatched(store)) {
+            store.clearCheckpoint(); store.pendingTask = ""
+            store.clearOpenTask()
+        }
+        val saved = if (crow141StopLatched(store)) ""
+            else store.checkpointTask.ifBlank { store.openTaskText }
         val age = System.currentTimeMillis() -
             maxOf(store.checkpointAt, store.openTaskProgressAt)
         if (saved.isNotBlank() && age in 1..(24 * 60 * 60 * 1000L) && !busy) {

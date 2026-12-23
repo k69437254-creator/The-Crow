@@ -832,6 +832,7 @@ private suspend fun crow133Verify(
 
 suspend fun crowRealInput(store: CrowStore, text: String,
                           selector: String): String {
+    crow141CheckStop(store)
     if (text.isEmpty()) return "real_input: النص فارغ، ما كتبت شيئاً."
     val body = text.take(4000)
     val wv = crow133Attached(store) ?: return "real_input: متصفحي الحي " +
@@ -961,6 +962,7 @@ suspend fun crowRealInput(store: CrowStore, text: String,
                     while (typedNow < body.length &&
                         noProgress < 3 &&
                         !(path == "ime" && ic == null)) {
+                        crow141CheckStop(store)
                         val ch = body[typedNow]
                         withContext(Dispatchers.Main) {
                             if (path == "ime") {
@@ -1005,6 +1007,7 @@ suspend fun crowRealInput(store: CrowStore, text: String,
                     }
                     while (typedNow < body.length &&
                         noProgress < 2) {
+                        crow141CheckStop(store)
                         val chunk = body.substring(typedNow,
                             minOf(body.length, typedNow + 40))
                         crow133Js(wv, "(function(){" +
@@ -1111,6 +1114,7 @@ private fun crow133CandidatesText(pick: JSONObject?): String {
 }
 
 suspend fun crowRealSubmit(store: CrowStore, selector: String): String {
+    crow141CheckStop(store)
     val wv = crow133Attached(store) ?: return "real_submit: متصفحي الحي " +
         "مو ظاهر على الشاشة هسه حتى أضغط زراً فيه بلمس حقيقي. افتح " +
         "الصفحة واكتب بـreal_input أولاً؛ ما ضغطت شيئاً."

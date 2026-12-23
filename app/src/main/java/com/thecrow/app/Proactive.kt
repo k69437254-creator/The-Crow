@@ -16,6 +16,10 @@ class ProactiveWorker(ctx: Context, params: WorkerParameters) :
     CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result {
         val store = CrowStore(applicationContext)
+        if (crow141StopLatched(store)) {
+            store.clearCheckpoint(); store.pendingTask = ""
+            return Result.success()
+        }
         if (!store.proactive) return Result.success()
         val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
         if (hour >= 23 || hour < 8) return Result.success()
