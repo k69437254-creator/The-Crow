@@ -622,6 +622,11 @@ fun CrowApp() {
                 } }
                 persist()
                 busy = false; activities.clear(); LiveWork.done(reply.take(200))
+                // 1.43: actual work ended — close the live window
+                // the agent opened (Aram's own window / playing
+                // media stays). «اغلقه» still latches until new work.
+                crow143WorkEnded(CrowPlayback.playing.value)
+                if (!CrowPresence.popupOpen.value) splitOpen = false
                 store.pendingTask = ""
                 // Task registry closes ONLY when a result/failure was
                 // actually delivered; auto-resume keeps it open waiting.
@@ -968,6 +973,24 @@ fun CrowApp() {
                                         popupOnly = true) {
                                         screen = "settings" }
                                 }
+                                // 1.43 live label below/outside the
+                                // screen: where Crow is right now and
+                                // what he is writing, switching with
+                                // his actual work.
+                                if (CrowPresence.liveLabel.value
+                                        .isNotBlank())
+                                    Text(CrowPresence.liveLabel.value,
+                                        color = Color(0xFFE8A0B0),
+                                        fontSize = 11.sp,
+                                        maxLines = 1,
+                                        modifier = Modifier
+                                            .padding(top = 3.dp,
+                                                start = 6.dp, end = 6.dp)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(Color(0xFF1A0D12)
+                                                .copy(alpha = 0.85f))
+                                            .padding(horizontal = 8.dp,
+                                                vertical = 3.dp))
                                 // Tiny icons below/outside the screen.
                                 Row(Modifier.align(Alignment.End)
                                     .padding(top = 3.dp, end = 4.dp)

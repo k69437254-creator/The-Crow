@@ -652,6 +652,7 @@ ${crow136PromptNote()}
 ${crow140PromptNote()}
 ${crow141PromptNote()}
 ${crow142PromptNote()}
+${crow143PromptNote()}
 قاعدة السكرين والمطابقة: إن طلب آرام سكريناً من مكان مسمّى (مستودع/موقع/تطبيق/صفحة، مثل «سكرين من مستودع فريدا في غيتهوب») افتح ذلك المكان نفسه أولاً بمتصفحك، تحقق من عنوان الصفحة ورابطها أنه المكان المطلوب فعلاً، ثم التقط screenshot target=browser وأرسله. ممنوع إرسال سكرين محادثتنا أو نتيجة سابقة بدل طلبه، وممنوع ادعاء الإغلاق/الإرسال/أي فعل قبل تنفيذه والتحقق من حالته فعلياً. عمّم: نفّذ الطلب نفسه، تحقق النتيجة مقابله قبل الإرسال، وإن اختلفت صحّح بنفسك.
 تطبيقات سطح مكتبك الآن 29 تطبيقاً فعلياً: العشرة الأصلية (Home/File Manager/Web Browser/Tor Browser/VPN Client/Gmail/GitHub/MCP/Phone/Trash) وTerminal و12 بقائمة Applications (Code Lab وSecurity Center وProject Dashboard وDatabase Explorer وMedia Studio وNotes & Docs وTask Scheduler وNetwork Tools وPassword Vault وAutomation Studio وLearning Center وScreenshot Manager) و6 تطبيقات ذكاء 1.27 (Self Verify وSkill Lab وKnowledge Graph وAgenda وEncrypted Backup وResource Manager)، وكلها تعمل فعلياً. تثبيت تطبيق جديد على سطح مكتبك بـinstall_desktop_app بموافقة آرام وتحقق بصمة فيظهر أيقونة ويعمل. فتح الكمبيوتر يفتح على سطح المكتب نفسه دائماً.
 """.trimIndent()
@@ -816,6 +817,7 @@ class CrowAgent(private val store: CrowStore) {
                 .put("person", "")
                 .put("goal", userText)
                 .put("first_message", "")
+            crow143ShowForTool("social_conversation", args)
             return try {
                 execute("social_conversation", args, approval,
                     login, onAttachment, onReaction)
@@ -850,6 +852,7 @@ class CrowAgent(private val store: CrowStore) {
                         if (convoIntent == "resume") "true" else "")
                     .put("url", extractUrl(userText)
                         ?: crow136ModelUrlFor(userText) ?: "")
+                crow143ShowForTool("model_conversation", args)
                 return try {
                     execute("model_conversation", args, approval,
                         login, onAttachment, onReaction)
@@ -914,6 +917,11 @@ class CrowAgent(private val store: CrowStore) {
         }
         context += crow142PrioritizedContext(store, userText)
         context += crow142ContractContext(contract142)
+        // 1.43: consult advisor speaks up front on a complex
+        // programming problem, before rounds are burned.
+        crow143ConsultAdvice(userText, failureCount = 0,
+            codeChars = userText.length)?.let {
+            context += "\n[مستشارك الداخلي: $it]" }
         val effectiveText = userText + context
         val key = store.secrets.get("azure_key")
         if (key.isBlank()) return localFallback(userText, context)
@@ -1203,11 +1211,13 @@ class CrowAgent(private val store: CrowStore) {
             val results = crow142RunOrdered(parsed,
                 { it.second }) { (id, name, args) ->
                 onEvent(activityForTool(name))
-                computerAppForTool(name)?.let {
-                    CrowPresence.show(it, byAgentUse = true) }
+                // 1.43: live window auto-switches with his actual
+                // work (computer / Linux terminal / conversation…)
+                // so Aram sees where he is and what he writes.
+                crow143ShowForTool(name, args)
                 var result = execute(name, args, approval, login,
                     onAttachment, onReaction)
-                if (computerAppForTool(name) != null)
+                if (crow143AppForTool(name) != null)
                     result += "\n[بعد الفعل — إدراك محدّث للتحقق]" +
                         crowPerception(store, history)
                 crow142AddEvidence(store, contract142, name, result)
@@ -1222,20 +1232,20 @@ class CrowAgent(private val store: CrowStore) {
                 Crow134FailureGuard.instructionFor(store, toolName, result,
                     userText)?.let { failureInstructions += it }
             }
-            // 1.40 item 4: repeated failure on a programming/
-            // authorized-security task earns one exact consult
-            // automatically — reference only, then he fixes himself.
+            // 1.43 consult advisor (supersedes the 1.40 3-failure
+            // guard): a complex programming/authorized-security
+            // problem, or repeated failure (2+), advises consulting
+            // DeepSeek/Qwen/… for the exact solution only as a
+            // reference — then he fixes and verifies himself.
             val failureCount = toolEvidence.count {
                 crow134ClassifyToolFailure("", it) != null ||
                     it.contains("تعذّر") || it.contains("فشل") }
-            if (crow140ConsultWorthy(userText, failureCount) &&
-                toolEvidence.none { it.contains("حل مستشار") ||
-                    it.contains("استشرت نموذجاً") })
-                failureInstructions += "فشلت مراراً بمشكلة برمجية/" +
-                    "أمنية مصرّحة: استعمل consult_model الآن بنفسك " +
-                    "واشرح المشكلة والخطأ بدقة وخذ الحل الدقيق فقط " +
-                    "كمرجع، ثم طبّقه وتحقق بنفسك. لا ترجع لآرام " +
-                    "قبل الاستشارة ومحاولة الإصلاح."
+            crow143ConsultAdvice(userText, failureCount,
+                codeChars = userText.length,
+                alreadyConsulted = toolEvidence.any {
+                    it.contains("حل مستشار") ||
+                        it.contains("استشرت نموذجاً") })
+                ?.let { failureInstructions += it }
             failureInstructions.forEach { ins ->
                 messages.put(JSONObject().put("role", "system")
                     .put("content", ins))

@@ -231,12 +231,14 @@ fun CrowDesktopScreen(store: CrowStore, back: () -> Unit,
     // شاشة الويب — فقط إن كان آرام على سطح المكتب/التيرمنال/المتصفح،
     // لا خطف من تطبيق آخر يستعمله بنفسه.
     LaunchedEffect(LiveWork.activeSurface.value, LiveWork.working.value) {
-        if (LiveWork.working.value && (popupOnly || app in listOf("", "terminal", "browser"))) {
-            when (LiveWork.activeSurface.value) {
-                "terminal" -> if (app != "terminal") open("terminal")
-                "browser" -> if (app != "browser") open("browser")
-            }
-        }
+        // 1.43: the live window auto-switches with Crow's actual
+        // work — terminal shows Linux, conversation/browser shows
+        // that page, files/GitHub/Gmail/YouTube their own screen.
+        // In «حاسوبي» never hijack an app Aram himself is using.
+        val surface = LiveWork.activeSurface.value
+        if (LiveWork.working.value && surface.isNotBlank() &&
+            (popupOnly || app in listOf("", "terminal", "browser")) &&
+            app != surface) open(surface)
     }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) {

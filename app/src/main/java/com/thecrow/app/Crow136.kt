@@ -1126,7 +1126,7 @@ suspend fun crow136Tool(store: CrowStore, name: String,
                         s.reason = brain.reason.ifBlank {
                             "اكتمل هدف المحادثة" }
                         crow136SaveSession(store, s)
-                        CrowPresence.close()
+                        CrowPresence.closeAuto()
                         return crow136Summary(s,
                             "انتهت المحادثة مع ${s.host} ورجعت لك " +
                             "وسديت كمبيوتري: " + s.reason + ".")
@@ -1312,7 +1312,7 @@ suspend fun crow136Tool(store: CrowStore, name: String,
                         s.phase = "done"
                         s.reason = s.reason.removePrefix("closing:")
                         crow136SaveSession(store, s)
-                        CrowPresence.close()
+                        CrowPresence.closeAuto()
                         return crow136Summary(s,
                             "أغلقت المحادثة مع ${s.host} بعد رسالتي " +
                             "الختامية ورجعت لك وسديت كمبيوتري: " +
@@ -1333,7 +1333,7 @@ suspend fun crow136Tool(store: CrowStore, name: String,
         s.reason = "أوقف آرام المحادثة"
         crow136SaveSession(store, s)
         store.clearCheckpoint()
-        CrowPresence.close()
+        CrowPresence.closeAuto()
         CrowTaskState.idle()
         LiveWork.log("أوقف آرام محادثة النموذج",
             "الجلسة محفوظة عند الجولة ${s.round}", "done")

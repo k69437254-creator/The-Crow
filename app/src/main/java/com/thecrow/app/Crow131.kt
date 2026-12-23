@@ -52,6 +52,10 @@ object CrowPresence {
     val popupApp = mutableStateOf("")
     val openNonce = mutableStateOf(0)
     val closeNonce = mutableStateOf(0)
+    // 1.43: live label under the window — where Crow is right now
+    // and what he is writing/doing, switching with his actual work.
+    val liveLabel = mutableStateOf("")
+    val liveSurface = mutableStateOf("")
     @Volatile var openedByAgentUse = false
     // 1.34: Aram closed the popup himself — agent computer use must
     // NOT reopen it until his next (non-close) request. His screenshot:
@@ -78,6 +82,19 @@ object CrowPresence {
         suppressAgentShow = true
         popupOpen.value = false
         openedByAgentUse = false
+        liveLabel.value = ""
+        liveSurface.value = ""
+        closeNonce.value++
+    }
+
+    /** 1.43: the agent's own work ended — close the window WITHOUT
+     *  latching suppression, so his next piece of work (same turn
+     *  or later) shows it again. Only Aram's «اغلقه»/✕ latches. */
+    fun closeAuto() {
+        popupOpen.value = false
+        openedByAgentUse = false
+        liveLabel.value = ""
+        liveSurface.value = ""
         closeNonce.value++
     }
 }

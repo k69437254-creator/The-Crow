@@ -1375,4 +1375,79 @@ class CrowTest {
             "شلونك حبيبي", "البناء فشل بسبب خطأ تجميع"))
         assertTrue(crow142PromptNote().contains("عقد مهمة"))
     }
+
+    @Test fun crow143LiveWindowAndConsultAdvisor() {
+        // Item 1: live window auto-switches with actual work.
+        assertEquals("terminal", crow143AppForTool("linux_shell"))
+        assertEquals("terminal", crow143AppForTool("run_python"))
+        assertEquals("terminal", crow143AppForTool("linux_toolkit"))
+        assertEquals("browser",
+            crow143AppForTool("model_conversation"))
+        assertEquals("browser",
+            crow143AppForTool("social_conversation"))
+        assertEquals("browser", crow143AppForTool("consult_model"))
+        assertEquals("browser", crow143AppForTool("browser_open"))
+        assertEquals("browser", crow143AppForTool("real_input"))
+        assertEquals("youtube", crow143AppForTool("youtube_play"))
+        assertEquals("gmail", crow143AppForTool("gmail_check"))
+        assertEquals("github",
+            crow143AppForTool("github_push_one_commit"))
+        assertEquals("files", crow143AppForTool("computer_write"))
+        assertEquals("apps",
+            crow143AppForTool("install_desktop_app"))
+        // Background work opens nothing.
+        assertEquals(null, crow143AppForTool("web_search"))
+        assertEquals(null, crow143AppForTool("deep_search"))
+        assertEquals(null, crow143AppForTool("create_image"))
+        // Label says where he is and what he writes; secrets hidden.
+        val label = crow143LiveLabel("linux_shell",
+            org.json.JSONObject().put("command", "apk add nmap"))
+        assertTrue(label.contains("لينكس"))
+        assertTrue(label.contains("apk add nmap"))
+        val convo = crow143LiveLabel("model_conversation",
+            org.json.JSONObject().put("goal", "ناقش الحل"))
+        assertTrue(convo.contains("يجري محادثة"))
+        val pw = crow143LiveLabel("browser_type",
+            org.json.JSONObject().put("field", "password")
+                .put("text", "hunter2secret"))
+        assertFalse(pw.contains("hunter2secret"))
+        // Auto-close only a window the agent opened, media stays.
+        assertTrue(crow143ShouldAutoClose(true, false))
+        assertFalse(crow143ShouldAutoClose(false, false))
+        assertFalse(crow143ShouldAutoClose(true, true))
+        // «اغلقه» latch: suppressed show does not reopen.
+        CrowPresence.close()
+        assertFalse(crow143ShowForTool("linux_shell",
+            org.json.JSONObject()))
+        assertFalse(CrowPresence.popupOpen.value)
+        CrowPresence.allowAgentShow()
+        assertTrue(crow143ShowForTool("linux_shell",
+            org.json.JSONObject().put("command", "ls")))
+        assertTrue(CrowPresence.popupOpen.value)
+        assertEquals("terminal", CrowPresence.popupApp.value)
+        crow143WorkEnded(mediaPlaying = false)
+        assertFalse(CrowPresence.popupOpen.value)
+        // Next work shows again (auto-close never latches).
+        assertTrue(crow143ShowForTool("model_conversation",
+            org.json.JSONObject().put("goal", "حاور")))
+        crow143WorkEnded(mediaPlaying = false)
+        // Item 2: consult advisor on complex/repeated programming.
+        assertTrue(crow143ConsultAdvice(
+            "عندي مشكلة برمجية معقدة بالبناء", 0) != null)
+        assertTrue(crow143ConsultAdvice(
+            "صلح خطأ الكود بالمستودع", 2) != null)
+        assertTrue(crow143ConsultAdvice(
+            "ابني تطبيق كامل", 0) != null)
+        assertEquals(null, crow143ConsultAdvice(
+            "شلونك حبيبي", 5))
+        assertEquals(null, crow143ConsultAdvice(
+            "اكتب كود صغير يطبع هلو", 0))
+        assertEquals(null, crow143ConsultAdvice(
+            "مشكلة برمجية معقدة", 3, alreadyConsulted = true))
+        val advice = crow143ConsultAdvice(
+            "مشكلة برمجية معقدة", 0)!!
+        assertTrue(advice.contains("consult_model"))
+        assertTrue(advice.contains("دون كشف"))
+        assertTrue(crow143PromptNote().contains("مستشار"))
+    }
 }

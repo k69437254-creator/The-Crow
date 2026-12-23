@@ -521,7 +521,7 @@ private suspend fun crow140Consult(store: CrowStore,
     store.recordLesson("استشارة نموذج: ${problem.take(120)}",
         result.take(400),
         "طبّق الحل المستشار وتحقق منه بنفسك قبل الادعاء")
-    CrowPresence.close()
+    CrowPresence.closeAuto()
     return "استشرت نموذجاً آخر وأخذت الحل فقط دون نقاش طويل " +
         "(مرجع أتحقق منه بنفسي ثم أصلح):\n" + result.take(9000)
 }
