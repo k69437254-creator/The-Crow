@@ -2302,7 +2302,7 @@ fun isScreenshotRequest(text: String): String? {
             "التقط صورة للشاشة").any { t.contains(it) }) return null
     return when {
         listOf("موقع", "متصفح", "صفحة", "browser", "web").any { t.contains(it) } -> "browser"
-        listOf("كمبيوتر", "سطح المكتب", "desktop").any { t.contains(it) } -> "desktop"
+        listOf("كمبيوتر", "سطح المكتب", "مكتبك", "مكتب", "desktop").any { t.contains(it) } -> "desktop"
         else -> "chat"
     }
 }

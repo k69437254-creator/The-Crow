@@ -76,6 +76,7 @@ fun youtubePlayQuery(text: String): String {
         .forEach { q = q.replace(it, " ", ignoreCase = true) }
     q = q.replace(Regex("https?://[^\\s]+"), " ")
     return q.replace(Regex("\\s+"), " ").trim(' ', '،', '.', '؟', '?')
+        .removePrefix("و ").trim()
 }
 
 /** آرام فوّض الاختيار لذوق الغراب أو لم يسمِّ عنواناً أصلاً. */

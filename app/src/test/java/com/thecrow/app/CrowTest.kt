@@ -300,9 +300,12 @@ class CrowTest {
     }
     @Test fun desktopAppsAndGmailExtract() {
         assertEquals(listOf("home", "files", "browser", "tor", "vpn",
-            "gmail", "github", "mcp", "phone", "trash"), DESKTOP_APPS.map { it.id })
+            "gmail", "github", "mcp", "phone", "trash",
+            "telegram", "instagram", "facebook", "youtube"),
+            DESKTOP_APPS.map { it.id })
         assertEquals(listOf("Home", "File Manager", "Web Browser",
-            "Tor Browser", "VPN Client", "Gmail", "GitHub", "MCP", "Phone", "Trash"),
+            "Tor Browser", "VPN Client", "Gmail", "GitHub", "MCP", "Phone",
+            "Trash", "Telegram", "Instagram", "Facebook", "YouTube"),
             DESKTOP_APPS.map { it.label })
         val mail = "Your verification code is 482913. Confirm here: " +
             "https://example.com/verify?token=abc123. Another code 771204."
@@ -742,7 +745,7 @@ class CrowTest {
         val appIds = DESKTOP_APPS.map { it.id } +
             CROW126_DESKTOP_APPS.map { it.id } + CROW127_DESKTOP_APPS.map { it.id }
         assertEquals(appIds.size, appIds.distinct().size)
-        assertEquals(10, DESKTOP_APPS.size)
+        assertEquals(14, DESKTOP_APPS.size)
         val prompt = systemPrompt("", false)
         assertTrue(prompt.contains("29 تطبيقاً"))
         assertTrue(prompt.contains("self_verify"))
