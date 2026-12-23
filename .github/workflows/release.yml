@@ -4,7 +4,7 @@ on:
     branches: [main]
   workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -41,13 +41,16 @@ jobs:
           CROW_KEY_PASSWORD: ${{ secrets.CROW_KEY_PASSWORD }}
         run: |
           gradle :app:assembleRelease --stacktrace
-          cp app/build/outputs/apk/release/app-release.apk the-crow-v1.25.0.apk
-          sha256sum the-crow-v1.25.0.apk > the-crow-v1.25.0.apk.sha256
-      - name: Publish GitHub Release
+          VERSION=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts | head -1)
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          cp app/build/outputs/apk/release/app-release.apk "the-crow-v$VERSION.apk"
+          sha256sum "the-crow-v$VERSION.apk" > "the-crow-v$VERSION.apk.sha256"
+          ls -la the-crow-v*.apk*
+      - name: Upload signed APK artifact
         if: github.event_name == 'workflow_dispatch'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release create v1.25.0 the-crow-v1.25.0.apk the-crow-v1.25.0.apk.sha256 \
-            --title "الغراب v1.25.0" \
-            --notes "نسخة موقعة من تطبيق الغراب 1.25.0 (versionCode 29). نزّل the-crow-v1.25.0.apk وثبّته. ملاحظة: إن كانت النسخة المثبتة عندك موقعة بمفتاح debug فقد يطلب أندرويد حذفها أولاً قبل تثبيت النسخة الموقعة."
+        uses: actions/upload-artifact@v4
+        with:
+          name: the-crow-signed-apk
+          path: |
+            the-crow-v*.apk
+            the-crow-v*.apk.sha256
