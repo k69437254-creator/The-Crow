@@ -970,7 +970,19 @@ class CrowAgent(private val store: CrowStore) {
         }
     }
 
-    private suspend fun execute(name: String, a: JSONObject,
+    private /** Tool arguments for display/logs with secret fields removed. */
+fun redactToolArgs(a: JSONObject): String {
+    val copy = JSONObject(a.toString())
+    copy.keys().asSequence().toList().forEach { k ->
+        val lk = k.lowercase()
+        if (listOf("password", "token", "secret", "api_key", "apikey",
+                "credential", "private_key").any { lk.contains(it) })
+            copy.put(k, "[محجوب]")
+    }
+    return redactSecrets(copy.toString())
+}
+
+suspend fun execute(name: String, a: JSONObject,
                                 approval: suspend (String, String) -> Boolean,
                                 login: suspend (String, String) -> Boolean,
                                 onAttachment: (CreatedMedia) -> Unit = {},
@@ -1060,12 +1072,12 @@ class CrowAgent(private val store: CrowStore) {
                 else -> if (name.startsWith("mcp__"))
                     "الغراب يريد استدعاء أداة MCP خارجية.\n" +
                     "▸ الإجراء: استدعاء أداة MCP\n▸ الأداة: $name\n" +
-                    "▸ المدخلات: ${a.toString().take(400)}"
+                    "▸ المدخلات: ${redactToolArgs(a).take(400)}"
                     else "الغراب يريد تنفيذ إجراء حساس: $name"
             }
             if (!approval(name, detail)) return "رفض آرام الموافقة على $name. لا تنفّذها؛ اشرح البديل أو اسأله."
         }
-        LiveWork.tool(name, a.toString().take(600))
+        LiveWork.tool(name, redactToolArgs(a).take(600))
         if (name in listOf("run_python", "run_code"))
             LiveWork.code(a.optString("filename").ifBlank { "crow_code" }, a.optString("code"))
         if (name == "create_file") LiveWork.code(a.optString("name"), a.optString("content"))
@@ -1487,7 +1499,7 @@ class CrowAgent(private val store: CrowStore) {
                     ?: "أداة غير معروفة: $name"
                 }
             }
-            LiveWork.log("نتيجة $name", result.take(1200), "result")
+            LiveWork.log("نتيجة $name", redactSecrets(result).take(1200), "result")
             if (name == "github_watch_build" &&
                 listOf("فشل", "failure", "failed").any { result.lowercase().contains(it) }) {
                 result + "\n\n" + analyzeErrorAndLearn(store, result.take(3000),
