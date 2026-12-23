@@ -108,6 +108,7 @@ object CrowPlayback {
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        CrowWindow.activity = java.lang.ref.WeakReference(this)
         setContent { CrowApp() }
     }
 }
@@ -357,6 +358,26 @@ fun CrowApp() {
             CrowPlayback.stop()
             messages.add(Msg("crow", "أوقفت التشغيل يا آرام ⏸"))
             persist(); return
+        }
+        // سكرين دقيق بطلب آرام: يُلتقط فوراً ويُرسل صورة حقيقية.
+        val shotTarget = if (att == null) isScreenshotRequest(text) else null
+        if (shotTarget != null) {
+            messages.add(Msg("user", text)); persist()
+            scope.launch {
+                val result = try {
+                    crow126Tool(store, "screenshot",
+                        org.json.JSONObject().put("target", shotTarget),
+                        { _, _ -> true }) { media ->
+                        messages.add(Msg("crow", media.caption,
+                            file = media.file.absolutePath,
+                            mime = mimeFor(media.file.name)))
+                    } ?: "تعذّر السكرين."
+                } catch (e: Throwable) {
+                    "تعذّر السكرين: ${e.message ?: e.javaClass.simpleName}"
+                }
+                messages.add(Msg("crow", result)); persist()
+            }
+            return
         }
         // Real local systems first. VPN card ONLY on explicit «فعّل VPN»;
         // mentioning VPN goes to the agent normally.

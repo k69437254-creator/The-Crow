@@ -635,3 +635,10 @@ his. Docker and phone root are impossible inside proot — Linux fake root
   site named with the request (Telegram etc.) opens on Crow's
   computer right after verified activation. Success is announced
   only after IP+country verification.
+
+- Exact screenshots on request: screenshot tool (chat = PixelCopy of
+  the real app window as Aram sees it, browser = live WebView page,
+  desktop = current desktop window) sent as a real image in chat;
+  «ارسل سكرين…» is handled immediately locally. Capturing other
+  phone apps would need MediaProjection consent from Aram and is not
+  claimed.

@@ -148,6 +148,9 @@ fun crow126ToolDefs(): JSONArray {
         JSONObject().put("name", c126S("اسم التطبيق/الحزمة (أي تطبيق ويب مثل Telegram Web)"))
             .put("url", c126S("رابط التطبيق الرسمي إن عرفته (اختياري)")),
         listOf("name")))
+    all.put(c126Tool("screenshot",
+        "التقاط سكرين حقيقي دقيق وإرساله صورة في المحادثة: chat (شاشة التطبيق الحالية كما يراها آرام)، browser (صفحة الويب الحالية)، desktop (سطح المكتب الحالي)",
+        JSONObject().put("target", c126S("chat/browser/desktop (افتراضي chat)"))))
     all.put(c126Tool("uninstall_desktop_app",
         "حذف تطبيق ويب مثبّت على سطح مكتب الغراب بطلب آرام (يختفي أيقونته فوراً)",
         JSONObject().put("name", c126S("اسم التطبيق المثبّت")),
@@ -217,7 +220,7 @@ suspend fun crow126Tool(store: CrowStore, name: String, a: JSONObject,
         "screen_vision", "adb_device", "docker_container", "vector_search", "notify",
         "github_pr", "social_api", "auto_run", "device_fs", "night_mode", "ocr_read",
         "install_desktop_app", "desktop_apps", "sentiment", "predict_needs",
-        "file_understand", "silent_dev", "long_context", "multitask_status", "doc_reader", "python_pkg", "uninstall_desktop_app")
+        "file_understand", "silent_dev", "long_context", "multitask_status", "doc_reader", "python_pkg", "uninstall_desktop_app", "screenshot")
     if (name !in known) return null
     return try {
         when (name) {
@@ -240,6 +243,7 @@ suspend fun crow126Tool(store: CrowStore, name: String, a: JSONObject,
             "ocr_read" -> c126Ocr(store, a)
             "install_desktop_app" -> c126InstallApp(store, a, approval)
             "uninstall_desktop_app" -> c126UninstallWebApp(store, a)
+            "screenshot" -> c126ScreenshotTool(store, a, onAttachment)
             "desktop_apps" -> c126DesktopApps(store)
             "sentiment" -> c126Sentiment(a.optString("text"))
             "predict_needs" -> c126Predict(store)
@@ -2236,4 +2240,64 @@ private fun c126UninstallWebApp(store: CrowStore, a: JSONObject): String {
         return "لا تطبيق ويب مثبّت باسم «${a.optString("name")}» على سطح مكتبي."
     regFile.writeText(kept.toString(2))
     return "حذفت «$removed» من سطح مكتبي فعلاً واختفت أيقونته."
+}
+
+// ---------- screenshot: سكرين حقيقي للمحادثة/المتصفح/سطح المكتب ----------
+object CrowWindow {
+    @Volatile var activity: java.lang.ref.WeakReference<android.app.Activity>? = null
+}
+
+suspend fun captureCrowWindow(store: CrowStore, label: String,
+                              onAttachment: (CreatedMedia) -> Unit): String =
+    withContext(Dispatchers.Main) {
+        val act = CrowWindow.activity?.get()
+            ?: return@withContext "لا نافذة تطبيق ظاهرة الآن لالتقاطها."
+        val decor = act.window?.decorView
+            ?: return@withContext "تعذّر الوصول لنافذة التطبيق."
+        if (decor.width <= 0 || decor.height <= 0)
+            return@withContext "النافذة غير مرسومة بعد؛ افتح التطبيق وأعد الطلب."
+        val bmp = Bitmap.createBitmap(decor.width, decor.height,
+            Bitmap.Config.ARGB_8888)
+        val done = CompletableDeferred<Boolean>()
+        try {
+            android.view.PixelCopy.request(act.window, bmp,
+                { result -> done.complete(
+                    result == android.view.PixelCopy.SUCCESS) },
+                android.os.Handler(android.os.Looper.getMainLooper()))
+        } catch (e: Throwable) {
+            // بديل: رسم الـView مباشرة
+            try { decor.draw(Canvas(bmp)); done.complete(true) }
+            catch (_: Throwable) { done.complete(false) }
+        }
+        val ok = withTimeoutOrNull(5000) { done.await() } ?: false
+        if (!ok) return@withContext "تعذّر التقاط السكرين بصدق هذه المرة."
+        val dir = File(store.computer, "workspace/screenshots")
+            .apply { mkdirs() }
+        val f = File(dir, "crow_${System.currentTimeMillis()}.png")
+        withContext(Dispatchers.IO) {
+            FileOutputStream(f).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+        bmp.recycle()
+        onAttachment(CreatedMedia(f, "image", label))
+        "التقطت سكرين حقيقياً مطابقاً لما يظهر الآن وأرسلته صورة: ${f.name}"
+    }
+
+private suspend fun c126ScreenshotTool(store: CrowStore, a: JSONObject,
+                                      onAttachment: (CreatedMedia) -> Unit): String =
+    when (a.optString("target", "chat").lowercase()) {
+        "browser", "web", "site", "موقع", "متصفح" -> c126Screenshot(store, onAttachment)
+        "desktop", "computer", "سطح المكتب", "كمبيوتر" ->
+            captureCrowWindow(store, "سكرين سطح مكتب الغراب كما يظهر الآن", onAttachment)
+        else -> captureCrowWindow(store, "سكرين محادثتنا كما تظهر الآن", onAttachment)
+    }
+
+fun isScreenshotRequest(text: String): String? {
+    val t = text.lowercase()
+    if (!listOf("سكرين", "لقطة شاشة", "screenshot", "صوّر الشاشة", "صور الشاشة",
+            "التقط صورة للشاشة").any { t.contains(it) }) return null
+    return when {
+        listOf("موقع", "متصفح", "صفحة", "browser", "web").any { t.contains(it) } -> "browser"
+        listOf("كمبيوتر", "سطح المكتب", "desktop").any { t.contains(it) } -> "desktop"
+        else -> "chat"
+    }
 }
