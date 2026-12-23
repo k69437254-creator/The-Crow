@@ -174,6 +174,13 @@ fun CrowApp() {
         mutableStateOf<androidx.activity.result.ActivityResultLauncher<Intent>?>(null) }
     fun persist() { val snapshot = messages.toList(); scope.launch(Dispatchers.IO) { store.saveChat(snapshot) } }
     fun connectVpn(countryAr: String, countryEn: String) {
+        if (CrowVpnController.busy.value) {
+            val wait = "اتصال VPN جارٍ الآن يا آرام؛ أنتظر نتيجته وأرد عليك بها، أو قلّي «ألغي VPN»."
+            if (messages.lastOrNull()?.text != wait) {
+                messages.add(Msg("crow", wait)); persist()
+            }
+            return
+        }
         val prep = android.net.VpnService.prepare(ctx)
         if (prep != null) {
             pendingVpn = countryAr to countryEn
@@ -183,13 +190,24 @@ fun CrowApp() {
             return
         }
         scope.launch {
-            messages.add(Msg("crow", "أفعّل VPN $countryAr بنفسي الآن وأبدّل الخوادم حتى يتغير IP فعلياً…"))
+            val startMsg = "أفعّل VPN $countryAr بنفسي الآن دون بطاقة، وأبدّل الخوادم حتى يتغير IP فعلياً وأرد عليك بالنتيجة…"
+            if (messages.lastOrNull()?.text != startMsg) messages.add(Msg("crow", startMsg))
             persist()
-            val result = withContext(Dispatchers.IO) {
-                CrowVpnController.connectVerified(ctx, countryAr, countryEn)
+            val result = try {
+                withContext(Dispatchers.IO) {
+                    CrowVpnController.connectVerified(ctx, countryAr, countryEn)
+                }
+            } catch (e: Throwable) {
+                stopCrowVpn(ctx)
+                "تعثّر تفعيل VPN $countryAr (${e.message ?: e.javaClass.simpleName}) فأوقفته ورجع اتصالك طبيعياً، ولم أسمّه مفعّلاً."
             }
             if (VpnState.activeCountry.value.isNotBlank()) store.vpnCountry = countryAr
-            messages.add(Msg("crow", result)); persist()
+            else store.vpnCountry = ""
+            // لا سكوت أبداً: النتيجة رسالة دائماً نجاحاً أو فشلاً،
+            // ودون تكرار نفس الرسالة مرتين.
+            if (messages.lastOrNull()?.text != result)
+                messages.add(Msg("crow", result))
+            persist()
         }
     }
     vpnPermLauncherRef = rememberLauncherForActivityResult(
@@ -201,8 +219,21 @@ fun CrowApp() {
             persist()
         }
     }
+    LaunchedEffect(CrowVpnController.eventNonce.value) {
+        if (CrowVpnController.eventNonce.value >
+                CrowVpnController.handledEventNonce &&
+            CrowVpnController.event.value.isNotBlank()) {
+            CrowVpnController.handledEventNonce =
+                CrowVpnController.eventNonce.value
+            store.vpnCountry = ""
+            messages.add(Msg("crow", CrowVpnController.event.value)); persist()
+        }
+    }
     LaunchedEffect(CrowVpnController.requestNonce.value) {
-        if (CrowVpnController.requestNonce.value > 0) {
+        if (CrowVpnController.requestNonce.value >
+                CrowVpnController.handledRequestNonce) {
+            CrowVpnController.handledRequestNonce =
+                CrowVpnController.requestNonce.value
             CrowVpnController.requestedCountry.value?.let { connectVpn(it.first, it.second) }
         }
     }
@@ -333,6 +364,16 @@ fun CrowApp() {
                 }
                 else -> showTor = true // «فعّل Tor» الصريح وحده يفتح الواجهة
             }
+            persist(); return
+        }
+        // «استعرض شاشة كمبيوترك» = سطح المكتب الحي نفسه يفتح أمامه،
+        // لا جدول نصي من النموذج ولا لقطة قديمة.
+        if (att == null && isDesktopShowRequest(text)) {
+            messages.add(Msg("user", text)); persist()
+            CrowDesktopState.show("")
+            screen = "computer"
+            messages.add(Msg("crow",
+                "هذا سطح مكتبي الحقيقي قدامك يا آرام — تطبيقاتي على اليسار والدوك تحت، اضغط أي تطبيق يفتح فعلياً."))
             persist(); return
         }
         // Capabilities / system-status showcase: a real luxury card with
@@ -565,7 +606,7 @@ fun CrowApp() {
                                 Text("الإعدادات ⚙", color = Color.White, fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold, maxLines = 1)
                             }
-                            Button(onClick = { screen = "computer" },
+                            Button(onClick = { CrowDesktopState.show(""); screen = "computer" },
                                 modifier = Modifier.weight(1f),
                                 colors = ButtonDefaults.buttonColors(containerColor = Panel2),
                                 shape = RoundedCornerShape(16.dp),
@@ -650,14 +691,14 @@ fun CrowApp() {
                                 val mine = messages.lastOrNull()?.role == "user"
                                 if (mine || stickToBottom) {
                                     unseen = 0; stickToBottom = true
-                                    listState.animateScrollToItem(messages.size - 1)
+                                    listState.scrollToItem(messages.size - 1)
                                 } else unseen += messages.size - prevCount
                             }
                             prevCount = messages.size
                         }
                         LaunchedEffect(busy) {
                             if (busy && stickToBottom && messages.isNotEmpty())
-                                listState.animateScrollToItem(messages.size)
+                                listState.scrollToItem(messages.size)
                         }
                         LazyColumn(state = listState, modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -700,7 +741,7 @@ fun CrowApp() {
                                 val total = messages.size +
                                     (if (busy) 1 else 0)
                                 if (total > 0)
-                                    listState.animateScrollToItem(total - 1)
+                                    listState.scrollToItem(total - 1)
                             }
                         }
                     }
@@ -832,7 +873,9 @@ fun CrowApp() {
                         }
                     }
                     if (showVpn) VpnCard(store, onConnect = { ar, en -> showVpn = false; connectVpn(ar, en) }) { showVpn = false }
-                    if (showTor) TorCard { showTor = false }
+                    if (showTor) TorCard(onResult = { result ->
+                        messages.add(Msg("crow", result)); persist()
+                    }) { showTor = false }
                     if (showCaps) CapabilitiesCard(store, busy) { showCaps = false }
                 }
             }
@@ -1548,6 +1591,23 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
             agentEmailPass = ""; note = "حُفظ إيميل الغراب مشفراً ✓"
         }, colors = ButtonDefaults.buttonColors(containerColor = Blood),
             modifier = Modifier.padding(top = 8.dp)) { Text("حفظ الإيميل") }
+        Spacer(Modifier.height(10.dp))
+        Text("كلمة سر تطبيق Gmail (لقراءة الرسائل والأكواد مباشرة)", fontWeight = FontWeight.Bold, color = Bone)
+        Text("Google لا يقبل كلمة السر العادية بـIMAP. من حساب الغراب: فعّل التحقق بخطوتين ثم أنشئ App Password والصقها هنا؛ تُحفظ مشفرة ولا تظهر أبداً، وبها يقرأ الغراب رسائله وأكواد التأكيد مباشرة دون متصفح.",
+            color = Dim, fontSize = 12.sp)
+        var gmailAppPass by remember { mutableStateOf("") }
+        OutlinedTextField(gmailAppPass, { gmailAppPass = it }, Modifier.fillMaxWidth(),
+            placeholder = { Text(
+                if (store.secrets.has("gmail_app_password")) "محفوظة مشفرة — اكتب جديدة للتغيير"
+                else "App Password من حساب الغراب", color = Dim) },
+            singleLine = true,
+            visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
+        Button(onClick = {
+            if (gmailAppPass.isNotBlank())
+                store.secrets.put("gmail_app_password", gmailAppPass.replace(" ", ""))
+            gmailAppPass = ""; note = "حُفظت كلمة سر تطبيق Gmail مشفرة ✓"
+        }, colors = ButtonDefaults.buttonColors(containerColor = Blood),
+            modifier = Modifier.padding(top = 8.dp)) { Text("حفظ كلمة سر التطبيق") }
         Spacer(Modifier.height(18.dp))
         Text("🎨 مفتاح وسائط مجاني (اختياري)", fontWeight = FontWeight.Bold, color = Bone)
         Text("عندي أكثر من 20 أداة صور وفيديو بتبديل تلقائي. بلا مفتاح أستعمل المجاني المتاح، " +
@@ -2334,7 +2394,7 @@ fun LiveWorkCard(onOpen: () -> Unit) {
 fun LiveWorkScreen(back: () -> Unit, openDesktop: () -> Unit = {}) {
     val listState = rememberLazyListState()
     LaunchedEffect(LiveWork.steps.size) {
-        if (LiveWork.steps.isNotEmpty()) listState.animateScrollToItem(LiveWork.steps.size - 1)
+        if (LiveWork.steps.isNotEmpty()) listState.scrollToItem(LiveWork.steps.size - 1)
     }
     Column(Modifier.fillMaxSize().padding(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2389,7 +2449,7 @@ fun LiveWorkScreen(back: () -> Unit, openDesktop: () -> Unit = {}) {
             }
             val termScroll = rememberScrollState()
             LaunchedEffect(LiveWork.terminal.value) {
-                termScroll.animateScrollTo(termScroll.maxValue)
+                termScroll.scrollTo(termScroll.maxValue)
             }
             Card(Modifier.fillMaxWidth().heightIn(max = 190.dp),
                 colors = CardDefaults.cardColors(containerColor = Color(0xFF050505)),
@@ -2588,7 +2648,7 @@ fun VpnCard(store: CrowStore, onConnect: (String, String) -> Unit, onClose: () -
 /** Compact embedded-Tor card: tor-android inside The Crow, no Orbot.
  *  Auto-hides shortly after a verified connection. */
 @Composable
-fun TorCard(onClose: () -> Unit) {
+fun TorCard(onResult: (String) -> Unit = {}, onClose: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var status by remember { mutableStateOf("أشغّل Tor المدمج وأتحقق فعلياً…") }
@@ -2597,8 +2657,19 @@ fun TorCard(onClose: () -> Unit) {
         checking = true
         status = "أشغّل Tor داخل الغراب وأتحقق عبر check.torproject.org…"
         scope.launch {
-            status = withContext(Dispatchers.IO) { torCheck(ctx) }
+            val result = try {
+                withContext(Dispatchers.IO) { torCheck(ctx) }
+            } catch (e: Throwable) {
+                "تعثّر تفعيل Tor (${e.message ?: e.javaClass.simpleName})؛ لم أدّعِ اتصالاً غير متحقق."
+            }
+            status = result
             checking = false
+            // الوكيل يرد دائماً تفعّل أم لا، والبطاقة تختفي بعد الاكتمال.
+            onResult(if (TorState.active.value)
+                "تم تفعيل Tor ✓ تحقق فعلياً، IP الخروج ${TorState.exitIp.value}. الوكيل يستخدم Tor الآن."
+                else "Tor ما تفعّل يا آرام: $result")
+            kotlinx.coroutines.delay(1400)
+            onClose()
         }
     }
     LaunchedEffect(Unit) {
@@ -2663,7 +2734,10 @@ fun CapabilitiesCard(store: CrowStore, busy: Boolean, onClose: () -> Unit) {
     val email = remember { store.secrets.get("agent_email") }
     val skills = remember { store.loadSkills() }
     val linuxInstalled = remember { CrowLinux.isInstalled(ctx) }
-    val vpnOn = VpnState.activeCountry.value.isNotBlank()
+    val vpnConnecting = CrowVpnController.busy.value ||
+        VpnState.status.value.startsWith("يتصل")
+    val vpnOn = VpnState.activeCountry.value.isNotBlank() ||
+        store.vpnCountry.isNotBlank() || vpnConnecting
     val torOn = TorState.active.value
     Dialog(onDismissRequest = onClose) {
         Column(Modifier.fillMaxWidth().heightIn(max = 640.dp)
@@ -2686,7 +2760,16 @@ fun CapabilitiesCard(store: CrowStore, busy: Boolean, onClose: () -> Unit) {
                 fontWeight = FontWeight.Bold, fontSize = 14.sp)
             Spacer(Modifier.height(6.dp))
             CapStatusRow(Icons.Filled.Shield, "VPN",
-                if (vpnOn) "مفعّل ومتحقق — ${VpnState.activeCountry.value}" else "غير مفعّل", vpnOn)
+                when {
+                    VpnState.activeCountry.value.isNotBlank() ->
+                        "مفعّل ومتحقق — ${VpnState.activeCountry.value}" +
+                            if (VpnState.verifiedIp.value.isNotBlank())
+                                " (${VpnState.verifiedIp.value})" else ""
+                    vpnConnecting -> "يفعّل الآن ويتحقق من IP…"
+                    store.vpnCountry.isNotBlank() ->
+                        "مفعّل — ${store.vpnCountry} (آخر تحقق محفوظ)"
+                    else -> "غير مفعّل"
+                }, vpnOn)
             CapStatusRow(Icons.Filled.Language, "Tor المدمج",
                 if (torOn) "متصل ومثبت" +
                     if (TorState.exitIp.value.isNotBlank()) " — خروج ${TorState.exitIp.value}" else ""

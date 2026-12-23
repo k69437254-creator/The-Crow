@@ -237,6 +237,8 @@ fun crowTools(extra: JSONArray = JSONArray()): JSONArray {
     crowToolsPart6(all)
     crowToolsPart7(all)
     crowToolsPart8(all)
+    val c126 = crow126ToolDefs()
+    for (i in 0 until c126.length()) all.put(c126.getJSONObject(i))
     for (i in 0 until extra.length()) all.put(extra.getJSONObject(i))
     return all
 }
@@ -616,6 +618,8 @@ $CROW_WISHES
 $memory
 دروس أخطائك السابقة (طبّقها ولا تكررها):
 $lessons$skills
+${crow126PromptNote()}
+تطبيقات سطح مكتبك الآن 22 تطبيقاً فعلياً: العشرة الأصلية (Home/File Manager/Web Browser/Tor Browser/VPN Client/Gmail/GitHub/MCP/Phone/Trash) وTerminal و12 جديدة بقائمة Applications (Code Lab وSecurity Center وProject Dashboard وDatabase Explorer وMedia Studio وNotes & Docs وTask Scheduler وNetwork Tools وPassword Vault وAutomation Studio وLearning Center وScreenshot Manager)، وكلها تعمل فعلياً. تثبيت تطبيق جديد على سطح مكتبك بـinstall_desktop_app بموافقة آرام وتحقق بصمة فيظهر أيقونة ويعمل. فتح الكمبيوتر يفتح على سطح المكتب نفسه دائماً.
 """.trimIndent()
 
 class CrowAgent(private val store: CrowStore) {
@@ -940,7 +944,7 @@ class CrowAgent(private val store: CrowStore) {
                                 onAttachment: (CreatedMedia) -> Unit = {},
                                 onReaction: (String) -> Unit = {}): String {
         kotlinx.coroutines.currentCoroutineContext().ensureActive()
-        if (name in SENSITIVE_TOOLS || name.startsWith("mcp__")) {
+        if (name in SENSITIVE_TOOLS || name in CROW126_SENSITIVE || name.startsWith("mcp__")) {
             // Precise approval text: what Crow will do, on which
             // account/files/content — rows (▸ label: value) fill the
             // details box of the allow/deny card exactly.
@@ -1277,8 +1281,18 @@ class CrowAgent(private val store: CrowStore) {
                 "vpn_connect" -> {
                     val pair = vpnCountryPair(a.optString("country"))
                         ?: (a.optString("country") to (vpnCountryEn(a.optString("country")) ?: ""))
-                    CrowVpnController.request(pair.first, pair.second)
-                    "فعّلت VPN ${pair.first} بنفسي دون واجهة: أبدّل الخوادم وأتحقق أن IP تغيّر فعلياً، وأخبر آرام صراحة بالنتيجة والبيانات بالمحادثة ويظهر بالأعلى «الوكيل يستخدم VPN» عند التحقق. لا تدّعِ نجاحاً قبل نتيجة التحقق. إذن Android مرة واحدة فقط إن لم يكن ممنوحاً."
+                    if (android.net.VpnService.prepare(store.appContext) != null) {
+                        CrowVpnController.request(pair.first, pair.second)
+                        "يحتاج VPN إذن Android مرة واحدة: عُرض لآرام ليمنحه، وبعدها يكمل الاتصال بـ${pair.first} تلقائياً وتأتيه النتيجة رسالة بالبيانات. لا تدّعِ التفعيل قبل نتيجة التحقق، ولا تكرر رسالة التفعيل."
+                    } else {
+                        // اتصال مباشر وانتظار النتيجة الحقيقية: رسالة
+                        // واحدة بالنتيجة والبيانات، لا وعد ثم تكرار.
+                        val result = CrowVpnController.connectVerified(
+                            store.appContext, pair.first, pair.second)
+                        store.vpnCountry = if (VpnState.activeCountry.value.isNotBlank())
+                            pair.first else ""
+                        result + "\n(هذه نتيجة التحقق الفعلية؛ أخبر آرام بها مرة واحدة بالبيانات، ولا تكررها.)"
+                    }
                 }
                 "vpn_check" -> vpnCheck()
                 "vpn_stop" -> stopCrowVpn(store.appContext)
@@ -1416,7 +1430,8 @@ class CrowAgent(private val store: CrowStore) {
                 "current_time" -> "الآن: ${scheduleLabel(System.currentTimeMillis())} (Asia/Baghdad حسب جهاز آرام)"
                 "request_login" -> if (login(a.optString("url"), a.optString("reason")))
                     "أكمل آرام تسجيل الدخول بنفسه في النافذة الداخلية. تابع المهمة." else "ألغى آرام تسجيل الدخول."
-                else -> "أداة غير معروفة: $name"
+                else -> crow126Tool(store, name, a, approval, onAttachment)
+                    ?: "أداة غير معروفة: $name"
                 }
             }
             LiveWork.log("نتيجة $name", result.take(1200), "result")

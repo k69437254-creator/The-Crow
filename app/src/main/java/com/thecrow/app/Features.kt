@@ -273,8 +273,15 @@ fun startCrowVpn(ctx: Context, countryAr: String, configText: String,
         val cfg = com.tim.openvpn.configuration.OpenVPNConfig(
             "الغراب VPN — $countryAr", null, null, null, null, null,
             null, null, null, null, configText)
+        // مكتبة OpenVPN هذه تتجاهل قائمة التطبيقات فعلياً (تحققنا من
+        // بايت كودها: لا addAllowedApplication ولا
+        // addDisallowedApplication في باني TUN)، فلا نمرر قائمة قد
+        // تمنع تغيّر IP الغراب نفسه. حماية اتصال آرام: لا يبقى VPN
+        // إلا بعد تحقق تغيّر IP ووصول النت، وفشل آمن سريع ومراقب
+        // يفصلانه فوراً إن مات الخادم (CrowVpnController).
         com.tim.openvpn.service.OpenVPNService.startService(
-            ctx, cfg, "com.thecrow.app.MainActivity", emptyArray())
+            ctx, cfg, "com.thecrow.app.MainActivity",
+            emptyArray())
         if (verified) {
             VpnState.activeCountry.value = countryAr
             VpnState.activeCountryEn.value = countryEn

@@ -679,4 +679,43 @@ class CrowTest {
         assertTrue("digital_hands" in SENSITIVE_TOOLS)
         assertFalse("self_learn" in SENSITIVE_TOOLS)
     }
+
+    @Test fun crow126LiveFixes() {
+        // «فعل vpn على امريكا» بلا همزة: تفعيل ذاتي على أمريكا لا بطاقة.
+        val us = parseVpnIntent("فعل vpn على امريكا")
+        assertEquals("activate", us?.action)
+        assertEquals("أمريكا", us?.countryAr)
+        assertEquals("United States", us?.countryEn)
+        assertEquals("United States",
+            parseVpnIntent("فعّل VPN على الولايات المتحدة")?.countryEn)
+        assertEquals("stop", parseVpnIntent("الغي تور")?.action)
+        assertEquals("stop", parseVpnIntent("طفي تور")?.action)
+        assertEquals("activate", parseTorIntent("فعل تور")?.action)
+        // استعراض الكمبيوتر يفتح سطح المكتب لا جدولاً نصياً.
+        assertTrue(isDesktopShowRequest("استعرض شاشة كمبيوترك اريد اشوف تطبيقاتك"))
+        assertTrue(isDesktopShowRequest("ارجع لشاشة كمبيوترك الرئيسية"))
+        assertFalse(isDesktopShowRequest("شنو رأيك بكمبيوترك؟"))
+        // أدوات 1.26 مسجلة فعلاً وبلا تكرار أسماء.
+        val names = (0 until crowTools().length()).map {
+            crowTools().getJSONObject(it).getJSONObject("function")
+                .getString("name") }
+        listOf("gmail_api", "run_js", "js_engine", "real_browser",
+            "linux_pkg", "screen_vision", "adb_device", "docker_container",
+            "vector_search", "notify", "github_pr", "social_api", "auto_run",
+            "device_fs", "night_mode", "ocr_read", "install_desktop_app",
+            "desktop_apps", "sentiment", "predict_needs", "file_understand",
+            "silent_dev", "long_context", "multitask_status")
+            .forEach { assertTrue(it, it in names) }
+        assertEquals(names.size, names.distinct().size)
+        assertTrue("gmail_api" in CROW126_SENSITIVE)
+        assertEquals(12, CROW126_DESKTOP_APPS.size)
+        // فرنسا تُفهم دولةً وتفعيلاً ذاتياً.
+        assertEquals("France", parseVpnIntent("فعل vpn على فرنسا")?.countryEn)
+        assertTrue(vpnVerified(
+            IpInfo("1.2.3.4", "Iraq", "IQ", "Najaf", "Earthlink"),
+            IpInfo("5.6.7.8", "France", "FR", "Paris", "x"), "France"))
+        assertFalse(vpnVerified(
+            IpInfo("1.2.3.4", "Iraq", "IQ", "Najaf", "Earthlink"),
+            IpInfo("1.2.3.4", "Iraq", "IQ", "Najaf", "Earthlink"), "France"))
+    }
 }

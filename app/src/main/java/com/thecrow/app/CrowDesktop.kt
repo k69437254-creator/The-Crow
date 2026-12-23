@@ -66,7 +66,8 @@ import java.util.Locale
  */
 object CrowDesktopState {
     val openApp = mutableStateOf("")
-    fun show(app: String) { openApp.value = app }
+    val showNonce = mutableStateOf(0)
+    fun show(app: String) { openApp.value = app; showNonce.value++ }
 }
 
 data class DesktopApp(val id: String, val label: String, val icon: ImageVector,
@@ -103,9 +104,12 @@ fun CrowDesktopScreen(store: CrowStore, back: () -> Unit,
                       openSettings: () -> Unit = {}) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    var app by remember { mutableStateOf(CrowDesktopState.openApp.value) }
-    LaunchedEffect(CrowDesktopState.openApp.value) {
-        if (CrowDesktopState.openApp.value.isNotBlank())
+    // فتح الكمبيوتر يفتح على سطح المكتب الحقيقي نفسه (خلفية الغراب
+    // والأيقونات والدوك) لا على آخر تطبيق/صفحة بيضاء؛ تطبيق محدد فقط
+    // حين يُطلب صراحة عبر show().
+    var app by remember { mutableStateOf("") }
+    LaunchedEffect(CrowDesktopState.showNonce.value) {
+        if (CrowDesktopState.showNonce.value > 0)
             app = CrowDesktopState.openApp.value
     }
     fun open(id: String) { app = id; CrowDesktopState.openApp.value = id }
@@ -189,7 +193,7 @@ fun CrowDesktopScreen(store: CrowStore, back: () -> Unit,
                     enter = fadeIn() + scaleIn(initialScale = 0.96f),
                     modifier = Modifier.align(Alignment.Center)
                         .padding(start = 76.dp, end = 10.dp, top = 10.dp, bottom = 8.dp)) {
-                    val title = DESKTOP_APPS.firstOrNull { it.id == app }?.label
+                    val title = (DESKTOP_APPS + CROW126_DESKTOP_APPS).firstOrNull { it.id == app }?.label
                         ?: when {
                             app == "apps" -> "Applications"
                             app == "terminal" -> "Terminal — Linux"
@@ -238,6 +242,7 @@ fun CrowDesktopScreen(store: CrowStore, back: () -> Unit,
                                 app == "apps" -> DesktopAppsGrid(toolApps) { open(it) }
                                 app.startsWith("tool:") ->
                                     DesktopTool(store, app.removePrefix("tool:"))
+                                else -> Crow126DesktopApp(store, app) { open(it) }
                             }
                         }
                     }
@@ -342,7 +347,7 @@ private fun DesktopHome(store: CrowStore, open: (String) -> Unit) {
 private fun DesktopAppsGrid(toolApps: List<String>, open: (String) -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        (DESKTOP_APPS + DesktopApp("terminal", "Terminal",
+        (DESKTOP_APPS + CROW126_DESKTOP_APPS + DesktopApp("terminal", "Terminal",
             Icons.Filled.Terminal, Color(0xFF9BE29B)) +
             toolApps.map { DesktopApp("tool:$it", it,
                 Icons.Filled.Extension, Color(0xFFE8B93C)) }).forEach { d ->
@@ -478,6 +483,14 @@ private fun DesktopBrowser(store: CrowStore, tor: Boolean) {
     val scope = rememberCoroutineScope()
     var address by remember { mutableStateOf(CrowBrowser.url.value) }
     var note by remember { mutableStateOf("") }
+    // لا صفحة بيضاء ثابتة أبداً: متصفح فارغ يفتح صفحة حقيقية حية فوراً.
+    LaunchedEffect(Unit) {
+        if (CrowBrowser.url.value.isBlank() ||
+            CrowBrowser.url.value == "about:blank") {
+            CrowBrowser.open(ctx, "https://duckduckgo.com/")
+            address = CrowBrowser.url.value
+        }
+    }
     Column(Modifier.fillMaxSize()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(address, { address = it }, Modifier.weight(1f),
@@ -629,65 +642,45 @@ private fun DesktopVpn(store: CrowStore) {
 
 @Composable
 private fun DesktopGmail(store: CrowStore, openBrowser: () -> Unit) {
+    // شاشة البريد وحدها كما طلب آرام: لا لوحة إعداد فوقها (الإعداد
+    // بالإعدادات). يفتح البريد ويسجّل بنفسه، والأكواد/الروابط شريط صغير.
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboardManager.current
-    var email by remember { mutableStateOf(store.secrets.get("agent_email")) }
-    var pass by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("") }
     var codes by remember { mutableStateOf<List<String>>(emptyList()) }
     var links by remember { mutableStateOf<List<String>>(emptyList()) }
-    Column(Modifier.fillMaxSize()) {
-        Text("✉️ Gmail الغراب", color = Bone, fontSize = 19.sp,
-            fontWeight = FontWeight.Bold)
-        Text("سجّل إيميل الغراب وباسورده هنا — يُحفظان مشفرين AndroidKeyStore " +
-            "ولا يظهران أبداً. الرسائل والأكواد وروابط التأكيد تصله هنا، " +
-            "وينسخ الكود ويستعمله، وكابتشا/2FA لك يا آرام دون تجاوز.",
-            color = Dim, fontSize = 12.sp)
-        OutlinedTextField(email, { email = it }, Modifier.fillMaxWidth(),
-            label = { Text("إيميل الغراب") }, singleLine = true)
-        OutlinedTextField(pass, { pass = it }, Modifier.fillMaxWidth(),
-            label = { Text(if (store.secrets.has("agent_email_pass"))
-                "كلمة السر محفوظة مشفرة — اكتب جديدة للتغيير" else "كلمة السر") },
-            singleLine = true,
-            visualTransformation = PasswordVisualTransformation())
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = {
-                store.secrets.put("agent_email", email.trim())
-                if (pass.isNotBlank()) store.secrets.put("agent_email_pass", pass)
-                pass = ""; status = "حُفظت بيانات Gmail مشفرة ✓"
-            }, colors = ButtonDefaults.buttonColors(containerColor = Blood)) {
-                Text("حفظ مشفراً")
+    fun openMail() {
+        scope.launch {
+            status = "يفتح Gmail ويسجّل بنفسه…"
+            CrowBrowser.userControl.value = true
+            CrowBrowser.open(ctx, "https://mail.google.com/mail/u/0/#inbox")
+            val filled = CrowBrowser.fillLogin(store)
+            if (filled.startsWith("submitted")) delay(3500)
+            val text = CrowBrowser.extractText()
+            codes = extractMailCodes(text)
+            links = extractMailLinks(text)
+            status = when {
+                text.contains("disallowed_useragent", true) ||
+                    CrowBrowser.url.value.contains("signin/rejected") ->
+                    "Google رفض WebView هنا — أكمل الدخول بنفسك بالشاشة، والجلسة تُحفظ بعدها. أو ضع كلمة سر تطبيق Gmail بالإعدادات لأقرأ الرسائل مباشرة."
+                filled == "needs-user" ->
+                    "Gmail طلب كابتشا/تحققاً إضافياً — أكمله أنت بالشاشة دون تجاوز."
+                filled == "no-credentials" ->
+                    "أكمل إيميل الغراب وباسورده من الإعدادات أولاً."
+                else -> ""
             }
-            Button(onClick = {
-                scope.launch {
-                    status = "يفتح Gmail ويسجّل بنفسه…"
-                    CrowBrowser.userControl.value = true
-                    CrowBrowser.open(ctx, "https://mail.google.com/mail/u/0/#inbox")
-                    val filled = CrowBrowser.fillLogin(store)
-                    if (filled.startsWith("submitted")) delay(3500)
-                    val text = CrowBrowser.extractText()
-                    codes = extractMailCodes(text)
-                    links = extractMailLinks(text)
-                    status = when {
-                        text.contains("disallowed_useragent", true) ||
-                            CrowBrowser.url.value.contains("signin/rejected") ->
-                            "Google رفض WebView هنا — أكمل تسجيل الدخول بنفسك " +
-                            "بالشاشة أدناه أو بمتصفحك، والجلسة تُحفظ بعدها."
-                        filled == "needs-user" ->
-                            "Gmail طلب كابتشا/تحققاً إضافياً — أكمله أنت بالشاشة أدناه."
-                        filled == "no-credentials" ->
-                            "أكمل الإيميل والباسورد أعلاه أولاً."
-                        else -> "فتح Gmail — آخر الرسائل بالشاشة أدناه، " +
-                            "والأكواد/الروابط المستخرجة تحتها."
-                    }
-                }
-            }, colors = ButtonDefaults.buttonColors(
-                containerColor = Color(0xFF8E0C26))) { Text("افتح Gmail وسجّل") }
         }
-        if (status.isNotBlank()) Text(status, color = Bone, fontSize = 12.sp)
-        if (codes.isNotEmpty()) Row(
-            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    }
+    LaunchedEffect(Unit) { openMail() }
+    Column(Modifier.fillMaxSize()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("✉️ Gmail", color = Bone, fontSize = 15.sp,
+                fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            TextButton(onClick = { openMail() }) { Text("تحديث", fontSize = 12.sp) }
+        }
+        if (status.isNotBlank()) Text(status, color = Color(0xFFE8A0B0), fontSize = 12.sp)
+        if (codes.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             codes.forEach { code ->
                 FilterChip(selected = false, onClick = {
                     clipboard.setText(AnnotatedString(code))
@@ -695,13 +688,13 @@ private fun DesktopGmail(store: CrowStore, openBrowser: () -> Unit) {
                 }, label = { Text("نسخ $code", fontSize = 11.sp) })
             }
         }
-        links.take(3).forEach { link ->
+        links.take(2).forEach { link ->
             Text(linkDisplayTitle(link, "") + " — اضغط للفتح",
                 color = Color(0xFFE8A0B0), fontSize = 12.sp, maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.clickable {
                     scope.launch { CrowBrowser.open(ctx, link) }
-                }.padding(vertical = 3.dp))
+                }.padding(vertical = 2.dp))
         }
         CrowBrowserBox(Modifier.fillMaxWidth().weight(1f))
     }

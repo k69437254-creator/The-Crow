@@ -7,10 +7,16 @@ import android.content.ServiceConnection
 import android.os.IBinder
 import androidx.compose.runtime.mutableStateOf
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -48,16 +54,13 @@ fun parseVpnIntent(text: String): VpnIntent? {
     val mentionsVpn = Regex("(?<![a-z])vpn(?![a-z])").containsMatchIn(t) ||
         t.contains("في بي ان") || t.contains("في بي إن")
     if (!mentionsVpn) return null
-    val country = VPN_COUNTRIES.firstOrNull {
-        text.contains(it.first) || t.contains("ل" + it.first) ||
-            t.contains(it.first.removePrefix("ال")) ||
-            t.contains(it.second.lowercase()) }
+    val country = vpnCountryPair(text)
     fun word(vararg words: String): Boolean = words.any { w ->
         Regex("(?<![\\p{L}])" + Regex.escape(w) + "(?![\\p{L}])")
             .containsMatchIn(t)
     }
     // إلغاء مباشر أولاً حتى لو وردت كلمات أخرى.
-    if (word("الغ", "الغي", "الغاء", "وقف", "اوقف", "اطفي", "افصل",
+    if (word("الغ", "الغي", "الغاء", "وقف", "اوقف", "اطفي", "طفي", "اطفئ", "افصل",
             "stop", "cancel", "disconnect", "turn off"))
         return VpnIntent("stop")
     val question = word("شنو", "هل", "شلون", "كيف", "ليش", "لماذا",
@@ -90,7 +93,7 @@ fun parseTorIntent(text: String): TorIntent? {
         Regex("(?<![\\p{L}])" + Regex.escape(w) + "(?![\\p{L}])")
             .containsMatchIn(t)
     }
-    if (word("الغ", "الغي", "الغاء", "وقف", "اوقف", "اطفي", "افصل",
+    if (word("الغ", "الغي", "الغاء", "وقف", "اوقف", "اطفي", "طفي", "اطفئ", "افصل",
             "stop", "cancel", "disconnect", "turn off"))
         return TorIntent("stop")
     if (word("تحقق", "تاكد", "فحص", "check")) return TorIntent("check")
@@ -130,8 +133,25 @@ fun networkBannerLabels(torActive: Boolean, torStatus: String,
     return out
 }
 
-fun vpnCountryPair(text: String): Pair<String, String>? =
-    VPN_COUNTRIES.firstOrNull { text.contains(it.first) || text.contains("ل" + it.first) || text.contains(it.first.removePrefix("ال")) || text.contains(it.second, true) }
+fun vpnCountryPair(text: String): Pair<String, String>? {
+    // «امريكا» بلا همزة و«اميركا» و«الولايات المتحدة» كلها أمريكا: سبب
+    // ظهور بطاقة الدول رغم تسمية الدولة أن المطابقة كانت حرفية بالهمزة.
+    val t = normalizeArabic(text)
+    val aliases = mapOf(
+        "امريكا" to ("أمريكا" to "United States"),
+        "اميركا" to ("أمريكا" to "United States"),
+        "الولايات المتحده" to ("أمريكا" to "United States"),
+        "usa" to ("أمريكا" to "United States"),
+        "انكلترا" to ("بريطانيا" to "United Kingdom"),
+        "المانيا" to ("ألمانيا" to "Germany"),
+        "الامارات" to ("الإمارات" to "United Arab Emirates"))
+    aliases.entries.firstOrNull { t.contains(it.key) }?.let { return it.value }
+    return VPN_COUNTRIES.firstOrNull { (ar, en) ->
+        val a = normalizeArabic(ar)
+        t.contains(a) || t.contains("ل" + a) ||
+            t.contains(a.removePrefix("ال")) || t.contains(en.lowercase())
+    }
+}
 
 /**
  * إعدادات VPNGate غالباً بلا بيانات الدخول العامة vpn/vpn وبلا توجيه كامل،
@@ -174,16 +194,17 @@ data class IpInfo(val ip: String, val country: String, val code: String, val cit
     fun label() = "IP: $ip — الدولة: $country ($code)، المدينة: $city، المزود: $org"
 }
 
-/** قياس IP العام من عدة مصادر متقاطعة؛ فشل مصدر لا يعني فشل القياس. */
-suspend fun currentIpInfo(): IpInfo? {
+/** قياس IP العام من عدة مصادر بالتوازي؛ أول مصدر يردّ يكفي، فقياس
+ * ميت لا يستغرق إلا مهلة واحدة لا ثلاثاً متتابعة (كان يبقي الهاتف
+ * بلا نت دقائق أثناء تجربة خوادم VPN الميتة). */
+suspend fun currentIpInfo(timeoutMs: Int = 9000): IpInfo? = coroutineScope {
     val endpoints = listOf(
         "https://ipapi.co/json/" to "ipapi",
         "https://ipwho.is/" to "ipwho",
         "https://ipinfo.io/json" to "ipinfo")
-    for ((url, kind) in endpoints) {
-        try {
-            val (code, body) = Http.request(url, timeoutMs = 9000)
-            if (code !in 200..299 || body.isBlank()) continue
+    suspend fun one(url: String, kind: String): IpInfo? = try {
+        val (code, body) = Http.request(url, timeoutMs = timeoutMs)
+        if (code !in 200..299 || body.isBlank()) null else {
             val o = JSONObject(body)
             val info = when (kind) {
                 "ipapi" -> IpInfo(o.optString("ip"),
@@ -197,22 +218,24 @@ suspend fun currentIpInfo(): IpInfo? {
                     o.optString("country"), o.optString("city"),
                     o.optString("org"))
             }
-            if (info.ip.isNotBlank() && info.country.isNotBlank()) return info
-        } catch (_: Throwable) { /* جرّب المصدر التالي */ }
+            if (info.ip.isNotBlank() && info.country.isNotBlank()) info else null
+        }
+    } catch (_: Throwable) { null }
+    val pending = endpoints.map { (url, kind) ->
+        async(Dispatchers.IO) { one(url, kind) } }.toMutableList()
+    var result: IpInfo? = null
+    withTimeoutOrNull(timeoutMs + 1500L) {
+        while (pending.isNotEmpty() && result == null) {
+            val done: Pair<Deferred<IpInfo?>, IpInfo?> = select {
+                pending.forEach { d -> d.onAwait { v -> d to v } }
+            }
+            pending.remove(done.first)
+            if (done.second != null) result = done.second
+        }
     }
-    return null
+    pending.forEach { it.cancel() }
+    result
 }
-
-fun countryNameForCode(code: String): String = mapOf(
-    "JP" to "Japan", "US" to "United States", "GB" to "United Kingdom",
-    "DE" to "Germany", "FR" to "France", "NL" to "Netherlands",
-    "CA" to "Canada", "KR" to "Korea Republic of", "TH" to "Thailand",
-    "VN" to "Viet Nam", "ID" to "Indonesia", "IN" to "India",
-    "AU" to "Australia", "ES" to "Spain", "IT" to "Italy",
-    "SE" to "Sweden", "CH" to "Switzerland", "PL" to "Poland",
-    "RO" to "Romania", "TR" to "Turkey", "AE" to "United Arab Emirates",
-    "SG" to "Singapore", "MY" to "Malaysia", "RU" to "Russian Federation",
-    "IQ" to "Iraq")[code.uppercase()] ?: code
 
 /** تحقق صارم: IP تغيّر فعلاً والدولة هي المطلوبة؛ لا قياس = لا ادعاء. */
 fun vpnVerified(before: IpInfo?, after: IpInfo?, countryEn: String): Boolean {
@@ -230,6 +253,10 @@ object CrowVpnController {
     val requestNonce = mutableStateOf(0)
     val requestedCountry = mutableStateOf<Pair<String, String>?>(null)
     val lastResult = mutableStateOf("")
+    // استهلاك الطلب/الحدث مرة واحدة: إعادة تركيب الشاشة أو إعادة
+    // إنشاء النشاط لا تعيد إطلاق اتصال أو رسالة (تكرار رسالة فرنسا).
+    var handledRequestNonce = 0
+    var handledEventNonce = 0
     private val generation = AtomicInteger(0)
     @Volatile private var activeGeneration = 0
 
@@ -242,6 +269,41 @@ object CrowVpnController {
     fun cancelInFlight() {
         generation.incrementAndGet()
         busy.value = false
+    }
+
+    /** حدث شبكة يجب أن يصل آرام رسالةً (فصل آمن/سقوط) لا سكوتاً. */
+    val event = mutableStateOf("")
+    val eventNonce = mutableStateOf(0)
+    @Volatile private var watchdogGen = 0
+
+    /**
+     * مراقب أمان VPN: إن مات النت أثناء التفعيل (خادم سقط) يفصل VPN
+     * تلقائياً ويعيد اتصال آرام الطبيعي ويخبره، بدل بقاء هاتفه بلا نت.
+     */
+    fun startWatchdog(ctx: Context, gen: Int) {
+        watchdogGen = gen
+        kotlinx.coroutines.CoroutineScope(
+            kotlinx.coroutines.SupervisorJob() + Dispatchers.IO).launch {
+            var fails = 0
+            while (watchdogGen == gen && generation.get() == gen &&
+                VpnState.activeCountry.value.isNotBlank()) {
+                delay(25_000)
+                if (watchdogGen != gen || generation.get() != gen) break
+                val info = currentIpInfo(timeoutMs = 6000)
+                if (info == null) {
+                    fails++
+                    if (fails >= 2) {
+                        val country = VpnState.activeCountry.value
+                        stopCrowVpn(ctx, fromController = true)
+                        event.value = "انقطع النت عبر خادم VPN ($country) " +
+                            "ففصلته تلقائياً ورجع اتصالك الطبيعي يا آرام. " +
+                            "قلّي «فعّل VPN» على دولة وأجرّب خوادم أخرى."
+                        eventNonce.value++
+                        break
+                    }
+                } else fails = 0
+            }
+        }
     }
 
     /**
@@ -281,7 +343,7 @@ object CrowVpnController {
                     "فما فعّلت شيئاً وهمياً. جرّب دولة ثانية أو إعداد .ovpn خاصاً."
             }
             val failures = mutableListOf<String>()
-            val attempts = servers.take(8)
+            val attempts = servers.take(6)
             for ((index, server) in attempts.withIndex()) {
                 if (cancelled()) return "أُلغي اتصال VPN فوراً."
                 currentCoroutineContext().ensureActive()
@@ -305,11 +367,19 @@ object CrowVpnController {
                 }
                 var after: IpInfo? = null
                 var polls = 0
-                while (polls < 12 && !cancelled()) {
-                    delay(2000); polls++
+                var deadMeasures = 0
+                // فشل آمن سريع: خادم يقطع النت لا يبقي هاتف آرام ميتاً
+                // دقائق؛ قياسان ميتان متتاليان = إيقاف VPN فوراً واستعادة
+                // النت ثم تجربة الخادم التالي.
+                while (polls < 8 && !cancelled()) {
+                    delay(1200); polls++
                     currentCoroutineContext().ensureActive()
-                    after = currentIpInfo()
+                    after = currentIpInfo(timeoutMs = 3000)
                     if (vpnVerified(before, after, countryEn)) break
+                    if (after == null) {
+                        deadMeasures++
+                        if (deadMeasures >= 2) break
+                    } else deadMeasures = 0
                 }
                 if (cancelled()) {
                     stopIfMine()
@@ -327,11 +397,21 @@ object CrowVpnController {
                             " (بدّلت من $previous)" else "") +
                         "\nقبل: ${before.label()}\nبعد: ${after.label()}" +
                         "\nالخادم: ${server.host}"
-                    lastResult.value = ok; return ok
+                    lastResult.value = ok
+                    startWatchdog(ctx, gen)
+                    return ok
                 }
-                failures += "${server.host}: IP لم يتغير للدولة المطلوبة " +
-                    "(${after?.label() ?: "لا قياس"})"
+                failures += "${server.host}: " + if (after == null)
+                    "قطع النت فأوقفته فوراً واستعدت اتصالك"
+                    else "IP لم يتغير للدولة المطلوبة (${after.label()})"
                 stopCrowVpn(ctx, fromController = true)
+                // انتظر رجوع النت الطبيعي قبل الخادم التالي حتى لا تتراكم
+                // الأنفاق الميتة فوق بعضها.
+                var restored = 0
+                while (restored < 6 && !cancelled() &&
+                    currentIpInfo(timeoutMs = 3000) == null) {
+                    delay(1500); restored++
+                }
             }
             VpnState.clearActive()
             val fail = "جرّبت ${failures.size} خوادم $countryAr وما تغيّر IP " +
@@ -523,7 +603,7 @@ private fun readLimited(input: java.io.InputStream?, maxBytes: Int): String {
 suspend fun torCheck(ctx: Context? = null): String = withContext(Dispatchers.IO) {
     val gen = EmbeddedTor.currentGeneration()
     var lastError = ""
-    val deadline = System.currentTimeMillis() + 240_000
+    val deadline = System.currentTimeMillis() + 150_000
     var attempt = 0
     while (System.currentTimeMillis() < deadline) {
         attempt++
@@ -893,4 +973,16 @@ suspend fun findAndInstallTool(store: CrowStore, need: String, packageName: Stri
         return "بحثت بعمق وثبّتّ أداة حقيقية داخل نظامي وأخبرك صراحة: ${info.optString("name")} ${info.optString("version")} من PyPI، تحققت من SHA-256، فككت $count ملفاً إلى ${dest.path} وسجلتها في tools/registry.json.\nاختبار الاستيراد:\n$smoke\nمصادر البحث:\n$research"
     }
     return "بحثت بعمق عن أداة لـ«$need» ولم أجد حزمة Python نقية قابلة للتثبيت والتحقق داخل Android الآن، فلم أثبّت كوداً مجهولاً.\n$research"
+}
+
+/** «استعرض شاشة كمبيوترك» وأخواتها: سطح المكتب الحي يفتح، لا جدول نصي. */
+fun isDesktopShowRequest(text: String): Boolean {
+    val t = normalizeArabic(text)
+    val mentions = listOf("كمبيوترك", "حاسوبك", "سطح مكتبك", "شاشة كمبيوتر",
+        "شاشه كمبيوتر", "desktop", "your computer", "your screen")
+        .any { t.contains(it) }
+    if (!mentions) return false
+    return listOf("استعرض", "اعرض", "شوف", "اشوف", "اريد اشوف", "افتح",
+        "وريني", "راويني", "ارجع", "رجع", "show", "open", "display")
+        .any { t.contains(it) }
 }

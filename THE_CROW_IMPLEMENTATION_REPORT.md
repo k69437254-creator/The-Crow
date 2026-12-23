@@ -483,3 +483,78 @@ his. Docker and phone root are impossible inside proot — Linux fake root
   re-uploading the signing workflow himself. CI green is not proof on
   his phone; camera/photo/video pickers and the approval card need his
   live test.
+
+## 1.26.0 batch of 22 + France/IP addition (2026-12-23, not published)
+
+- Version raised to 1.26.0 (versionCode 30). No Release published;
+  publishing still needs Aram to run the signed workflow himself.
+- VPN (items 1-5 + France/IP): country matching is normalised
+  (امريكا/الولايات المتحده/فرنسا/المانيا…), so «فعّل VPN على أمريكا»
+  or any named country connects by itself with no country card, and
+  the result is always reported once with before/after IP, country
+  and server — success or honest failure, never silence, never a
+  duplicated activation message (request/event nonces are consumed
+  once, identical consecutive messages are dropped, and the model's
+  vpn_connect now awaits the real verified result instead of
+  promising). IP measurement races three sources in parallel (one
+  timeout, not three sequential), a server that blackholes traffic
+  is stopped after two dead measurements and the next server is
+  tried (up to 6), a watchdog disconnects a VPN whose server dies
+  later and tells Aram, and only a verified IP change to the named
+  country keeps the VPN/badge. The OpenVPN library ignores its
+  allowed-apps list (verified in its bytecode: no
+  addAllowedApplication/addDisallowedApplication in the TUN builder),
+  so no split-tunnel list is passed that could block Crow's own IP
+  change; protection is verified-only keep + fast fail-safe +
+  watchdog. Free public servers may still fail and are reported
+  honestly. System status shows the verified/connecting VPN state
+  instead of a false «غير مفعّل».
+- Tor (item 6): faster verification, the card reports activated or
+  not and disappears after completion; «طفي تور»/«ألغي Tor/VPN»
+  really stop them and clear every indicator in chat and desktop
+  (item 8).
+- Computer (items 7, 9-11, 22): opening/reviewing always lands on
+  the real desktop (crow wallpaper, left icons, dock, live clock top
+  bar), never about:blank or a text table; «استعرض شاشة كمبيوترك»
+  opens that live desktop directly; the live browser/mouse surface
+  updates as Crow acts. MonotonicFrameClock crash fixed by removing
+  programmatic scroll animation from the custom scope (item 12).
+  Gmail desktop is the mail screen only — the setup panel is gone,
+  setup stays in Settings (item 13).
+- Browser/Gmail (items 14-15, 17): full WebView browser (JS, DOM
+  storage, cookies, downloads to Downloads/الغراب, popup windows for
+  CAPTCHA/2FA shown to Aram, never bypassed); gmail_api reads mail
+  over real IMAP (imap.gmail.com:993) with an app password Aram puts
+  in Settings (encrypted, never shown) — Google does not accept the
+  normal password over IMAP, so without the app password the tool
+  explains that exact step instead of claiming to read mail.
+- 24 new real tools (items 15-19, Crow126Tools.kt): gmail_api,
+  run_js/js_engine (Rhino with deadline), real_browser and
+  screen_vision (live WebView DOM elements with coordinates, click
+  by name/coordinates, typing, real screenshot), linux_pkg
+  (pip/npm/gem/cargo/apk in his Linux, approval), adb_device
+  (honest limit: no control of Aram's device without wireless
+  pairing he enables; gives exact steps), docker_container
+  (isolated proot environments; real Docker is impossible inside
+  proot and is stated), vector_search (local TF-IDF, honestly not
+  neural embeddings), notify, github_pr (REST with his encrypted
+  token; create/merge with approval), social_api (Telegram/X/
+  WhatsApp with his encrypted tokens only), auto_run (Python/JS/
+  Shell in safe bounds; permanent only if he enabled always-approve),
+  device_fs (SAF folder he grants only), night_mode/silent_dev
+  (WorkManager scheduling, result by notification/file), ocr_read
+  (ML Kit; Latin strong, Arabic limited), install_desktop_app/
+  desktop_apps (compatible install with approval + checksum,
+  registered on the desktop), sentiment, predict_needs,
+  long_context, file_understand, multitask_status.
+- 12 new desktop apps (item 20, Crow126Apps.kt), all functional:
+  Code Lab, Security Center (authorised/defensive checks only),
+  Project Dashboard, Database Explorer, Media Studio, Notes & Docs,
+  Task Scheduler, Network Tools, Password Vault (names only, values
+  never shown), Automation Studio, Learning Center, Screenshot
+  Manager — in Applications, windowed on the same luxury desktop.
+- Limits kept: no CAPTCHA solving, fake/temp numbers, temp email,
+  virtual cards or Metasploit; CAPTCHA/2FA/SMS shown to Aram;
+  payment only with his approval and final payment by him; security
+  tools authorised/defensive only; phone root and real Docker
+  impossible inside proot. CI green is not proof on Aram's phone.

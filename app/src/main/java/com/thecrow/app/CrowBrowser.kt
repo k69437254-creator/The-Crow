@@ -48,9 +48,21 @@ object CrowBrowser {
     fun obtain(ctx: Context): WebView {
         view?.let { return it }
         val wv = WebView(ctx.applicationContext)
+        // متصفح كامل بJavaScript حقيقي للمواقع الحديثة: JS + DOM storage
+        // + cookies + localStorage + تنزيل ملفات + وسائط دون إيماءة.
         wv.settings.javaScriptEnabled = true
         wv.settings.domStorageEnabled = true
         wv.settings.databaseEnabled = true
+        wv.settings.mediaPlaybackRequiresUserGesture = false
+        wv.settings.mixedContentMode =
+            android.webkit.WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+        wv.settings.setSupportZoom(true)
+        wv.settings.builtInZoomControls = false
+        wv.settings.displayZoomControls = false
+        wv.settings.textZoom = 100
+        wv.settings.offscreenPreRaster = true
+        wv.settings.allowContentAccess = true
+        try { wv.settings.safeBrowsingEnabled = true } catch (_: Throwable) {}
         wv.settings.javaScriptCanOpenWindowsAutomatically = true
         wv.settings.setSupportMultipleWindows(true)
         wv.settings.loadWithOverviewMode = true
@@ -64,6 +76,24 @@ object CrowBrowser {
         val cookies = CookieManager.getInstance()
         cookies.setAcceptCookie(true)
         cookies.setAcceptThirdPartyCookies(wv, true)
+        wv.setDownloadListener { downloadUrl, _, contentDisposition, mime, _ ->
+            // تنزيل حقيقي داخل كمبيوتر الغراب (workspace/downloads).
+            try {
+                val name = android.webkit.URLUtil.guessFileName(
+                    downloadUrl, contentDisposition, mime)
+                val req = android.app.DownloadManager.Request(
+                    android.net.Uri.parse(downloadUrl))
+                req.setNotificationVisibility(
+                    android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                req.setDestinationInExternalPublicDir(
+                    android.os.Environment.DIRECTORY_DOWNLOADS, "الغراب/$name")
+                (ctx.getSystemService(Context.DOWNLOAD_SERVICE) as?
+                    android.app.DownloadManager)?.enqueue(req)
+                lastError.value = "ينزّل $name إلى تنزيلات/الغراب"
+            } catch (e: Throwable) {
+                lastError.value = "تعذّر بدء التنزيل: ${e.message}"
+            }
+        }
         wv.webChromeClient = object : WebChromeClient() {
             override fun onReceivedTitle(v: WebView?, t: String?) {
                 if (!t.isNullOrBlank()) title.value = t
@@ -71,6 +101,21 @@ object CrowBrowser {
             override fun onProgressChanged(v: WebView?, newProgress: Int) {
                 progress.value = newProgress
                 loading.value = newProgress in 1..99
+            }
+            // CAPTCHA/2FA ونوافذ الدخول تظهر لآرام مباشرة داخل الشاشة
+            // الحية ليتفاعل معها بنفسه — عرض لا تجاوز أبداً.
+            override fun onCreateWindow(v: WebView?, isDialog: Boolean,
+                isUserGesture: Boolean, resultMsg: android.os.Message?): Boolean {
+                val popup = WebView(v?.context ?: return false)
+                popup.settings.javaScriptEnabled = true
+                popup.settings.domStorageEnabled = true
+                popup.webViewClient = WebViewClient()
+                val transport = resultMsg?.obj as?
+                    android.webkit.WebView.WebViewTransport ?: return false
+                transport.webView = popup
+                resultMsg.sendToTarget()
+                userControl.value = true
+                return true
             }
         }
         wv.webViewClient = object : WebViewClient() {
