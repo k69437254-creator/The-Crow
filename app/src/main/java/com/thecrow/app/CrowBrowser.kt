@@ -45,6 +45,12 @@ object CrowBrowser {
     val popupMode = mutableStateOf(false)
 
     @Volatile private var view: WebView? = null
+
+    /** The one live WebView if it exists yet (never creates one).
+     *  1.35.1: Crow135's send-routing guard reads the element under
+     *  a generic click's coordinates through this accessor; reaching
+     *  the private [view] directly broke compileDebugKotlin. */
+    fun currentView(): WebView? = view
     @Volatile private var pageDone: CompletableDeferred<Boolean>? = null
     @Volatile var onPageFinishedHook: ((String) -> Unit)? = null
 

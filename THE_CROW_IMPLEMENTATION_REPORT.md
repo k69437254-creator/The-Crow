@@ -880,3 +880,4 @@ his. Docker and phone root are impossible inside proot — Linux fake root
 - تقوية منتقي real_submit: رفض Get App/Download app/Install app صراحة، ورفض أي عنصر ترويسة أعلى الصفحة كزر إرسال ما لم يكن submit/إرسال صريحاً.
 - لا ادعاء فشل كتابة إن نجح real_input بعدد متحقق، ولا ادعاء إرسال إلا بدليل فراغ الخانة وظهور الرسالة؛ تعلم من كل فشل بسجل الدروس.
 - التثبيت فوق الحالية بنفس المفتاح: تشغيل Android Release Signed يدوياً ثم تنزيل the-crow-signed-apk؛ لا Release منشور. CI ليس إثبات هاتف؛ الحكم اختبار آرام الحي: كتابة وإرسال في DeepSeek وموقع آخر دون لمسه.
+- إصلاح بناء 1.35.0 (2026-12-23): فشل compileDebugKotlin لأن Crow135 وصل إلى CrowBrowser.view الخاصة (Crow135.kt:90). أُضيف وصول عام CrowBrowser.currentView() لا ينشئ WebView جديداً، وصار الحارس يستعمله. الإصدار يبقى 1.35.0 (versionCode 39) لأن البناء الفاشل لم يُثبّت أصلاً؛ التثبيت فوق الحالية بنفس المفتاح بتشغيل Android Release Signed يدوياً ثم تنزيل the-crow-signed-apk، دون نشر Release. CI ليس إثبات هاتف.

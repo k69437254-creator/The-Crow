@@ -87,7 +87,7 @@ fun crow135PromptNote(): String = """
 """.trimIndent()
 
 private suspend fun crow135LabelAt(x: Double, y: Double): String {
-    val wv = CrowBrowser.view ?: return ""
+    val wv = CrowBrowser.currentView() ?: return ""
     val raw = withContext(Dispatchers.Main) {
         val d = CompletableDeferred<String>()
         try {
