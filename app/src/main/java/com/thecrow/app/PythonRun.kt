@@ -30,6 +30,10 @@ fun runPython(store: CrowStore, code: String, filename: String,
 import io, os, sys, traceback
 os.chdir(${pyStr(work.absolutePath)})
 sys.path.insert(0, ${pyStr(work.absolutePath)})
+import os as _os
+_site = ${pyStr(File(store.computer, "tools/python/site-packages").absolutePath)}
+_os.makedirs(_site, exist_ok=True)
+sys.path.insert(0, _site)
 import glob
 for _p in glob.glob(${pyStr(File(store.computer, "tools/python").absolutePath)} + '/*'):
     sys.path.insert(0, _p)

@@ -605,3 +605,10 @@ his. Docker and phone root are impossible inside proot — Linux fake root
   auto-follows to Terminal/Web Browser when Aram is on the desktop,
   terminal or browser (never hijacking another app he is using), and
   the desktop Terminal mirrors LiveWork output live with auto-scroll.
+
+- Writable Python site-packages: python_pkg installs pure PyPI
+  wheels into computer/tools/python/site-packages (SHA-256 checked
+  against PyPI digests, real import test), and the Python runner
+  injects that directory first into sys.path. Metasploit is NOT
+  integrated, per Aram's standing agreement (authorized/defensive
+  security tools only; nmap/sqlmap for authorized testing only).

@@ -51,7 +51,7 @@ import kotlin.math.sqrt
  */
 val CROW126_SENSITIVE: Set<String> = setOf(
     "gmail_api", "real_browser", "screen_vision", "device_fs",
-    "night_mode", "silent_dev", "run_js", "js_engine"
+    "night_mode", "silent_dev", "run_js", "js_engine", "python_pkg"
 )
 
 private fun c126S(desc: String) = JSONObject().put("type", "string").put("description", desc)
@@ -167,6 +167,11 @@ fun crow126ToolDefs(): JSONArray {
     all.put(c126Tool("multitask_status",
         "حالة العمل المتوازي الحالية بصدق من سطح العمل الحي: ما يجري الآن، آخر الخطوات، المتصفح/لينكس، المهام المجدولة ونقطة الاستئناف",
         JSONObject()))
+    all.put(c126Tool("python_pkg",
+        "تثبيت حزمة Python نقية من PyPI بنفسك إلى site-packages قابلة للكتابة داخل كمبيوتر الغراب (تحقق SHA-256 من PyPI واختبار استيراد فعلي؛ بموافقة آرام)",
+        JSONObject().put("package", c126S("اسم الحزمة على PyPI"))
+            .put("import_name", c126S("اسم الاستيراد إن اختلف (اختياري)")),
+        listOf("package")))
     all.put(c126Tool("doc_reader",
         "قارئ مستندات كامل: PDF (كل الصفحات OCR حتى max_pages)، EPUB وWord ‏docx (استخراج نص حقيقي من بنيتهما)، ونصوص عادية",
         JSONObject().put("path", c126S("مسار الملف داخل كمبيوتر الغراب"))
@@ -182,6 +187,7 @@ fun crow126ToolDefs(): JSONArray {
 fun crow126PromptNote(): String =
     "\nأدوات 1.26 الحقيقية عندك واستعملها فعلاً لا وصفاً: gmail_api (IMAP حقيقي بكلمة سر تطبيق يضعها آرام " +
     "بالإعدادات بمفتاح gmail_app_password مع agent_email؛ دونها اشرح خطوة إنشائها ولا تدّعِ قراءة بريد)، " +
+    "python_pkg (تثبيت حزم Python نقية من PyPI إلى site-packages قابلة للكتابة بتحقق SHA-256 واختبار استيراد؛ metasploit غير مدمج باتفاق آرام — أدوات أمن مصرّح/دفاعي فقط)، " +
     "run_js/js_engine (Rhino حقيقي بمهلة)، real_browser وscreen_vision (WebView الحي: عناصر DOM بإحداثيات " +
     "نسبية وضغط بالاسم/الإحداثيات وكتابة ولقطة صورة حقيقية)، linux_pkg (pip/npm/gem/cargo/apk داخل لينكس " +
     "بموافقة)، adb_device (حد صادق: لا تحكم بجهاز آرام دون إقران لاسلكي يفعله هو؛ أعطِ التعليمات)، " +
@@ -206,7 +212,7 @@ suspend fun crow126Tool(store: CrowStore, name: String, a: JSONObject,
         "screen_vision", "adb_device", "docker_container", "vector_search", "notify",
         "github_pr", "social_api", "auto_run", "device_fs", "night_mode", "ocr_read",
         "install_desktop_app", "desktop_apps", "sentiment", "predict_needs",
-        "file_understand", "silent_dev", "long_context", "multitask_status", "doc_reader")
+        "file_understand", "silent_dev", "long_context", "multitask_status", "doc_reader", "python_pkg")
     if (name !in known) return null
     return try {
         when (name) {
@@ -235,6 +241,7 @@ suspend fun crow126Tool(store: CrowStore, name: String, a: JSONObject,
             "long_context" -> c126LongContext(store, a)
             "multitask_status" -> c126Multitask(store)
             "doc_reader" -> c126DocReader(store, a)
+            "python_pkg" -> c126PythonPkg(store, a)
             else -> null
         }
     } catch (e: Throwable) {
@@ -2034,4 +2041,72 @@ private suspend fun c126DocReader(store: CrowStore, a: JSONObject): String =
         } catch (e: Throwable) {
             "تعذّرت قراءة ${f.name}: ${e.message ?: e.javaClass.simpleName}"
         }
+    }
+
+// ---------- python_pkg: site-packages قابلة للكتابة ----------
+private suspend fun c126PythonPkg(store: CrowStore, a: JSONObject): String =
+    withContext(Dispatchers.IO) {
+        val pkg = a.optString("package").trim()
+            .replace(Regex("[^A-Za-z0-9._-]"), "")
+        if (pkg.isBlank()) return@withContext "أعطِ اسم حزمة PyPI."
+        val (code, body) = try {
+            Http.request("https://pypi.org/pypi/$pkg/json", timeoutMs = 30000)
+        } catch (e: Throwable) { 0 to "" }
+        if (code !in 200..299 || body.isBlank())
+            return@withContext "تعذّر الوصول إلى PyPI للحزمة $pkg (HTTP $code)."
+        val info = JSONObject(body)
+        val version = info.optJSONObject("info")?.optString("version").orEmpty()
+        val urls = info.optJSONArray("urls") ?: JSONArray()
+        var wheel: JSONObject? = null
+        for (i in 0 until urls.length()) {
+            val u = urls.optJSONObject(i) ?: continue
+            val fn = u.optString("filename")
+            if (fn.endsWith(".whl") &&
+                (fn.contains("py3-none-any") || fn.contains("py2.py3-none-any") ||
+                 fn.contains("cp312") && fn.contains("android"))) { wheel = u; break }
+        }
+        val w = wheel ?: return@withContext "لا wheel نقية متوافقة للحزمة $pkg $version " +
+            "(تحتاج بناءً أصلياً؛ جرّب linux_pkg pip داخل لينكس). لم أثبّت شيئاً."
+        val url = w.optString("url")
+        val expectedSha = w.optJSONObject("digests")?.optString("sha256").orEmpty()
+        val bytes = try {
+            val conn = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+            conn.connectTimeout = 30000; conn.readTimeout = 60000
+            conn.inputStream.use { it.readBytes() }
+        } catch (e: Throwable) {
+            return@withContext "تعذّر تنزيل ${w.optString("filename")}: ${e.message}"
+        }
+        val sha = MessageDigest.getInstance("SHA-256").digest(bytes)
+            .joinToString("") { "%02x".format(it) }
+        if (expectedSha.isNotBlank() && sha != expectedSha)
+            return@withContext "بصمة SHA-256 لا تطابق PyPI؛ رفضت التثبيت."
+        val site = File(store.computer, "tools/python/site-packages")
+            .apply { mkdirs() }
+        var count = 0
+        try {
+            java.util.zip.ZipInputStream(bytes.inputStream()).use { zip ->
+                var entry = zip.nextEntry
+                while (entry != null) {
+                    val target = File(site, entry.name)
+                    if (!target.canonicalPath.startsWith(site.canonicalPath))
+                        return@withContext "مسار خطير داخل الحزمة؛ رفضت التثبيت."
+                    if (!entry.isDirectory) {
+                        target.parentFile?.mkdirs()
+                        target.outputStream().use { zip.copyTo(it) }
+                        count++
+                    }
+                    zip.closeEntry(); entry = zip.nextEntry
+                }
+            }
+        } catch (e: Throwable) {
+            return@withContext "تعذّر فك الحزمة: ${e.message}"
+        }
+        val importName = a.optString("import_name").ifBlank {
+            pkg.lowercase().replace('-', '_') }
+        val test = runPython(store,
+            "import $importName\nprint('import OK', getattr($importName, '__version__', ''))",
+            "crow_import_test.py") {}
+        "ثبّتُّ $pkg $version ($count ملفاً) في site-packages قابلة للكتابة " +
+            "(${site.path}) ببصمة SHA-256 متحقق منها من PyPI. اختبار الاستيراد: " +
+            test.take(400)
     }
