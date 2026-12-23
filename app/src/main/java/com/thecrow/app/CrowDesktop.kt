@@ -480,54 +480,16 @@ private fun DesktopFiles(store: CrowStore) {
 @Composable
 private fun DesktopBrowser(store: CrowStore, tor: Boolean) {
     val ctx = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var address by remember { mutableStateOf(CrowBrowser.url.value) }
-    var note by remember { mutableStateOf("") }
     // لا صفحة بيضاء ثابتة أبداً: متصفح فارغ يفتح صفحة حقيقية حية فوراً.
+    // بلا شريط عنوان/زر «اذهب» أعلى النافذة (طلب آرام): الصفحة وحدها
+    // تملأ النافذة كلها، والتنقل من المحادثة/التحكم اللمسي.
     LaunchedEffect(Unit) {
         if (CrowBrowser.url.value.isBlank() ||
             CrowBrowser.url.value == "about:blank") {
             CrowBrowser.open(ctx, "https://duckduckgo.com/")
-            address = CrowBrowser.url.value
         }
     }
-    Column(Modifier.fillMaxSize()) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(address, { address = it }, Modifier.weight(1f),
-                placeholder = { Text("https://… أو كلمة بحث", color = Dim) },
-                singleLine = true)
-            Spacer(Modifier.width(6.dp))
-            Button(onClick = {
-                scope.launch {
-                    var target = address.trim()
-                    if (target.isBlank()) return@launch
-                    if (!target.startsWith("http"))
-                        target = if (target.contains(".") && !target.contains(" "))
-                            "https://$target"
-                        else "https://www.google.com/search?q=" +
-                            java.net.URLEncoder.encode(target, "UTF-8")
-                    if (target.contains(".onion") && !TorState.active.value) {
-                        note = withContext(Dispatchers.IO) {
-                            ensureTorAutonomously(ctx, "لفتح رابط onion") }
-                        if (!TorState.active.value) return@launch
-                    }
-                    CrowBrowser.userControl.value = true
-                    CrowBrowser.open(ctx, target)
-                    address = CrowBrowser.url.value
-                }
-            }, colors = ButtonDefaults.buttonColors(containerColor = Blood)) {
-                Text("اذهب")
-            }
-        }
-        Text(CrowBrowser.networkBadge() + " — جلسة وكوكيز محفوظة، " +
-            "زر «التحكم» أسفل الشاشة للمسك",
-            color = Dim, fontSize = 11.sp)
-        if (note.isNotBlank()) Text(note, color = Color(0xFFE8A0B0), fontSize = 12.sp)
-        if (CrowBrowser.title.value.isNotBlank())
-            Text(CrowBrowser.title.value, color = Bone, fontSize = 13.sp,
-                fontWeight = FontWeight.Bold, maxLines = 1)
-        CrowBrowserBox(Modifier.fillMaxWidth().weight(1f))
-    }
+    CrowBrowserBox(Modifier.fillMaxSize())
 }
 
 @Composable

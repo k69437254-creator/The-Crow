@@ -568,3 +568,10 @@ his. Docker and phone root are impossible inside proot — Linux fake root
   link or a song name (first public YouTube result); failure is
   reported honestly. Optional social API tokens and a SAF device
   folder picker were added to Settings (encrypted, never shown).
+
+- Web Browser window (Aram's red-arrow screenshot): address bar and
+  «اذهب» button removed from the top of the desktop browser window;
+  the page alone fills the whole window. White right strip fixed:
+  device-width viewport (no wide/overview shrink), dark WebView
+  background, and MATCH_PARENT layout forced on every surface so the
+  shared WebView never keeps a smaller surface's width.

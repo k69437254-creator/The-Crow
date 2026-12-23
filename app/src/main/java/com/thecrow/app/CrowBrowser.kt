@@ -46,7 +46,12 @@ object CrowBrowser {
     @Volatile var onPageFinishedHook: ((String) -> Unit)? = null
 
     fun obtain(ctx: Context): WebView {
-        view?.let { return it }
+        view?.let {
+            it.layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT)
+            return it
+        }
         val wv = WebView(ctx.applicationContext)
         // متصفح كامل بJavaScript حقيقي للمواقع الحديثة: JS + DOM storage
         // + cookies + localStorage + تنزيل ملفات + وسائط دون إيماءة.
@@ -65,8 +70,15 @@ object CrowBrowser {
         try { wv.settings.safeBrowsingEnabled = true } catch (_: Throwable) {}
         wv.settings.javaScriptCanOpenWindowsAutomatically = true
         wv.settings.setSupportMultipleWindows(true)
-        wv.settings.loadWithOverviewMode = true
-        wv.settings.useWideViewPort = true
+        // ملء عرض النافذة فعلاً: viewport بعرض الجهاز لا صفحة مكتبية
+        // مصغّرة تترك شريطاً أبيض يقسم الشاشة.
+        wv.settings.loadWithOverviewMode = false
+        wv.settings.useWideViewPort = false
+        wv.setInitialScale(0)
+        wv.layoutParams = ViewGroup.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT)
+        wv.setBackgroundColor(0xFF0D0D14.toInt())
         // Cookies/sessions persist in this one WebView across card, live
         // screen and login screen; nothing here ever clears them.
         wv.settings.cacheMode = android.webkit.WebSettings.LOAD_DEFAULT

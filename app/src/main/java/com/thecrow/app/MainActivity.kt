@@ -2327,6 +2327,14 @@ fun CrowBrowserBox(modifier: Modifier = Modifier, showControl: Boolean = true,
         // The ONE real shared WebView: same page/cookies in card, live
         // screen and login card, renewing as Crow (or آرام) navigates.
         AndroidView(factory = { CrowBrowser.obtain(ctx) },
+            update = { wv ->
+                // الـWebView المشترك قد يحتفظ بعرض سطح أصغر سابق
+                // فيترك شريطاً أبيض؛ أجبره على ملء النافذة كل مرة.
+                wv.layoutParams = android.widget.FrameLayout.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT)
+                wv.requestLayout()
+            },
             onRelease = { CrowBrowser.detach(it) },
             modifier = Modifier.fillMaxSize())
         // Default: Crow drives — a transparent layer swallows آرام's touch
