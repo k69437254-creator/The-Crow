@@ -99,13 +99,13 @@ fun parseDsmlToolCalls(text: String): JSONArray {
     val out = JSONArray()
     if (text.isBlank()) return out
     val invoke = Regex(
-        "(?is)<\\s*(?:[\\w｜|]+:)?invoke\\s+name\\s*=\\s*\"([^\"]+)\"\\s*>(.*?)</\\s*(?:[\\w｜|]+:)?invoke\\s*>")
+        "(?is)<\\s*(?:[\\w｜|]+:?)?invoke\\s+name\\s*=\\s*\"([^\"]+)\"\\s*>(.*?)</\\s*(?:[\\w｜|]+:?)?invoke\\s*>")
     invoke.findAll(text).forEachIndexed { i, m ->
         val name = m.groupValues[1].trim()
         if (!Regex("[A-Za-z_][A-Za-z0-9_]*").matches(name)) return@forEachIndexed
         val args = JSONObject()
         val param = Regex(
-            "(?is)<\\s*(?:[\\w｜|]+:)?parameter\\s+name\\s*=\\s*\"([^\"]+)\"[^>]*>(.*?)</\\s*(?:[\\w｜|]+:)?parameter\\s*>")
+            "(?is)<\\s*(?:[\\w｜|]+:?)?parameter\\s+name\\s*=\\s*\"([^\"]+)\"[^>]*>(.*?)</\\s*(?:[\\w｜|]+:?)?parameter\\s*>")
         param.findAll(m.groupValues[2]).forEach { pm ->
             val raw = pm.groupValues[2].trim()
             val value: Any = when {
@@ -134,7 +134,7 @@ fun stripDsmlToolCalls(text: String): String {
     val blocks = listOf(
         Regex("(?is)<\\s*[\\w｜|]*:?tool_calls\\s*>.*?</\\s*[\\w｜|]*:?tool_calls\\s*>"),
         Regex("(?is)<\\s*[\\w｜|]*:?function_calls\\s*>.*?</\\s*[\\w｜|]*:?function_calls\\s*>"),
-        Regex("(?is)<\\s*(?:[\\w｜|]+:)?invoke\\s+name\\s*=\\s*\"[^\"]+\"\\s*>.*?</\\s*(?:[\\w｜|]+:)?invoke\\s*>"),
+        Regex("(?is)<\\s*(?:[\\w｜|]+:?)?invoke\\s+name\\s*=\\s*\"[^\"]+\"\\s*>.*?</\\s*(?:[\\w｜|]+:?)?invoke\\s*>"),
         Regex("(?is)<\\s*[\\w｜|]*:?parameter\\s+name\\s*=\\s*\"[^\"]+\"[^>]*>.*?</\\s*[\\w｜|]*:?parameter\\s*>"),
         Regex("(?i)[｜|]DSML[｜|][^\\n]*")
     )
