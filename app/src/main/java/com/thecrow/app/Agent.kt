@@ -261,6 +261,16 @@ fun crowTools(extra: JSONArray = JSONArray()): JSONArray {
         "اختبر توافق نموذج الرؤية فعلياً بصورة صغيرة مولدة؛ يثبت دعم " +
         "الصور أو يشخص عدم التوافق دون فشل صامت",
         JSONObject(), emptyList()))
+    all.put(tool("design_system",
+        "نظام تصميم الغراب الدائم: هوية فخمة وRTL وMaterial 3 وخطوط عربية " +
+        "مميزة مرخصة وقوالب وظيفية. استدعِه قبل تصميم أي واجهة أو بناء أي تطبيق",
+        JSONObject(), emptyList()))
+    all.put(tool("app_quality_gate",
+        "بوابة جودة قبل تسليم أي تطبيق: معايير وظيفة حقيقية وتصميم فخم " +
+        "وفحص فعلي لملفات المشروع ورفض القوالب الفارغة والشاشات الشكلية",
+        JSONObject().put("feature", s("وظيفة التطبيق"))
+            .put("files", s("JSON ملفات المشروع {path: content}")),
+        listOf("feature")))
     for (i in 0 until extra.length()) all.put(extra.getJSONObject(i))
     return all
 }
@@ -1822,6 +1832,9 @@ suspend fun execute(name: String, a: JSONObject,
                     a.optBoolean("screenshot", true),
                     a.optBoolean("vision", false))
                 "vision_test" -> crow145VisionTest(store)
+                "design_system" -> crow145DesignSystem()
+                "app_quality_gate" -> crow145AppQualityGate(
+                    a.optString("feature"), a.optString("files"))
                 "persistent_storage" -> powerPersistentStorage(store,
                     a.optString("action"), a.optString("key"), a.optString("value"))
                 "database_local" -> powerDatabaseLocal(store, a.optString("action"),

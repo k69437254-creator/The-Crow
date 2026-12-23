@@ -504,7 +504,7 @@ fun androidProjectFiles(appName: String, feature: String): Map<String, String> {
                 ${if (kind == "youtube_downloader")
                     "<uses-permission android:name=\"android.permission.INTERNET\" />" else ""}
                 <application android:label="$safeName" android:theme="@android:style/Theme.Material.NoActionBar"
-                    android:usesCleartextTraffic="false">
+                    android:supportsRtl="true" android:usesCleartextTraffic="false">
                     <activity android:name=".MainActivity" android:exported="true">
                         <intent-filter>
                             <action android:name="android.intent.action.MAIN" />
@@ -515,6 +515,7 @@ fun androidProjectFiles(appName: String, feature: String): Map<String, String> {
             </manifest>
         """.trimIndent() + "\n",
         "app/src/main/java/com/crowbuilt/app/MainActivity.kt" to main,
+        "app/src/main/java/com/crowbuilt/app/CrowDesign.kt" to crow145DesignTokensKt(),
         ".github/workflows/android.yml" to """
             name: Android
             on:
@@ -1703,6 +1704,10 @@ fun verifyProjectCompleteness(files: Map<String, String>): List<String> {
             "بنفسك وارفعه بـgithub_push_one_commit بدل تسليم قالب فارغ"
     if (allSrc.contains("اكتب هنا") && allSrc.contains("انحفظ"))
         problems += "شاشة وهمية (وصف + خانة + حفظ) لا تنفّذ وظيفة التطبيق"
+    if (!allSrc.contains("CrowDesign"))
+        problems += "بلا نظام تصميم الغراب (ألوان/خط عربي/RTL/مسافات فخمة)"
+    if (files.values.none { it.contains("supportsRtl") })
+        problems += "بلا دعم RTL في المانيفست"
     val featureText = files["README.md"].orEmpty()
     if (crow145AppKind(featureText) == "youtube_downloader") {
         listOf("screenDownload" to "شاشة تحميل", "screenDownloads" to "قائمة تحميلات",

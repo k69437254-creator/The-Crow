@@ -669,3 +669,80 @@ fun crow145PromptNote(): String =
         "الفعلي؛ ممنوع قالب فارغ (وصف + خانة «اكتب هنا» + حفظ) وممنوع " +
         "تسليم ما لم يبنَ ويخضرّ. إن لم يوجد قالب وظيفي اكتب التنفيذ " +
         "الحقيقي بنفسك وارفعه كوميتاً واحداً وراقب بناءه."
+
+// ------------------------------------------------------------------
+// 7) Permanent design system + app quality gate (آرام's standing order:
+//    professional UI, real functional apps, luxury Arabic templates)
+// ------------------------------------------------------------------
+
+/** Crow design tokens shipped inside every generated app project. */
+fun crow145DesignTokensKt(): String = """
+    package com.crowbuilt.app
+
+    import android.graphics.Color
+    import android.graphics.Typeface
+    import android.graphics.drawable.GradientDrawable
+    import android.view.View
+
+    /** نظام تصميم الغراب: هوية داكنة فخمة، RTL، Material 3 بروحه،
+     *  خط عربي مميز (Cairo/Tajawal OFL يُدمج في res/font عند توفره،
+     *  وإلا خط النظام العربي بوزن واضح). */
+    object CrowDesign {
+        val bg = Color.rgb(11, 5, 7)
+        val surface = Color.rgb(28, 16, 22)
+        val surfaceHigh = Color.rgb(42, 24, 32)
+        val accent = Color.rgb(224, 27, 60)
+        val gold = Color.rgb(212, 175, 55)
+        val text = Color.WHITE
+        val dim = Color.rgb(190, 175, 182)
+        val success = Color.rgb(155, 231, 196)
+        const val spaceS = 8; const val spaceM = 16; const val spaceL = 24
+        const val radius = 20f; const val touchMin = 48
+        val arabicFont: Typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        val arabicFontBold: Typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+        fun card(): GradientDrawable = GradientDrawable().apply {
+            setColor(surface); cornerRadius = radius
+            setStroke(2, Color.rgb(70, 38, 48))
+        }
+        fun rtl(view: View) { view.layoutDirection = View.LAYOUT_DIRECTION_RTL }
+    }
+""".trimIndent() + "\n"
+
+/** Permanent design-system tool output: tokens + rules + templates. */
+fun crow145DesignSystem(): String =
+    "نظام تصميم الغراب الدائم (طبّقه على كل واجهة/تطبيق تبنيه):\n" +
+        "• الهوية: خلفية داكنة فخمة #0B0507، سطح #1C1016، أحمر غراب #E01B3C، " +
+        "ذهبي #D4AF37، نص أبيض وخافت مقروء، نجاح #9BE7C4.\n" +
+        "• التخطيط: RTL كامل، Material 3، مسافات 8/16/24، زوايا 20، " +
+        "أهداف لمس ≥48dp، تسلسل بصري: عنوان ثم فعل رئيسي ثم محتوى.\n" +
+        "• الخط العربي: Cairo أو Tajawal أو IBM Plex Sans Arabic (مرخصة OFL) " +
+        "مدمجة في res/font أو downloadable fonts؛ عناوين عريضة ونص مقروء.\n" +
+        "• الحالات: فارغة/تحميل/خطأ/نجاح مصممة كلها، لا شاشة بيضاء أو رمادية.\n" +
+        "• القوالب الوظيفية الجاهزة: تحميل يوتيوب (3 شاشات: تحميل بجودة " +
+        "وتقدم، قائمة تحميلات، سجل)، ملاحظات (إضافة/حذف/حفظ)، حاسبة كاملة.\n" +
+        "• الجودة: كل زر يفعل شيئاً حقيقياً، تحقق من مسار الاستعمال قبل " +
+        "التسليم بـapp_quality_gate، وارفض الشاشات الشكلية والقوالب الفارغة."
+
+/** Quality gate verdict for a built app: criteria + real problems. */
+fun crow145AppQualityGate(feature: String, filesJson: String): String {
+    val criteria = listOf(
+        "وظيفة حقيقية كاملة لا وصفاً لها", "كل زر يفعل شيئاً فعلياً",
+        "شاشات فعلية وحالات فارغة/تحميل/خطأ", "نظام تصميم الغراب وRTL وMaterial 3",
+        "خط عربي مميز مرخص", "بيانات محفوظة عند الحاجة",
+        "بناء أخضر قبل ادعاء APK", "لا قالب فارغ ولا شاشة شكلية")
+    val problems = if (filesJson.isBlank()) emptyList() else try {
+        val o = org.json.JSONObject(filesJson)
+        val map = mutableMapOf<String, String>()
+        o.keys().forEach { map[it] = o.optString(it) }
+        verifyProjectCompleteness(map)
+    } catch (e: Throwable) { listOf("files ليست JSON صالحة: ${e.message}") }
+    return buildString {
+        append("بوابة جودة التطبيق لوظيفة «$feature»:\n")
+        criteria.forEach { append("• $it\n") }
+        if (filesJson.isBlank())
+            append("أرسل files JSON للمشروع لأفحصه فعلياً قبل التسليم.")
+        else if (problems.isEmpty())
+            append("✓ اجتاز الفحص البنيوي والوظيفي. يبقى البناء الأخضر واختبار آرام الحي.")
+        else append("✗ مرفوض للتسليم: ${problems.joinToString("؛ ")}")
+    }
+}

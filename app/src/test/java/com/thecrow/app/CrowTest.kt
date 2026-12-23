@@ -1692,4 +1692,31 @@ class CrowTest {
             androidProjectFiles("ملاحظاتي", "تطبيق ملاحظات")).isEmpty())
         assertTrue(crow145PromptNote().contains("قالب فارغ"))
     }
+
+    @Test fun crow145DesignSkillsAndQualityGate() {
+        val ids = defaultSkills().map { it.id }
+        listOf("pro-ui-design", "pro-app-builder", "luxury-templates")
+            .forEach { assertTrue(it, ids.contains(it)) }
+        assertTrue(matchSkills(defaultSkills(), "صمم لي واجهة تطبيق فخمة")
+            .any { it.id == "pro-ui-design" || it.id == "luxury-templates" })
+        val names = mutableListOf<String>()
+        val all = crowTools()
+        for (i in 0 until all.length())
+            names += all.getJSONObject(i).getJSONObject("function")
+                .optString("name")
+        assertEquals(1, names.count { it == "design_system" })
+        assertEquals(1, names.count { it == "app_quality_gate" })
+        assertEquals(names.size, names.toSet().size)
+        assertTrue(crow145DesignSystem().contains("Material 3"))
+        assertTrue(crow145DesignSystem().contains("Cairo"))
+        val yt = androidProjectFiles("CrowTube", "تحميل فيديوهات يوتيوب")
+        assertTrue(yt.keys.any { it.endsWith("CrowDesign.kt") })
+        assertTrue(yt.values.joinToString("\n").contains("supportsRtl"))
+        val filesJson = org.json.JSONObject(yt).toString()
+        assertTrue(crow145AppQualityGate("تحميل يوتيوب", filesJson)
+            .contains("اجتاز"))
+        assertTrue(crow145AppQualityGate("تطبيق غامض",
+            org.json.JSONObject(androidProjectFiles("X", "غامض")).toString())
+            .contains("مرفوض"))
+    }
 }
