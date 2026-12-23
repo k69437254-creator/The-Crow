@@ -1492,16 +1492,8 @@ class CrowTest {
         assertFalse(crow144IsNativeApp("telegram"))
         assertFalse(crow144IsNativeApp("web:example"))
         // Start-menu search, Arabic and English.
-        val catalog = listOf(
-            DesktopApp("files", "File Manager",
-                androidx.compose.material.icons.Icons.Filled.Folder,
-                androidx.compose.ui.graphics.Color.White),
-            DesktopApp("editor", "Code Editor",
-                androidx.compose.material.icons.Icons.Filled.Edit,
-                androidx.compose.ui.graphics.Color.White),
-            DesktopApp("browser", "Web Browser",
-                androidx.compose.material.icons.Icons.Filled.Public,
-                androidx.compose.ui.graphics.Color.White))
+        val catalog = DESKTOP_APPS.filter {
+            it.id in setOf("files", "editor", "browser") }
         assertEquals(3, crow144SearchApps(catalog, "").size)
         assertEquals("editor",
             crow144SearchApps(catalog, "محرر").single().id)
