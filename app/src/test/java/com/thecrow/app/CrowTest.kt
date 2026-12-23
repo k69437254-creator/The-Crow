@@ -723,4 +723,60 @@ class CrowTest {
             IpInfo("1.2.3.4", "Iraq", "IQ", "Najaf", "Earthlink"),
             IpInfo("1.2.3.4", "Iraq", "IQ", "Najaf", "Earthlink"), "France"))
     }
+    @Test fun crow127IntelligenceLayer() {
+        val names = (0 until crowTools().length()).map {
+            crowTools().getJSONObject(it).getJSONObject("function")
+                .getString("name") }
+        listOf("self_verify", "error_rules", "task_planner", "intent_profile",
+            "proactive_watch", "skill_lab", "computer_control", "encrypted_backup",
+            "multi_path_reasoning", "self_critique", "knowledge_graph",
+            "semantic_files", "local_services", "visual_automation",
+            "resource_manager", "software_engineer", "security_lab",
+            "skill_library", "agenda", "deep_research_verified")
+            .forEach { assertTrue(it, it in names) }
+        assertEquals(names.size, names.distinct().size)
+        assertTrue("computer_control" in CROW127_SENSITIVE)
+        assertTrue("visual_automation" in CROW127_SENSITIVE)
+        assertFalse("self_verify" in CROW127_SENSITIVE)
+        assertEquals(6, CROW127_DESKTOP_APPS.size)
+        val appIds = DESKTOP_APPS.map { it.id } +
+            CROW126_DESKTOP_APPS.map { it.id } + CROW127_DESKTOP_APPS.map { it.id }
+        assertEquals(appIds.size, appIds.distinct().size)
+        assertEquals(10, DESKTOP_APPS.size)
+        val prompt = systemPrompt("", false)
+        assertTrue(prompt.contains("29 تطبيقاً"))
+        assertTrue(prompt.contains("self_verify"))
+        assertTrue(prompt.contains("deep_research_verified"))
+        // Pure intelligence helpers.
+        assertEquals("الولايات المتحده", crow127NormalizeArabic("الولايات المتحدة"))
+        assertTrue(crow127ExpandTokens(listOf("برنامج")).contains("تطبيق"))
+        val ranked = crow127TfIdfRank("مشكلة بناء تطبيق", listOf(
+            "a" to "خطأ فشل بناء برنامج أندرويد",
+            "b" to "وصفة طبخ لذيذة"))
+        assertEquals("a", ranked.first().first)
+        assertEquals(listOf(listOf("بحث"), listOf("تنفيذ", "مراجعة")),
+            crow127TopoLevels(listOf(
+                "بحث" to emptyList(), "تنفيذ" to listOf("بحث"),
+                "مراجعة" to listOf("بحث"))))
+        assertNull(crow127TopoLevels(listOf(
+            "أ" to listOf("ب"), "ب" to listOf("أ"))))
+        val best = crow127ScorePaths(listOf(
+            Crow127Path("آمن", 9.0, 1.0, 2.0, true),
+            Crow127Path("خطر", 9.0, 9.0, 2.0, false))).first()
+        assertEquals("آمن", best.path.name)
+        assertEquals("مؤكد", crow127ClassifyClaim(3, 0))
+        assertEquals("محتمل", crow127ClassifyClaim(2, 0))
+        assertEquals("ظن", crow127ClassifyClaim(1, 0))
+        assertTrue(crow127CritiqueClaims("نجح دائماً 100%", "").isNotEmpty())
+        assertTrue(crow127BackupExcluded("memory/api_key.txt"))
+        assertFalse(crow127BackupExcluded("memory/skills.json"))
+        assertTrue(crow127IsSecretLike("password=abc123456"))
+        assertFalse(crow127Sanitize("password=abc123456").contains("abc123456"))
+        assertTrue(crow127SecurityFindings(
+            "val password = \"hardcoded-value\"", "A.kt").isNotEmpty())
+        assertTrue(crow127HeaderFindings(emptyMap()).isNotEmpty())
+        assertTrue(crow127ResearchQueries("أندرويد").size >= 3)
+        assertTrue(crow127ParallelismRecommendation(
+            3000, 6000, 90, true, false, 8).first >= 3)
+    }
 }

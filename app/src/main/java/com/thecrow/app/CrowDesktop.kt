@@ -223,7 +223,7 @@ fun CrowDesktopScreen(store: CrowStore, back: () -> Unit,
                     enter = fadeIn() + scaleIn(initialScale = 0.96f),
                     modifier = Modifier.align(Alignment.Center)
                         .padding(start = 76.dp, end = 10.dp, top = 10.dp, bottom = 8.dp)) {
-                    val title = (DESKTOP_APPS + CROW126_DESKTOP_APPS).firstOrNull { it.id == app }?.label
+                    val title = (DESKTOP_APPS + CROW126_DESKTOP_APPS + CROW127_DESKTOP_APPS).firstOrNull { it.id == app }?.label
                         ?: when {
                             app == "apps" -> "Applications"
                             app == "terminal" -> "Terminal — Linux"
@@ -275,7 +275,7 @@ fun CrowDesktopScreen(store: CrowStore, back: () -> Unit,
                                 app.startsWith("web:") -> DesktopWebApp(store, app)
                                 app.startsWith("tool:") ->
                                     DesktopTool(store, app.removePrefix("tool:"))
-                                else -> Crow126DesktopApp(store, app) { open(it) }
+                                else -> if (!Crow127DesktopApp(store, app) { open(it) }) Crow126DesktopApp(store, app) { open(it) }
                             }
                         }
                     }
@@ -382,7 +382,7 @@ private fun DesktopAppsGrid(toolApps: List<String>,
                             open: (String) -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        (DESKTOP_APPS + CROW126_DESKTOP_APPS + DesktopApp("terminal", "Terminal",
+        (DESKTOP_APPS + CROW126_DESKTOP_APPS + CROW127_DESKTOP_APPS + DesktopApp("terminal", "Terminal",
             Icons.Filled.Terminal, Color(0xFF9BE29B)) +
             toolApps.map { DesktopApp("tool:$it", it,
                 Icons.Filled.Extension, Color(0xFFE8B93C)) } +

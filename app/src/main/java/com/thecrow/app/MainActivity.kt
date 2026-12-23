@@ -148,6 +148,7 @@ fun CrowAvatar(size: Int = 44) {
 fun CrowApp() {
     val ctx = LocalContext.current
     val store = remember { CrowStore(ctx) }
+    LaunchedEffect(Unit) { scheduleProactive(ctx) }
     val agent = remember { CrowAgent(store) }
     // Application-level scope: work survives leaving the chat/screen.
     val scope = remember { kotlinx.coroutines.CoroutineScope(
@@ -504,6 +505,8 @@ fun CrowApp() {
                 // Long replies arrive as several messages; media-only replies
                 // (blank) add no text bubble at all.
                 splitReply(reply).forEach { part -> messages.add(Msg("crow", part)) }
+                scope.launch(Dispatchers.IO) {
+                    crow127LearnFromConversation(store, text, reply) }
                 synchronized(codeFiles) { codeFiles.forEach { made ->
                     messages.add(Msg("crow", made.note, kind = made.kind,
                         file = made.file.absolutePath, mime = mimeFor(made.file, made.kind)))

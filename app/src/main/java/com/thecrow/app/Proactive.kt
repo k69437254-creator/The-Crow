@@ -23,6 +23,17 @@ class ProactiveWorker(ctx: Context, params: WorkerParameters) :
         if (store.proactiveDay != today) { store.proactiveDay = today; store.proactiveCount = 0 }
         if (store.proactiveCount >= 2) return Result.success()
 
+        // 1.27 proactive watch: real checks (pending/checkpoint, watched
+        // URLs, GitHub build when token exists); only important results.
+        crow127ProactiveCheck(store)?.let { alert ->
+            CrowNotify.done(applicationContext, alert)
+            store.proactiveCount += 1
+            try {
+                val chat = store.loadChat().toMutableList()
+                chat.add(Msg("crow", alert)); store.saveChat(chat)
+            } catch (e: Throwable) { }
+            return Result.success()
+        }
         val pending = store.pendingTask
         val pendingAge = System.currentTimeMillis() - store.pendingSince
         val message = when {

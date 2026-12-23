@@ -652,3 +652,62 @@ his. Docker and phone root are impossible inside proot — Linux fake root
   (including SPA navigations like Telegram/YouTube/GitHub that never
   fire onPageStarted); the computer card shows the current page title
   and URL, never a previous site.
+
+## 1.27.0 intelligence batch (2026-12-23, not published)
+
+- Version raised to 1.27.0 (versionCode 31) on `main` over `aea8e0c`.
+  No Release published; publishing still needs Aram to run the signed
+  workflow himself.
+- New real tool layer `Crow127Tools.kt` (20 tools, all registered in
+  `crowTools()`, dispatched before 1.26 tools, sensitive actions behind
+  Aram's approval): `self_verify` (file/hash/text/URL/network/build
+  evidence + permanent verification log), `error_rules` (durable
+  error→cause→rule records, relevance lookup, linked to lessons),
+  `task_planner` (dependencies, parallel levels, critical path,
+  independent review step, evidence-gated completion),
+  `intent_profile` (honest statistics over permanent conversation:
+  Iraqi style, repeated requests, explicit sanitised preferences),
+  `proactive_watch` (pending/checkpoint/schedules, watched-URL content
+  hashes, GitHub build when token exists), `skill_lab` +
+  `skill_library` (skill created from a real success after quality
+  test, saved enabled, desktop-registered, success/failure rates),
+  `computer_control` + `visual_automation` (mouse/keyboard/scroll/
+  screenshot/DOM elements over the live WebView, verify-after-action,
+  sequences), `encrypted_backup` (AES-256-GCM, PBKDF2 password key
+  never stored/logged, SHA-256 manifest, secrets excluded, restore
+  with approval + pre-restore backup), `multi_path_reasoning`
+  (deterministic evidence/risk/cost/reversibility scoring),
+  `self_critique` (claims vs evidence before delivery),
+  `knowledge_graph` (projects/errors/preferences/files/skills/agenda
+  relations + query), `semantic_files` (local TF-IDF with Arabic
+  normalisation and Iraqi synonyms — honestly not neural embeddings),
+  `local_services` (HTTP on 127.0.0.1 only + SQLite API, approval to
+  start/write, dies with the process), `resource_manager` (real
+  memory/battery/network/storage + parallelism recommendation),
+  `software_engineer` (project/imports/tests inspection + repair plan
+  + CI status), `security_lab` (authorised/defensive static analysis
+  and security headers; no Metasploit, no exploitation, secret values
+  never shown), `agenda` (durable priorities/projects/follow-ups),
+  `deep_research_verified` (multi-query search, domain cross-check,
+  fetched-source verification, confirmed/probable/speculation labels
+  with links).
+- Learning loop wired into every reply: relevant error rules,
+  preferences/style and active plan/agenda are injected before the
+  model answers (`crow127ContextFor`); explicit preferences and
+  corrections are learned after each conversation
+  (`crow127LearnFromConversation`, secrets excluded). Proactive watch
+  runs in the existing WorkManager worker (quiet hours + daily cap
+  kept) and is now also scheduled on app launch.
+- Six new functional desktop apps in Applications (left column
+  unchanged): Self Verify, Skill Lab, Knowledge Graph, Agenda,
+  Encrypted Backup, Resource Manager — real windows over the same
+  tools. Desktop total is now 29 apps; prompt updated to match.
+- Limits kept: no CAPTCHA solving, fake/temp numbers, temp email,
+  virtual cards or Metasploit; CAPTCHA/2FA/SMS shown to Aram; payment
+  only with his approval and final payment by him; security tools
+  authorised/defensive only; real Docker and phone root impossible
+  inside proot/Android — isolated environments and fake root inside
+  Linux only; semantic search is TF-IDF, not neural embeddings;
+  multi-path scoring is deterministic evaluation of candidate paths,
+  not extra model brains; local server dies with the app process.
+  CI green is not proof on Aram's phone.
