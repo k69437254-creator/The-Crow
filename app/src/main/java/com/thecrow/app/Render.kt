@@ -397,7 +397,11 @@ fun approvalView(title: String, detail: String): ApprovalView {
 /** Activity label for the smart status line; several can be active at once. */
 fun activityLabel(key: String): String = when (key) {
     "writing" -> "يكتب"
+    "verifying" -> "يتأكد"
     "checking" -> "يفحص"
+    "waiting" -> "ينتظر"
+    "waiting-approval" -> "ينتظر موافقتك"
+    "waiting-login" -> "ينتظر تسجيل دخولك"
     "analyzing" -> "يحلل"
     "generating" -> "يُولّد"
     "searching" -> "يبحث"
@@ -425,8 +429,13 @@ fun activityForTool(name: String): String = when {
     name in setOf("web_fetch", "computer_read", "github_get_file", "wayback_lookup",
         "redirect_chain", "github_repo_info", "github_user_info", "github_issues",
         "github_releases") -> "reading"
+    name in setOf("self_verify", "account_status", "vpn_check", "tor_check",
+        "github_me", "github_actions_log", "github_build_repair",
+        "github_watch_build", "system_status", "computer_info") ||
+        name.endsWith("_check") || name.endsWith("_status") -> "verifying"
     name in setOf("dns_lookup", "rdap_domain", "rdap_ip", "ip_info", "http_headers",
-        "tls_check", "port_check", "cert_transparency", "email_check", "github_me",
-        "github_list_repos", "github_list_commits") -> "checking"
+        "tls_check", "port_check", "cert_transparency", "email_check",
+        "github_list_repos", "github_list_commits", "security_headers",
+        "analyze_error") -> "checking"
     else -> "executing"
 }

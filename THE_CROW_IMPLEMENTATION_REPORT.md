@@ -738,3 +738,33 @@ his. Docker and phone root are impossible inside proot — Linux fake root
   Release Signed run 51217295590), unit tests included. Earlier failures
   in this batch (missing return, DSML prefix) were read from real
   annotations and fixed root-cause. No Release published for 1.27.0.
+
+## 1.28.0 — Live task status + follow-through registry (2026-12-23)
+- Aram's exact ask: under «الغراب» at the top (where «متصل» sits) the
+  header must show what Crow is really doing by task nature —
+  «الغراب يتحقق… / يفحص… / يتأكد… / يفكّر / ينفّذ / يبحث / يقرأ /
+  يكتب / ينتظر» — derived from his actual tools/steps, not fixed text.
+  When he says «سوف أتحقق» he goes silent in chat but the header shows
+  the real activity; when done he writes back with the result.
+- Implemented by linking existing systems (no duplicates): smart status
+  + LiveWork card + checkpoint/resume + promise enforcement now share
+  ONE durable task registry (`Crow128Tasks.kt`, `CrowTaskState` +
+  `memory/task-registry.jsonl` + open-task pointer in Store prefs).
+  Every request opens a task (thinking/verifying/checking/executing/
+  searching/reading/writing/waiting) that closes ONLY when its result
+  or failure+reason is delivered; auto-resume keeps it open waiting.
+- Header shows the CURRENT activity only (old code accumulated every
+  activity ever seen into one line). Promise wording drives the phase
+  (`promisePhase`: أتحقق/أتأكد→يتأكد, أفحص→يفحص, أبحث→يبحث), and real
+  tools map to true phases (`activityForTool`: self_verify/*_check/
+  *_status/github_actions_log→يتأكد, dns/headers→يفحص, search→يبحث…).
+  Approval/login waits show «ينتظر موافقتك…/تسجيل دخولك…».
+- Stall watchdog: no real progress for 150s → Aram is informed in chat
+  + notification once per stall, task stays open; never silent hanging.
+  Resume after net drop/process death now also reads the open-task
+  registry when the checkpoint is missing, and tells Aram it resumed.
+- Unit tests added (`liveTaskHeaderPhases`): promise→phase, header
+  text, tool→phase, stall boundary. Local Gradle could not run (host
+  memory exhausted, daemon died); CI on the pushed head is the proof.
+  CI green is not proof on Aram's phone; no Release published — Aram
+  installs the signed update himself via the new release.yml workflow.

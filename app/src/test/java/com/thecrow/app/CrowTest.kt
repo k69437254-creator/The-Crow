@@ -814,4 +814,25 @@ class CrowTest {
         assertTrue(visible.contains("أفحص الآن"))
         assertTrue(splitReply(dsml).none { it.contains("DSML") })
     }
+
+    @Test fun liveTaskHeaderPhases() {
+        // Promise wording drives the header while chat stays silent.
+        assertEquals(CrowPhase.VERIFYING, promisePhase("سوف أتحقق من الحساب"))
+        assertEquals(CrowPhase.VERIFYING, promisePhase("خليني أتأكد"))
+        assertEquals(CrowPhase.CHECKING, promisePhase("سأفحص البناء"))
+        assertEquals("الغراب يتأكد…", headerForPhase(CrowPhase.VERIFYING))
+        assertEquals("الغراب يفحص…", headerForPhase(CrowPhase.CHECKING))
+        assertEquals("متصل", headerForPhase(null))
+        assertEquals("متصل", headerForPhase(CrowPhase.DONE))
+        // Real tools map to their true activity.
+        assertEquals("verifying", activityForTool("self_verify"))
+        assertEquals("verifying", activityForTool("github_actions_log"))
+        assertEquals("verifying", activityForTool("vpn_check"))
+        assertEquals("checking", activityForTool("dns_lookup"))
+        assertEquals("searching", activityForTool("deep_search"))
+        // Stall watchdog boundary.
+        assertFalse(isStalled(1000, 1000 + CROW_STALL_MS - 1))
+        assertTrue(isStalled(1000, 1000 + CROW_STALL_MS))
+        assertFalse(isStalled(0, Long.MAX_VALUE / 2))
+    }
 }

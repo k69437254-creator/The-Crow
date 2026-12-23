@@ -169,8 +169,11 @@ fun CrowApp() {
     var status by remember { mutableStateOf("متصل") }
     val activities = remember { mutableStateListOf<String>() }
     fun setActivity(key: String) {
-        if (key !in activities) activities.add(key)
-        status = statusLine(activities)
+        // 1.28: header shows the CURRENT real activity only (derived
+        // from the actual tool/step), linked to the one open task.
+        activities.clear(); activities.add(key)
+        CrowTaskState.progress(store, key)
+        status = CrowTaskState.header.value
     }
     var approval by remember { mutableStateOf<Pair<String, String>?>(null) }
     var approvalDeferred by remember { mutableStateOf<CompletableDeferred<Boolean>?>(null) }
@@ -272,6 +275,7 @@ fun CrowApp() {
         LiveWork.stop()
         CrowBrowser.userControl.value = false
         busy = false; activities.clear(); status = "متصل"
+        CrowTaskState.fail(store, "أوقف آرام المهمة بنفسه")
         store.pendingTask = ""; store.clearCheckpoint()
         CrowWorkService.stop(ctx)
         messages.add(Msg("crow", "أوقفت المهمة فوراً يا آرام. المحادثة سليمة، وقلّي شنو تريد بعدها."))
@@ -456,7 +460,8 @@ fun CrowApp() {
         messages.add(Msg("user", text.ifBlank { "حلّل هذا المرفق" },
             kind = if (att == null) "text" else "attachment",
             file = att?.absolutePath ?: "", mime = attMime)); persist()
-        busy = true; activities.clear(); setActivity("thinking"); LiveWork.start(text)
+        busy = true; activities.clear(); LiveWork.start(text)
+        CrowTaskState.start(store, text); setActivity("thinking")
         CrowBrowser.userControl.value = false // Crow drives his computer by default
         store.pendingTask = text; store.saveCheckpoint(text, 0)
         store.recentRequests = (text + "\n" + store.recentRequests).take(2000); scheduleProactive(ctx)
@@ -472,10 +477,12 @@ fun CrowApp() {
                             // Auto-approval on: act directly, card never shows.
                             if (!shouldShowApproval(store.approveAlways)) true
                             else withContext(Dispatchers.Main) {
+                                setActivity("waiting-approval")
                                 CrowNotify.done(ctx, "قرار يحتاج موافقتك: $title")
                                 val d = CompletableDeferred<Boolean>(); approvalDeferred = d
                                 approval = title to detail; d.await() } },
                         login = { url, reason -> withContext(Dispatchers.Main) {
+                            setActivity("waiting-login")
                             val d = CompletableDeferred<Boolean>(); loginDeferred = d
                             loginReq = url to reason; d.await() } },
                         onEvent = { ev -> scope.launch(Dispatchers.Main) { setActivity(ev) } },
@@ -512,10 +519,20 @@ fun CrowApp() {
                         file = made.file.absolutePath, mime = mimeFor(made.file, made.kind)))
                 } }
                 persist()
-                busy = false; activities.clear(); status = "متصل"; LiveWork.done(reply.take(200))
+                busy = false; activities.clear(); LiveWork.done(reply.take(200))
                 store.pendingTask = ""
+                // Task registry closes ONLY when a result/failure was
+                // actually delivered; auto-resume keeps it open waiting.
+                val willResume = reply.contains("سأستأنفها تلقائياً")
+                val failed = reply.startsWith("تعثّر") || reply.startsWith("تعذّر")
+                when {
+                    willResume -> CrowTaskState.fail(store, reply.take(300), keepOpen = true)
+                    failed -> CrowTaskState.fail(store, reply.take(300))
+                    else -> CrowTaskState.complete(store, reply.take(300))
+                }
+                status = CrowTaskState.header.value
                 // Keep checkpoint only when reply says it will auto-resume.
-                if (!reply.contains("سأستأنفها تلقائياً")) store.clearCheckpoint()
+                if (!willResume) store.clearCheckpoint()
                 CrowNotify.done(ctx, reply.ifBlank { "خلصت يا سيدي 🐦‍⬛" })
                 }
                 CrowWorkService.stop(ctx)
@@ -523,11 +540,32 @@ fun CrowApp() {
         }
     }
 
+    // 1.28 stall watchdog: a task with no real progress informs Aram
+    // once per stall and stays open — never silent hanging.
+    LaunchedEffect(busy) {
+        while (busy) {
+            kotlinx.coroutines.delay(15_000)
+            if (busy && isStalled(CrowTaskState.lastProgressAt,
+                    System.currentTimeMillis()) &&
+                CrowTaskState.stallNotifiedFor != CrowTaskState.lastProgressAt) {
+                CrowTaskState.stallNotifiedFor = CrowTaskState.lastProgressAt
+                val note = "مهمتك ما زالت مفتوحة عندي يا آرام وما نسيتها؛ " +
+                    "آخر خطوة: ${CrowTaskState.header.value.removePrefix("الغراب ")} " +
+                    "وأكمل الفحص/التنفيذ وأرجع لك بالنتيجة، أو قلّي «أوقف»."
+                if (messages.lastOrNull()?.text != note) {
+                    messages.add(Msg("crow", note)); persist()
+                }
+                CrowNotify.done(ctx, "مهمتك ما زالت جارية يا آرام، أكمل وأبلغك بالنتيجة.")
+            }
+        }
+    }
+
     // Auto-resume a checkpointed task after net drop / process death:
     // saved state + chat history carry it forward, not from zero.
     LaunchedEffect(Unit) {
-        val saved = store.checkpointTask
-        val age = System.currentTimeMillis() - store.checkpointAt
+        val saved = store.checkpointTask.ifBlank { store.openTaskText }
+        val age = System.currentTimeMillis() -
+            maxOf(store.checkpointAt, store.openTaskProgressAt)
         if (saved.isNotBlank() && age in 1..(24 * 60 * 60 * 1000L) && !busy) {
             store.clearCheckpoint()
             messages.add(Msg("crow",
@@ -612,8 +650,10 @@ fun CrowApp() {
                                             tint = Color(0xFF9BE29B), modifier = Modifier.size(15.dp))
                                     }
                                 }
-                                Text(if (busy) status else "متصل", fontSize = 12.sp,
-                                    color = if (busy) Blood else Dim)
+                                Text(if (busy || CrowTaskState.header.value != "متصل")
+                                        CrowTaskState.header.value else "متصل",
+                                    fontSize = 12.sp,
+                                    color = if (busy) Blood else Dim, maxLines = 1)
                             }
                             IconButton(onClick = { showCaps = true },
                                 modifier = Modifier.size(34.dp).clip(CircleShape).background(Panel2)) {

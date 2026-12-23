@@ -263,6 +263,32 @@ class CrowStore(ctx: Context) {
         prefs.edit().remove("checkpoint_task").remove("checkpoint_attempt")
             .remove("checkpoint_at").apply()
     }
+    /** 1.28 open-task registry pointer: the one task Crow still owes
+     *  Aram a result for; survives process death, cleared only when the
+     *  result/failure is delivered. */
+    val openTaskId: String get() = prefs.getString("open_task_id", "") ?: ""
+    val openTaskText: String get() = prefs.getString("open_task_text", "") ?: ""
+    val openTaskPhase: String get() = prefs.getString("open_task_phase", "") ?: ""
+    val openTaskAt: Long get() = prefs.getLong("open_task_at", 0)
+    val openTaskProgressAt: Long get() = prefs.getLong("open_task_progress_at", 0)
+    fun saveOpenTask(id: String, task: String) {
+        val now = System.currentTimeMillis()
+        prefs.edit().putString("open_task_id", id)
+            .putString("open_task_text", task.take(4000))
+            .putString("open_task_phase", "THINKING")
+            .putLong("open_task_at", now)
+            .putLong("open_task_progress_at", now).apply()
+    }
+    fun touchOpenTask(phase: String) {
+        if (openTaskId.isBlank()) return
+        prefs.edit().putString("open_task_phase", phase)
+            .putLong("open_task_progress_at", System.currentTimeMillis()).apply()
+    }
+    fun clearOpenTask() {
+        prefs.edit().remove("open_task_id").remove("open_task_text")
+            .remove("open_task_phase").remove("open_task_at")
+            .remove("open_task_progress_at").apply()
+    }
     var recentRequests: String
         get() = prefs.getString("recent_requests", "") ?: ""
         set(v) = prefs.edit().putString("recent_requests", v.take(2000)).apply()

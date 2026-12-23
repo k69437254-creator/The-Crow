@@ -906,6 +906,15 @@ class CrowAgent(private val store: CrowStore) {
                     if (promiseForces < 3) {
                         promiseForces++
                         forceToolRequired = true
+                        // Silent in chat, but the header shows what he is
+                        // really doing: يتأكد / يفحص / يبحث حسب الوعد.
+                        onEvent(when (promisePhase(text)) {
+                            CrowPhase.VERIFYING -> "verifying"
+                            CrowPhase.CHECKING -> "checking"
+                            CrowPhase.SEARCHING -> "searching"
+                            CrowPhase.READING -> "reading"
+                            else -> "executing"
+                        })
                         LiveWork.log("وعد فحص — يُجبر على التنفيذ الآن ولا يسكت",
                             text.take(200), "step")
                         messages.put(msg)
@@ -918,7 +927,7 @@ class CrowAgent(private val store: CrowStore) {
                     }
                     val verifyTool = verificationToolFor(userText + " " + text)
                     LiveWork.log("نفّذ الفحص بنفسه بعد الوعد", verifyTool, "step")
-                    onEvent("executing")
+                    onEvent("verifying")
                     val verified = execute(verifyTool, JSONObject(), approval, login,
                         onAttachment, onReaction)
                     onEvent("writing")
