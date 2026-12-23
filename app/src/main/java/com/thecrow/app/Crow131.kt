@@ -612,7 +612,7 @@ suspend fun youtubePlayInPopup(store: CrowStore, urlOrQuery: String): String {
     CrowPresence.show("youtube", byAgentUse = true)
     val picked = if (youtubeDelegatedChoice(urlOrQuery))
         "اخترت لك على ذوقي يا آرام 🎵 " else ""
-    return "▶ $pickedفتحت يوتيوب بالنافذة المنبثقة بالأعلى و«${chosen.title}»" +
+    return "▶ ${picked}فتحت يوتيوب بالنافذة المنبثقة بالأعلى و«${chosen.title}»" +
         (if (chosen.channel.isNotBlank()) " — ${chosen.channel}" else "") +
         " يشتغل هناك بصوته ويبقى مفتوحاً وانت تكتب جواه. " +
         "قلّي «اغلقه» وأغلقه، أو «أوقف الأغنية» للإيقاف."
