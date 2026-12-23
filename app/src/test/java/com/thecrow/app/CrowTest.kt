@@ -1659,4 +1659,37 @@ class CrowTest {
         assertEquals(1, names.count { it == "vision_test" })
         assertEquals(names.size, names.toSet().size)
     }
+
+    @Test fun crow145BuiltAppRealFunction() {
+        // آرام's CrowTube acceptance: real 3-screen downloader, no shell.
+        val yt = androidProjectFiles("CrowTube",
+            "تطبيق أندرويد لتحميل فيديوهات يوتيوب بواجهة عربية فخمة: " +
+                "ثلاث شاشات تحميل (إدخال رابط + زر تحميل + قائمة تحميلات " +
+                "مع شريط تقدم، سجل التحميلات)")
+        assertEquals("youtube_downloader", crow145AppKind("تحميل يوتيوب"))
+        assertTrue(verifyProjectCompleteness(yt).isEmpty())
+        val main = yt.values.joinToString("\n")
+        listOf("screenDownload", "screenDownloads", "screenHistory",
+            "ProgressBar", "youtubei/v1/player", "أفضل جودة", "تحميل",
+            "android.permission.INTERNET").forEach {
+            assertTrue("missing $it", main.contains(it)) }
+        assertFalse(main.contains("اكتب هنا"))
+        assertFalse(main.contains("انحفظ"))
+        // Unknown feature: gate refuses the empty template.
+        val unknown = androidProjectFiles("X", "تطبيق غامض بلا وظيفة معروفة")
+        assertTrue(verifyProjectCompleteness(unknown)
+            .any { it.contains("قالب فارغ") || it.contains("لا قالب وظيفي") })
+        // The old fake shell is rejected wherever it appears.
+        val fake = yt.toMutableMap()
+        fake["app/src/main/java/com/crowbuilt/app/MainActivity.kt"] =
+            "class MainActivity { val a = \"اكتب هنا…\"; val b = \"انحفظ ✓\" }"
+        assertTrue(verifyProjectCompleteness(fake)
+            .any { it.contains("شاشة وهمية") })
+        // Calculator and notes templates still pass the gate.
+        assertTrue(verifyProjectCompleteness(
+            androidProjectFiles("حاسبة", "حاسبة")).isEmpty())
+        assertTrue(verifyProjectCompleteness(
+            androidProjectFiles("ملاحظاتي", "تطبيق ملاحظات")).isEmpty())
+        assertTrue(crow145PromptNote().contains("قالب فارغ"))
+    }
 }

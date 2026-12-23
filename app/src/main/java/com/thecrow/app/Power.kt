@@ -438,11 +438,32 @@ suspend fun socialFetch(url: String): String {
 
 // ---------- Android Studio in his mind: real APK project + build ----------
 
+/** 1.45 acceptance (آرام's CrowTube screenshot): a built app must really
+ *  DO its job. Recognised kinds get a real functional template; anything
+ *  else is marked unsupported so the completeness gate refuses delivery
+ *  instead of shipping an empty description+save-note shell. */
+fun crow145AppKind(feature: String): String {
+    val f = feature.lowercase()
+    return when {
+        listOf("يوتيوب", "youtube", "تحميل فيديو", "تنزيل فيديو", "downloader")
+            .any { f.contains(it) } -> "youtube_downloader"
+        listOf("حاسبة", "calculator").any { f.contains(it) } -> "calculator"
+        listOf("ملاحظات", "notes", "مهام", "todo", "قائمة مهام")
+            .any { f.contains(it) } -> "notes"
+        else -> "unsupported"
+    }
+}
+
 /** Files of a complete, buildable Android project (plain Activity, no deps). */
 fun androidProjectFiles(appName: String, feature: String): Map<String, String> {
     val safeName = appName.ifBlank { "CrowApp" }.take(40)
-    val calculator = listOf("حاسبة", "calculator", "حساب").any { feature.lowercase().contains(it) }
-    val main = if (calculator) calculatorActivity(safeName) else genericActivity(safeName, feature)
+    val kind = crow145AppKind(feature)
+    val main = when (kind) {
+        "calculator" -> calculatorActivity(safeName)
+        "youtube_downloader" -> youtubeDownloaderActivity(safeName)
+        "notes" -> notesActivity(safeName)
+        else -> unsupportedActivity(safeName, feature)
+    }
     return linkedMapOf(
         "settings.gradle.kts" to """
             pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
@@ -480,7 +501,10 @@ fun androidProjectFiles(appName: String, feature: String): Map<String, String> {
         "app/src/main/AndroidManifest.xml" to """
             <?xml version="1.0" encoding="utf-8"?>
             <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-                <application android:label="$safeName" android:theme="@android:style/Theme.Material.NoActionBar">
+                ${if (kind == "youtube_downloader")
+                    "<uses-permission android:name=\"android.permission.INTERNET\" />" else ""}
+                <application android:label="$safeName" android:theme="@android:style/Theme.Material.NoActionBar"
+                    android:usesCleartextTraffic="false">
                     <activity android:name=".MainActivity" android:exported="true">
                         <intent-filter>
                             <action android:name="android.intent.action.MAIN" />
@@ -609,7 +633,16 @@ private fun calculatorActivity(name: String): String = """
     }
 """.trimIndent() + "\n"
 
-private fun genericActivity(name: String, feature: String): String = """
+private fun unsupportedActivity(name: String, feature: String): String = """
+    package com.crowbuilt.app
+    // CROW_UNSUPPORTED_TEMPLATE: no real functional template for this
+    // request yet. The completeness gate must refuse delivery; the agent
+    // writes the real implementation itself instead of shipping a shell.
+    class MainActivity
+""".trimIndent() + "\n"
+
+/** Real notes app: add/list/delete persisted notes. */
+private fun notesActivity(name: String): String = """
     package com.crowbuilt.app
 
     import android.app.Activity
@@ -619,42 +652,347 @@ private fun genericActivity(name: String, feature: String): String = """
     import android.widget.Button
     import android.widget.EditText
     import android.widget.LinearLayout
+    import android.widget.ScrollView
     import android.widget.TextView
 
     class MainActivity : Activity() {
+        private lateinit var listBox: LinearLayout
+        private lateinit var input: EditText
+
         override fun onCreate(savedInstanceState: Bundle?) {
             super.onCreate(savedInstanceState)
-            val prefs = getSharedPreferences("crowbuilt", MODE_PRIVATE)
             val root = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 setBackgroundColor(Color.rgb(11, 5, 7)); setPadding(40, 56, 40, 40)
             }
             root.addView(TextView(this).apply {
-                text = "$name"; textSize = 28f; setTextColor(Color.rgb(224, 27, 60))
-                gravity = Gravity.CENTER
+                text = "$name"; textSize = 28f
+                setTextColor(Color.rgb(224, 27, 60)); gravity = Gravity.CENTER
             })
-            root.addView(TextView(this).apply {
-                text = "${feature.replace("\"", "'").take(160)}"
-                textSize = 16f; setTextColor(Color.LTGRAY); gravity = Gravity.CENTER
-                setPadding(0, 24, 0, 24)
-            })
-            val input = EditText(this).apply {
-                hint = "اكتب هنا…"; setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
-                setText(prefs.getString("note", ""))
+            input = EditText(this).apply {
+                hint = "اكتب ملاحظة جديدة…"; setTextColor(Color.WHITE)
+                setHintTextColor(Color.GRAY)
             }
             root.addView(input)
-            val status = TextView(this).apply {
-                textSize = 15f; setTextColor(Color.rgb(155, 231, 196)); gravity = Gravity.CENTER
-            }
             root.addView(Button(this).apply {
-                text = "حفظ"; textSize = 18f
+                text = "إضافة ملاحظة"; textSize = 18f
                 setOnClickListener {
-                    prefs.edit().putString("note", input.text.toString()).apply()
-                    status.text = "انحفظ ✓"
+                    val t = input.text.toString().trim()
+                    if (t.isNotEmpty()) { save(load() + t); input.setText(""); render() }
                 }
             })
-            root.addView(status)
-            setContentView(root)
+            listBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            root.addView(ScrollView(this).apply { addView(listBox) })
+            setContentView(root); render()
+        }
+
+        private fun load(): List<String> =
+            getSharedPreferences("notes", MODE_PRIVATE)
+                .getString("items", "")!!.split("\n").filter { it.isNotBlank() }
+
+        private fun save(items: List<String>) =
+            getSharedPreferences("notes", MODE_PRIVATE).edit()
+                .putString("items", items.joinToString("\n")).apply()
+
+        private fun render() {
+            listBox.removeAllViews()
+            val items = load()
+            if (items.isEmpty()) listBox.addView(TextView(this).apply {
+                text = "لا ملاحظات بعد"; setTextColor(Color.GRAY); textSize = 16f
+            })
+            items.forEachIndexed { i, item ->
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL; setPadding(0, 12, 0, 12)
+                }
+                row.addView(TextView(this).apply {
+                    text = item; setTextColor(Color.WHITE); textSize = 17f
+                    layoutParams = LinearLayout.LayoutParams(0,
+                        LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                })
+                row.addView(Button(this).apply {
+                    text = "حذف"
+                    setOnClickListener { save(load().filterIndexed { j, _ -> j != i }); render() }
+                })
+                listBox.addView(row)
+            }
+        }
+    }
+""".trimIndent() + "\n"
+
+/** Real YouTube downloader: 3 actual screens (download with quality +
+ *  progress, downloads list, history), InnerTube player formats like
+ *  الغراب itself, honest rights/limits note. No fake buttons. */
+private fun youtubeDownloaderActivity(name: String): String = """
+    package com.crowbuilt.app
+
+    import android.app.Activity
+    import android.graphics.Color
+    import android.os.Bundle
+    import android.os.Environment
+    import android.view.Gravity
+    import android.view.View
+    import android.widget.ArrayAdapter
+    import android.widget.Button
+    import android.widget.EditText
+    import android.widget.LinearLayout
+    import android.widget.ProgressBar
+    import android.widget.ScrollView
+    import android.widget.Spinner
+    import android.widget.TextView
+    import org.json.JSONObject
+    import java.io.File
+    import java.net.HttpURLConnection
+    import java.net.URL
+
+    class MainActivity : Activity() {
+        private lateinit var content: LinearLayout
+        private var status: TextView? = null
+        private var progress: ProgressBar? = null
+        private var downloadBtn: Button? = null
+        private val qualities = listOf("أفضل جودة", "720p", "480p", "360p", "صوت فقط")
+
+        override fun onCreate(savedInstanceState: Bundle?) {
+            super.onCreate(savedInstanceState)
+            val root = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setBackgroundColor(Color.rgb(11, 5, 7)); setPadding(36, 48, 36, 36)
+            }
+            root.addView(TextView(this).apply {
+                text = "$name"; textSize = 30f
+                setTextColor(Color.rgb(224, 27, 60)); gravity = Gravity.CENTER
+            })
+            val tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            listOf("تحميل", "التحميلات", "السجل").forEachIndexed { i, label ->
+                tabs.addView(Button(this).apply {
+                    text = label; textSize = 17f
+                    layoutParams = LinearLayout.LayoutParams(0,
+                        LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                    setOnClickListener { showScreen(i) }
+                })
+            }
+            root.addView(tabs)
+            content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            root.addView(ScrollView(this).apply { addView(content) })
+            setContentView(root); showScreen(0)
+        }
+
+        private fun label(t: String, size: Float = 16f, color: Int = Color.LTGRAY) =
+            TextView(this).apply { text = t; textSize = size; setTextColor(color)
+                setPadding(0, 14, 0, 6) }
+
+        private fun showScreen(i: Int) {
+            content.removeAllViews()
+            when (i) { 0 -> screenDownload(); 1 -> screenDownloads(); else -> screenHistory() }
+        }
+
+        private fun screenDownload() {
+            content.addView(label("رابط الفيديو", 18f, Color.WHITE))
+            val urlInput = EditText(this).apply {
+                hint = "الصق رابط يوتيوب هنا"; setTextColor(Color.WHITE)
+                setHintTextColor(Color.GRAY); setSingleLine(true)
+            }
+            content.addView(urlInput)
+            content.addView(label("الجودة", 18f, Color.WHITE))
+            val quality = Spinner(this).apply {
+                adapter = ArrayAdapter(this@MainActivity,
+                    android.R.layout.simple_spinner_dropdown_item, qualities)
+            }
+            content.addView(quality)
+            progress = ProgressBar(this, null,
+                android.R.attr.progressBarStyleHorizontal).apply {
+                max = 100; progress = 0; visibility = View.GONE
+            }
+            content.addView(progress)
+            status = label("جاهز. نزّل فقط ما تملك حق تنزيله أو يسمح به صاحب الحقوق؛ " +
+                "المقاطع الخاصة/المقيدة قد ترفضها يوتيوب ولا نتجاوز حمايتها.")
+            content.addView(status)
+            downloadBtn = Button(this).apply {
+                text = "تحميل"; textSize = 20f
+                setOnClickListener {
+                    startDownload(urlInput.text.toString().trim(),
+                        quality.selectedItemPosition)
+                }
+            }
+            content.addView(downloadBtn)
+        }
+
+        private fun downloadsDir(): File =
+            File(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "CrowTube")
+                .apply { mkdirs() }
+
+        private fun screenDownloads() {
+            val files = downloadsDir().listFiles()?.sortedByDescending { it.lastModified() }
+                ?: emptyList()
+            if (files.isEmpty()) {
+                content.addView(label("لا تحميلات بعد. نزّل أول فيديو من شاشة تحميل."))
+                return
+            }
+            files.forEach { f ->
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL; setPadding(0, 12, 0, 12)
+                }
+                row.addView(TextView(this).apply {
+                    text = f.name + "\n" + (f.length() / 1024) + "KB"
+                    setTextColor(Color.WHITE); textSize = 15f
+                    layoutParams = LinearLayout.LayoutParams(0,
+                        LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                })
+                row.addView(Button(this).apply {
+                    text = "حذف"
+                    setOnClickListener { f.delete(); showScreen(1) }
+                })
+                content.addView(row)
+            }
+        }
+
+        private fun historyItems(): List<String> =
+            getSharedPreferences("crowtube", MODE_PRIVATE)
+                .getString("history", "")!!.split("\n").filter { it.isNotBlank() }
+
+        private fun screenHistory() {
+            val items = historyItems()
+            if (items.isEmpty()) {
+                content.addView(label("السجل فارغ بعد."))
+                return
+            }
+            items.forEach { content.addView(label(it, 15f, Color.WHITE)) }
+            content.addView(Button(this).apply {
+                text = "مسح السجل"
+                setOnClickListener {
+                    getSharedPreferences("crowtube", MODE_PRIVATE).edit()
+                        .remove("history").apply(); showScreen(2)
+                }
+            })
+        }
+
+        private fun videoId(url: String): String? {
+            val m = Regex("(?:v=|youtu\\.be/|shorts/|embed/)([A-Za-z0-9_-]{6,})")
+                .find(url) ?: return null
+            return m.groupValues[1]
+        }
+
+        private data class Fmt(val url: String, val height: Int, val audio: Boolean)
+
+        private fun fetchFormats(id: String): Pair<String, List<Fmt>> {
+            val clients = listOf(
+                Triple("ANDROID_VR", "1.56.21",
+                    "com.google.android.apps.youtube.vr.oculus/1.56.21"),
+                Triple("ANDROID", "19.09.37", "com.google.android.youtube/19.09.37"),
+                Triple("IOS", "19.09.3", "com.google.ios.youtube/19.09.3"))
+            var reason = ""
+            for ((client, version, ua) in clients) {
+                try {
+                    val body = JSONObject().put("videoId", id).put("context",
+                        JSONObject().put("client", JSONObject()
+                            .put("clientName", client).put("clientVersion", version)
+                            .put("hl", "en").put("gl", "US"))).toString()
+                    val conn = URL("https://www.youtube.com/youtubei/v1/player" +
+                        "?prettyPrint=false").openConnection() as HttpURLConnection
+                    conn.requestMethod = "POST"; conn.doOutput = true
+                    conn.connectTimeout = 30000; conn.readTimeout = 30000
+                    conn.setRequestProperty("Content-Type", "application/json")
+                    conn.setRequestProperty("User-Agent", ua)
+                    conn.outputStream.use { it.write(body.toByteArray()) }
+                    val resp = conn.inputStream.bufferedReader().readText()
+                    conn.disconnect()
+                    val root = JSONObject(resp)
+                    val title = root.optJSONObject("videoDetails")
+                        ?.optString("title") ?: ""
+                    val sd = root.optJSONObject("streamingData")
+                    val out = mutableListOf<Fmt>()
+                    val muxed = sd?.optJSONArray("formats")
+                    if (muxed != null) for (i in 0 until muxed.length()) {
+                        val f = muxed.getJSONObject(i)
+                        if (f.optString("url").isNotBlank())
+                            out.add(Fmt(f.optString("url"), f.optInt("height"), false))
+                    }
+                    val adaptive = sd?.optJSONArray("adaptiveFormats")
+                    if (adaptive != null) for (i in 0 until adaptive.length()) {
+                        val f = adaptive.getJSONObject(i)
+                        if (f.optString("url").isNotBlank() &&
+                            f.optString("mimeType").startsWith("audio/mp4"))
+                            out.add(Fmt(f.optString("url"), 0, true))
+                    }
+                    if (out.isNotEmpty()) return title to out
+                    reason = root.optJSONObject("playabilityStatus")
+                        ?.optString("reason") ?: reason
+                } catch (e: Exception) { reason = e.message ?: client }
+            }
+            throw IllegalStateException("تعذّر جلب بث الفيديو" +
+                if (reason.isNotBlank()) " (" + reason + ")" else "" +
+                ". قد يكون خاصاً/مقيداً أو يوتيوب منع هذا الجهاز.")
+        }
+
+        private fun startDownload(url: String, qualityIndex: Int) {
+            val id = videoId(url)
+            if (id == null) { status?.text = "رابط يوتيوب غير مفهوم."; return }
+            downloadBtn?.isEnabled = false
+            progress?.visibility = View.VISIBLE; progress?.progress = 0
+            status?.text = "جارٍ جلب معلومات الفيديو…"
+            Thread {
+                try {
+                    val (title, formats) = fetchFormats(id)
+                    val target = listOf(0, 720, 480, 360, -1)[qualityIndex]
+                    val chosen = if (target == -1)
+                        formats.firstOrNull { it.audio }
+                    else formats.filter { !it.audio }
+                        .sortedByDescending { it.height }
+                        .firstOrNull { target == 0 || it.height <= target }
+                        ?: formats.firstOrNull { !it.audio }
+                    if (chosen == null)
+                        throw IllegalStateException("لا صيغة تنزيل متاحة لهذه الجودة.")
+                    val safe = title.ifBlank { id }
+                        .replace(Regex("[^\\p{L}\\p{N} _-]"), "").take(60)
+                        .ifBlank { id }
+                    val file = File(downloadsDir(),
+                        safe + if (chosen.audio) ".m4a" else ".mp4")
+                    val conn = URL(chosen.url).openConnection() as HttpURLConnection
+                    conn.connectTimeout = 30000; conn.readTimeout = 120000
+                    conn.setRequestProperty("User-Agent",
+                        "Mozilla/5.0 (Linux; Android 14) Chrome/131 Mobile Safari/537.36")
+                    if (conn.responseCode !in 200..299)
+                        throw IllegalStateException("فشل التنزيل HTTP " + conn.responseCode)
+                    val total = conn.contentLengthLong
+                    var done = 0L
+                    conn.inputStream.buffered().use { input ->
+                        file.outputStream().buffered().use { out ->
+                            val buf = ByteArray(1024 * 1024); var r = input.read(buf)
+                            while (r > 0) {
+                                out.write(buf, 0, r); done += r
+                                val pct = if (total > 0) (done * 100 / total).toInt() else 0
+                                runOnUiThread {
+                                    progress?.progress = pct
+                                    status?.text = "جارٍ التحميل " + pct + "% — " +
+                                        (done / 1024) + "KB"
+                                }
+                                r = input.read(buf)
+                            }
+                        }
+                    }
+                    conn.disconnect()
+                    if (!file.exists() || file.length() < 10000) {
+                        file.delete()
+                        throw IllegalStateException("التنزيل لم يكتمل بملف صالح.")
+                    }
+                    val entry = title.ifBlank { id } + " — " + file.name +
+                        " (" + (file.length() / 1024) + "KB)"
+                    val prefs = getSharedPreferences("crowtube", MODE_PRIVATE)
+                    prefs.edit().putString("history",
+                        (listOf(entry) + historyItems()).take(100)
+                            .joinToString("\n")).apply()
+                    runOnUiThread {
+                        progress?.progress = 100
+                        status?.text = "اكتمل التحميل ✓ " + entry +
+                            "\nتجده في شاشة التحميلات."
+                        downloadBtn?.isEnabled = true
+                    }
+                } catch (e: Exception) {
+                    runOnUiThread {
+                        status?.text = "فشل: " + (e.message ?: "خطأ غير معروف")
+                        downloadBtn?.isEnabled = true
+                    }
+                }
+            }.start()
         }
     }
 """.trimIndent() + "\n"
@@ -694,8 +1032,10 @@ suspend fun buildAndroidApp(store: CrowStore, request: String,
     val planned = androidProjectFiles(appName, feature).toMutableMap()
     val problems = verifyProjectCompleteness(planned)
     if (problems.isNotEmpty())
-        return "أوقفت البناء قبل أي كوميت: المشروع ناقص (${problems.joinToString("؛ ")}). " +
-            "سأصلح القالب أولاً بدل كوميتات متقطعة، ولا أدّعي نجاحاً بلا بناء أخضر."
+        return "رفضت تسليم قالب فارغ قبل أي كوميت: (${problems.joinToString("؛ ")}). " +
+            "[تعليمات للغراب: اكتب بنفسك تطبيقاً حقيقياً ينفّذ وظيفة «$feature» كاملة " +
+            "بشاشاتها وأزرارها الفعلية، تحقق من مسار الاستعمال، وارفعه كوميتاً واحداً " +
+            "بـgithub_push_one_commit ثم راقب البناء حتى يخضرّ. لا شاشة وصف وخانة وحفظ.]"
     val (_, zip) = writeAndroidProject(store, appName, feature)
     onAttachment(CreatedMedia(zip, "file", ""))
     val github = GitHub { store.secrets.get("github_token") }
@@ -1354,6 +1694,25 @@ fun verifyProjectCompleteness(files: Map<String, String>): List<String> {
         }
         if (src.contains("TODO()") || src.contains("NotImplementedError"))
             problems += "شاشة placeholder غير مكتملة في $path"
+    }
+    // 1.45 functional gate (CrowTube lesson): structural completeness is
+    // not enough — the delivered app must really perform its function.
+    val allSrc = files.filterKeys { it.endsWith(".kt") }.values.joinToString("\n")
+    if (allSrc.contains("CROW_UNSUPPORTED_TEMPLATE"))
+        problems += "لا قالب وظيفي حقيقي لهذا الطلب — اكتب التنفيذ الحقيقي " +
+            "بنفسك وارفعه بـgithub_push_one_commit بدل تسليم قالب فارغ"
+    if (allSrc.contains("اكتب هنا") && allSrc.contains("انحفظ"))
+        problems += "شاشة وهمية (وصف + خانة + حفظ) لا تنفّذ وظيفة التطبيق"
+    val featureText = files["README.md"].orEmpty()
+    if (crow145AppKind(featureText) == "youtube_downloader") {
+        listOf("screenDownload" to "شاشة تحميل", "screenDownloads" to "قائمة تحميلات",
+            "screenHistory" to "سجل", "ProgressBar" to "شريط تقدم",
+            "youtubei/v1/player" to "جلب بث فعلي", "qualities" to "اختيار جودة")
+            .forEach { (needle, label) ->
+                if (!allSrc.contains(needle)) problems += "تطبيق تحميل يوتيوب بلا $label"
+            }
+        if (files.values.none { it.contains("android.permission.INTERNET") })
+            problems += "تطبيق تحميل يوتيوب بلا إذن INTERNET"
     }
     return problems
 }
