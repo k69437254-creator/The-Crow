@@ -1299,4 +1299,80 @@ class CrowTest {
         assertEquals("لا تراسل احد",
             crow141Normalize("لَا تُراسِل أَحد!"))
     }
+
+    @Test fun crow142MuseCoreAndAntiRepetition() {
+        // Golden Iraqi intent dataset measured every release.
+        val (ok, total) = crow142GoldenScore()
+        assertEquals(total, ok)
+        // One router: engineering is cold, chat is warm.
+        assertEquals(0.2, crow142Route("صلح مشكلة البناء يفشل")
+            .temperature, 0.001)
+        assertEquals(0.7, crow142Route("شلونك حبيبي")
+            .temperature, 0.001)
+        assertTrue(crow142Route("صلح البناء").criteria
+            .any { it.contains("سبب جذري") })
+        // Structured tool results + failure scenarios.
+        assertEquals("success", crow142StructuredResult(
+            "web_search", "وجدت 3 مصادر").status)
+        assertEquals("failure", crow142StructuredResult(
+            "github_watch_build", "فشل البناء").status)
+        assertEquals("approval_denied", crow142StructuredResult(
+            "outreach", "رفض آرام الإرسال").status)
+        assertTrue(crow142StructuredResult("web_fetch",
+            "تعذّر: انقطع النت مؤقتاً").retryable)
+        // Writes serialise, reads may parallelise.
+        assertTrue(crow142IsWriteTool("github_put_file"))
+        assertTrue(crow142IsWriteTool("real_submit"))
+        assertFalse(crow142IsWriteTool("web_search"))
+        assertFalse(crow142IsWriteTool("memory_recall"))
+        // Task-scoped tools: search subset, task keeps all.
+        val all = crowTools()
+        val searchTools = crow142SelectTools(all,
+            crow142Route("ابحث عن خبر"))
+        assertTrue(searchTools.length() in 5 until all.length())
+        assertEquals(all.length(), crow142SelectTools(all,
+            crow142Route("سوي شي بالمشروع")).length())
+        val names = (0 until all.length()).map {
+            all.getJSONObject(it).getJSONObject("function")
+                .getString("name") }
+        listOf("task_contract", "quality_dashboard",
+            "wrong_feedback").forEach {
+            assertTrue(it, it in names) }
+        assertEquals(names.size, names.toSet().size)
+        // Reviewer: done-claim without evidence is caught.
+        val contract = Crow142Contract(1, "صلح البناء", "fix",
+            crow142CriteriaFor("fix"))
+        assertTrue(crow142Review(contract,
+            "تم بنجاح خلصت", emptyList()).isNotEmpty())
+        assertTrue(crow142Review(contract,
+            "أصلحته والبناء أخضر",
+            listOf("github_watch_build: success")).isEmpty())
+        // Semantic context + prioritised history.
+        assertTrue(crow142SemanticScore("مشكلة بناء",
+            "فشل build في CI") > 0)
+        val hist = (1..30).map { Msg(
+            if (it % 2 == 0) "user" else "crow",
+            if (it == 2) "مشكلة البناء في المستودع"
+            else "سوالف عادية رقم $it", it.toLong()) }
+        val selected = crow142SelectHistory(hist, "البناء")
+        assertTrue(selected.any { it.time == 2L })
+        assertTrue(selected.size <= 20)
+        // Anti-repetition: Aram live stall note never repeats.
+        val stall = "مهمتك ما زالت مفتوحة عندي يا آرام " +
+            "وما نسيتها؛ آخر خطوة: يفحص وأكمل التنفيذ " +
+            "وأرجع لك بالنتيجة"
+        val stall2 = "مهمتك ما زالت مفتوحة عندي يا آرام " +
+            "وما نسيتها؛ آخر خطوة: يفحص وأكمل وأرجع " +
+            "لك بالنتيجة أو قلّي أوقف"
+        assertTrue(crow142IsNearDuplicate(stall, stall2))
+        assertFalse(crow142ShouldSendStatus(stall2, listOf(stall)))
+        assertTrue(crow142ShouldSendStatus(
+            "خلص البناء أخضر ونتيجته جاهزة للتنزيل",
+            listOf(stall)))
+        assertTrue(crow142RepetitionIssue(stall2,
+            listOf(stall)) != null)
+        assertFalse(crow142IsNearDuplicate(
+            "شلونك حبيبي", "البناء فشل بسبب خطأ تجميع"))
+        assertTrue(crow142PromptNote().contains("عقد مهمة"))
+    }
 }

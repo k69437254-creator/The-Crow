@@ -654,10 +654,15 @@ fun CrowApp() {
                 val note = "مهمتك ما زالت مفتوحة عندي يا آرام وما نسيتها؛ " +
                     "آخر خطوة: ${CrowTaskState.header.value.removePrefix("الغراب ")} " +
                     "وأكمل الفحص/التنفيذ وأرجع لك بالنتيجة، أو قلّي «أوقف»."
-                if (messages.lastOrNull()?.text != note) {
+                // 1.42 anti-repetition: same stall wording is
+                // never repeated — silence unless genuinely new.
+                if (crow142ShouldSendStatus(note,
+                        messages.filter { it.role != "user" }
+                            .map { it.text })) {
                     messages.add(Msg("crow", note)); persist()
+                    CrowNotify.done(ctx,
+                        "مهمتك ما زالت جارية يا آرام، أكمل وأبلغك بالنتيجة.")
                 }
-                CrowNotify.done(ctx, "مهمتك ما زالت جارية يا آرام، أكمل وأبلغك بالنتيجة.")
             }
         }
     }
@@ -901,6 +906,17 @@ fun CrowApp() {
                                 onReact = { emoji ->
                                     val i = messages.indexOf(m)
                                     if (i >= 0) { messages[i] = messages[i].copy(reaction = emoji); persist() }
+                                },
+                                onWrong = {
+                                    // 1.42 «غلط»: instant lesson +
+                                    // golden case + metric.
+                                    val note = crow142WrongFeedback(
+                                        store, m.text)
+                                    val i = messages.indexOf(m)
+                                    if (i >= 0) messages[i] =
+                                        messages[i].copy(reaction = "❌")
+                                    messages.add(Msg("crow", note))
+                                    persist()
                                 }) }
                             if (busy) item { TypingBubble(status) }
                         }
@@ -1348,7 +1364,8 @@ fun ApprovalCard(title: String, detail: String,
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun MessageBubble(m: Msg, onReply: () -> Unit = {}, onReact: (String) -> Unit = {},
-                  onOpenLink: (String) -> Unit = {}) {
+                  onOpenLink: (String) -> Unit = {},
+                  onWrong: () -> Unit = {}) {
     val mine = m.role == "user"
     var shown by remember(m.time, m.text) { mutableStateOf(false) }
     LaunchedEffect(m.time, m.text) { shown = true }
@@ -1380,6 +1397,9 @@ fun MessageBubble(m: Msg, onReply: () -> Unit = {}, onReact: (String) -> Unit = 
                 }
                 HorizontalDivider()
                 DropdownMenuItem(text = { Text("رد") }, onClick = { menu = false; onReply() })
+                if (!mine) DropdownMenuItem(
+                    text = { Text("غلط") },
+                    onClick = { menu = false; onWrong() })
                 if (m.text.isNotBlank()) {
                     DropdownMenuItem(text = { Text("نسخ") }, onClick = {
                         clipboard.setText(AnnotatedString(m.text)); menu = false })

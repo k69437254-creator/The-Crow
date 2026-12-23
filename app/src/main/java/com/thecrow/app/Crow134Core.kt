@@ -1029,13 +1029,18 @@ fun crow134PendingDecision(
 fun crow134PendingCheck(store: CrowStore): String? {
     val d = crow134PendingDecision(store)
     if (!d.notify) return null
-    CrowNotify.done(store.appContext, d.message)
+    // 1.42 anti-repetition: a near-identical reminder already
+    // in chat is never sent again.
     try {
         val chat = store.loadChat().toMutableList()
-        if (chat.lastOrNull()?.text != d.message) {
-            chat.add(Msg("crow", d.message)); store.saveChat(chat)
-        }
-    } catch (e: Throwable) { /* notification already sent */ }
+        if (!crow142ShouldSendStatus(d.message,
+                chat.filter { it.role != "user" }.map { it.text }))
+            return null
+        CrowNotify.done(store.appContext, d.message)
+        chat.add(Msg("crow", d.message)); store.saveChat(chat)
+    } catch (e: Throwable) {
+        CrowNotify.done(store.appContext, d.message)
+    }
     val today = Calendar.getInstance().get(Calendar.DAY_OF_YEAR)
     if (store.proactiveDay != today) {
         store.proactiveDay = today; store.proactiveCount = 0

@@ -244,6 +244,7 @@ fun crowTools(extra: JSONArray = JSONArray()): JSONArray {
     crow134Tools(all)
     crow136Tools(all)
     crow140Tools(all)
+    crow142Tools(all)
     val c126 = crow126ToolDefs()
     for (i in 0 until c126.length()) all.put(c126.getJSONObject(i))
     val c127 = crow127ToolDefs()
@@ -650,6 +651,7 @@ ${crow135PromptNote()}
 ${crow136PromptNote()}
 ${crow140PromptNote()}
 ${crow141PromptNote()}
+${crow142PromptNote()}
 قاعدة السكرين والمطابقة: إن طلب آرام سكريناً من مكان مسمّى (مستودع/موقع/تطبيق/صفحة، مثل «سكرين من مستودع فريدا في غيتهوب») افتح ذلك المكان نفسه أولاً بمتصفحك، تحقق من عنوان الصفحة ورابطها أنه المكان المطلوب فعلاً، ثم التقط screenshot target=browser وأرسله. ممنوع إرسال سكرين محادثتنا أو نتيجة سابقة بدل طلبه، وممنوع ادعاء الإغلاق/الإرسال/أي فعل قبل تنفيذه والتحقق من حالته فعلياً. عمّم: نفّذ الطلب نفسه، تحقق النتيجة مقابله قبل الإرسال، وإن اختلفت صحّح بنفسك.
 تطبيقات سطح مكتبك الآن 29 تطبيقاً فعلياً: العشرة الأصلية (Home/File Manager/Web Browser/Tor Browser/VPN Client/Gmail/GitHub/MCP/Phone/Trash) وTerminal و12 بقائمة Applications (Code Lab وSecurity Center وProject Dashboard وDatabase Explorer وMedia Studio وNotes & Docs وTask Scheduler وNetwork Tools وPassword Vault وAutomation Studio وLearning Center وScreenshot Manager) و6 تطبيقات ذكاء 1.27 (Self Verify وSkill Lab وKnowledge Graph وAgenda وEncrypted Backup وResource Manager)، وكلها تعمل فعلياً. تثبيت تطبيق جديد على سطح مكتبك بـinstall_desktop_app بموافقة آرام وتحقق بصمة فيظهر أيقونة ويعمل. فتح الكمبيوتر يفتح على سطح المكتب نفسه دائماً.
 """.trimIndent()
@@ -688,6 +690,12 @@ class CrowAgent(private val store: CrowStore) {
         if (attachment == null &&
             crow141ExplicitNewConversationOrder(userText))
             crow141ClearStopLatch(store)
+        // 1.42: one router + structural task contract for every
+        // request (existing deterministic paths below unchanged).
+        val route142 = crow142Route(userText, turnRecentContext,
+            attachment != null)
+        val contract142 = crow142BeginContract(store, userText,
+            route142)
         reactionFor(userText)?.let(onReaction)
         // 1.29: screenshots only on Aram's explicit request this turn.
         ScreenshotGate.beginTurn(userText)
@@ -904,6 +912,8 @@ class CrowAgent(private val store: CrowStore) {
                 userText, TorState.active.value,
                 VpnState.activeCountry.value) + "]"
         }
+        context += crow142PrioritizedContext(store, userText)
+        context += crow142ContractContext(contract142)
         val effectiveText = userText + context
         val key = store.secrets.get("azure_key")
         if (key.isBlank()) return localFallback(userText, context)
@@ -932,7 +942,7 @@ class CrowAgent(private val store: CrowStore) {
         messages.put(JSONObject().put("role", "system")
             .put("content", systemPrompt(store.readMemory(), store.secrets.has("github_token"),
                 skillsPrompt(store.loadSkills(), userText), store.readLessons() + "\nذاكرة بصرية:\n" + store.readVisualMemory() + "\nالوقت الحالي: " + scheduleLabel(System.currentTimeMillis()))))
-        history.takeLast(30).filter { it.kind == "text" }.forEach {
+        crow142SelectHistory(history, userText).forEach {
             messages.put(JSONObject().put("role", if (it.role == "user") "user" else "assistant").put("content", it.text))
         }
         messages.put(JSONObject().put("role", "user").put("content", effectiveText))
@@ -957,13 +967,13 @@ class CrowAgent(private val store: CrowStore) {
             round++
             onEvent("thinking")
             val body = JSONObject().put("model", store.azureModel).put("messages", messages)
-                .put("tools", crowTools(mcpTools))
+                .put("tools", crow142SelectTools(crowTools(mcpTools), route142))
                 .put("tool_choice", when {
                     forceFinal -> "none"
                     forceToolRequired -> "required"
                     else -> "auto"
                 })
-                .put("temperature", 0.85)
+                .put("temperature", route142.temperature)
             // Net drop / Azure timeout: task stays alive in Crow's computer,
             // checkpoint saved, retry with backoff on the SAME message state
             // (tool results already gathered are kept — no restart from zero).
@@ -1131,6 +1141,35 @@ class CrowAgent(private val store: CrowStore) {
                     onEvent("writing")
                     return honestClaimCorrection(text, unsupported)
                 }
+                // 1.42 independent reviewer: result vs contract
+                // criteria + evidence before delivery to Aram.
+                val reviewIssues = crow142Review(contract142, text,
+                    toolEvidence) + listOfNotNull(
+                    crow142RepetitionIssue(text,
+                        history.filter { it.role != "user" }
+                            .map { it.text }))
+                if (reviewIssues.isNotEmpty() && !forceFinal &&
+                    claimForces < 2) {
+                    claimForces++
+                    forceToolRequired = true
+                    onEvent("verifying")
+                    LiveWork.log("مراجع مستقل: نتيجة لا تطابق العقد",
+                        reviewIssues.joinToString("، "), "step")
+                    messages.put(msg)
+                    messages.put(JSONObject().put("role", "system")
+                        .put("content",
+                        "مراجع مستقل قارن نتيجتك بعقد المهمة " +
+                        "ومعايير قبوله فوجد: " +
+                        reviewIssues.joinToString("، ") +
+                        ". نفّذ/تحقق الآن بأداة حقيقية وارجع " +
+                        "بدليل، أو قل بصدق العائق الحقيقي وسببه."))
+                    continue
+                }
+                crow142FinishContract(store, contract142,
+                    reviewIssues.isEmpty(),
+                    if (reviewIssues.isEmpty())
+                        "مراجعة مستقلة: مطابقة للعقد"
+                    else "مراجعة: " + reviewIssues.joinToString("، "))
                 onEvent("writing")
                 val finalText = text.ifBlank { "خلصت يا سيدي." }
                 return if (networkNote.isNotBlank() &&
@@ -1159,23 +1198,20 @@ class CrowAgent(private val store: CrowStore) {
                 (callSignatures[it.second + it.third.toString().take(200)] ?: 0) >= 4 } || round >= 300
             forceFinal = round >= 300 || parsed.any {
                 (callSignatures[it.second + it.third.toString().take(200)] ?: 0) >= 6 }
-            val results = coroutineScope {
-                parsed.map { (id, name, args) ->
-                    async {
-                        onEvent(activityForTool(name))
-                        // 1.31: actually using the computer for this
-                        // task shows the top popup while he works.
-                        computerAppForTool(name)?.let {
-                            CrowPresence.show(it, byAgentUse = true) }
-                        var result = execute(name, args, approval, login,
-                            onAttachment, onReaction)
-                        // Verify from fresh perception after acting.
-                        if (computerAppForTool(name) != null)
-                            result += "\n[بعد الفعل — إدراك محدّث للتحقق]" +
-                                crowPerception(store, history)
-                        id to result
-                    }
-                }.map { it.await() }
+            // 1.42: reads parallel, writes/shared-state strictly
+            // sequential in order — no state leakage between steps.
+            val results = crow142RunOrdered(parsed,
+                { it.second }) { (id, name, args) ->
+                onEvent(activityForTool(name))
+                computerAppForTool(name)?.let {
+                    CrowPresence.show(it, byAgentUse = true) }
+                var result = execute(name, args, approval, login,
+                    onAttachment, onReaction)
+                if (computerAppForTool(name) != null)
+                    result += "\n[بعد الفعل — إدراك محدّث للتحقق]" +
+                        crowPerception(store, history)
+                crow142AddEvidence(store, contract142, name, result)
+                id to (result + crow142StructuredSuffix(name, result))
             }
             val failureInstructions = mutableListOf<String>()
             for ((id, result) in results) {
@@ -1799,7 +1835,8 @@ suspend fun execute(name: String, a: JSONObject,
                 "current_time" -> "الآن: ${scheduleLabel(System.currentTimeMillis())} (Asia/Baghdad حسب جهاز آرام)"
                 "request_login" -> if (login(a.optString("url"), a.optString("reason")))
                     "أكمل آرام تسجيل الدخول بنفسه في النافذة الداخلية. تابع المهمة." else "ألغى آرام تسجيل الدخول."
-                else -> crow140Tool(store, name, a)
+                else -> crow142Tool(store, name, a)
+                    ?: crow140Tool(store, name, a)
                     ?: crow136Tool(store, name, a)
                     ?: crow134Tool(store, name, a)
                     ?: crow133Tool(store, name, a)
