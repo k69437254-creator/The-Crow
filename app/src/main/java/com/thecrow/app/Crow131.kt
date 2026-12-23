@@ -184,6 +184,7 @@ fun formatPerception(json: String): String {
     if (o.optBoolean("otp")) flags += "حقل رمز تحقق OTP ظاهر"
     if (o.optBoolean("loginForm")) flags += "نموذج تسجيل دخول ظاهر"
     if (o.optBoolean("mediaPlaying")) flags += "وسائط تشتغل الآن بالصفحة"
+    flags += "حالة موحدة: ${crow145ClassifyPage(o)}"
     if (flags.isNotEmpty()) sb.append("\nحالة الصفحة: " + flags.joinToString("؛ "))
     val text = o.optString("text").trim()
     if (text.isNotBlank())
@@ -229,10 +230,18 @@ const val PERCEPTION_JS =
     "return JSON.stringify({url:location.href,title:document.title," +
     "loading:document.readyState!=='complete'," +
     "captcha:!!document.querySelector('iframe[src*=captcha i]," +
-    "iframe[src*=recaptcha i],.g-recaptcha,[class*=captcha i]')||" +
-    "low.indexOf('verify you are human')>=0," +
+    "iframe[src*=recaptcha i],iframe[src*=hcaptcha i],.g-recaptcha," +
+    ".h-captcha,[class*=captcha i],[data-sitekey]')||" +
+    "low.indexOf('verify you are human')>=0||" +
+    "low.indexOf('are you a robot')>=0||" +
+    "low.indexOf('أثبت أنك لست روبوت')>=0," +
     "otp:!!document.querySelector('input[autocomplete=one-time-code]," +
-    "input[name*=otp i]')," +
+    "input[name*=otp i],input[id*=otp i],input[name*=verification i]')||" +
+    "low.indexOf('verification code')>=0||low.indexOf('رمز التحقق')>=0," +
+    "hasPassword:!!document.querySelector('input[type=password]')," +
+    "loggedIn:low.indexOf('log out')>=0||low.indexOf('sign out')>=0||" +
+    "low.indexOf('تسجيل الخروج')>=0," +
+    "mediaCount:document.querySelectorAll('img,canvas,video,svg').length," +
     "loginForm:!!document.querySelector('input[type=password]')," +
     "mediaPlaying:media,text:t.slice(0,5000),elements:out});})()"
 

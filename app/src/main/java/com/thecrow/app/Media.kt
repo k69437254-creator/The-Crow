@@ -424,7 +424,7 @@ object CrowMedia {
                 mime.startsWith("image/") -> analyzeImage(store, file, question)
                 mime.startsWith("video/") -> analyzeVideo(store, file, question)
                 mime.startsWith("audio/") -> analyzeAudio(file)
-                mime == "application/pdf" || name.endsWith(".pdf", true) -> analyzePdf(file)
+                mime == "application/pdf" || name.endsWith(".pdf", true) -> analyzePdf(store, file)
                 isTextLike(name, mime) -> {
                     val text = withContext(Dispatchers.IO) {
                         file.inputStream().bufferedReader(Charsets.UTF_8).use { r ->
@@ -466,18 +466,36 @@ object CrowMedia {
                     android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT) ?: "?"
                 val sb = StringBuilder(
                     "فيديو «${file.name}» (${file.length() / 1024}KB، ${durationMs / 1000} ثانية، ${width}×$height).\n")
+                // 1.45: frame count scales with duration (bounded: memory/
+                // time on phone), near-duplicate frames skipped by hash.
+                val frameCount = when {
+                    durationMs <= 0 -> 1
+                    durationMs < 15_000 -> 3
+                    durationMs < 60_000 -> 5
+                    else -> 8
+                }
                 val stamps = if (durationMs > 0)
-                    listOf(0.1, 0.5, 0.9).map { (durationMs * 1000 * it).toLong() } else listOf(0L)
+                    (0 until frameCount).map {
+                        (durationMs * 1000 * (it + 0.5) / frameCount).toLong()
+                    } else listOf(0L)
+                var lastHash = 0
                 var frameNo = 0
                 for (us in stamps) {
                     val bmp = retriever.getFrameAtTime(us,
                         android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC) ?: continue
+                    val small = Bitmap.createScaledBitmap(bmp, 16, 16, true)
+                    var hash = 0
+                    for (x in 0 until 16) for (y in 0 until 16)
+                        hash = hash * 31 + small.getPixel(x, y)
+                    small.recycle()
+                    if (frameNo > 0 && hash == lastHash) { bmp.recycle(); continue }
+                    lastHash = hash
                     frameNo++
                     val tmp = File(file.parentFile, "frame_${System.currentTimeMillis()}_$frameNo.jpg")
                     tmp.outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 82, it) }
                     val analysis = try { analyzeImage(store, tmp, question) }
                         catch (e: Throwable) { "تعذّر تحليل الإطار." }
-                    tmp.delete()
+                    tmp.delete(); bmp.recycle()
                     sb.append("\n[إطار $frameNo عند ${us / 1_000_000} ثانية]\n").append(analysis).append("\n")
                 }
                 if (frameNo == 0) sb.append("تعذّر استخراج إطارات من الفيديو على هذا الجهاز.")
@@ -513,45 +531,84 @@ object CrowMedia {
             "php","rb","swift","sql","log","gradle","properties","gitignore","env.example")
     }
 
-    private suspend fun analyzeImage(store: CrowStore, file: File, question: String): String {
+    /** 1.45 unified image analysis: vision model (proven support) +
+     *  Arabic/English OCR + ML Kit labels, sources kept separate with
+     *  confidence/limits; no semantic claim when vision is unavailable. */
+    suspend fun analyzeImageUnified(store: CrowStore, file: File,
+                                    question: String): String {
         val bmp = withContext(Dispatchers.IO) {
             val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeFile(file.absolutePath, opts)
-            opts.inSampleSize = maxOf(1, maxOf(opts.outWidth, opts.outHeight) / 1024)
+            opts.inSampleSize = maxOf(1, maxOf(opts.outWidth, opts.outHeight) / 1280)
             opts.inJustDecodeBounds = false
             BitmapFactory.decodeFile(file.absolutePath, opts)
-        } ?: return "الصورة «${file.name}» لا تُفكّ على الجهاز."
-        // Real vision: آرام's Azure model looks at the image itself first,
-        // AI Horde caption second, ML Kit labels/OCR as verified support.
-        // (Labels alone once reduced a famous footballer to clothing tags.)
-        val vision = azureVision(store, bmp, question)
-        val caption = if (vision.isBlank()) hordeCaption(bmp) else ""
-        val labels = labelBitmap(bmp)
-        val ocr = ocrBitmap(bmp)
-        val colors = dominantColors(bmp)
-        val description = vision.ifBlank { caption }
-        if (description.isNotBlank())
-            store.rememberVisual("صورة أرسلها آرام", description.take(400))
-        return buildString {
-            append("صورة «${file.name}» (${bmp.width}×${bmp.height}). ")
+        } ?: return "الصورة «${file.name}» لا تُفكّ على الجهاز (صيغة غير مدعومة أو ملف تالف)."
+        try {
+            val vision = crow145VisionAnalyze(store, bmp, question)
+            val caption = if (vision.text.isBlank()) hordeCaption(bmp) else ""
+            val labels = labelBitmap(bmp)
+            val ocr = ocrUnified(store, bmp, file)
+            val colors = dominantColors(bmp)
+            val description = vision.text.ifBlank { caption }
             if (description.isNotBlank())
-                append("وصف رؤية حقيقي للصورة نفسها: $description ")
-            if (labels.isNotEmpty())
-                append("عناصر مؤكدة على الجهاز (ML Kit): ${labels.joinToString("، ")}. ")
-            append("ألوان غالبة: $colors. ")
-            if (ocr.isNotBlank()) append("نص مستخرج OCR:\n$ocr")
-            else append("لا نص واضح مستخرج منها.")
-            append("\n[تعليمات: جاوب عن محتوى الصورة من وصف الرؤية أولاً. إن كان الشخص مشهوراً عالمياً وواضحاً من الوصف/السياق (قميص، اسم، حدث) اذكر اسمه بثقة؛ لا تكتفِ بوسوم ملابس ونسب، ولا تخمّن هوية شخص خاص غير مؤكد. لا تخترع ما لا يؤكده الوصف والعناصر والنص.]")
-        }
+                store.rememberVisual("صورة أرسلها آرام", description.take(400))
+            return buildString {
+                append("صورة «${file.name}» (${bmp.width}×${bmp.height}).\n")
+                if (vision.text.isNotBlank())
+                    append("[نموذج بصري ${vision.model}] وصف فعلي: ${vision.text}\n")
+                else {
+                    append("[نموذج بصري] غير متاح: ${vision.diagnostic}\n")
+                    if (caption.isNotBlank())
+                        append("[تعليق خارجي AI Horde، ثقة محدودة] $caption\n")
+                    append("لا فهم دلالي كاملاً هنا؛ الأدلة المحلية أدناه فقط.\n")
+                }
+                if (labels.isNotEmpty())
+                    append("[ML Kit على الجهاز] عناصر: ${labels.joinToString("، ")}.\n")
+                append("ألوان غالبة: $colors.\n")
+                if (ocr.isNotBlank()) append("[OCR عربي/إنجليزي]\n$ocr")
+                else append("[OCR] لا نص واضح مستخرج (قد يكون صغيراً/مائلاً/منخفض الدقة).")
+                append("\n[تعليمات: جاوب من وصف النموذج البصري أولاً إن وجد، " +
+                    "وفرّق الحقيقة المرئية من الاستنتاج. لا تخمّن هوية شخص خاص، " +
+                    "ولا تخترع ما لا تؤكده الأدلة أعلاه.]")
+            }
+        } finally { bmp.recycle() }
     }
 
-    private suspend fun analyzePdf(file: File): String = withContext(Dispatchers.IO) {
+    private suspend fun analyzeImage(store: CrowStore, file: File, question: String): String =
+        analyzeImageUnified(store, file, question)
+
+    /** OCR Arabic+English: Tesseract ara+eng in Linux (installed once,
+     *  checked before use) merged with ML Kit Latin; honest empty. */
+    suspend fun ocrUnified(store: CrowStore, bmp: Bitmap,
+                           source: File? = null): String {
+        val mlkit = ocrBitmap(bmp)
+        val tess = try {
+            val ws = File(store.computer, "workspace").apply { mkdirs() }
+            val tmp = if (source != null && source.isFile &&
+                source.canonicalPath.startsWith(ws.canonicalPath)) source else {
+                val f = File(ws, "ocr145_${System.currentTimeMillis()}.jpg")
+                withContext(Dispatchers.IO) {
+                    f.outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 92, it) }
+                }
+                f
+            }
+            val rel = tmp.canonicalPath.removePrefix(ws.canonicalPath + "/")
+            val out = ocrArabicReal(store, rel)
+            if (tmp != source) tmp.delete()
+            out.substringAfter(":\n", "").trim()
+                .takeUnless { it.startsWith("OCR عربي") } ?: ""
+        } catch (e: Throwable) { "" }
+        val parts = listOf(tess, mlkit).filter { it.isNotBlank() }.distinct()
+        return parts.joinToString("\n").take(9000)
+    }
+
+    private suspend fun analyzePdf(store: CrowStore, file: File): String = withContext(Dispatchers.IO) {
         val fd = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
         val renderer = PdfRenderer(fd)
         try {
         val pages = renderer.pageCount
         val sb = StringBuilder("PDF «${file.name}» — $pages صفحة. ")
-        val limit = minOf(pages, 3)
+        val limit = minOf(pages, 5)
         for (i in 0 until limit) {
             val page = renderer.openPage(i)
             // Cap render size: a huge page at 2x can OOM and kill the app.
@@ -562,7 +619,7 @@ object CrowMedia {
             bmp.eraseColor(AColor.WHITE)
             page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
             page.close()
-            val text = ocrBitmap(bmp)
+            val text = ocrUnified(store, bmp)
             bmp.recycle()
             if (text.isNotBlank()) sb.append("\n--- صفحة ${i + 1} (OCR) ---\n").append(text.take(6000))
         }

@@ -1,8 +1,19 @@
 package com.thecrow.app
 
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Rect
+import android.os.Build
+import android.os.Handler
+import android.os.HandlerThread
+import android.os.Looper
+import android.view.PixelCopy
+import android.view.View
 import android.view.ViewGroup
+import android.view.Window
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
@@ -44,6 +55,23 @@ object CrowBrowser {
      *  popup outside it (Aram's order), never inside the screen. */
     val popupMode = mutableStateOf(false)
 
+    /** 1.44: the real popup window a page opened (window.open / OAuth /
+     *  CAPTCHA / 2FA), distinct from [popupMode] (the chat card). Compose
+     *  shows [obtainPopup] in an AndroidView while [popupView] is non-null,
+     *  keyed by that value so a replacement popup gets a fresh AndroidView.
+     *  Ownership: [closePopup] destroys the WebView; the AndroidView's
+     *  onRelease must only unparent it, never destroy it. One popup at a
+     *  time — a new window closes and destroys the previous one. */
+    val popupView = mutableStateOf<WebView?>(null)
+    val popupUrl = mutableStateOf("")
+    val popupTitle = mutableStateOf("")
+    val popupLoading = mutableStateOf(false)
+
+    /** Same UA for the main WebView and every popup, by construction. */
+    private val USER_AGENT =
+        "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 " +
+        "(KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
+
     @Volatile private var view: WebView? = null
 
     /** The one live WebView if it exists yet (never creates one).
@@ -51,6 +79,147 @@ object CrowBrowser {
      *  a generic click's coordinates through this accessor; reaching
      *  the private [view] directly broke compileDebugKotlin. */
     fun currentView(): WebView? = view
+
+    /** The live popup WebView for Compose to display, or null when no
+     *  popup is open. Never creates one; creation is onCreateWindow's job. */
+    fun obtainPopup(): WebView? = popupView.value
+
+    /** Close the popup and really free it: stop, blank, unparent, destroy.
+     *  Safe to call when no popup is open and from any thread (WebView
+     *  work is posted to the main thread when needed). State is cleared
+     *  first so Compose drops the AndroidView and no late callback from
+     *  the dying popup can resurrect stale url/title/loading. */
+    fun closePopup() {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            Handler(Looper.getMainLooper()).post { closePopup() }
+            return
+        }
+        val popup = popupView.value
+        popupView.value = null
+        popupUrl.value = ""
+        popupTitle.value = ""
+        popupLoading.value = false
+        if (popup != null) destroyPopupView(popup)
+    }
+
+    /** Low-level teardown of one popup instance. Clients are detached
+     *  before loading about:blank so the blank page cannot write back
+     *  into popupUrl/popupTitle/popupLoading after they were cleared. */
+    private fun destroyPopupView(popup: WebView) {
+        try { popup.stopLoading() } catch (_: Throwable) { }
+        try {
+            popup.webChromeClient = null
+            // setWebViewClient is @NonNull, so detach with a plain
+            // default client instead of null.
+            popup.webViewClient = WebViewClient()
+        } catch (_: Throwable) { }
+        try { popup.loadUrl("about:blank") } catch (_: Throwable) { }
+        try { (popup.parent as? ViewGroup)?.removeView(popup) } catch (_: Throwable) { }
+        try { popup.destroy() } catch (_: Throwable) { }
+        try { CookieManager.getInstance().flush() } catch (_: Throwable) { }
+    }
+
+    /** Real screenshot of what is actually on screen: the popup when one
+     *  is displayed, otherwise the main WebView. PixelCopy first (the
+     *  WebView's region of its Window — there is no PixelCopy overload
+     *  taking a plain View; the Window overload needs API 26+, which is
+     *  also this app's minSdk), falling back to drawing the WebView into
+     *  a Bitmap. Null when there is no laid-out WebView or capture fails.
+     *  Everything runs on the main thread; only the PixelCopy completion
+     *  callback lands on its HandlerThread. */
+    suspend fun captureBitmap(): Bitmap? = withContext(Dispatchers.Main) {
+        val target = popupView.value?.takeIf {
+            it.isAttachedToWindow && it.width > 0 && it.height > 0
+        } ?: view ?: return@withContext null
+        val w = target.width
+        val h = target.height
+        if (w <= 0 || h <= 0) return@withContext null
+        if (Build.VERSION.SDK_INT >= 26 && target.isAttachedToWindow &&
+            target.windowToken != null && target.isShown) {
+            captureViaPixelCopy(target, w, h)?.let { return@withContext it }
+        }
+        // Fallback: software draw. Works unattached too as long as the
+        // WebView was laid out, but hardware-only content (some video /
+        // WebGL surfaces) may come out blank — that is why PixelCopy is
+        // tried first whenever a real window is available.
+        try {
+            target.invalidate()
+            delay(50)
+            // The popup may have been closed/replaced while waiting;
+            // drawing a destroyed WebView is not safe, so bail out.
+            if (target !== view && target !== popupView.value) return@withContext null
+            if (target.width <= 0 || target.height <= 0) return@withContext null
+            val bmp = Bitmap.createBitmap(
+                target.width, target.height, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bmp)
+            canvas.drawColor(0xFF0D0D14.toInt())
+            target.draw(canvas)
+            bmp
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    /** PixelCopy of [target]'s rectangle inside its Window. Returns null
+     *  (caller falls back to draw) when no Window can be found, the
+     *  rectangle is not fully inside the window, the copy errors, or it
+     *  does not finish within 2s. Note the copy is of the window region,
+     *  so any Compose overlay drawn over the WebView is in the shot. */
+    private suspend fun captureViaPixelCopy(target: WebView, w: Int, h: Int): Bitmap? {
+        val window = findWindow(target) ?: return null
+        val decor = window.decorView
+        if (decor.width <= 0 || decor.height <= 0) return null
+        val loc = IntArray(2)
+        target.getLocationInWindow(loc)
+        val rect = Rect(loc[0], loc[1], loc[0] + w, loc[1] + h)
+        if (rect.left < 0 || rect.top < 0 ||
+            rect.right > decor.width || rect.bottom > decor.height) return null
+        val bmp = try {
+            Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        } catch (_: Throwable) {
+            return null
+        }
+        val thread = HandlerThread("crow-pixelcopy")
+        thread.start()
+        val done = CompletableDeferred<Int>()
+        try {
+            PixelCopy.request(window, rect, bmp,
+                PixelCopy.OnPixelCopyFinishedListener { result ->
+                    done.complete(result)
+                    thread.quitSafely()
+                }, Handler(thread.looper))
+        } catch (_: Throwable) {
+            thread.quitSafely()
+            bmp.recycle()
+            return null
+        }
+        val result = withTimeoutOrNull(2000) { done.await() }
+        if (result == PixelCopy.SUCCESS) return bmp
+        // On timeout the copy may still be writing into bmp, so it must
+        // not be recycled here; the listener above still quits the
+        // thread when the copy eventually finishes. On a real error
+        // result the copy is over and recycling is safe.
+        if (result != null) bmp.recycle()
+        return null
+    }
+
+    /** The Activity Window hosting [target], if any. The WebView itself
+     *  is created with the application context, so walk up the parent
+     *  chain (the Compose AndroidView container carries the Activity
+     *  context) unwrapping ContextWrappers at each level. */
+    private fun findWindow(target: View): Window? {
+        var v: View? = target
+        while (v != null) {
+            var ctx: Context? = v.context
+            while (ctx != null) {
+                if (ctx is Activity) return ctx.window
+                ctx = (ctx as? ContextWrapper)?.baseContext
+            }
+            v = v.parent as? View
+        }
+        return null
+    }
+
     @Volatile private var pageDone: CompletableDeferred<Boolean>? = null
     @Volatile var onPageFinishedHook: ((String) -> Unit)? = null
 
@@ -62,59 +231,7 @@ object CrowBrowser {
             return it
         }
         val wv = WebView(ctx.applicationContext)
-        // متصفح كامل بJavaScript حقيقي للمواقع الحديثة: JS + DOM storage
-        // + cookies + localStorage + تنزيل ملفات + وسائط دون إيماءة.
-        wv.settings.javaScriptEnabled = true
-        wv.settings.domStorageEnabled = true
-        wv.settings.databaseEnabled = true
-        wv.settings.mediaPlaybackRequiresUserGesture = false
-        wv.settings.mixedContentMode =
-            android.webkit.WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
-        wv.settings.setSupportZoom(true)
-        wv.settings.builtInZoomControls = false
-        wv.settings.displayZoomControls = false
-        wv.settings.textZoom = 100
-        wv.settings.offscreenPreRaster = true
-        wv.settings.allowContentAccess = true
-        try { wv.settings.safeBrowsingEnabled = true } catch (_: Throwable) {}
-        wv.settings.javaScriptCanOpenWindowsAutomatically = true
-        wv.settings.setSupportMultipleWindows(true)
-        // ملء عرض النافذة فعلاً: viewport بعرض الجهاز لا صفحة مكتبية
-        // مصغّرة تترك شريطاً أبيض يقسم الشاشة.
-        wv.settings.loadWithOverviewMode = false
-        wv.settings.useWideViewPort = false
-        wv.setInitialScale(0)
-        wv.layoutParams = ViewGroup.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.MATCH_PARENT)
-        wv.setBackgroundColor(0xFF0D0D14.toInt())
-        // Cookies/sessions persist in this one WebView across card, live
-        // screen and login screen; nothing here ever clears them.
-        wv.settings.cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
-        wv.settings.userAgentString =
-            "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 " +
-            "(KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
-        val cookies = CookieManager.getInstance()
-        cookies.setAcceptCookie(true)
-        cookies.setAcceptThirdPartyCookies(wv, true)
-        wv.setDownloadListener { downloadUrl, _, contentDisposition, mime, _ ->
-            // تنزيل حقيقي داخل كمبيوتر الغراب (workspace/downloads).
-            try {
-                val name = android.webkit.URLUtil.guessFileName(
-                    downloadUrl, contentDisposition, mime)
-                val req = android.app.DownloadManager.Request(
-                    android.net.Uri.parse(downloadUrl))
-                req.setNotificationVisibility(
-                    android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                req.setDestinationInExternalPublicDir(
-                    android.os.Environment.DIRECTORY_DOWNLOADS, "الغراب/$name")
-                (ctx.getSystemService(Context.DOWNLOAD_SERVICE) as?
-                    android.app.DownloadManager)?.enqueue(req)
-                lastError.value = "ينزّل $name إلى تنزيلات/الغراب"
-            } catch (e: Throwable) {
-                lastError.value = "تعذّر بدء التنزيل: ${e.message}"
-            }
-        }
+        applyBrowserPolicy(wv, ctx)
         wv.webChromeClient = object : WebChromeClient() {
             override fun onReceivedTitle(v: WebView?, t: String?) {
                 if (!t.isNullOrBlank()) title.value = t
@@ -132,18 +249,8 @@ object CrowBrowser {
             // CAPTCHA/2FA ونوافذ الدخول تظهر لآرام مباشرة داخل الشاشة
             // الحية ليتفاعل معها بنفسه — عرض لا تجاوز أبداً.
             override fun onCreateWindow(v: WebView?, isDialog: Boolean,
-                isUserGesture: Boolean, resultMsg: android.os.Message?): Boolean {
-                val popup = WebView(v?.context ?: return false)
-                popup.settings.javaScriptEnabled = true
-                popup.settings.domStorageEnabled = true
-                popup.webViewClient = WebViewClient()
-                val transport = resultMsg?.obj as?
-                    android.webkit.WebView.WebViewTransport ?: return false
-                transport.webView = popup
-                resultMsg.sendToTarget()
-                userControl.value = true
-                return true
-            }
+                isUserGesture: Boolean, resultMsg: android.os.Message?): Boolean =
+                createPopupWindow(v, resultMsg)
         }
         wv.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(v: WebView?, req: WebResourceRequest?): Boolean {
@@ -195,6 +302,178 @@ object CrowBrowser {
         // next surface; only unparent it, and flush cookies to disk.
         try { CookieManager.getInstance().flush() } catch (e: Throwable) { }
         (v.parent as? ViewGroup)?.removeView(v)
+    }
+
+    /** One browser policy for the main WebView and every popup, so a
+     *  popup (OAuth/CAPTCHA/2FA) runs with exactly the same JS, DOM
+     *  storage, third-party cookies, mixed-content mode and UA as the
+     *  page that opened it — sessions started in the popup are the same
+     *  cookie jar the main WebView uses. */
+    private fun applyBrowserPolicy(wv: WebView, ctx: Context) {
+        // متصفح كامل بJavaScript حقيقي للمواقع الحديثة: JS + DOM storage
+        // + cookies + localStorage + تنزيل ملفات + وسائط دون إيماءة.
+        wv.settings.javaScriptEnabled = true
+        wv.settings.domStorageEnabled = true
+        wv.settings.databaseEnabled = true
+        wv.settings.mediaPlaybackRequiresUserGesture = false
+        wv.settings.mixedContentMode =
+            android.webkit.WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+        wv.settings.setSupportZoom(true)
+        wv.settings.builtInZoomControls = false
+        wv.settings.displayZoomControls = false
+        wv.settings.textZoom = 100
+        wv.settings.offscreenPreRaster = true
+        wv.settings.allowContentAccess = true
+        try { wv.settings.safeBrowsingEnabled = true } catch (_: Throwable) {}
+        wv.settings.javaScriptCanOpenWindowsAutomatically = true
+        wv.settings.setSupportMultipleWindows(true)
+        // ملء عرض النافذة فعلاً: viewport بعرض الجهاز لا صفحة مكتبية
+        // مصغّرة تترك شريطاً أبيض يقسم الشاشة.
+        wv.settings.loadWithOverviewMode = false
+        wv.settings.useWideViewPort = false
+        wv.setInitialScale(0)
+        wv.layoutParams = ViewGroup.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT)
+        wv.setBackgroundColor(0xFF0D0D14.toInt())
+        // Cookies/sessions persist across card, live screen, login screen
+        // and popups; nothing here ever clears them.
+        wv.settings.cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
+        wv.settings.userAgentString = USER_AGENT
+        val cookies = CookieManager.getInstance()
+        cookies.setAcceptCookie(true)
+        cookies.setAcceptThirdPartyCookies(wv, true)
+        val appCtx = ctx.applicationContext
+        wv.setDownloadListener { downloadUrl, _, contentDisposition, mime, _ ->
+            // تنزيل حقيقي داخل كمبيوتر الغراب (workspace/downloads).
+            try {
+                val name = android.webkit.URLUtil.guessFileName(
+                    downloadUrl, contentDisposition, mime)
+                val req = android.app.DownloadManager.Request(
+                    android.net.Uri.parse(downloadUrl))
+                req.setNotificationVisibility(
+                    android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                req.setDestinationInExternalPublicDir(
+                    android.os.Environment.DIRECTORY_DOWNLOADS, "الغراب/$name")
+                (appCtx.getSystemService(Context.DOWNLOAD_SERVICE) as?
+                    android.app.DownloadManager)?.enqueue(req)
+                lastError.value = "ينزّل $name إلى تنزيلات/الغراب"
+            } catch (e: Throwable) {
+                lastError.value = "تعذّر بدء التنزيل: ${e.message}"
+            }
+        }
+    }
+
+    /** Real onCreateWindow: build the child WebView, publish it in
+     *  [popupView] so Compose actually displays it (previously it was
+     *  handed to the transport and never shown, so it leaked invisibly),
+     *  then give it to the transport. Any previous popup is destroyed
+     *  after the transport is sent — including when the new window was
+     *  opened from inside the old popup — so popups never accumulate.
+     *  آرام drives it himself: [userControl] goes true as it appears. */
+    private fun createPopupWindow(parent: WebView?,
+                                  resultMsg: android.os.Message?): Boolean {
+        val msg = resultMsg ?: return false
+        val transport = msg.obj as? WebView.WebViewTransport ?: return false
+        val ctx = parent?.context ?: view?.context ?: return false
+        val popup = try { WebView(ctx) } catch (_: Throwable) { return false }
+        applyBrowserPolicy(popup, ctx)
+        popup.webChromeClient = popupChromeClient()
+        popup.webViewClient = popupViewClient()
+        val previous = popupView.value
+        val prevUrl = popupUrl.value
+        val prevTitle = popupTitle.value
+        val prevLoading = popupLoading.value
+        // Publish before sendToTarget so the popup's first callbacks
+        // already pass the identity checks in its clients.
+        popupUrl.value = ""
+        popupTitle.value = ""
+        popupLoading.value = true
+        popupView.value = popup
+        transport.webView = popup
+        try {
+            msg.sendToTarget()
+        } catch (_: Throwable) {
+            // Hand-off failed: restore the previous popup untouched and
+            // free the new one instead of leaking it.
+            popupView.value = previous
+            popupUrl.value = prevUrl
+            popupTitle.value = prevTitle
+            popupLoading.value = prevLoading
+            destroyPopupView(popup)
+            return false
+        }
+        if (previous != null && previous !== popup) destroyPopupView(previous)
+        userControl.value = true
+        return true
+    }
+
+    /** Popup chrome: mirrors url/title/loading into the popup state,
+     *  routes nested window.open through the same single-popup path,
+     *  and honours window.close() from the page. Callbacks from a
+     *  replaced/destroyed popup are ignored by identity check. */
+    private fun popupChromeClient(): WebChromeClient = object : WebChromeClient() {
+        override fun onReceivedTitle(v: WebView?, t: String?) {
+            if (v === popupView.value && !t.isNullOrBlank()) popupTitle.value = t
+        }
+        override fun onProgressChanged(v: WebView?, newProgress: Int) {
+            if (v !== popupView.value) return
+            popupLoading.value = newProgress in 1..99
+            v?.url?.takeIf { it.isNotBlank() }?.let { popupUrl.value = it }
+            v?.title?.takeIf { it.isNotBlank() }?.let { popupTitle.value = it }
+        }
+        override fun onCreateWindow(v: WebView?, isDialog: Boolean,
+            isUserGesture: Boolean, resultMsg: android.os.Message?): Boolean =
+            createPopupWindow(v, resultMsg)
+        override fun onCloseWindow(window: WebView?) {
+            when {
+                window == null || window === popupView.value -> closePopup()
+                // A stale popup asking to close must not close its
+                // replacement; just make sure it is really freed.
+                else -> destroyPopupView(window)
+            }
+        }
+    }
+
+    /** Popup navigation: stays inside the popup (never handed to an
+     *  external browser) and mirrors url/title/loading live, SPA
+     *  navigations included. */
+    private fun popupViewClient(): WebViewClient = object : WebViewClient() {
+        override fun shouldOverrideUrlLoading(v: WebView?,
+                                              req: WebResourceRequest?): Boolean {
+            if (v === popupView.value) {
+                req?.url?.toString()?.takeIf { it.isNotBlank() }?.let {
+                    popupUrl.value = it
+                }
+            }
+            return false
+        }
+        override fun doUpdateVisitedHistory(v: WebView?, u: String?,
+                                            isReload: Boolean) {
+            if (v !== popupView.value) return
+            if (!u.isNullOrBlank()) popupUrl.value = u
+            v?.title?.takeIf { it.isNotBlank() }?.let { popupTitle.value = it }
+        }
+        override fun onPageStarted(v: WebView?, u: String?, favicon: Bitmap?) {
+            if (v !== popupView.value) return
+            popupLoading.value = true
+            if (!u.isNullOrBlank()) popupUrl.value = u
+        }
+        override fun onPageFinished(v: WebView?, u: String?) {
+            if (v !== popupView.value) return
+            popupLoading.value = false
+            if (!u.isNullOrBlank()) popupUrl.value = u
+            v?.title?.takeIf { it.isNotBlank() }?.let { popupTitle.value = it }
+            CookieManager.getInstance().flush()
+        }
+        override fun onReceivedError(v: WebView?, req: WebResourceRequest?,
+                                     err: WebResourceError?) {
+            if (v !== popupView.value) return
+            if (req?.isForMainFrame == true) {
+                lastError.value = err?.description?.toString() ?: "خطأ تحميل"
+                popupLoading.value = false
+            }
+        }
     }
 
     fun moveMouse(x: Float, y: Float, label: String, click: Boolean = false) {

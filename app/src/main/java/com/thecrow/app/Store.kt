@@ -77,6 +77,21 @@ class CrowStore(ctx: Context) {
             ?: "DeepSeek-V4-Pro"
         set(v) = prefs.edit().putString("model_azure", v.trim().ifBlank { "DeepSeek-V4-Pro" }).apply()
 
+    /** 1.45: vision is a separate capability from the text brain. Blank
+     *  endpoint/model/key fall back to the brain's only when آرام leaves
+     *  them empty; support is proven by the vision test, never assumed
+     *  from the chat-completions shape (DeepSeek-V4-Pro may be text-only). */
+    var visionEndpoint: String
+        get() = prefs.getString("vision_endpoint", "") ?: ""
+        set(v) = prefs.edit().putString("vision_endpoint", v.trim()).apply()
+    var visionModel: String
+        get() = prefs.getString("vision_model", "") ?: ""
+        set(v) = prefs.edit().putString("vision_model", v.trim()).apply()
+    /** Last proven vision compatibility: "", "supported", "unsupported". */
+    var visionSupport: String
+        get() = prefs.getString("vision_support", "") ?: ""
+        set(v) = prefs.edit().putString("vision_support", v.trim()).apply()
+
     fun loadChat(): MutableList<Msg> {
         if (!chatFile.exists()) return mutableListOf()
         return try {

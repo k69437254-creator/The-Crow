@@ -1748,7 +1748,13 @@ fun LoginScreen(store: CrowStore, url: String, reason: String, onDone: (Boolean)
                     "needs-user" -> needsUser = true
                     "submitted", "submitted-step" -> autoSubmitted = true
                     "no-form" -> if (autoSubmitted) {
-                        CookieManager.getInstance().flush(); onDone(true)
+                        // 1.45: disappearance of the form is not proof;
+                        // verify authenticated state from the page itself.
+                        val st = crow145WaitAuthenticated(store, 20000)
+                        if (crow145ClassifyPage(st, submitted = true) ==
+                            Crow145PageState.AUTHENTICATED) {
+                            CookieManager.getInstance().flush(); onDone(true)
+                        } else needsUser = true
                     } else if (++attempts >= 3) blocked = true
                     "no-credentials" -> blocked = true
                 }
@@ -1759,6 +1765,24 @@ fun LoginScreen(store: CrowStore, url: String, reason: String, onDone: (Boolean)
     }
     // Login lives in a normal computer-card-sized panel over the chat
     // backdrop — never a full-screen white page.
+    LaunchedEffect(url) {
+        // 1.45: SPA transitions may never fire onPageFinished; poll the
+        // unified page state at a bounded cadence while waiting.
+        while (true) {
+            kotlinx.coroutines.delay(3000)
+            val st = runCatching { powerPageState(store) }.getOrNull()
+                ?: continue
+            when (crow145ClassifyPage(st, submitted = autoSubmitted)) {
+                Crow145PageState.AUTHENTICATED -> if (autoSubmitted || needsUser) {
+                    CookieManager.getInstance().flush(); onDone(true); return@LaunchedEffect
+                }
+                Crow145PageState.CAPTCHA_OR_2FA,
+                Crow145PageState.OTP -> needsUser = true
+                Crow145PageState.WEBVIEW_BLOCKED -> blocked = true
+                else -> { }
+            }
+        }
+    }
     LaunchedEffect(needsUser, blocked) {
         // CAPTCHA / extra verification is آرام's own step: hand him touch.
         if (needsUser || blocked) CrowBrowser.userControl.value = true
@@ -1802,7 +1826,15 @@ fun LoginScreen(store: CrowStore, url: String, reason: String, onDone: (Boolean)
             CrowBrowserBox(Modifier.fillMaxWidth().height(340.dp))
             Spacer(Modifier.height(10.dp))
             Button(onClick = {
-                CookieManager.getInstance().flush(); onDone(true)
+                scope.launch {
+                    // «أكملت» starts verification; only proven
+                    // AUTHENTICATED state completes the login.
+                    val st = crow145WaitAuthenticated(store, 30000)
+                    if (crow145ClassifyPage(st, submitted = true) ==
+                        Crow145PageState.AUTHENTICATED) {
+                        CookieManager.getInstance().flush(); onDone(true)
+                    } else needsUser = true
+                }
             }, modifier = Modifier.align(Alignment.End),
                 colors = ButtonDefaults.buttonColors(containerColor = Blood)) {
                 Text("أكملت الدخول") }
@@ -1866,6 +1898,46 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
                     azureKey.ifBlank { store.secrets.get("azure_key") }, model)
             }
         }) { Text("اختبار الاتصال") }
+        Spacer(Modifier.height(18.dp))
+        Text("👁 نموذج الرؤية (اختياري)", fontWeight = FontWeight.Bold, color = Bone)
+        Text("الرؤية قدرة منفصلة عن عقل النص: إن كان نموذجك يدعم الصور فعلاً اتركها فارغة، " +
+            "وإن لم يدعمها ضع نقطة نهاية ونموذج رؤية ومفتاحه هنا. تُحفظ مشفرة، " +
+            "واختبار الرؤية يثبت التوافق بصورة صغيرة دون افتراض.",
+            color = Dim, fontSize = 12.sp)
+        var visionEndpoint by remember { mutableStateOf(store.visionEndpoint) }
+        var visionModel by remember { mutableStateOf(store.visionModel) }
+        var visionKey by remember { mutableStateOf("") }
+        OutlinedTextField(visionEndpoint, { visionEndpoint = it },
+            Modifier.fillMaxWidth(),
+            label = { Text("نقطة نهاية الرؤية (فارغ = عقل الغراب)") },
+            singleLine = true)
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(visionModel, { visionModel = it },
+            Modifier.fillMaxWidth(),
+            label = { Text("اسم نموذج الرؤية (فارغ = نموذج العقل)") },
+            singleLine = true)
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(visionKey, { visionKey = it }, Modifier.fillMaxWidth(),
+            label = { Text(if (store.secrets.has("vision_key"))
+                "مفتاح الرؤية (محفوظ ✓ — فارغ للإبقاء)" else "مفتاح الرؤية (اختياري)") },
+            singleLine = true, visualTransformation = PasswordVisualTransformation())
+        Row(Modifier.padding(top = 8.dp)) {
+            Button(onClick = {
+                store.visionEndpoint = visionEndpoint.trim().replace(Regex("\\s+"), "")
+                store.visionModel = visionModel
+                if (visionKey.isNotBlank()) store.secrets.put("vision_key", visionKey.trim())
+                visionKey = ""; store.visionSupport = ""
+                note = "حُفظ نموذج الرؤية مشفراً ✓"
+            }, colors = ButtonDefaults.buttonColors(containerColor = Blood)) {
+                Text("حفظ الرؤية") }
+            Spacer(Modifier.width(8.dp))
+            OutlinedButton(onClick = {
+                scope.launch {
+                    note = "يختبر توافق الرؤية فعلياً…"
+                    note = crow145VisionTest(store)
+                }
+            }) { Text("اختبار الرؤية") }
+        }
         Spacer(Modifier.height(22.dp))
         GithubConnectCard(store) { note = it }
         Spacer(Modifier.height(18.dp))
@@ -2682,6 +2754,36 @@ fun CrowBrowserBox(modifier: Modifier = Modifier, showControl: Boolean = true,
             },
             onRelease = { CrowBrowser.detach(it) },
             modifier = Modifier.fillMaxSize())
+        // 1.45: real popup window (OAuth/CAPTCHA/2FA) shown and
+        // interactable above the main page, with its own title/close.
+        val popup = CrowBrowser.popupView.value
+        if (popup != null) {
+            Column(Modifier.fillMaxSize().background(Panel)
+                .border(1.dp, Blood.copy(alpha = 0.7f), RoundedCornerShape(12.dp))) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text(CrowBrowser.popupTitle.value.ifBlank { "نافذة منبثقة" },
+                        color = Bone, fontSize = 12.sp, maxLines = 1,
+                        modifier = Modifier.weight(1f))
+                    if (CrowBrowser.popupLoading.value)
+                        Text("يُحمّل…", color = Dim, fontSize = 11.sp)
+                    TextButton(onClick = { CrowBrowser.closePopup() }) {
+                        Text("إغلاق", color = Dim) }
+                }
+                androidx.compose.runtime.key(popup) {
+                    AndroidView(factory = { popup },
+                        update = { wv ->
+                            wv.layoutParams = android.widget.FrameLayout.LayoutParams(
+                                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                                android.view.ViewGroup.LayoutParams.MATCH_PARENT)
+                        },
+                        onRelease = { wv ->
+                            (wv.parent as? android.view.ViewGroup)?.removeView(wv)
+                        },
+                        modifier = Modifier.fillMaxSize())
+                }
+            }
+        }
         // Default: Crow drives — a transparent layer swallows آرام's touch
         // so the page never jumps under the agent. In the small card a tap
         // instead opens the full live screen. «التحكم» hands touch over.

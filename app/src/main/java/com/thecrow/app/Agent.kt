@@ -249,6 +249,18 @@ fun crowTools(extra: JSONArray = JSONArray()): JSONArray {
     for (i in 0 until c126.length()) all.put(c126.getJSONObject(i))
     val c127 = crow127ToolDefs()
     for (i in 0 until c127.length()) all.put(c127.getJSONObject(i))
+    all.put(tool("browser_perception",
+        "إدراك بصري حي موحد للمتصفح: DOM وعناصر وإحداثيات وحالة صفحة " +
+        "موحدة (دخول/CAPTCHA/OTP/نجاح/انتهاء جلسة/حظر) + لقطة فعلية " +
+        "متحقق منها + OCR عربي/إنجليزي، ونموذج بصري عند vision=true. " +
+        "حلقتك: Observe ثم Understand ثم Plan ثم Act ثم Verify ثم Recover",
+        JSONObject().put("screenshot", JSONObject().put("type", "boolean"))
+            .put("vision", JSONObject().put("type", "boolean")),
+        emptyList()))
+    all.put(tool("vision_test",
+        "اختبر توافق نموذج الرؤية فعلياً بصورة صغيرة مولدة؛ يثبت دعم " +
+        "الصور أو يشخص عدم التوافق دون فشل صامت",
+        JSONObject(), emptyList()))
     for (i in 0 until extra.length()) all.put(extra.getJSONObject(i))
     return all
 }
@@ -654,6 +666,7 @@ ${crow141PromptNote()}
 ${crow142PromptNote()}
 ${crow143PromptNote()}
 ${crow144PromptNote()}
+${crow145PromptNote()}
 قاعدة السكرين والمطابقة: إن طلب آرام سكريناً من مكان مسمّى (مستودع/موقع/تطبيق/صفحة، مثل «سكرين من مستودع فريدا في غيتهوب») افتح ذلك المكان نفسه أولاً بمتصفحك، تحقق من عنوان الصفحة ورابطها أنه المكان المطلوب فعلاً، ثم التقط screenshot target=browser وأرسله. ممنوع إرسال سكرين محادثتنا أو نتيجة سابقة بدل طلبه، وممنوع ادعاء الإغلاق/الإرسال/أي فعل قبل تنفيذه والتحقق من حالته فعلياً. عمّم: نفّذ الطلب نفسه، تحقق النتيجة مقابله قبل الإرسال، وإن اختلفت صحّح بنفسك.
 تطبيقات سطح مكتبك الآن 34 تطبيقاً فعلياً: الأساسية الستة عشر (Home/File Manager/Code Editor/Terminal/Web Browser/Tor Browser/VPN Client/Gmail/GitHub/MCP/Phone/Trash/Telegram/Instagram/Facebook/YouTube) و12 بقائمة Applications (Code Lab وSecurity Center وProject Dashboard وDatabase Explorer وMedia Studio وNotes & Docs وTask Scheduler وNetwork Tools وPassword Vault وAutomation Studio وLearning Center وScreenshot Manager) و6 تطبيقات ذكاء 1.27 (Self Verify وSkill Lab وKnowledge Graph وAgenda وEncrypted Backup وResource Manager)، وكلها تعمل فعلياً. تثبيت تطبيق جديد على سطح مكتبك بـinstall_desktop_app بموافقة آرام وتحقق بصمة فيظهر أيقونة ويعمل. فتح الكمبيوتر يفتح على سطح المكتب نفسه دائماً.
 """.trimIndent()
@@ -1805,6 +1818,10 @@ suspend fun execute(name: String, a: JSONObject,
                 "visual_memory" -> powerVisualMemory(store, a.optString("action"),
                     a.optString("note"), onAttachment)
                 "visual_recognize" -> powerVisualRecognize(store, a.optString("path"))
+                "browser_perception" -> crow145BrowserSnapshot(store,
+                    a.optBoolean("screenshot", true),
+                    a.optBoolean("vision", false))
+                "vision_test" -> crow145VisionTest(store)
                 "persistent_storage" -> powerPersistentStorage(store,
                     a.optString("action"), a.optString("key"), a.optString("value"))
                 "database_local" -> powerDatabaseLocal(store, a.optString("action"),

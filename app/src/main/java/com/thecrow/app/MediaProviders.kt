@@ -172,8 +172,8 @@ suspend fun generatedBitmapAttempt(store: CrowStore, prompt: String, size: Int, 
 
 // ---------- real vision ----------
 private fun jpegBase64(bmp: Bitmap): String {
-    val scaled = if (maxOf(bmp.width, bmp.height) > 768) {
-        val r = 768f / maxOf(bmp.width, bmp.height)
+    val scaled = if (maxOf(bmp.width, bmp.height) > 1024) {
+        val r = 1024f / maxOf(bmp.width, bmp.height)
         Bitmap.createScaledBitmap(bmp, (bmp.width * r).toInt().coerceAtLeast(1),
             (bmp.height * r).toInt().coerceAtLeast(1), true)
     } else bmp
@@ -182,27 +182,98 @@ private fun jpegBase64(bmp: Bitmap): String {
     return Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
 }
 
-/** Ask آرام's own Azure model to actually look at the image (multimodal attempt). */
-suspend fun azureVision(store: CrowStore, bmp: Bitmap, question: String): String {
-    val key = store.secrets.get("azure_key")
-    val endpoint = store.azureEndpoint.trim()
-    if (key.isBlank() || endpoint.isBlank()) return ""
+/** 1.45 structured vision result: text only on proven success, otherwise
+ *  a classified, secret-free diagnostic (never silent failure). */
+data class Crow145VisionResult(
+    val text: String, val provider: String, val model: String,
+    val httpCode: Int, val error: Crow145VisionError, val diagnostic: String)
+
+/** Vision config: dedicated endpoint/model/key when آرام set them in
+ *  Settings, else the brain's — with support proven by test, not assumed. */
+fun crow145VisionConfig(store: CrowStore): Triple<String, String, String> {
+    val endpoint = store.visionEndpoint.ifBlank { store.azureEndpoint }.trim()
+    val model = store.visionModel.ifBlank { store.azureModel }.trim()
+    val key = store.secrets.get("vision_key").ifBlank { store.secrets.get("azure_key") }
+    return Triple(endpoint, model, key)
+}
+
+/** Ask the configured vision model to actually look at the image. */
+suspend fun crow145VisionAnalyze(store: CrowStore, bmp: Bitmap,
+                                 question: String): Crow145VisionResult {
+    val (endpoint, model, key) = crow145VisionConfig(store)
+    val provider = if (store.visionEndpoint.isNotBlank() ||
+        store.visionModel.isNotBlank()) "نموذج رؤية مخصص" else "عقل الغراب (Azure)"
+    if (key.isBlank() || endpoint.isBlank() || model.isBlank()) {
+        val e = Crow145VisionError.NOT_CONFIGURED
+        return Crow145VisionResult("", provider, model, 0, e,
+            crow145VisionDiagnostic(provider, model, 0, e))
+    }
+    if (bmp.width <= 0 || bmp.height <= 0) {
+        val e = Crow145VisionError.PARSE
+        return Crow145VisionResult("", provider, model, 0, e,
+            crow145VisionDiagnostic(provider, model, 0, e) + " (صورة فارغة الأبعاد)")
+    }
     return try {
         val content = JSONArray()
             .put(JSONObject().put("type", "text").put("text",
-                "انظر للصورة فعلياً وصف محتواها بدقة بالعربية العراقية: من/ما فيها، " +
-                "إن كان الشخص مشهوراً عالمياً وواضحاً اذكر اسمه، وإن لم تكن متأكداً قل غير مؤكد ولا تخمّن اسم شخص خاص. " +
+                "انظر للصورة فعلياً وصف محتواها بدقة بالعربية العراقية: العناصر " +
+                "والعلاقات المكانية والنصوص الظاهرة، وميّز الحقيقة المرئية من " +
+                "الاستنتاج غير المؤكد. إن كان الشخص مشهوراً عالمياً وواضحاً اذكر " +
+                "اسمه، وإن لم تكن متأكداً قل غير مؤكد ولا تخمّن اسم شخص خاص. " +
                 "سؤال آرام: ${question.ifBlank { "شنو هاي الصورة؟" }}"))
             .put(JSONObject().put("type", "image_url").put("image_url", JSONObject()
                 .put("url", "data:image/jpeg;base64," + jpegBase64(bmp))))
-        val body = JSONObject().put("model", store.azureModel)
-            .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", content)))
+        val body = JSONObject().put("model", model)
+            .put("messages", JSONArray().put(JSONObject().put("role", "user")
+                .put("content", content)))
             .put("temperature", 0.2)
         val (code, resp) = Http.request(chatUrlFor(endpoint), "POST", body.toString(),
             mapOf("api-key" to key, "Authorization" to "Bearer $key",
                 "Content-Type" to "application/json"), 90000)
-        if (code in 200..299) parseAssistantText(resp).orEmpty() else ""
-    } catch (e: Throwable) { "" }
+        if (code in 200..299) {
+            val text = parseAssistantText(resp).orEmpty()
+            if (text.isNotBlank()) {
+                store.visionSupport = "supported"
+                Crow145VisionResult(text, provider, model, code,
+                    Crow145VisionError.NONE, "")
+            } else {
+                val e = Crow145VisionError.PARSE
+                Crow145VisionResult("", provider, model, code, e,
+                    crow145VisionDiagnostic(provider, model, code, e))
+            }
+        } else {
+            val e = crow145ClassifyVisionError(code, resp)
+            if (e == Crow145VisionError.UNSUPPORTED_IMAGE)
+                store.visionSupport = "unsupported"
+            Crow145VisionResult("", provider, model, code, e,
+                crow145VisionDiagnostic(provider, model, code, e))
+        }
+    } catch (e: Throwable) {
+        val err = Crow145VisionError.NETWORK
+        Crow145VisionResult("", provider, model, 0, err,
+            crow145VisionDiagnostic(provider, model, 0, err) +
+                " (${e.javaClass.simpleName})")
+    }
+}
+
+/** Back-compat wrapper: text on success, diagnostic otherwise (not silent). */
+suspend fun azureVision(store: CrowStore, bmp: Bitmap, question: String): String {
+    val r = crow145VisionAnalyze(store, bmp, question)
+    return r.text.ifBlank { r.diagnostic }
+}
+
+/** Real compatibility test with a tiny generated image (Settings button).
+ *  Proves image support of the actual deployment; no key = honest note. */
+suspend fun crow145VisionTest(store: CrowStore): String {
+    val bmp = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
+    bmp.eraseColor(android.graphics.Color.rgb(180, 20, 40))
+    val r = crow145VisionAnalyze(store, bmp,
+        "ما لون هذه الصورة؟ جاوب بكلمة واحدة.")
+    bmp.recycle()
+    return if (r.text.isNotBlank())
+        "✓ نموذج الرؤية (${r.model}) يدعم الصور فعلياً: جاوب «${r.text.take(80)}»"
+    else "✗ لم يثبت دعم الصور: ${r.diagnostic}. " +
+        "أضف نموذج رؤية مخصصاً بالإعدادات أو اعتمد OCR/الوسوم المحلية بحدودها."
 }
 
 /** AI Horde image caption (alchemy interrogation), anonymous key. */

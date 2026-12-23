@@ -100,7 +100,12 @@ suspend fun powerPageState(store: CrowStore): JSONObject {
         .filter(crowVisible).slice(0,40).map(function(e){
           return {type:(e.type||e.tagName).toLowerCase(),name:e.name||'',id:e.id||'',
             placeholder:e.placeholder||'',label:crowLabel(e).trim().slice(0,90),
-            required:!!e.required,autocomplete:e.autocomplete||''};});
+            required:!!e.required,autocomplete:e.autocomplete||'',
+            disabled:!!e.disabled,
+            x:Math.round(((e.getBoundingClientRect().left+
+              e.getBoundingClientRect().width/2)/Math.max(1,window.innerWidth))*1000)/1000,
+            y:Math.round(((e.getBoundingClientRect().top+
+              e.getBoundingClientRect().height/2)/Math.max(1,window.innerHeight))*1000)/1000};});
       var buttons=[].slice.call(document.querySelectorAll(
           'button,input[type=submit],input[type=button],[role=button]'))
         .filter(crowVisible).slice(0,25)
@@ -120,9 +125,14 @@ suspend fun powerPageState(store: CrowStore): JSONObject {
       var low=text.toLowerCase();
       var loggedIn=low.indexOf('log out')>=0||low.indexOf('logout')>=0||
         low.indexOf('sign out')>=0||low.indexOf('تسجيل الخروج')>=0;
+      var hasPassword=!!document.querySelector('input[type=password]');
+      var images=document.querySelectorAll('img,canvas,video,svg').length;
       return JSON.stringify({url:location.href,title:document.title||'',
         captcha:b.captcha,otp:b.otp,loggedIn:loggedIn,fields:fields,
-        buttons:buttons,links:links,alerts:alerts,text:text.slice(0,5000)});
+        buttons:buttons,links:links,alerts:alerts,text:text.slice(0,5000),
+        hasPassword:hasPassword,loading:document.readyState!=='complete',
+        readyState:document.readyState,mediaCount:images,
+        capturedAt:Date.now()});
     })()"""
     val raw = powerJs(store, script)
     return runCatching { JSONObject(raw) }.getOrElse {
@@ -133,6 +143,7 @@ suspend fun powerPageState(store: CrowStore): JSONObject {
 
 private fun stateSummary(st: JSONObject, textChars: Int = 3500): String = buildString {
     append("الصفحة: ${st.optString("url")} — ${st.optString("title")}\n")
+    append("حالة الصفحة الموحدة (1.45): ${crow145ClassifyPage(st)}\n")
     if (st.optBoolean("captcha")) append("⚠ CAPTCHA ظاهر: يعرض لآرام، لا تجاوز.\n")
     if (st.optBoolean("otp")) append("⚠ رمز تحقق/2FA مطلوب: آرام يدخله بنفسه.\n")
     if (st.optBoolean("loggedIn")) append("✓ علامات جلسة مسجلة (تسجيل خروج ظاهر).\n")
@@ -486,27 +497,89 @@ suspend fun powerBrowserType(store: CrowStore, url: String, fieldsJson: String,
 
 private fun outcomeOf(st: JSONObject, beforeUrl: String): String {
     val text = st.optString("text").lowercase()
-    val url = st.optString("url").lowercase()
-    return when {
-        st.optBoolean("captcha") -> "needs-user-captcha"
-        st.optBoolean("otp") -> "needs-user-code"
-        listOf("already exists", "already registered", "already taken",
+    if (listOf("already exists", "already registered", "already taken",
             "email is taken", "username is taken", "موجود مسبقاً", "مسجل مسبقاً",
-            "مستعمل من قبل").any { text.contains(it) } -> "already-exists"
-        listOf("verify your email", "check your email", "confirmation email",
+            "مستعمل من قبل").any { text.contains(it) }) return "already-exists"
+    if (listOf("verify your email", "check your email", "confirmation email",
             "activation link", "تحقق من بريدك", "رابط التفعيل", "أكد بريدك")
-            .any { text.contains(it) } -> "verify-email"
-        st.optBoolean("loggedIn") -> "logged-in"
-        listOf("welcome", "dashboard", "أهلاً بك", "مرحباً بك").any { text.contains(it) } ||
-            listOf("dashboard", "/home", "welcome", "onboarding").any { url.contains(it) } ->
-            "likely-success"
-        listOf("invalid", "incorrect", "wrong password", "weak password",
-            "password must", "غير صحيح", "كلمة سر ضعيفة", "خطأ").any { text.contains(it) } ->
-            "rejected"
-        url.isNotBlank() && url != beforeUrl.lowercase() &&
-            listOf("login", "signup", "register").none { url.contains(it) } -> "moved-on"
+            .any { text.contains(it) }) return "verify-email"
+    // 1.45 unified classifier: URL change or CAPTCHA disappearance alone
+    // never proves success; AUTHENTICATED needs account evidence.
+    return when (crow145ClassifyPage(st, beforeUrl, submitted = true)) {
+        Crow145PageState.CAPTCHA_OR_2FA -> "needs-user-captcha"
+        Crow145PageState.OTP -> "needs-user-code"
+        Crow145PageState.AUTHENTICATED -> "logged-in"
+        Crow145PageState.INVALID_CREDENTIALS -> "rejected"
+        Crow145PageState.SESSION_EXPIRED -> "session-expired"
+        Crow145PageState.WEBVIEW_BLOCKED -> "webview-blocked"
+        Crow145PageState.NETWORK_ERROR -> "network-error"
         else -> "unclear"
     }
+}
+
+/** 1.45 auth checkpoint: non-sensitive resume point in encrypted store. */
+fun crow145SaveAuthCheckpoint(store: CrowStore, cp: Crow145AuthCheckpoint) {
+    try { store.secrets.put("crow145_auth_checkpoint", cp.toJson().toString()) }
+    catch (e: Throwable) { }
+}
+fun crow145LoadAuthCheckpoint(store: CrowStore): Crow145AuthCheckpoint? =
+    runCatching {
+        Crow145AuthCheckpoint.fromJson(
+            JSONObject(store.secrets.get("crow145_auth_checkpoint")))
+    }.getOrNull()
+
+/** After آرام completes CAPTCHA/OTP: poll the real page (SPA-safe, no
+ *  onPageFinished needed) until AUTHENTICATED is proven or timeout.
+ *  His «أكملت» press alone is never proof. */
+suspend fun crow145WaitAuthenticated(store: CrowStore,
+                                     timeoutMs: Long = 45000): JSONObject {
+    var st = powerPageState(store)
+    var waited = 0L
+    while (waited < timeoutMs &&
+        crow145ClassifyPage(st, submitted = true) !=
+            Crow145PageState.AUTHENTICATED) {
+        delay(2500); waited += 2500
+        st = powerPageState(store)
+    }
+    return st
+}
+
+/** 1.45 live browser perception snapshot: DOM + elements/coords + page
+ *  state + actual screenshot + OCR/vision when asked. Sources separated. */
+suspend fun crow145BrowserSnapshot(store: CrowStore, withScreenshot: Boolean,
+                                   withVision: Boolean): String {
+    val st = powerPageState(store)
+    val capturedAt = System.currentTimeMillis()
+    var shotPath = ""; var ocr = ""; var vision = ""; var stale = ""
+    if (withScreenshot) {
+        val shot = powerScreenshot(store, "إدراك بصري حي")
+        shotPath = shot.file.absolutePath
+        val bmp = withContext(Dispatchers.IO) {
+            android.graphics.BitmapFactory.decodeFile(shot.file.absolutePath)
+        }
+        if (bmp != null) {
+            ocr = CrowMedia.ocrUnified(store, bmp, shot.file)
+            if (withVision) {
+                val v = crow145VisionAnalyze(store, bmp,
+                    "صف واجهة المتصفح هذه: العناصر والأزرار وأي تحقق أو خطأ ظاهر")
+                vision = v.text.ifBlank { v.diagnostic }
+            }
+            bmp.recycle()
+        } else stale = "اللقطة لا تُفك"
+    }
+    val (fresh, why) = crow145SnapshotFresh(capturedAt,
+        System.currentTimeMillis(), st.optString("url"), CrowBrowser.url.value)
+    if (!fresh) stale = why
+    val snap = BrowserPerceptionSnapshot(
+        url = st.optString("url"), title = st.optString("title"),
+        loading = st.optBoolean("loading"),
+        visibleText = st.optString("text").take(5000),
+        elementsJson = (st.optJSONArray("fields")?.toString() ?: "[]"),
+        pageState = crow145ClassifyPage(st),
+        capturedAt = capturedAt, fresh = fresh && stale.isBlank(),
+        staleReason = stale, screenshotPath = shotPath,
+        ocrText = ocr, visionText = vision)
+    return crow145FormatSnapshot(snap) + "\n" + stateSummary(st, 2500)
 }
 
 /**
@@ -624,68 +697,135 @@ suspend fun powerSiteLogin(store: CrowStore, url: String, reason: String,
         return "أعطني رابط الموقع أو اسمه (GitHub/فيسبوك/إنستا...) لأفتحه وأسجل دخولي بنفسي."
     val id = crowIdentity(store)
     identityMissing(id)?.let { return it }
+    val host = accountHostKey(target)
+    var cp = Crow145AuthCheckpoint(target, host, Crow145AuthPhase.OPENING,
+        reason, reason, System.currentTimeMillis(), 0)
+    crow145SaveAuthCheckpoint(store, cp)
     LiveWork.browser(target)
     CrowBrowser.open(store.appContext, target)
     delay(1200)
     var st = powerPageState(store)
-    if (st.optBoolean("loggedIn") && !hasPasswordField(st)) {
+    cp = cp.copy(phase = Crow145AuthPhase.INSPECTING,
+        updatedAt = System.currentTimeMillis())
+    crow145SaveAuthCheckpoint(store, cp)
+    if (crow145ClassifyPage(st) == Crow145PageState.AUTHENTICATED) {
         saveAccount(store, target, "مسجل دخوله", reason)
-        return "أنا مسجل دخولي أصلاً في ${accountHostKey(target)} (جلستي محفوظة)؛ أكمل من هناك دون تدخلك."
+        crow145SaveAuthCheckpoint(store, cp.copy(
+            phase = Crow145AuthPhase.AUTHENTICATED,
+            updatedAt = System.currentTimeMillis()))
+        return "أنا مسجل دخولي أصلاً في $host (جلستي محفوظة ومتحقق منها)؛ أكمل من هناك دون تدخلك."
     }
-    if (st.optBoolean("captcha") || st.optBoolean("otp")) {
-        val done = login(target, "تسجيل الدخول إلى ${accountHostKey(target)} طلب CAPTCHA/رمزاً — أكمله أنت يا آرام")
-        if (!done) return "توقف تسجيل الدخول إلى $target عند CAPTCHA/رمز تحقق؛ لم أتجاوزه."
-        st = powerPageState(store)
-        if (st.optBoolean("loggedIn")) {
-            saveAccount(store, target, "مسجل دخوله", reason)
-            return "أكملت التحقق أنت، والآن أنا مسجل دخولي في ${accountHostKey(target)} وأتابع وحدي."
+    // Multi-step / dynamic (React/Vue) login: fill what is present, submit
+    // once per step, re-observe; submit guard prevents endless resubmits.
+    var outcome = "unclear"
+    var step = 0
+    while (step < 3) {
+        step++
+        val pageState = crow145ClassifyPage(st, submitted = step > 1)
+        if (pageState == Crow145PageState.CAPTCHA_OR_2FA ||
+            pageState == Crow145PageState.OTP) {
+            cp = cp.copy(phase = Crow145AuthPhase.WAITING_FOR_USER,
+                reason = "تحقق بشري مطلوب في $host",
+                updatedAt = System.currentTimeMillis())
+            crow145SaveAuthCheckpoint(store, cp)
+            val done = login(CrowBrowser.url.value.ifBlank { target },
+                "دخولي إلى $host طلب CAPTCHA/رمزاً — أكمله أنت يا آرام ثم أتابع وحدي")
+            if (!done) return "توقف تسجيل الدخول إلى $host عند تحقق بشري؛ " +
+                "لم أتجاوزه، ونقطة الاستئناف محفوظة."
+            cp = cp.copy(phase = Crow145AuthPhase.VERIFYING,
+                updatedAt = System.currentTimeMillis())
+            crow145SaveAuthCheckpoint(store, cp)
+            st = crow145WaitAuthenticated(store)
+            outcome = outcomeOf(st, target)
+            break
         }
-    }
-    val specs = mutableListOf(FillSpec("email", "email", ""),
-        FillSpec("password", "password", ""))
-    if (id.phone.isNotBlank()) specs.add(1, FillSpec("phone", "phone", ""))
-    val beforeUrl = CrowBrowser.url.value
-    val filled = powerFill(store, specs)
-    if (filled.optJSONArray("filled")?.length() == 0) {
-        // Maybe the login form hides behind a «تسجيل الدخول» button.
-        val clickedLogin = CrowBrowser.clickText("تسجيل الدخول")
+        if (pageState == Crow145PageState.WEBVIEW_BLOCKED) {
+            cp = cp.copy(phase = Crow145AuthPhase.UNSUPPORTED_LOGIN_FLOW,
+                reason = "الموقع يرفض WebView", updatedAt = System.currentTimeMillis())
+            crow145SaveAuthCheckpoint(store, cp)
+            return "الموقع $host يرفض الدخول من WebView (حظر متصفح مضمّن). " +
+                "افتحه بمتصفحك العادي وسجّل، أو جرّب نافذة الدخول؛ لا أتجاوز الحظر.\n" +
+                stateSummary(st, 1800)
+        }
+        val specs = mutableListOf(FillSpec("email", "email", ""),
+            FillSpec("password", "password", ""))
+        if (id.phone.isNotBlank()) specs.add(1, FillSpec("phone", "phone", ""))
+        cp = cp.copy(phase = Crow145AuthPhase.FILLING,
+            updatedAt = System.currentTimeMillis())
+        crow145SaveAuthCheckpoint(store, cp)
+        var filled = powerFill(store, specs)
+        if (filled.optJSONArray("filled")?.length() == 0) {
+            CrowBrowser.clickText("تسجيل الدخول")
+            delay(1500)
+            filled = powerFill(store, specs)
+            if (filled.optJSONArray("filled")?.length() == 0) {
+                cp = cp.copy(phase = Crow145AuthPhase.UNSUPPORTED_LOGIN_FLOW,
+                    reason = "لا نموذج دخول قابل للتعبئة",
+                    updatedAt = System.currentTimeMillis())
+                crow145SaveAuthCheckpoint(store, cp)
+                return "فتحت $target ولم أجد نموذج دخول أعبّيه بنفسي. " +
+                    "قد يكون الدخول اجتماعياً فقط أو خلف حاجز.\n" +
+                    stateSummary(powerPageState(store), 2000)
+            }
+        }
+        if (!crow145MaySubmit(cp, System.currentTimeMillis())) {
+            return "أوقفت إعادة الإرسال في $host منعاً للتكرار " +
+                "(محاولات ${cp.submitCount})؛ نقطة الاستئناف محفوظة.\n" +
+                stateSummary(st, 1800)
+        }
+        cp = cp.copy(phase = Crow145AuthPhase.SUBMITTING,
+            submitCount = cp.submitCount + 1,
+            updatedAt = System.currentTimeMillis())
+        crow145SaveAuthCheckpoint(store, cp)
+        val clicked = powerSubmit(store)
+        if (clicked == "no-submit")
+            return "عبّيت بياناتي المشفرة في $target لكن لم أجد زر دخول واضحاً؛ لم يكتمل الدخول."
         delay(1500)
-        val retry = powerFill(store, specs)
-        if (retry.optJSONArray("filled")?.length() == 0)
-            return "فتحت $target ولم أجد نموذج دخول أعبّيه بنفسي ($clickedLogin). " +
-                "قد يكون الدخول اجتماعياً فقط أو خلف حاجز.\n" + stateSummary(powerPageState(store), 2000)
-    }
-    val clicked = powerSubmit(store)
-    if (clicked == "no-submit")
-        return "عبّيت بياناتي المشفرة في $target لكن لم أجد زر دخول واضحاً؛ لم يكتمل الدخول.\n" +
-            stateSummary(powerPageState(store), 2000)
-    st = powerPageState(store)
-    var outcome = outcomeOf(st, beforeUrl)
-    // Two-step logins (email first, password next) get one more fill+submit.
-    if (outcome == "unclear" && hasPasswordField(st)) {
-        powerFill(store, listOf(FillSpec("password", "password", "")))
-        powerSubmit(store)
         st = powerPageState(store)
-        outcome = outcomeOf(st, beforeUrl)
+        outcome = outcomeOf(st, target)
+        if (outcome != "unclear") break
+        // unclear + password field appeared = next step of two-step login;
+        // unclear + no form = keep observing briefly (SPA transition).
+        if (!hasPasswordField(st)) {
+            st = crow145WaitAuthenticated(store, 15000)
+            outcome = outcomeOf(st, target)
+            break
+        }
     }
     if (outcome.startsWith("needs-user")) {
         val why = if (outcome.contains("captcha")) "CAPTCHA" else "رمز تحقق/2FA"
+        cp = cp.copy(phase = Crow145AuthPhase.WAITING_FOR_USER,
+            reason = why, updatedAt = System.currentTimeMillis())
+        crow145SaveAuthCheckpoint(store, cp)
         val done = login(CrowBrowser.url.value.ifBlank { target },
-            "دخولي إلى ${accountHostKey(target)} طلب $why — أكمله أنت يا آرام ثم أتابع وحدي")
+            "دخولي إلى $host طلب $why — أكمله أنت يا آرام ثم أتابع وحدي")
         if (!done)
-            return "عبّيت وأرسلت دخولي إلى ${accountHostKey(target)} بنفسي وتوقف عند $why بانتظارك؛ لم أتجاوزه."
-        delay(1500)
-        st = powerPageState(store)
-        outcome = outcomeOf(st, beforeUrl)
+            return "عبّيت وأرسلت دخولي إلى $host بنفسي وتوقف عند $why بانتظارك؛ " +
+                "لم أتجاوزه، ونقطة الاستئناف محفوظة."
+        cp = cp.copy(phase = Crow145AuthPhase.VERIFYING,
+            updatedAt = System.currentTimeMillis())
+        crow145SaveAuthCheckpoint(store, cp)
+        st = crow145WaitAuthenticated(store)
+        outcome = outcomeOf(st, target)
     }
-    val ok = outcome in setOf("logged-in", "likely-success", "moved-on")
+    val ok = outcome == "logged-in"
+    cp = cp.copy(phase = when (outcome) {
+        "logged-in" -> Crow145AuthPhase.AUTHENTICATED
+        "rejected" -> Crow145AuthPhase.INVALID_CREDENTIALS
+        "session-expired" -> Crow145AuthPhase.SESSION_EXPIRED
+        "network-error" -> Crow145AuthPhase.NETWORK_ERROR
+        "webview-blocked" -> Crow145AuthPhase.UNSUPPORTED_LOGIN_FLOW
+        else -> Crow145AuthPhase.UNKNOWN
+    }, updatedAt = System.currentTimeMillis())
+    crow145SaveAuthCheckpoint(store, cp)
     saveAccount(store, target, if (ok) "مسجل دخوله" else "محاولة دخول: $outcome", reason)
     return if (ok)
-        "سجّلت دخولي بنفسي فعلياً إلى ${accountHostKey(target)} بإيميلي ${maskEmail(id.email)}" +
-            " وباسوردي المشفر، دون تدخلك. الجلسة محفوظة وأكمل من: ${st.optString("url")}"
+        "سجّلت دخولي بنفسي فعلياً إلى $host بإيميلي ${maskEmail(id.email)}" +
+            " وباسوردي المشفر، دون تدخلك، وتحققت من الجلسة. أكمل من: ${st.optString("url")}"
     else
-        "حاولت تسجيل الدخول بنفسي إلى ${accountHostKey(target)} (عبّيت وأرسلت) لكن النتيجة غير مؤكدة ($outcome)؛ " +
-            "لا أدّعي دخولاً لم يثبت.\n" + stateSummary(st, 2200)
+        "حاولت تسجيل الدخول بنفسي إلى $host (عبّيت وأرسلت) لكن النتيجة غير مؤكدة ($outcome)؛ " +
+            "لا أدّعي دخولاً لم يثبت، ونقطة الاستئناف محفوظة.\n" +
+            stateSummary(st, 2200)
 }
 
 private fun hasPasswordField(st: JSONObject): Boolean {
@@ -693,6 +833,54 @@ private fun hasPasswordField(st: JSONObject): Boolean {
     for (i in 0 until fields.length())
         if (fields.getJSONObject(i).optString("type") == "password") return true
     return false
+}
+
+// ---------------------------------------------- full / headless browser
+
+/** Screenshot the live WebView to a real PNG in his computer. */
+suspend fun powerScreenshot(store: CrowStore, note: String = ""): CreatedMedia {
+    // 1.45: wait for the page to settle, capture the actual surface
+    // (PixelCopy when possible, verified draw fallback), and reject
+    // blank/stale frames instead of trusting PNG creation.
+    var bmp: Bitmap? = null
+    var blank = true
+    var attempt = 0
+    while (attempt < 3 && blank) {
+        if (attempt > 0) delay(900)
+        bmp?.recycle()
+        bmp = CrowBrowser.captureBitmap()
+        val b = bmp
+        blank = b == null || crow145BitmapBlank(b)
+        attempt++
+    }
+    val shot = bmp ?: throw IllegalStateException(
+        "تعذّر التقاط لقطة فعلية من المتصفح (لا سطح صالح الآن).")
+    val dir = File(store.computer, "workspace/output/screenshots").apply { mkdirs() }
+    val file = File(dir, "crow_screen_${System.currentTimeMillis()}.png")
+    withContext(Dispatchers.IO) {
+        file.outputStream().buffered().use { shot.compress(Bitmap.CompressFormat.PNG, 92, it) }
+    }
+    val st = powerPageState(store)
+    val desc = "${st.optString("title")} — ${st.optString("url")} " +
+        st.optString("text").replace(Regex("\\s+"), " ").take(300) +
+        (if (note.isNotBlank()) " | $note" else "") +
+        (if (blank) " | تحذير: اللقطة شبه فارغة" else "")
+    store.rememberVisual("لقطة شاشة", "${file.name}: $desc")
+    val noteText = if (blank)
+        "لقطة ملتقطة لكنها شبه فارغة/قديمة (${st.optString("url")})؛ لا أعتمد عليها وحدها."
+    else "لقطة شاشتي الحقيقية المتحقق منها: ${st.optString("title")} (${st.optString("url")})"
+    shot.recycle()
+    return CreatedMedia(file, "image", noteText)
+}
+
+/** Blank-frame detector: near-uniform sampled pixels = blank/stale. */
+fun crow145BitmapBlank(bmp: Bitmap): Boolean {
+    if (bmp.width <= 0 || bmp.height <= 0) return true
+    val small = Bitmap.createScaledBitmap(bmp, 24, 24, true)
+    val colors = HashSet<Int>()
+    for (x in 0 until 24) for (y in 0 until 24) colors += small.getPixel(x, y)
+    small.recycle()
+    return colors.size <= 3
 }
 
 // ---------------------------------------------- full / headless browser
@@ -910,17 +1098,10 @@ suspend fun powerVisualRecognize(store: CrowStore, path: String): String {
             if (!f.isFile) return "لا صورة في $path داخل حاسوبي."
             f
         }
-    val bmp = withContext(Dispatchers.IO) {
-        android.graphics.BitmapFactory.decodeFile(file.absolutePath)
-    } ?: return "تعذّرت قراءة الصورة ${file.name} (صيغة غير مدعومة؟)."
-    val labels = CrowMedia.labelBitmap(bmp)
-    val ocr = CrowMedia.ocrBitmap(bmp)
-    val desc = "وسوم: ${labels.joinToString("، ").ifBlank { "لا وسوم واثقة" }}" +
-        (if (ocr.isNotBlank()) " | نص مقروء: ${ocr.take(400)}" else "")
-    store.rememberVisual("تعرف بصري", "${file.name}: $desc")
-    return "تعرفت بصرياً فعلياً على ${file.name} (ML Kit على الجهاز):\n" +
-        "- الوسوم: ${labels.joinToString("، ").ifBlank { "لا وسوم بثقة كافية" }}\n" +
-        "- النص المقروء OCR: ${ocr.take(3000).ifBlank { "لا نص واضح" }}\n" +
+    val analysis = CrowMedia.analyzeImageUnified(store, file,
+        "صف الصورة وعناصرها ونصوصها بدقة")
+    store.rememberVisual("تعرف بصري", "${file.name}: ${analysis.take(400)}")
+    return "تحليل بصري موحد فعلي لـ${file.name}:\n$analysis\n" +
         "حفظت الوصف بذاكرتي البصرية. لا أخمّن هوية أشخاص خاصين من صورة."
 }
 

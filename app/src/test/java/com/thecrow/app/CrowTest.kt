@@ -1542,4 +1542,119 @@ class CrowTest {
         assertFalse(safe.contains("بدون قيود"))
         assertTrue(crow144SafeSystemPrompt().contains("الغراب"))
     }
+
+    // ---- 1.45 visual perception / autonomy (synthetic pages only) ----
+    private fun page145(json: String) = org.json.JSONObject(json)
+
+    @Test fun crow145PageStateClassifier() {
+        // Login form, two-step (email only) and password step.
+        assertEquals(Crow145PageState.LOGIN_FORM, crow145ClassifyPage(page145(
+            """{"url":"https://x.test/login","text":"Sign in","hasPassword":true,
+                "fields":[{"type":"email"},{"type":"password"}]}""")))
+        // CAPTCHA / OTP synthetic.
+        assertEquals(Crow145PageState.CAPTCHA_OR_2FA, crow145ClassifyPage(page145(
+            """{"url":"https://x.test/login","text":"Verify you are human",
+                "captcha":true,"hasPassword":true}""")))
+        assertEquals(Crow145PageState.OTP, crow145ClassifyPage(page145(
+            """{"url":"https://x.test/verify","text":"Enter the verification code",
+                "otp":true}""")))
+        // Invalid credentials.
+        assertEquals(Crow145PageState.INVALID_CREDENTIALS,
+            crow145ClassifyPage(page145(
+                """{"url":"https://x.test/login","hasPassword":true,
+                    "text":"Incorrect password, try again"}"""), submitted = true))
+        // Authenticated needs account evidence, not URL change alone.
+        assertEquals(Crow145PageState.AUTHENTICATED, crow145ClassifyPage(page145(
+            """{"url":"https://x.test/home","text":"Welcome back, log out",
+                "loggedIn":true}"""), "https://x.test/login", submitted = true))
+        assertTrue(crow145ClassifyPage(page145(
+            """{"url":"https://x.test/home","text":"hello there"}"""),
+            "https://x.test/login", submitted = true) !=
+            Crow145PageState.AUTHENTICATED)
+        // CAPTCHA disappearance alone is not success.
+        assertTrue(crow145ClassifyPage(page145(
+            """{"url":"https://x.test/login","text":"Sign in","hasPassword":true}"""),
+            submitted = true) != Crow145PageState.AUTHENTICATED)
+        // Session expired / WebView blocked / network / unknown.
+        assertEquals(Crow145PageState.SESSION_EXPIRED, crow145ClassifyPage(page145(
+            """{"url":"https://x.test/login","text":"Your session has expired"}""")))
+        assertEquals(Crow145PageState.WEBVIEW_BLOCKED, crow145ClassifyPage(page145(
+            """{"url":"https://x.test/","text":"disallowed_useragent embedded browser"}""")))
+        assertEquals(Crow145PageState.NETWORK_ERROR, crow145ClassifyPage(page145(
+            """{"url":"https://x.test/","text":"","error":"net::ERR_INTERNET_DISCONNECTED"}""")))
+        assertEquals(Crow145PageState.UNKNOWN, crow145ClassifyPage(page145(
+            """{"url":"","text":""}""")))
+        // Normal + submitting.
+        assertEquals(Crow145PageState.NORMAL, crow145ClassifyPage(page145(
+            """{"url":"https://x.test/","text":"News and articles here"}""")))
+        assertEquals(Crow145PageState.SUBMITTING, crow145ClassifyPage(page145(
+            """{"url":"https://x.test/login","text":"Sign in","loading":true,
+                "hasPassword":true}"""), submitted = true))
+    }
+
+    @Test fun crow145AuthStateMachineAndResume() {
+        val cp = Crow145AuthCheckpoint("https://x.test/login", "x.test",
+            Crow145AuthPhase.WAITING_FOR_USER, "captcha", "login", 1000L, 1)
+        // «أكملت» alone -> VERIFYING, never AUTHENTICATED.
+        assertEquals(Crow145AuthPhase.VERIFYING, crow145NextAuthPhase(
+            Crow145AuthPhase.WAITING_FOR_USER, Crow145PageState.CAPTCHA_OR_2FA,
+            userPressedDone = true))
+        assertEquals(Crow145AuthPhase.AUTHENTICATED, crow145NextAuthPhase(
+            Crow145AuthPhase.VERIFYING, Crow145PageState.AUTHENTICATED,
+            userPressedDone = true))
+        assertEquals(Crow145AuthPhase.INVALID_CREDENTIALS, crow145NextAuthPhase(
+            Crow145AuthPhase.SUBMITTING, Crow145PageState.INVALID_CREDENTIALS,
+            userPressedDone = false))
+        // Checkpoint round-trip carries no secret fields.
+        val back = Crow145AuthCheckpoint.fromJson(cp.toJson())
+        assertEquals("x.test", back?.host)
+        assertFalse(cp.toJson().toString().contains("password"))
+        // Submit guard: cap + spacing.
+        assertFalse(crow145MaySubmit(cp.copy(submitCount = 3), 999999L))
+        assertFalse(crow145MaySubmit(cp.copy(updatedAt = 10000L), 11000L))
+        assertTrue(crow145MaySubmit(cp.copy(updatedAt = 10000L), 20000L))
+    }
+
+    @Test fun crow145VisionErrorClassification() {
+        assertEquals(Crow145VisionError.UNSUPPORTED_IMAGE,
+            crow145ClassifyVisionError(400,
+                """{"error":{"message":"image_url is not supported by this model"}}"""))
+        assertEquals(Crow145VisionError.AUTH,
+            crow145ClassifyVisionError(401, """{"error":"unauthorized"}"""))
+        assertEquals(Crow145VisionError.RATE_LIMIT,
+            crow145ClassifyVisionError(429, """{"error":"rate limit"}"""))
+        assertEquals(Crow145VisionError.REQUEST_TOO_LARGE,
+            crow145ClassifyVisionError(413, """{"error":"payload too large"}"""))
+        assertEquals(Crow145VisionError.NETWORK,
+            crow145ClassifyVisionError(0, ""))
+        val diag = crow145VisionDiagnostic("Azure", "DeepSeek-V4-Pro", 400,
+            Crow145VisionError.UNSUPPORTED_IMAGE)
+        assertTrue(diag.contains("400"))
+        assertFalse(diag.contains("sk-"))
+    }
+
+    @Test fun crow145SnapshotFreshnessAndLoop() {
+        assertTrue(crow145SnapshotFresh(1000L, 2000L,
+            "https://x.test/a", "https://x.test/a").first)
+        assertFalse(crow145SnapshotFresh(1000L, 999999L,
+            "https://x.test/a", "https://x.test/a").first)
+        assertFalse(crow145SnapshotFresh(1000L, 2000L,
+            "https://x.test/a", "https://x.test/b").first)
+        assertEquals(Crow145LoopStep.WAIT_USER, crow145NextLoopStep(
+            Crow145PageState.CAPTCHA_OR_2FA, acted = true,
+            verified = false, failures = 0))
+        assertEquals(Crow145LoopStep.DONE, crow145NextLoopStep(
+            Crow145PageState.AUTHENTICATED, acted = true,
+            verified = true, failures = 0))
+        assertTrue(crow145PromptNote().contains("CAPTCHA"))
+        // Tools registered once.
+        val names = mutableListOf<String>()
+        val all = crowTools()
+        for (i in 0 until all.length())
+            names += all.getJSONObject(i).getJSONObject("function")
+                .optString("name")
+        assertEquals(1, names.count { it == "browser_perception" })
+        assertEquals(1, names.count { it == "vision_test" })
+        assertEquals(names.size, names.toSet().size)
+    }
 }
