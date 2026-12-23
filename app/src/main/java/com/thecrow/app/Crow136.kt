@@ -147,7 +147,7 @@ fun crow136ConversationIntent(text: String, hasSession: Boolean,
     // and every open conversation page, not a named list only.
     val pageOpen = currentHost.isNotBlank() &&
         currentHost != "about:blank"
-    val continueWords = listOf("استمر", "كمل", "أكمل", "اكمل", "ابقى",
+    val continueWords = listOf("استمر", "مستمر", "كمل", "أكمل", "اكمل", "ابقى",
         "ظل", "واصل", "لا توقف", "لا تتوقف", "دون انقطاع",
         "بدون انقطاع", "رد ثاني", "رداً ثاني", "ارسل رد", "أرسل رد",
         "استأنف", "ستانف", "يبقى شغال", "ابقى شغال", "حالة تنفيذ",
