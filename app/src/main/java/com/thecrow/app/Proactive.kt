@@ -23,9 +23,10 @@ class ProactiveWorker(ctx: Context, params: WorkerParameters) :
         if (store.proactiveDay != today) { store.proactiveDay = today; store.proactiveCount = 0 }
         if (store.proactiveCount >= 2) return Result.success()
 
-        // 1.27 proactive watch: real checks (pending/checkpoint, watched
-        // URLs, GitHub build when token exists); only important results.
-        crow127ProactiveCheck(store)?.let { alert ->
+        // 1.40 item 1: self-review of tasks/projects/builds with
+        // prepared fix, deduped; falls back to the 1.27 watch.
+        (crow140ProactiveReview(store) ?:
+            crow127ProactiveCheck(store))?.let { alert ->
             CrowNotify.done(applicationContext, alert)
             store.proactiveCount += 1
             try {

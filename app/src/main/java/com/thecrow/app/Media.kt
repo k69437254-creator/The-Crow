@@ -323,15 +323,21 @@ object CrowMedia {
 
     // ---------- audio (real TTS file, synth fallback) ----------
     suspend fun createAudio(store: CrowStore, text: String): CreatedMedia {
-        val spoken = text.take(600)
+        // 1.40: Iraqi voice — dialect-normalized text, ar-IQ voice
+        // first, then any Arabic voice, honest fallback after.
+        val spoken = crow140IraqiSpeechText(text).take(600)
         val f = unique(store, "crow_voice", "wav")
         val ok = withTimeoutOrNull(40_000) {
             suspendCancellableCoroutine<Boolean> { cont ->
                 var tts: TextToSpeech? = null
                 tts = TextToSpeech(store.appContext) { status ->
                     if (status != TextToSpeech.SUCCESS) { if (cont.isActive) cont.resume(false); return@TextToSpeech }
-                    val ar = tts?.setLanguage(Locale("ar"))
-                    if (ar == TextToSpeech.LANG_MISSING_DATA || ar == TextToSpeech.LANG_NOT_SUPPORTED)
+                    var ar = tts?.setLanguage(Locale("ar", "IQ"))
+                    if (ar == TextToSpeech.LANG_MISSING_DATA ||
+                        ar == TextToSpeech.LANG_NOT_SUPPORTED)
+                        ar = tts?.setLanguage(Locale("ar"))
+                    if (ar == TextToSpeech.LANG_MISSING_DATA ||
+                        ar == TextToSpeech.LANG_NOT_SUPPORTED)
                         tts?.language = Locale.getDefault()
                     tts?.setPitch(0.72f); tts?.setSpeechRate(0.92f)
                     tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
@@ -348,7 +354,7 @@ object CrowMedia {
             }
         } ?: false
         if (ok && f.exists() && f.length() > 1000)
-            return CreatedMedia(f, "audio", "ملف صوتي حقيقي بصوت الغراب يقرأ نصّك.")
+            return CreatedMedia(f, "audio", "ملف صوتي حقيقي بصوت الغراب العراقي يقرأ نصّك.")
         // Honest fallback: dark ambient synth WAV generated on-device.
         withContext(Dispatchers.IO) { writeAmbientWav(f, text.hashCode()) }
         return CreatedMedia(f, "audio",

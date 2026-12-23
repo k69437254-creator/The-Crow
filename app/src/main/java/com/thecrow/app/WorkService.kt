@@ -10,6 +10,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 
 /**
@@ -20,10 +21,27 @@ import androidx.core.app.NotificationCompat
  * limit is honest — a force-stop still ends everything.
  */
 class CrowWorkService : Service() {
+    private var wakeLock: PowerManager.WakeLock? = null
     override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onDestroy() {
+        try { wakeLock?.release() } catch (e: Throwable) { }
+        wakeLock = null
+        super.onDestroy()
+    }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         try {
+            // 1.40 item 6: keep the live conversation executing in
+            // the background while Aram leaves the app; released
+            // with the service. Force-stop/no-net remain honest
+            // limits — the saved session resumes on reopen/net.
+            if (wakeLock == null) {
+                val pm = getSystemService(PowerManager::class.java)
+                wakeLock = pm?.newWakeLock(
+                    PowerManager.PARTIAL_WAKE_LOCK, "crow:work")
+                    ?.apply { setReferenceCounted(false); acquire() }
+            }
             val notif = buildNotification(this, "الغراب يشتغل على مهمتك…", ongoing = true)
             if (Build.VERSION.SDK_INT >= 34) {
                 startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)

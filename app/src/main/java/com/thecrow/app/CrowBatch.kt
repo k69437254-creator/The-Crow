@@ -123,15 +123,8 @@ fun isDeepSearchRequest(text: String): Boolean {
  * و«يفعّل…» أثناء المحاولة دون ادعاء استخدام قبل التحقق.
  */
 fun networkBannerLabels(torActive: Boolean, torStatus: String,
-                        vpnCountry: String, vpnStatus: String): List<String> {
-    val out = mutableListOf<String>()
-    if (torActive) out += "الوكيل يستخدم Tor"
-    else if (torStatus.isNotBlank() && torStatus != "متوقف" &&
-        torStatus != "غير متصل") out += "الوكيل يفعّل Tor…"
-    if (vpnCountry.isNotBlank()) out += "الوكيل يستخدم VPN — $vpnCountry"
-    else if (vpnStatus.startsWith("يتصل")) out += "الوكيل يفعّل VPN…"
-    return out
-}
+                        vpnCountry: String, vpnStatus: String): List<String> =
+    crow140BannerLabels(torActive, torStatus, vpnCountry, vpnStatus)
 
 fun vpnCountryPair(text: String): Pair<String, String>? {
     // «امريكا» بلا همزة و«اميركا» و«الولايات المتحدة» كلها أمريكا: سبب

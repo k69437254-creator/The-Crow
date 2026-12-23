@@ -562,16 +562,16 @@ class CrowTest {
         assertTrue(isDeepSearchRequest("deep search about kotlin"))
         assertFalse(isDeepSearchRequest("شنو يعني بحث عميق؟"))
         assertFalse(isDeepSearchRequest("سوالف عادية"))
-        assertEquals(listOf("الوكيل يستخدم Tor"),
+        assertEquals(listOf("الغراب يستعمل Tor"),
             networkBannerLabels(true, "متصل ومتحقق", "", ""))
-        assertEquals(listOf("الوكيل يستخدم VPN — اليابان"),
+        assertEquals(listOf("الغراب يستعمل VPN — اليابان"),
             networkBannerLabels(false, "متوقف", "اليابان", "مفعّل ومتحقق"))
-        assertEquals(listOf("الوكيل يستخدم Tor", "الوكيل يستخدم VPN — فرنسا"),
+        assertEquals(listOf("الغراب يستعمل Tor", "الغراب يستعمل VPN — فرنسا"),
             networkBannerLabels(true, "", "فرنسا", ""))
         // أثناء المحاولة لا ادعاء استخدام قبل التحقق.
-        assertEquals(listOf("الوكيل يفعّل Tor…"),
+        assertEquals(listOf("الغراب يفعّل Tor…"),
             networkBannerLabels(false, "يشغّل Tor المدمج داخل الغراب…", "", ""))
-        assertEquals(listOf("الوكيل يفعّل VPN…"),
+        assertEquals(listOf("الغراب يفعّل VPN…"),
             networkBannerLabels(false, "متوقف", "", "يتصل باليابان…"))
         assertTrue(networkBannerLabels(false, "متوقف", "", "").isEmpty())
         assertTrue(networkBannerLabels(false, "غير متصل", "", "").isEmpty())
@@ -1169,5 +1169,84 @@ class CrowTest {
         assertEquals(48L, crow136SendRetryWaitSec(5))
         assertEquals(60L, crow136SendRetryWaitSec(6))
         assertEquals(60L, crow136SendRetryWaitSec(100))
+    }
+
+    @Test fun crow140Batch() {
+        // Item 2: header names no counterpart.
+        assertEquals("الغراب يجري محادثة…", crow140ConversationHeader())
+        // Item 8: badges once, «الغراب يستعمل …», verified only.
+        assertEquals(listOf("الغراب يستعمل Tor", "الغراب يستعمل لينكس"),
+            crow140BannerLabels(true, "", "", "", linuxActive = true))
+        assertTrue(crow140BannerLabels(false, "متوقف", "", "").isEmpty())
+        // Item 7 root: DeepSeek session must not ride onto Qwen.
+        assertTrue(crow140IsNewConversationTarget(
+            "chat.deepseek.com", "chat.qwen.ai"))
+        assertFalse(crow140IsNewConversationTarget(
+            "chat.qwen.ai", "chat.qwen.ai"))
+        assertFalse(crow140WaitingIsLegal(
+            "waiting_reply", "", "chat.deepseek.com", "chat.qwen.ai"))
+        assertFalse(crow140WaitingIsLegal(
+            "waiting_reply", "رسالة", "chat.deepseek.com",
+            "chat.qwen.ai"))
+        assertTrue(crow140WaitingIsLegal(
+            "waiting_reply", "رسالة", "chat.qwen.ai", "chat.qwen.ai"))
+        // Item 5: smart close, explicit until-stop overrides.
+        assertTrue(crow140ShouldClose(false, 90, 4, 0, 10, false))
+        assertTrue(crow140ShouldClose(false, 40, 8, 3, 20, false))
+        assertTrue(crow140ShouldClose(false, 65, 8, 0, 50, false))
+        assertFalse(crow140ShouldClose(false, 90, 4, 0, 10, true))
+        assertTrue(crow140ShouldClose(true, 0, 1, 0, 1, true))
+        assertFalse(crow140ShouldClose(false, 30, 2, 0, 5, false))
+        assertTrue(crow140ExplicitUntilStop("واصل الحديث معه دون انقطاع"))
+        // Item 4: consult only hard repeated programming/security.
+        assertTrue(crow140ConsultWorthy("بناء التطبيق يفشل Gradle", 3))
+        assertTrue(crow140ConsultWorthy("كود كبير مهم", 0, 9000))
+        assertFalse(crow140ConsultWorthy("شلونك حبيبي", 9))
+        assertFalse(crow140ConsultWorthy("خطأ بسيط", 1))
+        // Item 3: social person intent, models never routed there.
+        assertTrue(crow140SocialIntent("راسل أحمد بالتليجرام وكمل وياه"))
+        assertTrue(crow140SocialIntent("سولف وياها بالانستا"))
+        assertFalse(crow140SocialIntent("حاور DeepSeek"))
+        assertEquals("https://web.telegram.org/k/",
+            crow140SocialUrlFor("تيليغرام"))
+        assertTrue(crow140IsSocialHost("web.telegram.org"))
+        // Item 9: toolkit catalog real plans + honest limits.
+        assertTrue(CROW140_TOOLKIT.size >= 20)
+        assertEquals("nmap", crow140ToolPlan("nmap")?.key)
+        assertTrue(crow140ToolPlan("podman")!!.limit.contains("مستحيل"))
+        assertTrue(crow140ToolPlan("ghidra")!!.limit.contains("radare2"))
+        assertEquals(null, crow140ToolPlan("metasploit"))
+        // Item 10: project map, network awareness, intent, voice.
+        val summary = crow140ProjectSummary(listOf(
+            "app/MainActivity.kt", "app/build.gradle.kts", "a.py"))
+        assertTrue(summary.contains("kt=1"))
+        assertTrue(summary.contains("MainActivity.kt"))
+        assertTrue(crow140NetworkDecision("بحث عميق حساس", false, "")
+            .contains("فعّل Tor"))
+        assertTrue(crow140NetworkDecision("سوالف", true, "")
+            .contains("متحقق"))
+        assertTrue(crow140IntentContext("شلونك حبيبي", "")
+            .contains("سوالف"))
+        assertTrue(crow140IraqiSpeechText("شلونك هسه")
+            .contains("شْلونَك"))
+        // Item 1: proactive dedupe + quiet hours.
+        assertTrue(crow140ProactiveDecision(
+            listOf("فشل بناء"), 12, "old", "new"))
+        assertFalse(crow140ProactiveDecision(
+            listOf("فشل بناء"), 12, "same", "same"))
+        assertFalse(crow140ProactiveDecision(
+            listOf("فشل بناء"), 2, "old", "new"))
+        // New tools registered and sensitive where external.
+        val names = crowTools().let { arr ->
+            (0 until arr.length()).map {
+                arr.getJSONObject(it).getJSONObject("function")
+                    .getString("name") } }
+        listOf("consult_model", "social_conversation", "linux_toolkit",
+            "model_api_chat", "parallel_agents", "project_understand",
+            "visual_memory_search", "proactive_review")
+            .forEach { assertTrue(it, it in names) }
+        assertEquals(names.size, names.toSet().size)
+        assertTrue("social_conversation" in CROW140_SENSITIVE)
+        assertTrue(crow140PromptNote().contains("consult_model"))
     }
 }

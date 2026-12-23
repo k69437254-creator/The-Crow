@@ -149,7 +149,7 @@ fun CrowAvatar(size: Int = 44) {
 fun CrowApp() {
     val ctx = LocalContext.current
     val store = remember { CrowStore(ctx) }
-    LaunchedEffect(Unit) { scheduleProactive(ctx); scheduleCrow134PendingWatch(ctx) }
+    LaunchedEffect(Unit) { scheduleProactive(ctx); scheduleCrow134PendingWatch(ctx); crow140ScheduleBackground(ctx) }
     val agent = remember { CrowAgent(store) }
     // Application-level scope: work survives leaving the chat/screen.
     val scope = remember { kotlinx.coroutines.CoroutineScope(
@@ -703,44 +703,6 @@ fun CrowApp() {
                             Column(Modifier.weight(1f)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text("الغراب", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Bone)
-                                    // Tiny enabled-tool icons beside the name.
-                                    if (VpnState.activeCountry.value.isNotBlank()) {
-                                        Spacer(Modifier.width(7.dp))
-                                        Row(Modifier.clip(RoundedCornerShape(9.dp))
-                                            .background(Color(0xFF0D2A18))
-                                            .border(1.dp, Color(0xFF2E7D4F), RoundedCornerShape(9.dp))
-                                            .clickable { stopCrowVpn(ctx); store.vpnCountry = "" }
-                                            .padding(horizontal = 6.dp, vertical = 2.dp),
-                                            verticalAlignment = Alignment.CenterVertically) {
-                                            Icon(Icons.Filled.Shield, "VPN مفعّل — اضغط للإلغاء",
-                                                tint = Color(0xFF9BE7C4), modifier = Modifier.size(13.dp))
-                                            Spacer(Modifier.width(3.dp))
-                                            Text(VpnState.activeCountry.value,
-                                                color = Color(0xFF9BE7C4), fontSize = 10.sp,
-                                                fontWeight = FontWeight.Bold, maxLines = 1)
-                                            Icon(Icons.Filled.Close, "إلغاء VPN",
-                                                tint = Color(0xFFE8A0B0), modifier = Modifier.size(11.dp))
-                                        }
-                                    }
-                                    if (TorState.active.value) {
-                                        Spacer(Modifier.width(6.dp))
-                                        Row(Modifier.clip(RoundedCornerShape(9.dp))
-                                            .background(Color(0xFF1E0F2A))
-                                            .border(1.dp, Color(0xFF7D4698), RoundedCornerShape(9.dp))
-                                            .clickable { showTor = true }
-                                            .padding(horizontal = 6.dp, vertical = 2.dp),
-                                            verticalAlignment = Alignment.CenterVertically) {
-                                            Text("🧅", fontSize = 11.sp)
-                                            Spacer(Modifier.width(3.dp))
-                                            Text("Tor", color = Color(0xFFD9B8F0), fontSize = 10.sp,
-                                                fontWeight = FontWeight.Bold, maxLines = 1)
-                                        }
-                                    }
-                                    if (LiveWork.linuxActive.value) {
-                                        Spacer(Modifier.width(6.dp))
-                                        Icon(Icons.Filled.Terminal, "لينكس يعمل",
-                                            tint = Color(0xFF9BE29B), modifier = Modifier.size(15.dp))
-                                    }
                                 }
                                 Text(if (busy || CrowTaskState.header.value != "متصل")
                                         CrowTaskState.header.value else "متصل",
@@ -755,9 +717,13 @@ fun CrowApp() {
                         }
                         // Explicit top banner: «الوكيل يستخدم Tor/VPN» only
                         // on verified connection; «يفعّل…» while trying.
-                        val netLabels = networkBannerLabels(
+                        // 1.40 item 8: badges once, under his name,
+                        // «الغراب يستعمل Tor/VPN/لينكس», never repeated
+                        // beside the name.
+                        val netLabels = crow140BannerLabels(
                             TorState.active.value, TorState.status.value,
-                            VpnState.activeCountry.value, VpnState.status.value)
+                            VpnState.activeCountry.value, VpnState.status.value,
+                            LiveWork.linuxActive.value)
                         if (netLabels.isNotEmpty()) {
                             Spacer(Modifier.height(8.dp))
                             Row(Modifier.fillMaxWidth(),
@@ -773,7 +739,7 @@ fun CrowApp() {
                                             RoundedCornerShape(11.dp))
                                         .padding(horizontal = 10.dp, vertical = 5.dp),
                                         verticalAlignment = Alignment.CenterVertically) {
-                                        Text(if (isTor) "🧅" else "🛡️", fontSize = 12.sp)
+                                        Text(when { isTor -> "🧅"; label.contains("لينكس") -> "🐧"; else -> "🛡️" }, fontSize = 12.sp)
                                         Spacer(Modifier.width(5.dp))
                                         Text(label, fontSize = 12.sp,
                                             fontWeight = FontWeight.Bold,
@@ -1942,6 +1908,33 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
             modifier = Modifier.padding(top = 8.dp)) {
             Text(if (store.secrets.has("device_tree_uri"))
                 "تغيير مجلد الجهاز الممنوح" else "اختيار مجلد من الجهاز") }
+        Spacer(Modifier.height(18.dp))
+        Text("مفاتيح API النماذج (اختياري)", fontWeight = FontWeight.Bold, color = Bone)
+        Text("إن عندك مفتاح DeepSeek أو Gemini أو Qwen أو OpenAI الصقه هنا بنفسك؛ يُحفظ مشفراً ولا يظهر أبداً، وبه يستشير الغراب النموذج مباشرة دون تصفح. اترك ما لا عندك فارغاً، وبدونها يستشير بصفحات النماذج.",
+            color = Dim, fontSize = 12.sp)
+        var dsKey by remember { mutableStateOf("") }
+        var gmKey by remember { mutableStateOf("") }
+        var qwKey by remember { mutableStateOf("") }
+        var oaKey by remember { mutableStateOf("") }
+        listOf(
+            Triple("DeepSeek API key", dsKey, { v: String -> dsKey = v }),
+            Triple("Gemini API key", gmKey, { v: String -> gmKey = v }),
+            Triple("Qwen API key", qwKey, { v: String -> qwKey = v }),
+            Triple("OpenAI API key", oaKey, { v: String -> oaKey = v })
+        ).forEach { (label, value, set) ->
+            OutlinedTextField(value, set, Modifier.fillMaxWidth(),
+                label = { Text(label + " (فارغ للإبقاء)") }, singleLine = true,
+                visualTransformation = PasswordVisualTransformation())
+        }
+        Button(onClick = {
+            if (dsKey.isNotBlank()) store.secrets.put("model_api_key_deepseek", dsKey.trim())
+            if (gmKey.isNotBlank()) store.secrets.put("model_api_key_gemini", gmKey.trim())
+            if (qwKey.isNotBlank()) store.secrets.put("model_api_key_qwen", qwKey.trim())
+            if (oaKey.isNotBlank()) store.secrets.put("model_api_key_openai", oaKey.trim())
+            dsKey = ""; gmKey = ""; qwKey = ""; oaKey = ""
+            note = "حُفظت مفاتيح API النماذج مشفرة ✓"
+        }, colors = ButtonDefaults.buttonColors(containerColor = Blood),
+            modifier = Modifier.padding(top = 8.dp)) { Text("حفظ مفاتيح النماذج") }
         Spacer(Modifier.height(18.dp))
         Text("🎨 مفتاح وسائط مجاني (اختياري)", fontWeight = FontWeight.Bold, color = Bone)
         Text("عندي أكثر من 20 أداة صور وفيديو بتبديل تلقائي. بلا مفتاح أستعمل المجاني المتاح، " +

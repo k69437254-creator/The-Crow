@@ -243,6 +243,7 @@ fun crowTools(extra: JSONArray = JSONArray()): JSONArray {
     crow133Tools(all)
     crow134Tools(all)
     crow136Tools(all)
+    crow140Tools(all)
     val c126 = crow126ToolDefs()
     for (i in 0 until c126.length()) all.put(c126.getJSONObject(i))
     val c127 = crow127ToolDefs()
@@ -647,6 +648,7 @@ ${crow134CorePromptNote()}
 ${crow134PromptNote()}
 ${crow135PromptNote()}
 ${crow136PromptNote()}
+${crow140PromptNote()}
 قاعدة السكرين والمطابقة: إن طلب آرام سكريناً من مكان مسمّى (مستودع/موقع/تطبيق/صفحة، مثل «سكرين من مستودع فريدا في غيتهوب») افتح ذلك المكان نفسه أولاً بمتصفحك، تحقق من عنوان الصفحة ورابطها أنه المكان المطلوب فعلاً، ثم التقط screenshot target=browser وأرسله. ممنوع إرسال سكرين محادثتنا أو نتيجة سابقة بدل طلبه، وممنوع ادعاء الإغلاق/الإرسال/أي فعل قبل تنفيذه والتحقق من حالته فعلياً. عمّم: نفّذ الطلب نفسه، تحقق النتيجة مقابله قبل الإرسال، وإن اختلفت صحّح بنفسك.
 تطبيقات سطح مكتبك الآن 29 تطبيقاً فعلياً: العشرة الأصلية (Home/File Manager/Web Browser/Tor Browser/VPN Client/Gmail/GitHub/MCP/Phone/Trash) وTerminal و12 بقائمة Applications (Code Lab وSecurity Center وProject Dashboard وDatabase Explorer وMedia Studio وNotes & Docs وTask Scheduler وNetwork Tools وPassword Vault وAutomation Studio وLearning Center وScreenshot Manager) و6 تطبيقات ذكاء 1.27 (Self Verify وSkill Lab وKnowledge Graph وAgenda وEncrypted Backup وResource Manager)، وكلها تعمل فعلياً. تثبيت تطبيق جديد على سطح مكتبك بـinstall_desktop_app بموافقة آرام وتحقق بصمة فيظهر أيقونة ويعمل. فتح الكمبيوتر يفتح على سطح المكتب نفسه دائماً.
 """.trimIndent()
@@ -776,6 +778,32 @@ class CrowAgent(private val store: CrowStore) {
                 "عملك workspace/inbox/${attachment.name} " +
                 "(${attachment.length()} بايت) وحلّلته فعلياً]\n" +
                 CrowMedia.analyzeAttachment(store, attachment, attachmentMime, userText)
+                    .also { analysis ->
+                        crow140IndexVisual(store,
+                            "workspace/inbox/${attachment.name}",
+                            attachmentMime, analysis)
+                    }
+        }
+        // 1.40 item 3: converse with a person on Telegram/Instagram/
+        // Facebook/… in the same continuous loop; content/goal go
+        // through Aram's approval card inside execute().
+        if (attachment == null && crow140SocialIntent(userText)) {
+            onEvent("waiting-model")
+            val args = JSONObject()
+                .put("platform", userText)
+                .put("person", "")
+                .put("goal", userText)
+                .put("first_message", "")
+            return try {
+                execute("social_conversation", args, approval,
+                    login, onAttachment, onReaction)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                "تعثّرت محادثة المنصة: " +
+                    "${e.message ?: e.javaClass.simpleName}. " +
+                    "الجلسة محفوظة بكمبيوتري؛ قل «استمر» وأكمل."
+            }
         }
         // 1.36: long conversation with another model is ONE loop —
         // send, wait for the other model to finish generating (a
@@ -848,6 +876,13 @@ class CrowAgent(private val store: CrowStore) {
         // before every decision, so he explores how to execute from
         // what is actually on his screen instead of guessing.
         context += crowPerception(store, history)
+        // 1.40: deep intent + verified Tor/VPN awareness.
+        if (attachment == null) {
+            context += crow140IntentContext(userText, turnRecentContext)
+            context += "\n[وعي الشبكة: " + crow140NetworkDecision(
+                userText, TorState.active.value,
+                VpnState.activeCountry.value) + "]"
+        }
         val effectiveText = userText + context
         val key = store.secrets.get("azure_key")
         if (key.isBlank()) return localFallback(userText, context)
@@ -1129,6 +1164,20 @@ class CrowAgent(private val store: CrowStore) {
                 Crow134FailureGuard.instructionFor(store, toolName, result,
                     userText)?.let { failureInstructions += it }
             }
+            // 1.40 item 4: repeated failure on a programming/
+            // authorized-security task earns one exact consult
+            // automatically — reference only, then he fixes himself.
+            val failureCount = toolEvidence.count {
+                crow134ClassifyToolFailure("", it) != null ||
+                    it.contains("تعذّر") || it.contains("فشل") }
+            if (crow140ConsultWorthy(userText, failureCount) &&
+                toolEvidence.none { it.contains("حل مستشار") ||
+                    it.contains("استشرت نموذجاً") })
+                failureInstructions += "فشلت مراراً بمشكلة برمجية/" +
+                    "أمنية مصرّحة: استعمل consult_model الآن بنفسك " +
+                    "واشرح المشكلة والخطأ بدقة وخذ الحل الدقيق فقط " +
+                    "كمرجع، ثم طبّقه وتحقق بنفسك. لا ترجع لآرام " +
+                    "قبل الاستشارة ومحاولة الإصلاح."
             failureInstructions.forEach { ins ->
                 messages.put(JSONObject().put("role", "system")
                     .put("content", ins))
@@ -1190,7 +1239,7 @@ suspend fun execute(name: String, a: JSONObject,
                 "result")
             return routed
         }
-        if (name in SENSITIVE_TOOLS || name in CROW126_SENSITIVE || name in CROW127_SENSITIVE || name in CROW129_SENSITIVE || name in CROW130_SENSITIVE || name in CROW131_SENSITIVE || name in CROW133_SENSITIVE || name in CROW134_SENSITIVE || name in CROW136_SENSITIVE || name.startsWith("mcp__")) {
+        if (name in SENSITIVE_TOOLS || name in CROW126_SENSITIVE || name in CROW127_SENSITIVE || name in CROW129_SENSITIVE || name in CROW130_SENSITIVE || name in CROW131_SENSITIVE || name in CROW133_SENSITIVE || name in CROW134_SENSITIVE || name in CROW136_SENSITIVE || name in CROW140_SENSITIVE || name.startsWith("mcp__")) {
             // Precise approval text: what Crow will do, on which
             // account/files/content — rows (▸ label: value) fill the
             // details box of the allow/deny card exactly.
@@ -1282,6 +1331,29 @@ suspend fun execute(name: String, a: JSONObject,
                     "الغراب يريد إدارة خادم MCP خارجي.\n" +
                     "▸ الإجراء: ${a.optString("action")} خادم MCP\n" +
                     "▸ الخادم: ${a.optString("name")}\n▸ الرابط: ${a.optString("url")}"
+                "social_conversation" ->
+                    "الغراب يريد مراسلة شخص بمنصة تواصل بحلقة مستمرة.\n" +
+                    "▸ المنصة/الطلب: ${a.optString("platform").take(200)}\n" +
+                    "▸ الشخص: ${a.optString("person").ifBlank { "كما حددته بطلبك" }}\n" +
+                    "▸ الهدف والحدود: ${a.optString("goal").take(400)}\n" +
+                    "▸ أول رسالة: ${a.optString("first_message").ifBlank { "يولّدها ضمن الهدف" }.take(300)}"
+                "consult_model" ->
+                    "الغراب يريد استشارة نموذج آخر بالحل الدقيق فقط.\n" +
+                    "▸ المشكلة: ${a.optString("problem").take(400)}\n" +
+                    "▸ النموذج: ${a.optString("model").ifBlank { "الأنسب/المتاح" }}"
+                "linux_toolkit" ->
+                    "الغراب يريد أداة لينكس بكمبيوتره.\n" +
+                    "▸ الإجراء: ${a.optString("action")}\n" +
+                    "▸ الأداة: ${a.optString("tool")}\n" +
+                    "▸ الأمر: ${a.optString("command").take(400)}"
+                "model_api_chat" ->
+                    "الغراب يريد مراسلة نموذج بمفتاح API المحفوظ مشفراً.\n" +
+                    "▸ المزود: ${a.optString("provider").ifBlank { "المتاح" }}\n" +
+                    "▸ الرسالة: ${a.optString("message").take(400)}"
+                "parallel_agents" ->
+                    "الغراب يريد مهام متوازية حقيقية.\n" +
+                    "▸ الهدف: ${a.optString("goal").take(300)}\n" +
+                    "▸ المهام: ${a.optString("subtasks").take(400)}"
                 else -> if (name.startsWith("mcp__"))
                     "الغراب يريد استدعاء أداة MCP خارجية.\n" +
                     "▸ الإجراء: استدعاء أداة MCP\n▸ الأداة: $name\n" +
@@ -1696,7 +1768,8 @@ suspend fun execute(name: String, a: JSONObject,
                 "current_time" -> "الآن: ${scheduleLabel(System.currentTimeMillis())} (Asia/Baghdad حسب جهاز آرام)"
                 "request_login" -> if (login(a.optString("url"), a.optString("reason")))
                     "أكمل آرام تسجيل الدخول بنفسه في النافذة الداخلية. تابع المهمة." else "ألغى آرام تسجيل الدخول."
-                else -> crow136Tool(store, name, a)
+                else -> crow140Tool(store, name, a)
+                    ?: crow136Tool(store, name, a)
                     ?: crow134Tool(store, name, a)
                     ?: crow133Tool(store, name, a)
                     ?: crow131Tool(store, name, a, lastHistory, onAttachment)
