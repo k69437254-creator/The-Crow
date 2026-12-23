@@ -79,6 +79,13 @@ fun crow141IsStopRequest(text: String): Boolean {
     if (crow141Contains(t, "توقف بعدها", "وقف بعدها",
             "توقف بعد ما", "وقف بعد ما", "بعدها توقف"))
         return false
+    // "Stop using X and continue the conversation" stops X, not
+    // the conversation (existing 1.36 regression case).
+    if (crow141Contains(t, "كمل المحادثه", "واصل الحديث",
+            "استمر بالمحادثه", "كمل وياه", "واصل وياه",
+            "استمر وياه") &&
+        !crow141Contains(t, "وقف المحادثه", "اوقف المحادثه",
+            "لا تراسل", "لا تكلم")) return false
     // Questions about stopping are talk, not an order.
     val question = crow141Has(t, "ليش", "لماذا", "هل", "شلون",
         "كيف", "متى", "شنو") &&
@@ -216,11 +223,11 @@ fun crow141Intent(text: String, recent: String = ""): String {
         (model && crow141Contains(t, "راسل", "حاور", "ناقش",
             "سولف", "واصل", "استمر", "كمل")))
         return "model_conversation"
-    if (crow141Contains(t, "ابني", "ابن", "تطبيق", "apk",
-            "بناء", "انشر", "ارفع التحديث")) return "build"
     if (crow141Contains(t, "صلح", "اصلح", "عطل", "يفشل",
             "فشل", "خطا", "مشكله", "ما يشتغل", "علق"))
         return "fix"
+    if (crow141Contains(t, "ابني", "ابن", "تطبيق", "apk",
+            "بناء", "انشر", "ارفع التحديث")) return "build"
     if (crow141Contains(t, "ابحث", "دور", "فتش", "بحث عميق",
             "تحقق", "تاكد")) return "search"
     if (crow141Contains(t, "صوره", "فيديو", "اغنيه", "صوت",
