@@ -284,7 +284,7 @@ suspend fun youtubeSearchFirst(query: String): String? {
         "https://www.youtube.com/results?search_query=$enc",
         timeoutMs = 30000)
     if (code !in 200..299) return null
-    return Regex("\\"videoId\\":\\"([A-Za-z0-9_-]{11})\\"")
+    return Regex("\"videoId\":\"([A-Za-z0-9_-]{11})\"")
         .find(body)?.groupValues?.get(1)
 }
 

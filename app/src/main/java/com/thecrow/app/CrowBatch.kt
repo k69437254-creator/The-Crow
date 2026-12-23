@@ -194,6 +194,14 @@ data class IpInfo(val ip: String, val country: String, val code: String, val cit
     fun label() = "IP: $ip — الدولة: $country ($code)، المدينة: $city، المزود: $org"
 }
 
+/** اسم دولة إنجليزي من رمزها (JP -> Japan) لقياس IP. */
+fun countryNameForCode(code: String): String =
+    if (code.length == 2)
+        java.util.Locale("", code.uppercase())
+            .getDisplayCountry(java.util.Locale.ENGLISH)
+            .ifBlank { code }
+    else code
+
 /** قياس IP العام من عدة مصادر بالتوازي؛ أول مصدر يردّ يكفي، فقياس
  * ميت لا يستغرق إلا مهلة واحدة لا ثلاثاً متتابعة (كان يبقي الهاتف
  * بلا نت دقائق أثناء تجربة خوادم VPN الميتة). */

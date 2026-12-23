@@ -238,7 +238,7 @@ private fun c126Bitmap(file: File, maxDim: Int = 720): Bitmap? = try {
         BitmapFactory.Options().apply { inSampleSize = sample })
 } catch (e: Throwable) { null }
 
-private suspend fun c126Io(block: () -> String): String =
+private suspend fun c126Io(block: suspend () -> String): String =
     withContext(Dispatchers.IO) {
         try { block() } catch (e: Throwable) {
             "تعذّر: ${e.message ?: e.javaClass.simpleName}"
