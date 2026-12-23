@@ -2048,8 +2048,22 @@ private suspend fun c126PythonPkg(store: CrowStore, a: JSONObject): String =
                 (fn.contains("py3-none-any") || fn.contains("py2.py3-none-any") ||
                  fn.contains("cp312") && fn.contains("android"))) { wheel = u; break }
         }
-        val w = wheel ?: return@withContext "لا wheel نقية متوافقة للحزمة $pkg $version " +
-            "(تحتاج بناءً أصلياً؛ جرّب linux_pkg pip داخل لينكس). لم أثبّت شيئاً."
+        val w = wheel ?: run {
+            // 1.31: C-extension packages (cryptography/paramiko/Pillow)
+            // install for real inside Crow's Alpine Linux instead of
+            // failing: native musl wheels + full site-packages there.
+            val importName = a.optString("import_name").ifBlank {
+                pkg.lowercase().replace('-', '_') }
+            val cmd = "(command -v pip3 >/dev/null || " +
+                "apk add --no-cache python3 py3-pip) && " +
+                "pip3 install --break-system-packages " +
+                shellQuote(pkg) + " && python3 -c " +
+                shellQuote("import $importName; print('import OK')")
+            val out = CrowLinux.shell(store.appContext, cmd, 600)
+            return@withContext "لا wheel نقية لـ$pkg $version، فثبّتها " +
+                "داخل لينكس الغراب فعلياً (حزم C-extension تعمل هناك " +
+                "بـsite-packages كاملة):\n" + out.take(3000)
+        }
         val url = w.optString("url")
         val expectedSha = w.optJSONObject("digests")?.optString("sha256").orEmpty()
         val bytes = try {

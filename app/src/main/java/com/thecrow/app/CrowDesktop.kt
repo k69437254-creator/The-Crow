@@ -115,7 +115,14 @@ fun extractMailLinks(text: String): List<String> =
 
 @Composable
 fun CrowDesktopScreen(store: CrowStore, back: () -> Unit,
-                      openSettings: () -> Unit = {}) {
+                      openSettings: () -> Unit = {},
+                      userDriven: Boolean = false) {
+    // 1.31 «حاسوبي» full screen: Aram drives the apps himself and
+    // signs in himself — touch is his by default there. In the chat
+    // popup Crow drives while working; «التحكم» hands touch over.
+    LaunchedEffect(userDriven) {
+        if (userDriven) CrowBrowser.userControl.value = true
+    }
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     // فتح الكمبيوتر يفتح على سطح المكتب الحقيقي نفسه (خلفية الغراب
@@ -671,19 +678,31 @@ private fun DesktopVpn(store: CrowStore) {
 
 @Composable
 private fun DesktopGmail(store: CrowStore, openBrowser: () -> Unit) {
-    // 1.30: native Gmail app (IMAP list/read/search/codes), not a
-    // web page. Needs Aram's App Password in encrypted settings.
+    // 1.31 real Gmail: IMAP list/read/search/codes/mark-read/delete +
+    // SMTP send + in-app sign-in form Aram fills himself (encrypted),
+    // plus a web sign-in window he drives. Not a dressed web page.
+    val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboardManager.current
     var mails by remember { mutableStateOf<List<NativeMail>>(emptyList()) }
     var status by remember { mutableStateOf("يقرأ بريد الغراب بـIMAP…") }
     var query by remember { mutableStateOf("") }
     var openMail by remember { mutableStateOf<NativeMail?>(null) }
+    var showLogin by remember { mutableStateOf(
+        !store.secrets.has("agent_email") ||
+            !store.secrets.has("gmail_app_password")) }
+    var emailField by remember { mutableStateOf(store.secrets.get("agent_email")) }
+    var passField by remember { mutableStateOf("") }
+    var showCompose by remember { mutableStateOf(false) }
+    var toField by remember { mutableStateOf("") }
+    var subjectField by remember { mutableStateOf("") }
+    var bodyField by remember { mutableStateOf("") }
     fun load(q: String = "") {
         scope.launch {
             status = "يقرأ بريد الغراب بـIMAP…"
             val (list, note) = fetchNativeMail(store, 25, q)
             mails = list; status = note
+            if (list.isEmpty() && note.contains("غير مفعّل")) showLogin = true
         }
     }
     LaunchedEffect(Unit) { load() }
@@ -697,9 +716,79 @@ private fun DesktopGmail(store: CrowStore, openBrowser: () -> Unit) {
             Spacer(Modifier.width(8.dp))
             Text("Gmail", color = Bone, fontSize = 17.sp,
                 fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            TextButton(onClick = { showCompose = !showCompose }) {
+                Text("✉️ إنشاء", color = Bone, fontSize = 12.sp) }
+            TextButton(onClick = { showLogin = !showLogin }) {
+                Text("تسجيل الدخول", color = Bone, fontSize = 12.sp) }
             IconButton(onClick = { openMail = null; load(query) }) {
                 Icon(Icons.Filled.Refresh, "تحديث", tint = Dim)
             }
+        }
+        if (showLogin) Column(Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp)).background(Panel2)
+            .padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("سجّل دخول بريد الغراب بنفسك يا آرام: إيميله + كلمة سر " +
+                "تطبيق Gmail (App Password من myaccount.google.com/" +
+                "apppasswords) — تُحفظ مشفرة على الجهاز فقط.",
+                color = Dim, fontSize = 12.sp)
+            OutlinedTextField(emailField, { emailField = it },
+                label = { Text("إيميل الغراب") }, singleLine = true,
+                modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(passField, { passField = it },
+                label = { Text("كلمة سر تطبيق Gmail") }, singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                modifier = Modifier.fillMaxWidth())
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = {
+                    if (emailField.isNotBlank())
+                        store.secrets.put("agent_email", emailField.trim())
+                    if (passField.isNotBlank())
+                        store.secrets.put("gmail_app_password",
+                            passField.replace(" ", ""))
+                    passField = ""; showLogin = false
+                    status = "حُفظ الدخول مشفراً ✓ يقرأ البريد الآن…"
+                    load(query)
+                }, colors = ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFFEA4335))) {
+                    Text("حفظ وتسجيل الدخول", color = Color.White) }
+                OutlinedButton(onClick = {
+                    // Web sign-in window Aram drives himself; session
+                    // persists in Crow's browser. Google may refuse
+                    // WebView — then IMAP above is the real path.
+                    CrowBrowser.userControl.value = true
+                    scope.launch {
+                        CrowBrowser.open(ctx,
+                            "https://accounts.google.com/signin?service=mail")
+                    }
+                    openBrowser()
+                }) { Text("دخول Google بالويب بنفسي", color = Bone) }
+            }
+        }
+        if (showCompose) Column(Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp)).background(Panel2)
+            .padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(toField, { toField = it },
+                label = { Text("إلى") }, singleLine = true,
+                modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(subjectField, { subjectField = it },
+                label = { Text("الموضوع") }, singleLine = true,
+                modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(bodyField, { bodyField = it },
+                label = { Text("نص الرسالة") },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 80.dp))
+            Button(onClick = {
+                scope.launch {
+                    status = "يرسل فعلياً عبر SMTP…"
+                    status = sendGmailReal(store, toField.trim(),
+                        subjectField, bodyField)
+                    if (status.contains("أُرسل")) {
+                        showCompose = false
+                        toField = ""; subjectField = ""; bodyField = ""
+                    }
+                }
+            }, colors = ButtonDefaults.buttonColors(
+                containerColor = Color(0xFFEA4335))) {
+                Text("إرسال فعلي", color = Color.White) }
         }
         OutlinedTextField(query, { query = it },
             placeholder = { Text("بحث في البريد", fontSize = 13.sp) },
@@ -723,16 +812,26 @@ private fun DesktopGmail(store: CrowStore, openBrowser: () -> Unit) {
             }
             Text("من: ${opened.from}\n${opened.date}", color = Dim,
                 fontSize = 11.5.sp)
-            if (opened.codes.isNotEmpty())
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.padding(vertical = 6.dp)) {
-                    opened.codes.forEach { code ->
-                        FilterChip(selected = false, onClick = {
-                            clipboard.setText(AnnotatedString(code))
-                            status = "اننسخ الكود $code ✓"
-                        }, label = { Text("نسخ الكود $code", fontSize = 11.sp) })
-                    }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.padding(vertical = 6.dp)) {
+                opened.codes.forEach { code ->
+                    FilterChip(selected = false, onClick = {
+                        clipboard.setText(AnnotatedString(code))
+                        status = "اننسخ الكود $code ✓"
+                    }, label = { Text("نسخ الكود $code", fontSize = 11.sp) })
                 }
+                TextButton(onClick = {
+                    scope.launch {
+                        status = gmailFlagAction(store, opened.seq, "seen")
+                    }
+                }) { Text("تعليم كمقروء", fontSize = 12.sp) }
+                TextButton(onClick = {
+                    scope.launch {
+                        status = gmailFlagAction(store, opened.seq, "delete")
+                        openMail = null; load(query)
+                    }
+                }) { Text("حذف", color = Color(0xFFE8A0B0), fontSize = 12.sp) }
+            }
             SelectionContainer {
                 Text(opened.body.ifBlank { "(بلا نص مقروء)" },
                     color = Color(0xFFD8D2C8), fontSize = 13.sp,
@@ -780,23 +879,43 @@ private fun DesktopGmail(store: CrowStore, openBrowser: () -> Unit) {
 
 @Composable
 private fun DesktopYouTube(store: CrowStore) {
-    // 1.30: native YouTube app (search + in-app playback), not a page.
+    // 1.31 real YouTube: multi-source search (one source returning 0
+    // on Aram's network killed 1.30), thumbnails, inline embed
+    // playback in this window with play/pause, downloaded-stream
+    // fallback, and a Google sign-in window Aram drives himself.
+    val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    var query by remember { mutableStateOf("") }
+    var query by remember { mutableStateOf(CrowYouTubeState.query.value) }
     var videos by remember { mutableStateOf<List<NativeVideo>>(emptyList()) }
     var status by remember { mutableStateOf("ابحث عن فيديو أو أغنية…") }
-    var playing by remember { mutableStateOf<NativeVideo?>(null) }
+    var playing by remember { mutableStateOf<NativeVideo?>(
+        CrowYouTubeState.videoId.value.takeIf { it.isNotBlank() }?.let {
+            NativeVideo(it, CrowYouTubeState.title.value.ifBlank { "يوتيوب" },
+                "", "https://i.ytimg.com/vi/$it/hqdefault.jpg") }) }
+    var streamFile by remember { mutableStateOf<java.io.File?>(null) }
     fun search(q: String) {
         if (q.isBlank()) return
         scope.launch {
-            status = "يبحث في YouTube…"
-            videos = searchNativeVideos(q)
+            status = "يبحث في YouTube بكل مصادره…"
+            videos = searchYouTubeReal(q)
             status = if (videos.isEmpty())
-                "ما لقيت نتائج فعلية لـ«$q»؛ جرّب صياغة ثانية."
+                "ما لقيت نتائج فعلية لـ«$q» بكل المصادر؛ جرّب صياغة ثانية."
             else "${videos.size} نتيجة حقيقية"
         }
     }
-    LaunchedEffect(Unit) { search("أغاني عراقية") }
+    LaunchedEffect(CrowYouTubeState.nonce.value) {
+        val id = CrowYouTubeState.videoId.value
+        if (id.isNotBlank() && playing?.id != id) {
+            playing = NativeVideo(id,
+                CrowYouTubeState.title.value.ifBlank { "يوتيوب" }, "",
+                "https://i.ytimg.com/vi/$id/hqdefault.jpg")
+            streamFile = null
+        }
+    }
+    LaunchedEffect(Unit) {
+        if (videos.isEmpty()) search(
+            CrowYouTubeState.query.value.ifBlank { "أغاني عراقية" })
+    }
     Column(Modifier.fillMaxSize()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(36.dp).clip(RoundedCornerShape(9.dp))
@@ -807,6 +926,14 @@ private fun DesktopYouTube(store: CrowStore) {
             Spacer(Modifier.width(8.dp))
             Text("YouTube", color = Bone, fontSize = 17.sp,
                 fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            TextButton(onClick = {
+                CrowBrowser.userControl.value = true
+                CrowDesktopState.show("browser")
+                scope.launch {
+                    CrowBrowser.open(ctx,
+                        "https://accounts.google.com/signin?service=youtube")
+                }
+            }) { Text("تسجيل الدخول بنفسي", color = Bone, fontSize = 12.sp) }
         }
         OutlinedTextField(query, { query = it },
             placeholder = { Text("بحث YouTube", fontSize = 13.sp) },
@@ -824,26 +951,83 @@ private fun DesktopYouTube(store: CrowStore) {
             Text("▶ ${now.title}", color = Bone, fontSize = 13.sp,
                 fontWeight = FontWeight.Bold, maxLines = 2,
                 overflow = TextOverflow.Ellipsis)
-            Text(now.channel, color = Dim, fontSize = 11.5.sp)
+            if (now.channel.isNotBlank())
+                Text(now.channel, color = Dim, fontSize = 11.5.sp)
+            val sf = streamFile
+            if (sf != null) {
+                androidx.compose.ui.viewinterop.AndroidView(
+                    factory = { c ->
+                        android.widget.VideoView(c).apply {
+                            setVideoPath(sf.absolutePath)
+                            setOnPreparedListener { mp ->
+                                mp.isLooping = true
+                                runCatching { mp.setVolume(1f, 1f) }
+                                start()
+                                CrowPlayback.playing.value = true
+                                CrowPlayback.title.value = now.title
+                                status = "▶ يشتغل الآن بالبث المنزّل بصوته"
+                            }
+                            setOnClickListener {
+                                if (isPlaying) { pause()
+                                    CrowPlayback.playing.value = false }
+                                else { start()
+                                    CrowPlayback.playing.value = true }
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().height(190.dp)
+                        .clip(RoundedCornerShape(12.dp)))
+            } else {
+                // Inline embed stream: real playback inside this window,
+                // keeps playing while Aram types in the chat below.
+                androidx.compose.ui.viewinterop.AndroidView(
+                    factory = { c ->
+                        android.webkit.WebView(c).apply {
+                            settings.javaScriptEnabled = true
+                            settings.domStorageEnabled = true
+                            settings.mediaPlaybackRequiresUserGesture = false
+                            setBackgroundColor(android.graphics.Color.BLACK)
+                            webChromeClient =
+                                android.webkit.WebChromeClient()
+                            loadDataWithBaseURL("https://www.youtube.com/",
+                                "<html><body style='margin:0;background:#000'>" +
+                                "<iframe width='100%' height='100%' " +
+                                "src='https://www.youtube.com/embed/${now.id}" +
+                                "?autoplay=1&playsinline=1&rel=0' " +
+                                "frameborder='0' allow='autoplay; " +
+                                "encrypted-media; picture-in-picture' " +
+                                "allowfullscreen></iframe></body></html>",
+                                "text/html", "UTF-8", null)
+                            CrowPlayback.playing.value = true
+                            CrowPlayback.title.value = now.title
+                            status = "▶ يشتغل الآن داخل نافذة يوتيوب بصوته — " +
+                                "إن منع المقطع التضمين اضغط «بث مباشر»"
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().height(190.dp)
+                        .clip(RoundedCornerShape(12.dp)))
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.padding(vertical = 8.dp)) {
                 Button(onClick = {
                     scope.launch {
-                        status = "يشغّل داخل التطبيق…"
+                        status = "يجلب البث المباشر للمقطع…"
                         val made = runCatching {
-                            youtubePlay(store,
-                                "https://www.youtube.com/watch?v=${now.id}")
+                            youtubeDownload(store,
+                                "https://www.youtube.com/watch?v=${now.id}",
+                                false)
                         }.getOrNull()
-                        status = made?.note
-                            ?: "تعذّر التشغيل داخل التطبيق لهذا الفيديو."
+                        if (made != null) streamFile = made.file
+                        else status = "تعذّر جلب البث المباشر لهذا المقطع " +
+                            "على شبكتك؛ التضمين أعلاه هو البديل الحي."
                     }
                 }, colors = ButtonDefaults.buttonColors(
                     containerColor = Color(0xFFFF0033))) {
-                    Text("تشغيل هنا", color = Color.White)
-                }
-                OutlinedButton(onClick = { playing = null }) {
-                    Text("رجوع للنتائج", color = Bone)
-                }
+                    Text("بث مباشر", color = Color.White) }
+                OutlinedButton(onClick = {
+                    playing = null; streamFile = null
+                    CrowPlayback.stop()
+                }) { Text("إيقاف ورجوع", color = Bone) }
             }
         }
         LazyColumn(Modifier.weight(1f),
@@ -851,13 +1035,33 @@ private fun DesktopYouTube(store: CrowStore) {
             items(videos) { v ->
                 Row(Modifier.fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp)).background(Panel2)
-                    .clickable { playing = v }
+                    .clickable {
+                        playing = v; streamFile = null
+                        CrowYouTubeState.play(v.id, v.title)
+                    }
                     .padding(10.dp),
                     verticalAlignment = Alignment.CenterVertically) {
+                    var thumb by remember(v.id) {
+                        mutableStateOf<android.graphics.Bitmap?>(null) }
+                    LaunchedEffect(v.id) {
+                        thumb = withContext(Dispatchers.IO) {
+                            runCatching {
+                                val conn = java.net.URL(v.thumb)
+                                    .openConnection()
+                                conn.connectTimeout = 10000
+                                conn.readTimeout = 15000
+                                BitmapFactory.decodeStream(conn.inputStream)
+                            }.getOrNull()
+                        }
+                    }
                     Box(Modifier.size(width = 92.dp, height = 54.dp)
                         .clip(RoundedCornerShape(10.dp))
                         .background(Color(0xFF2A0208)),
                         contentAlignment = Alignment.Center) {
+                        val bmp = thumb
+                        if (bmp != null) Image(bmp.asImageBitmap(), v.title,
+                            Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Crop)
                         Icon(Icons.Filled.PlayCircle, "تشغيل",
                             tint = Color(0xFFFF0033),
                             modifier = Modifier.size(30.dp))

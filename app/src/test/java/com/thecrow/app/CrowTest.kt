@@ -926,4 +926,38 @@ class CrowTest {
         assertTrue(strings.any { it.contains("stream.m3u8") })
         assertTrue(STREAM_URL_RE.containsMatchIn(strings.joinToString("\n")))
     }
+
+    @Test fun crow131PopupIntents() {
+        assertTrue(isComputerCloseRequest("اغلقه"))
+        assertTrue(isComputerCloseRequest("أغلق الكمبيوتر"))
+        assertFalse(isComputerCloseRequest("افتح الكمبيوتر وشغل اغنية حلوة على ذوقك"))
+        assertEquals("youtube", computerAppForRequest("افتح يوتيوب"))
+        assertEquals("gmail", computerAppForRequest("افتح جيميل"))
+        assertEquals("", computerAppForRequest("استعرض شاشة كمبيوترك"))
+        assertNull(computerAppForRequest("شلونك حبيبي"))
+        assertEquals("youtube", computerAppForTool("youtube_play"))
+        assertEquals("browser", computerAppForTool("browser_click"))
+        assertNull(computerAppForTool("web_search"))
+    }
+    @Test fun crow131PerceptionFormat() {
+        val json = """{"url":"https://example.com/login","title":"Login",""" +
+            """"captcha":true,"loginForm":true,"mediaPlaying":false,""" +
+            """"text":"Sign in now","elements":[{"tag":"input",""" +
+            """"type":"password","label":"Password","x":0.5,"y":0.4}]}"""
+        val out = formatPerception(json)
+        assertTrue(out.contains("CAPTCHA"))
+        assertTrue(out.contains("نموذج تسجيل دخول"))
+        assertTrue(out.contains("Password"))
+        assertTrue(formatPerception("not json").contains("لا صفحة"))
+    }
+    @Test fun crow131YoutubeIdsAndSmtp() {
+        val ids = parseYoutubeIds(
+            "{\"videoId\":\"dQw4w9WgXcQ\"} https://youtu.be/abcdefghijk")
+        assertEquals(listOf("dQw4w9WgXcQ", "abcdefghijk"), ids)
+        val msg = buildSmtpMessage("crow@gmail.com", "a@b.com",
+            "موضوع", "سطر أول\nسطر ثانٍ")
+        assertTrue(msg.contains("From: crow@gmail.com"))
+        assertTrue(msg.contains("Subject: =?UTF-8?B?"))
+        assertTrue(msg.endsWith("\r\n.\r\n"))
+    }
 }

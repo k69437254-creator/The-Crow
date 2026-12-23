@@ -334,24 +334,8 @@ suspend fun youtubeDownload(store: CrowStore, url: String, audioOnly: Boolean): 
 
 /** أول نتيجة بحث يوتيوب عامة لاسم أغنية/مقطع، أو null بصدق. */
 /** أول نتائج بحث يوتيوب الحقيقية (حتى 5) بصيغة بحث واحدة. */
-suspend fun youtubeSearchIds(query: String): List<String> {
-    if (query.isBlank()) return emptyList()
-    val enc = URLEncoder.encode(query, "UTF-8")
-    val urls = listOf(
-        "https://www.youtube.com/results?search_query=$enc&hl=en&gl=US",
-        "https://music.youtube.com/search?q=$enc")
-    for (url in urls) {
-        val (code, body) = try {
-            Http.request(url, timeoutMs = 30000)
-        } catch (_: Throwable) { 0 to "" }
-        if (code !in 200..299 || body.isBlank()) continue
-        val ids = Regex("\"videoId\":\"([A-Za-z0-9_-]{11})\"")
-            .findAll(body).map { it.groupValues[1] }.distinct().take(5)
-            .toList()
-        if (ids.isNotEmpty()) return ids
-    }
-    return emptyList()
-}
+suspend fun youtubeSearchIds(query: String): List<String> =
+    searchYouTubeReal(query).map { it.id }.take(5)
 
 suspend fun youtubeSearchFirst(query: String): String? =
     youtubeSearchIds(query).firstOrNull()

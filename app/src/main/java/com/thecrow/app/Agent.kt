@@ -239,6 +239,7 @@ fun crowTools(extra: JSONArray = JSONArray()): JSONArray {
     crowToolsPart8(all)
     crow129Tools(all)
     crow130Tools(all)
+    crow131Tools(all)
     val c126 = crow126ToolDefs()
     for (i in 0 until c126.length()) all.put(c126.getJSONObject(i))
     val c127 = crow127ToolDefs()
@@ -506,8 +507,8 @@ private fun crowToolsPart7(all: JSONArray) {
         JSONObject().put("action", s("الإجراء")).put("url", s("رابط اختيارياً"))
             .put("text", s("نص زر/رابط/حقل اختيارياً")).put("value", s("قيمة/مقدار اختيارياً"))
             .put("fields", s("حقول JSON اختيارياً")), listOf("action")))
-    .put(tool("headless_browser", "تصفح خفي بمحرك WebView دون واجهة: افتح رابطاً أو ابحث وارجع ببنية الصفحة الحقيقية (نص/روابط/حقول/حواجز). CAPTCHA يعرض لآرام ولا يُتجاوز",
-        JSONObject().put("url", s("رابط اختيارياً")).put("query", s("بحث اختيارياً")),
+    .put(tool("headless_browser", "متصفح خفي حقيقي: WebView مخفي منفصل بنفس قوة الحي ونفس جلسته، لا يأخذ الشاشة ولا يزعج الصفحة الظاهرة. actions: open/read/click/type/state ويرجع بإدراك DOM كامل. CAPTCHA يعرض لآرام ولا يُتجاوز",
+        JSONObject().put("action", s("open/read/click/type/state")).put("url", s("رابط اختيارياً")).put("query", s("بحث اختيارياً")).put("text", s("نص ضغط/كتابة اختيارياً")),
         emptyList()))
     .put(tool("workflow", "سير عمل متعدد الخطوات ينفذ فعلياً خطوة خطوة بسجل: open/click/type/submit/fill_identity/account_create/site_login/scroll/read/screenshot/download/run_file/wait/assert_text/schedule/outreach. خطوات حساسة بموافقة واحدة من آرام، ويتوقف عند CAPTCHA/2FA ليعرض له",
         JSONObject().put("name", s("اسم سير العمل"))
@@ -637,10 +638,12 @@ ${crow126PromptNote()}
 ${crow127PromptNote()}
 ${crow129PromptNote()}
 ${crow130PromptNote()}
+${crow131PromptNote()}
 تطبيقات سطح مكتبك الآن 29 تطبيقاً فعلياً: العشرة الأصلية (Home/File Manager/Web Browser/Tor Browser/VPN Client/Gmail/GitHub/MCP/Phone/Trash) وTerminal و12 بقائمة Applications (Code Lab وSecurity Center وProject Dashboard وDatabase Explorer وMedia Studio وNotes & Docs وTask Scheduler وNetwork Tools وPassword Vault وAutomation Studio وLearning Center وScreenshot Manager) و6 تطبيقات ذكاء 1.27 (Self Verify وSkill Lab وKnowledge Graph وAgenda وEncrypted Backup وResource Manager)، وكلها تعمل فعلياً. تثبيت تطبيق جديد على سطح مكتبك بـinstall_desktop_app بموافقة آرام وتحقق بصمة فيظهر أيقونة ويعمل. فتح الكمبيوتر يفتح على سطح المكتب نفسه دائماً.
 """.trimIndent()
 
 class CrowAgent(private val store: CrowStore) {
+    @Volatile private var lastHistory: List<Msg> = emptyList()
     private val computer = Computer(store.computer)
     private val github = GitHub { store.secrets.get("github_token") }
 
@@ -652,6 +655,7 @@ class CrowAgent(private val store: CrowStore) {
                     attachment: java.io.File? = null, attachmentMime: String = "",
                     onAttachment: (CreatedMedia) -> Unit = {},
                     onReaction: (String) -> Unit = {}): String {
+        lastHistory = history
         reactionFor(userText)?.let(onReaction)
         // 1.29: screenshots only on Aram's explicit request this turn.
         ScreenshotGate.beginTurn(userText)
@@ -700,11 +704,8 @@ class CrowAgent(private val store: CrowStore) {
             onEvent(if (intent == "build_apk") "executing" else "reading")
             return try {
                 when (intent) {
-                    "youtube_play" -> {
-                        val made = youtubePlay(store,
-                            extractUrl(userText) ?: userText)
-                        onAttachment(made); made.note
-                    }
+                    "youtube_play" -> youtubePlayInPopup(store,
+                        extractUrl(userText) ?: userText)
                     "youtube" -> {
                         val url = extractUrl(userText) ?: return "أرسل رابط يوتيوب كاملاً."
                         val audio = listOf("صوت", "صوتي", "audio", "mp3", "m4a")
@@ -777,6 +778,10 @@ class CrowAgent(private val store: CrowStore) {
         // relevant memories), so Crow never forgets a request.
         if (attachment == null) context += store.recallFor(userText)
         if (attachment == null) context += crow127ContextFor(store, userText)
+        // 1.31: Crow sees chat + desktop + popup + live browser DOM
+        // before every decision, so he explores how to execute from
+        // what is actually on his screen instead of guessing.
+        context += crowPerception(store, history)
         val effectiveText = userText + context
         val key = store.secrets.get("azure_key")
         if (key.isBlank()) return localFallback(userText, context)
@@ -1014,7 +1019,17 @@ class CrowAgent(private val store: CrowStore) {
                 parsed.map { (id, name, args) ->
                     async {
                         onEvent(activityForTool(name))
-                        id to execute(name, args, approval, login, onAttachment, onReaction)
+                        // 1.31: actually using the computer for this
+                        // task shows the top popup while he works.
+                        computerAppForTool(name)?.let {
+                            CrowPresence.show(it, byAgentUse = true) }
+                        var result = execute(name, args, approval, login,
+                            onAttachment, onReaction)
+                        // Verify from fresh perception after acting.
+                        if (computerAppForTool(name) != null)
+                            result += "\n[بعد الفعل — إدراك محدّث للتحقق]" +
+                                crowPerception(store, history)
+                        id to result
                     }
                 }.map { it.await() }
             }
@@ -1046,7 +1061,7 @@ suspend fun execute(name: String, a: JSONObject,
                                 onAttachment: (CreatedMedia) -> Unit = {},
                                 onReaction: (String) -> Unit = {}): String {
         kotlinx.coroutines.currentCoroutineContext().ensureActive()
-        if (name in SENSITIVE_TOOLS || name in CROW126_SENSITIVE || name in CROW127_SENSITIVE || name in CROW129_SENSITIVE || name in CROW130_SENSITIVE || name.startsWith("mcp__")) {
+        if (name in SENSITIVE_TOOLS || name in CROW126_SENSITIVE || name in CROW127_SENSITIVE || name in CROW129_SENSITIVE || name in CROW130_SENSITIVE || name in CROW131_SENSITIVE || name.startsWith("mcp__")) {
             // Precise approval text: what Crow will do, on which
             // account/files/content — rows (▸ label: value) fill the
             // details box of the allow/deny card exactly.
@@ -1373,8 +1388,8 @@ suspend fun execute(name: String, a: JSONObject,
                     approval, onAttachment, a.optString("app_name"))
                 "youtube_download" -> youtubeDownload(store, a.optString("url"),
                     a.optBoolean("audio_only", false)).also(onAttachment).note
-                "youtube_play" -> youtubePlay(store, a.optString("query"))
-                    .also(onAttachment).note
+                "youtube_play" -> youtubePlayInPopup(store,
+                    a.optString("query"))
                 "social_fetch" -> socialFetch(a.optString("url"))
                 "github_push_one_commit" -> githubPushOneCommit(store, a.optString("owner"),
                     a.optString("repo"), a.optString("branch"), a.optString("message"),
@@ -1437,8 +1452,9 @@ suspend fun execute(name: String, a: JSONObject,
                 "full_browser" -> powerFullBrowser(store, a.optString("action"),
                     a.optString("url"), a.optString("text"), a.optString("value"),
                     a.optString("fields"), approval, onAttachment)
-                "headless_browser" -> powerHeadlessBrowser(store, a.optString("url"),
-                    a.optString("query"))
+                "headless_browser" -> CrowHeadless.run(store,
+                    a.optString("action", "open"), a.optString("url"),
+                    a.optString("query"), a.optString("text"))
                 "workflow" -> powerWorkflow(store, a.optString("name"),
                     a.optString("steps"), approval, login, onAttachment)
                 "visual_memory" -> powerVisualMemory(store, a.optString("action"),
@@ -1469,45 +1485,33 @@ suspend fun execute(name: String, a: JSONObject,
                 }
                 "gmail_check" -> {
                     CrowDesktopState.show("gmail")
-                    if (!store.secrets.has("agent_email") ||
-                        !store.secrets.has("agent_email_pass"))
-                        "إيميل الغراب أو باسورده غير مضبوطين بعد. اطلب من آرام إدخالهما " +
-                        "في تطبيق Gmail بسطح مكتب كمبيوترك أو بالإعدادات (يُحفظان مشفرين)، " +
-                        "ولا تطلب إرسالهما بالمحادثة."
-                    else {
-                        CrowBrowser.open(store.appContext,
-                            "https://mail.google.com/mail/u/0/#inbox")
-                        val filled = CrowBrowser.fillLogin(store)
-                        if (filled.startsWith("submitted"))
-                            kotlinx.coroutines.delay(3500)
-                        val text = CrowBrowser.extractText()
-                        val codes = extractMailCodes(text)
-                        val links = extractMailLinks(text)
+                    // 1.31: Gmail direct via IMAP first — the heavy JS
+                    // web page and a missing web session were why codes
+                    // (e.g. DeepSeek) never got read. Web is fallback.
+                    val (mails, note) = fetchNativeMail(store, 15,
+                        a.optString("purpose"))
+                    if (mails.isNotEmpty() || store.secrets.has("gmail_app_password")) {
                         buildString {
-                            append("فتحت Gmail داخل كمبيوتري وسجلت بإيميلي المشفر")
-                            if (a.optString("purpose").isNotBlank())
-                                append(" لفحص تأكيد: ${a.optString("purpose")}")
-                            append(".\n")
-                            when {
-                                text.contains("disallowed_useragent", true) ||
-                                    CrowBrowser.url.value.contains("signin/rejected") ->
-                                    append("لكن Google رفض WebView هنا؛ اعرض لآرام " +
-                                        "إكمال تسجيل الدخول بنفسه بسطح المكتب، " +
-                                        "ولا تدّعِ قراءة الرسائل.\n")
-                                filled == "needs-user" ->
-                                    append("Gmail طلب كابتشا/تحققاً إضافياً؛ اعرضه " +
-                                        "لآرام ليكمله بسطح المكتب دون تجاوز.\n")
+                            append("قرأت بريد الغراب مباشرة بـIMAP (لا صفحة ويب).\n")
+                            append(note).append("\n")
+                            mails.take(10).forEach { m ->
+                                append("- من ${m.from.take(50)}: " +
+                                    "${m.subject.take(90)}")
+                                if (m.codes.isNotEmpty())
+                                    append(" | أكواد: ${m.codes.joinToString(", ")}")
+                                append("\n")
                             }
-                            if (codes.isNotEmpty())
-                                append("أكواد وجدتها: ${codes.joinToString(", ")} — " +
-                                    "اكتب الكود الصحيح بالموقع بـbrowser_type.\n")
-                            if (links.isNotEmpty())
-                                append("روابط وجدتها:\n" +
-                                    links.joinToString("\n") { "- $it" } +
-                                    "\nافتح رابط التأكيد بـbrowser_open عند الحاجة.\n")
-                            append("آخر ما ظهر ببريدي:\n")
-                            append(redactSecrets(text).take(6000))
+                            val allCodes = mails.flatMap { it.codes }.distinct()
+                            if (allCodes.isNotEmpty())
+                                append("اكتب الكود الصحيح بالموقع بـbrowser_type: " +
+                                    allCodes.joinToString(", "))
                         }
+                    } else {
+                        "بريد الغراب غير مفعّل بعد: $note " +
+                        "اطلب من آرام إدخال إيميله وكلمة سر تطبيق Gmail " +
+                        "في تطبيق Gmail بحاسوبي (يسجل بنفسه، تُحفظ " +
+                        "مشفرة)، ولا تطلب إرسالهما بالمحادثة. صفحة " +
+                        "Gmail الويب الثقيلة لم تعد طريقك الأساسي."
                     }
                 }
                 "browser_click" -> CrowBrowser.clickText(a.optString("text"))
@@ -1552,7 +1556,8 @@ suspend fun execute(name: String, a: JSONObject,
                 "current_time" -> "الآن: ${scheduleLabel(System.currentTimeMillis())} (Asia/Baghdad حسب جهاز آرام)"
                 "request_login" -> if (login(a.optString("url"), a.optString("reason")))
                     "أكمل آرام تسجيل الدخول بنفسه في النافذة الداخلية. تابع المهمة." else "ألغى آرام تسجيل الدخول."
-                else -> crow130Tool(store, name, a)
+                else -> crow131Tool(store, name, a, lastHistory, onAttachment)
+                    ?: crow130Tool(store, name, a)
                     ?: crow129Tool(store, name, a, approval, onAttachment)
                     ?: crow127Tool(store, name, a, approval, onAttachment)
                     ?: crow126Tool(store, name, a, approval, onAttachment)

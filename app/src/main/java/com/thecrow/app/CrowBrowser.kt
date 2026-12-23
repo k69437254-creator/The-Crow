@@ -273,6 +273,15 @@ object CrowBrowser {
         return unquote(raw).take(12000)
     }
 
+    /** 1.31 perception: what Crow actually sees in his live browser
+     *  (DOM text + interactive elements + login/CAPTCHA/media state).
+     *  Internal snapshot for his decision — never sent to Aram. */
+    suspend fun perceptionJson(): String {
+        val raw = js(PERCEPTION_JS)
+        val text = unquote(raw)
+        return if (text.startsWith("{")) text else ""
+    }
+
     /** Click a real element by visible text; mouse moves to its real rect. */
     suspend fun clickText(text: String): String {
         val q = JSONObject.quote(text)

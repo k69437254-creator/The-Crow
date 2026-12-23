@@ -593,52 +593,9 @@ suspend fun fetchNativeMail(store: CrowStore, limit: Int = 25,
 data class NativeVideo(val id: String, val title: String,
                        val channel: String, val thumb: String)
 
-/** Native YouTube search data (InnerTube web client, no key). */
-suspend fun searchNativeVideos(query: String): List<NativeVideo> {
-    val body = JSONObject()
-        .put("context", JSONObject().put("client", JSONObject()
-            .put("clientName", "WEB").put("clientVersion", "2.20241201.00.00")
-            .put("hl", "ar").put("gl", "IQ")))
-        .put("query", query).toString()
-    val (code, text) = runCatching {
-        Http.request("https://www.youtube.com/youtubei/v1/search",
-            method = "POST", body = body,
-            headers = mapOf("Content-Type" to "application/json"),
-            timeoutMs = 30000)
-    }.getOrDefault(0 to "")
-    if (code !in 200..299 || text.isBlank()) return emptyList()
-    val out = mutableListOf<NativeVideo>()
-    fun walk(o: Any?) {
-        if (out.size >= 20) return
-        when (o) {
-            is JSONObject -> {
-                val vr = o.optJSONObject("videoRenderer")
-                if (vr != null) {
-                    val id = vr.optString("videoId")
-                    val title = vr.optJSONObject("title")
-                        ?.optJSONArray("runs")?.optJSONObject(0)
-                        ?.optString("text").orEmpty()
-                    val channel = vr.optJSONObject("ownerText")
-                        ?.optJSONArray("runs")?.optJSONObject(0)
-                        ?.optString("text").orEmpty()
-                    val thumb = vr.optJSONObject("thumbnail")
-                        ?.optJSONArray("thumbnails")?.let { arr ->
-                            if (arr.length() > 0)
-                                arr.optJSONObject(arr.length() - 1)
-                                    ?.optString("url") else null
-                        }.orEmpty()
-                    if (id.isNotBlank() && title.isNotBlank() &&
-                        out.none { it.id == id })
-                        out += NativeVideo(id, title, channel, thumb)
-                }
-                o.keys().forEach { walk(o.opt(it)) }
-            }
-            is JSONArray -> for (i in 0 until o.length()) walk(o.opt(i))
-        }
-    }
-    runCatching { walk(JSONObject(text)) }
-    return out
-}
+/** Native YouTube search: multi-source since 1.31 (see Crow131). */
+suspend fun searchNativeVideos(query: String): List<NativeVideo> =
+    searchYouTubeReal(query)
 
 // ---------------------------------------------------------- 1.30 tools
 

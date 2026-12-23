@@ -186,14 +186,31 @@ fun CrowApp() {
     var showTor by remember { mutableStateOf(false) }
     var showCaps by remember { mutableStateOf(false) }
     var lastComputerTask by remember { mutableStateOf(false) }
-    // 1.30 split screen: computer pane (top ~35%) + chat (bottom ~65%)
-    // live together; opened only on Aram's explicit request and closed
-    // only by him. The pane stays composed while open, so its WebView,
-    // page, session and playing audio/video survive chatting below.
+    // 1.31 popup computer (Aram's correction of 1.30 split): a small
+    // floating window at the TOP of the main chat (~35%), chat stays
+    // full-size underneath — never halves. Appears on his explicit
+    // request or while Crow actually uses the computer for his task;
+    // closes on «اغلقه»/✕. «حاسوبي» is a separate full screen.
     var splitOpen by remember { mutableStateOf(false) }
     var splitFraction by remember { mutableStateOf(0.35f) }
-    var splitMax by remember { mutableStateOf("none") } // none|computer|chat
-    fun openSplit() { splitOpen = true; splitMax = "none"; screen = "chat" }
+    var splitMax by remember { mutableStateOf("none") } // none|computer
+    fun openSplit() {
+        splitOpen = true; splitMax = "none"; screen = "chat"
+        CrowPresence.popupOpen.value = true
+    }
+    fun closePopup() {
+        splitOpen = false; splitMax = "none"
+        CrowPresence.close()
+    }
+    // Agent actually using the computer (tool execution) or a play
+    // request shows the popup; «اغلقه» from anywhere closes it.
+    LaunchedEffect(CrowPresence.openNonce.value) {
+        if (CrowPresence.openNonce.value > 0 && screen == "chat")
+            splitOpen = true
+    }
+    LaunchedEffect(CrowPresence.closeNonce.value) {
+        if (CrowPresence.closeNonce.value > 0) splitOpen = false
+    }
     var workJob by remember { mutableStateOf<Job?>(null) }
     var pendingVpn by remember { mutableStateOf<Pair<String, String>?>(null) }
     var pendingVpnSite by remember { mutableStateOf("") }
@@ -376,6 +393,31 @@ fun CrowApp() {
             CrowPlayback.stop()
             messages.add(Msg("crow", "أوقفت التشغيل يا آرام ⏸"))
             persist(); return
+        }
+        // 1.31 smart popup: «اغلقه» closes the computer window now.
+        if (att == null && isComputerCloseRequest(text)) {
+            messages.add(Msg("user", text)); persist()
+            closePopup()
+            messages.add(Msg("crow", "أغلقت نافذة الكمبيوتر يا آرام."))
+            persist(); return
+        }
+        // Explicit open («افتح كمبيوترك/يوتيوب/جيميل») shows the popup
+        // at once; a play request shows YouTube while it resolves.
+        if (att == null && isYoutubePlayRequest(text))
+            CrowPresence.show("youtube", byAgentUse = true)
+        else if (att == null && explicitComputerRequest(text)) {
+            val app = computerAppForRequest(text) ?: ""
+            CrowPresence.show(app, byAgentUse = false)
+            val onlyOpen = text.length <= 45 && listOf("شغل", "شغّل",
+                "ابحث", "سجل", "ادخل", "نزّل", "حمل").none {
+                text.lowercase().contains(it) }
+            if (onlyOpen) {
+                messages.add(Msg("user", text)); persist()
+                messages.add(Msg("crow",
+                    "فتحت لك الكمبيوتر بالنافذة المنبثقة بالأعلى يا آرام — " +
+                    "المحادثة باقية جواه، وقلّي «اغلقه» وأغلقه."))
+                persist(); return
+            }
         }
         // سكرين دقيق بطلب آرام: يُلتقط فوراً ويُرسل صورة حقيقية.
         val shotTarget = if (att == null) isScreenshotRequest(text) else null
@@ -616,7 +658,7 @@ fun CrowApp() {
                     loginDeferred?.complete(done); loginReq = null
                 }
                 screen == "settings" -> SettingsScreen(store) { screen = "chat" }
-                screen == "computer" -> ComputerScreen(store, { screen = "chat" }) { screen = "settings" }
+                screen == "computer" -> ComputerScreen(store, { screen = "chat" }, userDriven = true) { screen = "settings" }
                 screen == "live" -> LiveWorkScreen({ screen = "chat" }) {
                     CrowDesktopState.show("browser"); openSplit()
                 }
@@ -725,7 +767,7 @@ fun CrowApp() {
                                 Text("الإعدادات ⚙", color = Color.White, fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold, maxLines = 1)
                             }
-                            Button(onClick = { CrowDesktopState.show(""); openSplit() },
+                            Button(onClick = { CrowDesktopState.show(""); CrowBrowser.userControl.value = true; screen = "computer" },
                                 modifier = Modifier.weight(1f),
                                 colors = ButtonDefaults.buttonColors(containerColor = Panel2),
                                 shape = RoundedCornerShape(16.dp),
@@ -734,55 +776,6 @@ fun CrowApp() {
                                 Spacer(Modifier.width(4.dp))
                                 Text("حاسوبي", color = Bone, fontSize = 14.sp, maxLines = 1)
                             }
-                        }
-                    }
-                    if (splitOpen) {
-                        // Computer pane: stays composed (WebView/session/
-                        // audio alive) even when chat is maximised — then
-                        // it shrinks to 1dp instead of being destroyed.
-                        Box(Modifier.fillMaxWidth()
-                            .then(if (splitMax == "chat")
-                                Modifier.height(1.dp)
-                            else Modifier.weight(
-                                if (splitMax == "computer") 1f
-                                else splitFraction))
-                            .clipToBounds()) {
-                            ComputerScreen(store, { splitOpen = false }) {
-                                screen = "settings" }
-                        }
-                        // Drag handle + maximise/close (Aram only).
-                        Row(Modifier.fillMaxWidth().height(34.dp)
-                            .background(Panel2)
-                            .pointerInput(Unit) {
-                                detectVerticalDragGestures { change, drag ->
-                                    change.consume()
-                                    splitMax = "none"
-                                    splitFraction = (splitFraction +
-                                        drag / 1400f).coerceIn(0.2f, 0.7f)
-                                }
-                            }
-                            .padding(horizontal = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically) {
-                            Text("═ كمبيوتر الغراب ═ اسحب لتغيير الحجم",
-                                color = Dim, fontSize = 11.sp,
-                                modifier = Modifier.weight(1f), maxLines = 1)
-                            TextButton(onClick = {
-                                splitMax = if (splitMax == "computer")
-                                    "none" else "computer" }) {
-                                Text(if (splitMax == "computer")
-                                    "تصغير" else "تكبير الكمبيوتر",
-                                    color = Bone, fontSize = 11.sp) }
-                            TextButton(onClick = {
-                                splitMax = if (splitMax == "chat")
-                                    "none" else "chat" }) {
-                                Text(if (splitMax == "chat")
-                                    "إظهار الكمبيوتر" else "تكبير المحادثة",
-                                    color = Bone, fontSize = 11.sp) }
-                            IconButton(onClick = { splitOpen = false },
-                                modifier = Modifier.size(30.dp)) {
-                                Icon(Icons.Filled.Close, "إغلاق الكمبيوتر",
-                                    tint = Color(0xFFE8A0B0),
-                                    modifier = Modifier.size(17.dp)) }
                         }
                     }
                     if (crashLog.isNotBlank()) {
@@ -806,12 +799,9 @@ fun CrowApp() {
                     }
                     // 1.30: computer card ONLY on Aram's explicit
                     // request; background browsing never opens it.
-                    if (busy && lastComputerTask)
+                    if (busy && lastComputerTask && !splitOpen)
                         LiveWorkCard { screen = "live" }
-                    Box(Modifier.weight(
-                        if (!splitOpen) 1f
-                        else if (splitMax == "computer") 0.001f
-                        else 1f - splitFraction)) {
+                    Box(Modifier.weight(1f)) {
                         FeatherBackground()
                         val listState = rememberLazyListState()
                         // Reading old messages must never be yanked away by a
@@ -890,8 +880,9 @@ fun CrowApp() {
                                                 persist(); return@launch
                                             }
                                         }
-                                        screen = "live"
                                         CrowBrowser.userControl.value = true
+                                        CrowPresence.show("browser",
+                                            byAgentUse = false)
                                         CrowBrowser.open(ctx, url)
                                     }
                                 },
@@ -914,6 +905,63 @@ fun CrowApp() {
                                     (if (busy) 1 else 0)
                                 if (total > 0)
                                     listState.scrollToItem(total - 1)
+                            }
+                        }
+                        // 1.31 popup computer: small floating window at
+                        // the top (~35%) over the full-size chat, drag
+                        // its title bar to resize, ⤢ maximises, ✕ or
+                        // «اغلقه» closes. Stays composed while open, so
+                        // page/session/song survive typing below.
+                        if (splitOpen) BoxWithConstraints(
+                            Modifier.align(Alignment.TopCenter)
+                                .fillMaxWidth().padding(horizontal = 8.dp)
+                                .padding(top = 6.dp)) {
+                            val popupHeight = if (splitMax == "computer")
+                                maxHeight * 0.96f
+                            else maxHeight * splitFraction
+                            Column(Modifier.fillMaxWidth()
+                                .height(popupHeight)
+                                .shadow(18.dp, RoundedCornerShape(20.dp))
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(Color(0xFF0D0D14))
+                                .border(1.dp, Blood.copy(alpha = 0.75f),
+                                    RoundedCornerShape(20.dp))) {
+                                Row(Modifier.fillMaxWidth()
+                                    .background(Panel2)
+                                    .pointerInput(Unit) {
+                                        detectVerticalDragGestures { change, drag ->
+                                            change.consume()
+                                            splitMax = "none"
+                                            splitFraction = (splitFraction +
+                                                drag / 1600f)
+                                                .coerceIn(0.25f, 0.65f)
+                                        }
+                                    }
+                                    .padding(horizontal = 12.dp,
+                                        vertical = 5.dp),
+                                    verticalAlignment =
+                                        Alignment.CenterVertically) {
+                                    Text("💻 كمبيوتر الغراب — اسحب لتغيير الحجم",
+                                        color = Dim, fontSize = 11.sp,
+                                        modifier = Modifier.weight(1f),
+                                        maxLines = 1)
+                                    TextButton(onClick = {
+                                        splitMax = if (splitMax == "computer")
+                                            "none" else "computer" }) {
+                                        Text(if (splitMax == "computer")
+                                            "تصغير" else "تكبير",
+                                            color = Bone, fontSize = 11.sp) }
+                                    IconButton(onClick = { closePopup() },
+                                        modifier = Modifier.size(28.dp)) {
+                                        Icon(Icons.Filled.Close,
+                                            "إغلاق الكمبيوتر",
+                                            tint = Color(0xFFE8A0B0),
+                                            modifier = Modifier.size(16.dp)) }
+                                }
+                                Box(Modifier.weight(1f).clipToBounds()) {
+                                    ComputerScreen(store, { closePopup() }) {
+                                        screen = "settings" }
+                                }
                             }
                         }
                     }
@@ -2187,11 +2235,13 @@ fun SkillsSection(store: CrowStore) {
 
 @Composable
 fun ComputerScreen(store: CrowStore, back: () -> Unit,
+                   userDriven: Boolean = false,
                    openSettings: () -> Unit = {}) {
     // Aram's desktop: real interactive computer screen (CrowDesktop.kt) —
     // Home/File Manager/Web Browser/Tor Browser/VPN Client/Gmail/Phone/
     // Trash, dock, live clock, downloaded tools as desktop apps.
-    CrowDesktopScreen(store, back, openSettings)
+    // userDriven=true in «حاسوبي» full screen: Aram controls/signs in.
+    CrowDesktopScreen(store, back, openSettings, userDriven)
 }
 
 
