@@ -116,7 +116,8 @@ fun extractMailLinks(text: String): List<String> =
 @Composable
 fun CrowDesktopScreen(store: CrowStore, back: () -> Unit,
                       openSettings: () -> Unit = {},
-                      userDriven: Boolean = false) {
+                      userDriven: Boolean = false,
+                      popupOnly: Boolean = false) {
     // 1.31 «حاسوبي» full screen: Aram drives the apps himself and
     // signs in himself — touch is his by default there. In the chat
     // popup Crow drives while working; «التحكم» hands touch over.
@@ -138,7 +139,7 @@ fun CrowDesktopScreen(store: CrowStore, back: () -> Unit,
     // شاشة الويب — فقط إن كان آرام على سطح المكتب/التيرمنال/المتصفح،
     // لا خطف من تطبيق آخر يستعمله بنفسه.
     LaunchedEffect(LiveWork.activeSurface.value, LiveWork.working.value) {
-        if (LiveWork.working.value && app in listOf("", "terminal", "browser")) {
+        if (LiveWork.working.value && (popupOnly || app in listOf("", "terminal", "browser"))) {
             when (LiveWork.activeSurface.value) {
                 "terminal" -> if (app != "terminal") open("terminal")
                 "browser" -> if (app != "browser") open("browser")
@@ -183,6 +184,22 @@ fun CrowDesktopScreen(store: CrowStore, back: () -> Unit,
                 }.filter { it.first.isNotBlank() && it.second.isNotBlank() }
             }
         } catch (e: Throwable) { emptyList() }
+    }
+    // 1.32 (Aram screenshot): the chat popup contains ONLY the screen
+    // currently open on Crow's computer — the browser/app he is in,
+    // filling the popup. No wallpaper, top bar, icons, dock, or inner
+    // window frame behind/around it. «حاسوبي» keeps the full desktop.
+    if (popupOnly) {
+        val currentApp = popupCurrentApp(app, CrowDesktopState.openApp.value)
+        val fullBleed = currentApp in listOf("browser", "youtube", "tor") ||
+            currentApp in SOCIAL_DESKTOP_URLS ||
+            currentApp.startsWith("web:")
+        Box(Modifier.fillMaxSize().clipToBounds()
+            .background(Color(0xFF111118))
+            .padding(if (fullBleed) 0.dp else 10.dp)) {
+            DesktopAppContent(store, currentApp, toolApps, webApps) { open(it) }
+        }
+        return
     }
     Box(Modifier.fillMaxSize().clipToBounds().background(Color(0xFF0B0507))) {
         if (wallpaper != null) Image(wallpaper.asImageBitmap(), null,
@@ -289,27 +306,7 @@ fun CrowDesktopScreen(store: CrowStore, back: () -> Unit,
                                     .clickable { open("") })
                         }
                         Box(Modifier.weight(1f).padding(10.dp)) {
-                            when {
-                                app == "home" -> DesktopHome(store) { open(it) }
-                                app == "files" -> DesktopFiles(store)
-                                app == "browser" -> DesktopBrowser(store, tor = false)
-                                app == "tor" -> DesktopTor(store) { open("browser") }
-                                app == "vpn" -> DesktopVpn(store)
-                                app == "gmail" -> DesktopGmail(store) { open("browser") }
-                                app == "github" -> DesktopGitHub(store)
-                                app == "mcp" -> DesktopMcp(store)
-                                app == "phone" -> DesktopPhone(store)
-                                app == "trash" -> DesktopTrash(store)
-                                app == "terminal" -> DesktopTerminal(store)
-                                app == "apps" -> DesktopAppsGrid(toolApps, webApps) { open(it) }
-                                app == "youtube" -> DesktopYouTube(store)
-                                app in SOCIAL_DESKTOP_URLS ->
-                                    DesktopSocialApp(store, SOCIAL_DESKTOP_URLS[app]!!)
-                                app.startsWith("web:") -> DesktopWebApp(store, app)
-                                app.startsWith("tool:") ->
-                                    DesktopTool(store, app.removePrefix("tool:"))
-                                else -> if (!Crow127DesktopApp(store, app) { open(it) }) Crow126DesktopApp(store, app) { open(it) }
-                            }
+                            DesktopAppContent(store, app, toolApps, webApps) { open(it) }
                         }
                     }
                 }
@@ -338,6 +335,37 @@ fun CrowDesktopScreen(store: CrowStore, back: () -> Unit,
                     modifier = Modifier.size(26.dp).clickable { open("apps") })
             }
         }
+    }
+}
+
+/** The one open app's real content, shared by the full desktop
+ *  window and the chat popup (which shows this and nothing else). */
+@Composable
+private fun DesktopAppContent(store: CrowStore, app: String,
+                              toolApps: List<String>,
+                              webApps: List<Pair<String, String>>,
+                              open: (String) -> Unit) {
+    when {
+        app == "home" -> DesktopHome(store) { open(it) }
+        app == "files" -> DesktopFiles(store)
+        app == "browser" -> DesktopBrowser(store, tor = false)
+        app == "tor" -> DesktopTor(store) { open("browser") }
+        app == "vpn" -> DesktopVpn(store)
+        app == "gmail" -> DesktopGmail(store) { open("browser") }
+        app == "github" -> DesktopGitHub(store)
+        app == "mcp" -> DesktopMcp(store)
+        app == "phone" -> DesktopPhone(store)
+        app == "trash" -> DesktopTrash(store)
+        app == "terminal" -> DesktopTerminal(store)
+        app == "apps" -> DesktopAppsGrid(toolApps, webApps) { open(it) }
+        app == "youtube" -> DesktopYouTube(store)
+        app in SOCIAL_DESKTOP_URLS ->
+            DesktopSocialApp(store, SOCIAL_DESKTOP_URLS[app]!!)
+        app.startsWith("web:") -> DesktopWebApp(store, app)
+        app.startsWith("tool:") ->
+            DesktopTool(store, app.removePrefix("tool:"))
+        else -> if (!Crow127DesktopApp(store, app) { open(it) })
+            Crow126DesktopApp(store, app) { open(it) }
     }
 }
 

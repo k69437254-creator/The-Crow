@@ -938,6 +938,10 @@ class CrowTest {
         assertEquals("youtube", computerAppForTool("youtube_play"))
         assertEquals("browser", computerAppForTool("browser_click"))
         assertNull(computerAppForTool("web_search"))
+        // 1.32 popup: only the currently open screen, never desktop.
+        assertEquals("browser", popupCurrentApp("browser", "gmail"))
+        assertEquals("youtube", popupCurrentApp("", "youtube"))
+        assertEquals("home", popupCurrentApp("", ""))
     }
     @Test fun crow131PerceptionFormat() {
         val json = """{"url":"https://example.com/login","title":"Login",""" +

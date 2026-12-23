@@ -187,12 +187,12 @@ fun CrowApp() {
     var showCaps by remember { mutableStateOf(false) }
     var lastComputerTask by remember { mutableStateOf(false) }
     // 1.31 popup computer (Aram's correction of 1.30 split): a small
-    // floating window at the TOP of the main chat (~35%), chat stays
+    // floating window at the TOP of the main chat (~40%), chat stays
     // full-size underneath — never halves. Appears on his explicit
     // request or while Crow actually uses the computer for his task;
     // closes on «اغلقه»/✕. «حاسوبي» is a separate full screen.
     var splitOpen by remember { mutableStateOf(false) }
-    var splitFraction by remember { mutableStateOf(0.35f) }
+    var splitFraction by remember { mutableStateOf(0.40f) }
     var splitMax by remember { mutableStateOf("none") } // none|computer
     fun openSplit() {
         splitOpen = true; splitMax = "none"; screen = "chat"
@@ -480,14 +480,13 @@ fun CrowApp() {
             }
             persist(); return
         }
-        // «استعرض شاشة كمبيوترك» = سطح المكتب الحي نفسه يفتح أمامه،
-        // لا جدول نصي من النموذج ولا لقطة قديمة.
+        // «استعرض شاشة كمبيوترك» = الشاشة المفتوحة حالياً فقط بالنافذة
+        // المنبثقة (1.32)، لا سطح المكتب كله ولا جدول نصي/لقطة قديمة.
         if (att == null && isDesktopShowRequest(text)) {
             messages.add(Msg("user", text)); persist()
-            CrowDesktopState.show("")
             openSplit()
             messages.add(Msg("crow",
-                "هذا سطح مكتبي الحقيقي قدامك يا آرام — تطبيقاتي على اليسار والدوك تحت، اضغط أي تطبيق يفتح فعلياً."))
+                "هذه الشاشة المفتوحة بكمبيوتري هسه قدامك يا آرام بالنافذة المنبثقة، وقلّي «اغلقه» وأغلقها."))
             persist(); return
         }
         // Capabilities / system-status showcase: a real luxury card with
@@ -908,7 +907,7 @@ fun CrowApp() {
                             }
                         }
                         // 1.31 popup computer: small floating window at
-                        // the top (~35%) over the full-size chat, drag
+                        // the top (~40%) over the full-size chat, drag
                         // its title bar to resize, ⤢ maximises, ✕ or
                         // «اغلقه» closes. Stays composed while open, so
                         // page/session/song survive typing below.
@@ -959,7 +958,12 @@ fun CrowApp() {
                                             modifier = Modifier.size(16.dp)) }
                                 }
                                 Box(Modifier.weight(1f).clipToBounds()) {
-                                    ComputerScreen(store, { closePopup() }) {
+                                    // 1.32 (Aram screenshot): popup holds
+                                    // ONLY the currently open computer
+                                    // screen (browser/app he is in),
+                                    // never the whole desktop behind it.
+                                    ComputerScreen(store, { closePopup() },
+                                        popupOnly = true) {
                                         screen = "settings" }
                                 }
                             }
@@ -2236,12 +2240,13 @@ fun SkillsSection(store: CrowStore) {
 @Composable
 fun ComputerScreen(store: CrowStore, back: () -> Unit,
                    userDriven: Boolean = false,
+                   popupOnly: Boolean = false,
                    openSettings: () -> Unit = {}) {
     // Aram's desktop: real interactive computer screen (CrowDesktop.kt) —
     // Home/File Manager/Web Browser/Tor Browser/VPN Client/Gmail/Phone/
     // Trash, dock, live clock, downloaded tools as desktop apps.
     // userDriven=true in «حاسوبي» full screen: Aram controls/signs in.
-    CrowDesktopScreen(store, back, openSettings, userDriven)
+    CrowDesktopScreen(store, back, openSettings, userDriven, popupOnly)
 }
 
 
