@@ -693,8 +693,8 @@ class CrowTest {
         assertEquals("United States", us?.countryEn)
         assertEquals("United States",
             parseVpnIntent("فعّل VPN على الولايات المتحدة")?.countryEn)
-        assertEquals("stop", parseVpnIntent("الغي تور")?.action)
-        assertEquals("stop", parseVpnIntent("طفي تور")?.action)
+        assertEquals("stop", parseTorIntent("الغي تور")?.action)
+        assertEquals("stop", parseTorIntent("طفي تور")?.action)
         assertEquals("activate", parseTorIntent("فعل تور")?.action)
         // استعراض الكمبيوتر يفتح سطح المكتب لا جدولاً نصياً.
         assertTrue(isDesktopShowRequest("استعرض شاشة كمبيوترك اريد اشوف تطبيقاتك"))
