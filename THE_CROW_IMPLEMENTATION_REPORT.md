@@ -646,3 +646,9 @@ his. Docker and phone root are impossible inside proot — Linux fake root
 - iPhone-style reaction: circular badge overlapping the bubble's
   far-left bottom corner with pop animation and shadow, drawn with
   the phone's free system emoji font (no Apple assets copied).
+
+- Live address bar: doUpdateVisitedHistory + progress sync keep
+  CrowBrowser url/title following the current site moment by moment
+  (including SPA navigations like Telegram/YouTube/GitHub that never
+  fire onPageStarted); the computer card shows the current page title
+  and URL, never a previous site.

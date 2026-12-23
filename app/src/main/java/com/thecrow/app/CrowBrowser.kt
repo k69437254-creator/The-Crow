@@ -113,6 +113,12 @@ object CrowBrowser {
             override fun onProgressChanged(v: WebView?, newProgress: Int) {
                 progress.value = newProgress
                 loading.value = newProgress in 1..99
+                // مزامنة حية: عنوان/رابط الصفحة الحالية لحظة بلحظة،
+                // حتى تنقلات SPA التي لا تطلق onPageStarted.
+                v?.url?.takeIf { it.isNotBlank() && it != url.value }?.let {
+                    url.value = it; LiveWork.browser(it)
+                }
+                v?.title?.takeIf { it.isNotBlank() }?.let { title.value = it }
             }
             // CAPTCHA/2FA ونوافذ الدخول تظهر لآرام مباشرة داخل الشاشة
             // الحية ليتفاعل معها بنفسه — عرض لا تجاوز أبداً.
@@ -139,6 +145,15 @@ object CrowBrowser {
                     url.value = it; LiveWork.browser(it)
                 }
                 return false
+            }
+            override fun doUpdateVisitedHistory(v: WebView?, u: String?,
+                                                isReload: Boolean) {
+                // تنقلات SPA (تيليغرام/يوتيوب/غيتهاب) تغيّر الرابط دون
+                // تحميل صفحة جديدة: الشريط يتبعها فوراً لا يبقى قديماً.
+                if (!u.isNullOrBlank() && u != url.value) {
+                    url.value = u; LiveWork.browser(u)
+                }
+                v?.title?.takeIf { it.isNotBlank() }?.let { title.value = it }
             }
             override fun onPageStarted(v: WebView?, u: String?, favicon: Bitmap?) {
                 loading.value = true; progress.value = 5

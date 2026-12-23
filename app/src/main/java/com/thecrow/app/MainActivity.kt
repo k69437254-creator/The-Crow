@@ -2480,10 +2480,19 @@ fun LiveWorkCard(onOpen: () -> Unit) {
                     Icon(Icons.Filled.Lock, "اتصال آمن", tint = Color(0xFF9BE7C4),
                         modifier = Modifier.size(12.dp))
                     Spacer(Modifier.width(5.dp))
-                    Text(CrowBrowser.url.value.ifBlank {
-                        "crow://computer/" + LiveWork.currentFile.value.ifBlank { "workspace" } },
-                        color = Dim, fontSize = 11.sp, maxLines = 1,
-                        fontFamily = FontFamily.Monospace)
+                    Column {
+                        // شريط العنوان يتبع الموقع الحالي لحظة بلحظة:
+                        // عنوان الصفحة ورابطها الحاليان لا السابقان.
+                        if (CrowBrowser.title.value.isNotBlank() &&
+                            CrowBrowser.url.value.isNotBlank())
+                            Text(CrowBrowser.title.value, color = Bone,
+                                fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                                maxLines = 1)
+                        Text(CrowBrowser.url.value.ifBlank {
+                            "crow://computer/" + LiveWork.currentFile.value.ifBlank { "workspace" } },
+                            color = Dim, fontSize = 11.sp, maxLines = 1,
+                            fontFamily = FontFamily.Monospace)
+                    }
                 }
                 Spacer(Modifier.width(8.dp))
                 Text("💻 الغراب يستعمل الكمبيوتر", color = Bone, fontSize = 12.sp,
