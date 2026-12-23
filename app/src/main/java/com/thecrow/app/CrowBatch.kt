@@ -39,7 +39,7 @@ private fun normalizeArabic(text: String): String = text.lowercase()
     .replace(Regex("[ً-ٰٟ]"), "") // تشكيل
     .replace("ـ", "")
     .replace('إ', 'ا').replace('أ', 'ا').replace('آ', 'ا')
-    .replace('ى', 'ي')
+    .replace('ى', 'ي').replace('ة', 'ه')
 
 /**
  * قصد VPN صارم: مجرد ذكر VPN لا يفتح بطاقة ولا يفعّل شيئاً.

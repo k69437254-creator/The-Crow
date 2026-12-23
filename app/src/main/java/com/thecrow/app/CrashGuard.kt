@@ -74,7 +74,13 @@ fun logHandledError(ctx: Context, where: String, error: Throwable) {
 
 fun readCrashLog(ctx: Context): String = try {
     val f = crashLogFile(ctx)
-    if (f.exists()) f.readText().takeLast(6000) else ""
+    if (!f.exists()) "" else {
+        val text = f.readText()
+        // سجل MonotonicFrameClock من نسخة قديمة أُصلح جذرياً: لا يظهر
+        // لآرام بعد التحديث ولا يبقى ملفاً يطارده.
+        if (text.contains("MonotonicFrameClock")) { f.delete(); "" }
+        else text.takeLast(6000)
+    }
 } catch (e: Throwable) { "" }
 
 fun clearCrashLog(ctx: Context) {

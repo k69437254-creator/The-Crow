@@ -575,3 +575,10 @@ his. Docker and phone root are impossible inside proot — Linux fake root
   device-width viewport (no wide/overview shrink), dark WebView
   background, and MATCH_PARENT layout forced on every surface so the
   shared WebView never keeps a smaller surface's width.
+
+- MonotonicFrameClock root fix: the blue new-messages arrow now
+  scrolls from rememberCoroutineScope (Compose frame clock), never
+  the custom Main scope that lacks one; stale MonotonicFrameClock
+  crash logs from the old version are cleared on read so no error
+  card shows after updating. Arabic normalisation also folds ة->ه
+  («الولايات المتحدة» resolves to United States).

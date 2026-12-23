@@ -150,6 +150,9 @@ fun CrowApp() {
     // Application-level scope: work survives leaving the chat/screen.
     val scope = remember { kotlinx.coroutines.CoroutineScope(
         kotlinx.coroutines.SupervisorJob() + Dispatchers.Main) }
+    // نطاق واجهة بساعة إطارات Compose: تمرير القائمة منه فقط، فلا
+    // MonotonicFrameClock أبداً (النطاق المخصص أعلاه بلا ساعة إطارات).
+    val uiScope = rememberCoroutineScope()
     var screen by remember { mutableStateOf("chat") }
     val messages = remember { mutableStateListOf<Msg>().apply {
         addAll(store.loadChat().map { m ->
@@ -752,7 +755,7 @@ fun CrowApp() {
                             modifier = Modifier.align(Alignment.BottomCenter)
                                 .padding(bottom = 12.dp)) {
                             unseen = 0; stickToBottom = true
-                            scope.launch {
+                            uiScope.launch {
                                 val total = messages.size +
                                     (if (busy) 1 else 0)
                                 if (total > 0)
