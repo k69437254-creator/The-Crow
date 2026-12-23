@@ -165,7 +165,8 @@ private val CROW136_UI_LABELS = setOf(
     "deep think", "send", "submit", "إرسال", "ارسال", "دردشة جديدة",
     "محادثة جديدة", "تفكير عميق", "بحث ذكي", "ai-generated, for reference only",
     "محتوى منشأ بواسطة ai، للمرجع فقط", "log in", "sign in",
-    "تسجيل الدخول", "sign up", "إنشاء حساب")
+    "تسجيل الدخول", "sign up", "إنشاء حساب", "copy", "نسخ",
+    "retry", "regenerate", "إعادة المحاولة")
 
 data class Crow136Snapshot(
     val url: String = "", val title: String = "",
@@ -188,8 +189,11 @@ fun crow136NewReply(snap: Crow136Snapshot,
         if (c.length < 2) continue
         val n = crow136Normalize(c)
         if (n in CROW136_UI_LABELS || n == sentNorm) continue
+        // Thread container: our message inside a longer candidate —
+        // only the part after it is the other model's reply, however
+        // short the messages are.
         if (sent.isNotBlank() && c.contains(sent) &&
-            c.length > sent.length + 20) {
+            c.length > sent.length + 2) {
             val tail = c.substringAfterLast(sent).trim()
                 .trim(':', '：', '-', '—').trim()
             if (tail.length >= 2 &&
@@ -200,7 +204,7 @@ fun crow136NewReply(snap: Crow136Snapshot,
         }
         if (n in baseNorm) continue
         if (baseline.any { b -> b.isNotBlank() && c.startsWith(b) &&
-                c.length > b.length + 20 }) {
+                c.length > b.length + 2 }) {
             val tail = c.removePrefix(
                 baseline.maxByOrNull { it.length } ?: "").trim()
             if (tail.length >= 2) return tail.take(12000)
