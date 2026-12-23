@@ -17,10 +17,17 @@ object Http {
                         headers: Map<String, String> = emptyMap(), timeoutMs: Int = 30000,
                         viaTor: Boolean = false): Pair<Int, String> =
         withContext(Dispatchers.IO) {
-            // عبر Tor فقط عند طلب صريح واتصال متحقق؛ غير ذلك مباشر.
-            val conn = (if (viaTor && TorState.active.value)
-                URL(url).openConnection(torProxy()) else URL(url).openConnection())
-                as HttpURLConnection
+            // Tor عند طلب صريح ومتحقق؛ وإلا نفق الوكيل (VPN داخل
+            // الوكيل فقط) إن كان مفعّلاً ومتحققاً، باستثناء العقل/
+            // المحادثة وبيانات الدخول فتبقى مباشرة ولا تنقطع أبداً.
+            val tunnel = AgentTunnel.javaProxy()
+            val conn = (when {
+                viaTor && TorState.active.value ->
+                    URL(url).openConnection(torProxy())
+                tunnel != null && !tunnelBypassHost(url) ->
+                    URL(url).openConnection(tunnel)
+                else -> URL(url).openConnection()
+            }) as HttpURLConnection
             conn.requestMethod = method
             conn.connectTimeout = timeoutMs; conn.readTimeout = timeoutMs
             conn.instanceFollowRedirects = true
@@ -35,6 +42,22 @@ object Http {
             val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
             conn.disconnect()
             code to text
+        }
+
+    /** Always direct (proxy-list fetch, IP measurement): never tunnelled. */
+    suspend fun requestDirect(url: String, timeoutMs: Int = 20000):
+        Pair<Int, String> = withContext(Dispatchers.IO) {
+            val conn = URL(url).openConnection(java.net.Proxy.NO_PROXY)
+                as HttpURLConnection
+            conn.connectTimeout = timeoutMs; conn.readTimeout = timeoutMs
+            conn.instanceFollowRedirects = true
+            conn.setRequestProperty("User-Agent", "Mozilla/5.0 TheCrow/1.30")
+            val code = conn.responseCode
+            val stream = if (code in 200..299) conn.inputStream
+                else conn.errorStream
+            val text = stream?.bufferedReader(Charsets.UTF_8)
+                ?.use { it.readText() } ?: ""
+            conn.disconnect(); code to text
         }
 
     suspend fun bytesAuth(url: String, headers: Map<String, String>,

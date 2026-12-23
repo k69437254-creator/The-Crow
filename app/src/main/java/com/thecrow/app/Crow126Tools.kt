@@ -14,12 +14,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONObject
-import org.mozilla.javascript.BaseFunction
-import org.mozilla.javascript.Context
-import org.mozilla.javascript.ContextFactory
-import org.mozilla.javascript.Scriptable
-import org.mozilla.javascript.ScriptableObject
-import org.mozilla.javascript.Undefined
 import java.io.BufferedReader
 import java.io.File
 import java.io.FileOutputStream
@@ -72,10 +66,10 @@ fun crow126ToolDefs(): JSONArray {
             .put("query", c126S("نص البحث عند search")).put("limit", c126N("عدد الرسائل (افتراضي 10)")),
         listOf("action")))
     all.put(c126Tool("run_js",
-        "شغّل JavaScript حقيقياً بمحرك Rhino داخل التطبيق مع console.log ملتقط ومهلة قاطعة (يحتاج موافقة آرام)",
+        "شغّل JavaScript حقيقياً بمحرك V8 (J2V8، ES2024 classes/async-await/modules) داخل التطبيق مع console.log ملتقط ومهلة قاطعة (يحتاج موافقة آرام)",
         JSONObject().put("code", c126S("كود JavaScript")).put("timeout_sec", c126N("المهلة بالثواني (افتراضي 10، أقصى 60)")),
         listOf("code")))
-    all.put(c126Tool("js_engine", "اسم بديل لـrun_js: محرك JavaScript (Rhino) الحقيقي نفسه (يحتاج موافقة آرام)",
+    all.put(c126Tool("js_engine", "اسم بديل لـrun_js: محرك JavaScript V8 (J2V8) الحقيقي نفسه (يحتاج موافقة آرام)",
         JSONObject().put("code", c126S("كود JavaScript")).put("timeout_sec", c126N("المهلة بالثواني")),
         listOf("code")))
     all.put(c126Tool("real_browser",
@@ -196,7 +190,7 @@ fun crow126PromptNote(): String =
     "\nأدوات 1.26 الحقيقية عندك واستعملها فعلاً لا وصفاً: gmail_api (IMAP حقيقي بكلمة سر تطبيق يضعها آرام " +
     "بالإعدادات بمفتاح gmail_app_password مع agent_email؛ دونها اشرح خطوة إنشائها ولا تدّعِ قراءة بريد)، " +
     "python_pkg (تثبيت حزم Python نقية من PyPI إلى site-packages قابلة للكتابة بتحقق SHA-256 واختبار استيراد؛ metasploit غير مدمج باتفاق آرام — أدوات أمن مصرّح/دفاعي فقط)، " +
-    "run_js/js_engine (Rhino حقيقي بمهلة)، real_browser وscreen_vision (WebView الحي: عناصر DOM بإحداثيات " +
+    "run_js/js_engine/run_js_v8 (V8/J2V8 حقيقي ES2024 بمهلة)، real_browser وscreen_vision (WebView الحي: عناصر DOM بإحداثيات " +
     "نسبية وضغط بالاسم/الإحداثيات وكتابة ولقطة صورة حقيقية)، linux_pkg (pip/npm/gem/cargo/apk داخل لينكس " +
     "بموافقة)، adb_device (حد صادق: لا تحكم بجهاز آرام دون إقران لاسلكي يفعله هو؛ أعطِ التعليمات)، " +
     "docker_container (بيئات proot معزولة المجلدات؛ Docker الحقيقي مستحيل داخل proot وقل ذلك)، " +
@@ -524,57 +518,9 @@ private suspend fun c126Gmail(store: CrowStore, a: JSONObject): String =
         }
     }
 
-// ---------- run_js / js_engine: Rhino حقيقي بمهلة قاطعة ----------
-private class C126JsFactory(private val deadlineMs: Long) : ContextFactory() {
-    override fun makeContext(): Context {
-        val cx = super.makeContext()
-        cx.instructionObserverThreshold = 10_000
-        return cx
-    }
-    override fun observeInstructionCount(cx: Context, instructionCount: Int) {
-        if (System.currentTimeMillis() > deadlineMs)
-            throw Error("انتهت مهلة JavaScript وأُوقف التنفيذ فعلياً")
-    }
-}
-
-private suspend fun c126RunJs(code: String, timeoutSec: Int): String {
-    if (code.isBlank()) return "أرسل كود JavaScript لأشغّله فعلياً بـRhino."
-    val timeout = timeoutSec.coerceIn(1, 60)
-    return withContext(Dispatchers.IO) {
-        val logs = mutableListOf<String>()
-        val factory = C126JsFactory(System.currentTimeMillis() + timeout * 1000L)
-        val cx = factory.enterContext()
-        try {
-            cx.optimizationLevel = -1
-            val scope = cx.initStandardObjects()
-            val console = cx.newObject(scope)
-            for (level in listOf("log", "error", "warn", "info")) {
-                ScriptableObject.putProperty(console, level,
-                    object : BaseFunction() {
-                        override fun call(c: Context, sc: Scriptable,
-                                          thisObj: Scriptable,
-                                          args: Array<Any>): Any {
-                            logs += (if (level == "log") "" else "[$level] ") +
-                                args.joinToString(" ") { Context.toString(it) }
-                            return Undefined.instance
-                        }
-                    })
-            }
-            ScriptableObject.putProperty(scope, "console", console)
-            val value = cx.evaluateString(scope, code, "crow126.js", 1, null)
-            val tail = if (value is Undefined) null else Context.toString(value)
-            "شغّلت JavaScript فعلياً بمحرك Rhino (مهلة $timeout ثانية).\nالمخرجات:\n" +
-                (logs + listOfNotNull(tail)).joinToString("\n")
-                    .ifBlank { "(بلا مخرجات)" }.take(8000)
-        } catch (e: Throwable) {
-            "خطأ/إيقاف JavaScript: ${e.message ?: e.javaClass.simpleName}" +
-                if (logs.isNotEmpty()) "\nمخرجات قبل الخطأ:\n" +
-                    logs.joinToString("\n").take(4000) else ""
-        } finally {
-            Context.exit()
-        }
-    }
-}
+// ---------- run_js / js_engine: V8 (J2V8) حقيقي بمهلة قاطعة ----------
+private suspend fun c126RunJs(code: String, timeoutSec: Int): String =
+    runJsV8(code, timeoutSec)
 
 // ---------- real_browser / screen_vision فوق WebView الحي ----------
 private suspend fun c126EvalJs(store: CrowStore, script: String): String =

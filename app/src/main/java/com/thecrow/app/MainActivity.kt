@@ -358,7 +358,7 @@ fun CrowApp() {
         // 1.29: screenshot gate resets every turn; only an explicit
         // request in THIS message may send one.
         ScreenshotGate.beginTurn(text)
-        lastComputerTask = isComputerTask(text)
+        lastComputerTask = explicitComputerRequest(text)
         val replyPrefix = replyTo?.let { "رداً على: «${it.text.take(120)}»\n" } ?: ""
         replyTo = null
         // «أوقف الأغنية/الفيديو» يوقف المشغّل فعلاً فوراً.
@@ -746,8 +746,9 @@ fun CrowApp() {
                             }
                         }
                     }
-                    if (busy && (lastComputerTask || LiveWork.browserUrl.value.isNotBlank() ||
-                            LiveWork.linuxActive.value || LiveWork.terminal.value.isNotBlank()))
+                    // 1.30: computer card ONLY on Aram's explicit
+                    // request; background browsing never opens it.
+                    if (busy && lastComputerTask)
                         LiveWorkCard { screen = "live" }
                     Box(Modifier.weight(1f)) {
                         FeatherBackground()
@@ -1164,20 +1165,27 @@ fun ApprovalCard(title: String, detail: String,
             Spacer(Modifier.height(18.dp))
             HorizontalDivider(color = Color(0xFF33333D))
             Spacer(Modifier.height(16.dp))
-            Button(onClick = onAllow,
-                modifier = Modifier.fillMaxWidth().height(56.dp),
-                shape = RoundedCornerShape(28.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Blood)) {
-                Text("السماح", color = Color.White, fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold)
-            }
-            Spacer(Modifier.height(10.dp))
-            Button(onClick = onDeny,
-                modifier = Modifier.fillMaxWidth().height(56.dp),
-                shape = RoundedCornerShape(28.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFF2A2A32))) {
-                Text("رفض", color = Bone, fontSize = 17.sp)
+            // 1.30: allow AND deny side by side, always both visible
+            // (deny used to sit below the fold, so Aram saw only allow).
+            Row(Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button(onClick = onDeny,
+                    modifier = Modifier.weight(1f).height(56.dp),
+                    shape = RoundedCornerShape(28.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFF2A2A32)),
+                    border = androidx.compose.foundation.BorderStroke(
+                        1.dp, Blood.copy(alpha = 0.7f))) {
+                    Text("رفض", color = Color(0xFFFF5C7A), fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold)
+                }
+                Button(onClick = onAllow,
+                    modifier = Modifier.weight(1f).height(56.dp),
+                    shape = RoundedCornerShape(28.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Blood)) {
+                    Text("السماح", color = Color.White, fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold)
+                }
             }
         }
         Row(Modifier.align(Alignment.TopCenter).offset(y = (-15).dp)
@@ -2286,20 +2294,8 @@ fun AttachmentView(m: Msg) {
             }
             else -> FileCard(m, f)
         }
-        // The file card carries its own three-dot menu (open/download/
-        // share) like the reference picture, so the round download button
-        // overlays only image/video/audio/3D — never the file card.
-        val genericFile = !(m.kind == "3d" ||
-            (m.mime == "text/html" && f.name.contains("3d")) ||
-            m.mime.startsWith("image/") || m.mime.startsWith("video/") ||
-            m.mime.startsWith("audio/"))
-        if (!genericFile) IconButton(onClick = { saveFileToDownloads(ctx, f, m.mime) },
-            modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(34.dp)
-                .clip(CircleShape).background(Blood.copy(alpha = 0.94f))
-                .border(1.dp, Color(0xFFFFD9E0).copy(alpha = 0.55f), CircleShape)) {
-            Icon(Icons.Filled.Download, "تنزيل على الهاتف",
-                tint = Color.White, modifier = Modifier.size(17.dp))
-        }
+        // 1.30: no big red download button over sent media (Aram's
+        // order); saving stays in the long-press menu.
       }
     }
 }

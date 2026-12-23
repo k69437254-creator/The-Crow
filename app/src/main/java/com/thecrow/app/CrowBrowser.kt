@@ -221,6 +221,20 @@ object CrowBrowser {
         } catch (e: Throwable) { /* SOCKS fetch still routes via Tor */ }
     }
 
+    /** Agent-tunnel SOCKS5 for the live WebView only (1.30 VPN). */
+    fun applyTunnelProxy(host: String, port: Int) {
+        try {
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)) {
+                val config = ProxyConfig.Builder()
+                    .addProxyRule("socks5://$host:$port")
+                    .addDirect()
+                    .build()
+                ProxyController.getInstance().setProxyOverride(
+                    config, Executors.newSingleThreadExecutor()) {}
+            }
+        } catch (e: Throwable) { }
+    }
+
     fun clearProxy() {
         try {
             if (WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)) {

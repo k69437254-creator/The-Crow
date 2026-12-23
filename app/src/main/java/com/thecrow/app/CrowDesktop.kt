@@ -217,7 +217,7 @@ fun CrowDesktopScreen(store: CrowStore, back: () -> Unit,
                 // Desktop icons, left column like the picture.
                 // 1.29: scrollable column with dock clearance — no app
                 // hides behind another icon or behind the dock any more.
-                Column(Modifier.align(Alignment.TopStart)
+                if (app.isBlank()) Column(Modifier.align(Alignment.TopStart)
                     .fillMaxHeight()
                     .verticalScroll(rememberScrollState())
                     .padding(start = 8.dp, top = 10.dp, bottom = 84.dp),
@@ -243,9 +243,9 @@ fun CrowDesktopScreen(store: CrowStore, back: () -> Unit,
                     enter = fadeIn() + scaleIn(initialScale = 0.96f),
                     // 1.29: square window at half the old height, centred.
                     modifier = Modifier.align(Alignment.Center)
-                        .padding(start = 76.dp, end = 10.dp)
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
                         .fillMaxWidth()
-                        .aspectRatio(1f)) {
+                        .fillMaxHeight(0.86f)) {
                     val title = (DESKTOP_APPS + CROW126_DESKTOP_APPS + CROW127_DESKTOP_APPS).firstOrNull { it.id == app }?.label
                         ?: when {
                             app == "apps" -> "Applications"
@@ -256,7 +256,7 @@ fun CrowDesktopScreen(store: CrowStore, back: () -> Unit,
                             else -> app
                         }
                     Column(Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp))
-                        .background(Color(0xF2111118))
+                        .background(Color(0xFF111118))
                         .border(1.dp, Blood.copy(alpha = 0.65f),
                             RoundedCornerShape(16.dp))) {
                         Row(Modifier.fillMaxWidth()
@@ -295,6 +295,7 @@ fun CrowDesktopScreen(store: CrowStore, back: () -> Unit,
                                 app == "trash" -> DesktopTrash(store)
                                 app == "terminal" -> DesktopTerminal(store)
                                 app == "apps" -> DesktopAppsGrid(toolApps, webApps) { open(it) }
+                                app == "youtube" -> DesktopYouTube(store)
                                 app in SOCIAL_DESKTOP_URLS ->
                                     DesktopSocialApp(store, SOCIAL_DESKTOP_URLS[app]!!)
                                 app.startsWith("web:") -> DesktopWebApp(store, app)
@@ -306,8 +307,9 @@ fun CrowDesktopScreen(store: CrowStore, back: () -> Unit,
                     }
                 }
             }
-            // Dock, bottom center like the picture.
-            Row(Modifier.align(Alignment.CenterHorizontally)
+            // Dock, bottom center like the picture. Hidden while a
+            // window is open (Aram: nothing behind/below the window).
+            if (app.isBlank()) Row(Modifier.align(Alignment.CenterHorizontally)
                 .padding(bottom = 10.dp).clip(RoundedCornerShape(18.dp))
                 .background(Color.Black.copy(alpha = 0.68f))
                 .border(1.dp, Color.White.copy(alpha = 0.16f),
@@ -669,69 +671,208 @@ private fun DesktopVpn(store: CrowStore) {
 
 @Composable
 private fun DesktopGmail(store: CrowStore, openBrowser: () -> Unit) {
-    // شاشة البريد وحدها كما طلب آرام: لا لوحة إعداد فوقها (الإعداد
-    // بالإعدادات). يفتح البريد ويسجّل بنفسه، والأكواد/الروابط شريط صغير.
-    val ctx = LocalContext.current
+    // 1.30: native Gmail app (IMAP list/read/search/codes), not a
+    // web page. Needs Aram's App Password in encrypted settings.
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboardManager.current
-    var status by remember { mutableStateOf("") }
-    var codes by remember { mutableStateOf<List<String>>(emptyList()) }
-    var links by remember { mutableStateOf<List<String>>(emptyList()) }
-    fun openMail() {
+    var mails by remember { mutableStateOf<List<NativeMail>>(emptyList()) }
+    var status by remember { mutableStateOf("يقرأ بريد الغراب بـIMAP…") }
+    var query by remember { mutableStateOf("") }
+    var openMail by remember { mutableStateOf<NativeMail?>(null) }
+    fun load(q: String = "") {
         scope.launch {
-            status = "يفتح Gmail ويسجّل بنفسه…"
-            CrowBrowser.userControl.value = true
-            CrowBrowser.open(ctx, "https://mail.google.com/mail/u/0/#inbox")
-            val filled = CrowBrowser.fillLogin(store)
-            if (filled.startsWith("submitted")) delay(3500)
-            val text = CrowBrowser.extractText()
-            codes = extractMailCodes(text)
-            links = extractMailLinks(text)
-            status = when {
-                text.contains("disallowed_useragent", true) ||
-                    CrowBrowser.url.value.contains("signin/rejected") ->
-                    "Google رفض WebView هنا — أكمل الدخول بنفسك بالشاشة، والجلسة تُحفظ بعدها. أو ضع كلمة سر تطبيق Gmail بالإعدادات لأقرأ الرسائل مباشرة."
-                filled == "needs-user" ->
-                    "Gmail طلب كابتشا/تحققاً إضافياً — أكمله أنت بالشاشة دون تجاوز."
-                filled == "no-credentials" ->
-                    "أكمل إيميل الغراب وباسورده من الإعدادات أولاً."
-                else -> ""
+            status = "يقرأ بريد الغراب بـIMAP…"
+            val (list, note) = fetchNativeMail(store, 25, q)
+            mails = list; status = note
+        }
+    }
+    LaunchedEffect(Unit) { load() }
+    Column(Modifier.fillMaxSize()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(34.dp).clip(RoundedCornerShape(9.dp))
+                .background(Color.White), contentAlignment = Alignment.Center) {
+                Text("M", color = Color(0xFFEA4335), fontWeight = FontWeight.Bold,
+                    fontSize = 20.sp)
+            }
+            Spacer(Modifier.width(8.dp))
+            Text("Gmail", color = Bone, fontSize = 17.sp,
+                fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            IconButton(onClick = { openMail = null; load(query) }) {
+                Icon(Icons.Filled.Refresh, "تحديث", tint = Dim)
+            }
+        }
+        OutlinedTextField(query, { query = it },
+            placeholder = { Text("بحث في البريد", fontSize = 13.sp) },
+            singleLine = true,
+            trailingIcon = {
+                IconButton(onClick = { openMail = null; load(query) }) {
+                    Icon(Icons.Filled.Search, "بحث", tint = Dim)
+                }
+            },
+            modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
+        if (status.isNotBlank()) Text(status, color = Dim, fontSize = 11.5.sp,
+            modifier = Modifier.padding(bottom = 6.dp))
+        val opened = openMail
+        if (opened != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { openMail = null }) {
+                    Icon(Icons.Filled.ArrowBack, "رجوع للبريد", tint = Bone)
+                }
+                Text(opened.subject, color = Bone, fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp, modifier = Modifier.weight(1f))
+            }
+            Text("من: ${opened.from}\n${opened.date}", color = Dim,
+                fontSize = 11.5.sp)
+            if (opened.codes.isNotEmpty())
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.padding(vertical = 6.dp)) {
+                    opened.codes.forEach { code ->
+                        FilterChip(selected = false, onClick = {
+                            clipboard.setText(AnnotatedString(code))
+                            status = "اننسخ الكود $code ✓"
+                        }, label = { Text("نسخ الكود $code", fontSize = 11.sp) })
+                    }
+                }
+            SelectionContainer {
+                Text(opened.body.ifBlank { "(بلا نص مقروء)" },
+                    color = Color(0xFFD8D2C8), fontSize = 13.sp,
+                    lineHeight = 20.sp,
+                    modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())
+                        .padding(top = 8.dp))
+            }
+        } else {
+            LazyColumn(Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                items(mails) { mail ->
+                    Row(Modifier.fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Panel2)
+                        .clickable { openMail = mail }
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(38.dp).clip(CircleShape)
+                            .background(Blood.copy(alpha = 0.75f)),
+                            contentAlignment = Alignment.Center) {
+                            Text(mail.from.trim().firstOrNull()?.uppercase() ?: "؟",
+                                color = Color.White, fontWeight = FontWeight.Bold)
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(mail.from.take(60), color = Bone,
+                                fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(mail.subject, color = Color(0xFFD8D2C8),
+                                fontSize = 12.5.sp, maxLines = 1,
+                                overflow = TextOverflow.Ellipsis)
+                            Text(mail.body.replace("\n", " ").take(90),
+                                color = Dim, fontSize = 11.5.sp, maxLines = 1,
+                                overflow = TextOverflow.Ellipsis)
+                        }
+                        if (mail.codes.isNotEmpty())
+                            Text("🔑 ${mail.codes.first()}", color = Color(0xFF9BE7C4),
+                                fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
             }
         }
     }
-    LaunchedEffect(Unit) { openMail() }
+}
+
+@Composable
+private fun DesktopYouTube(store: CrowStore) {
+    // 1.30: native YouTube app (search + in-app playback), not a page.
+    val scope = rememberCoroutineScope()
+    var query by remember { mutableStateOf("") }
+    var videos by remember { mutableStateOf<List<NativeVideo>>(emptyList()) }
+    var status by remember { mutableStateOf("ابحث عن فيديو أو أغنية…") }
+    var playing by remember { mutableStateOf<NativeVideo?>(null) }
+    fun search(q: String) {
+        if (q.isBlank()) return
+        scope.launch {
+            status = "يبحث في YouTube…"
+            videos = searchNativeVideos(q)
+            status = if (videos.isEmpty())
+                "ما لقيت نتائج فعلية لـ«$q»؛ جرّب صياغة ثانية."
+            else "${videos.size} نتيجة حقيقية"
+        }
+    }
+    LaunchedEffect(Unit) { search("أغاني عراقية") }
     Column(Modifier.fillMaxSize()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("✉️ Gmail", color = Bone, fontSize = 15.sp,
+            Box(Modifier.size(36.dp).clip(RoundedCornerShape(9.dp))
+                .background(Color(0xFFFF0033)),
+                contentAlignment = Alignment.Center) {
+                Icon(Icons.Filled.PlayArrow, "YouTube", tint = Color.White)
+            }
+            Spacer(Modifier.width(8.dp))
+            Text("YouTube", color = Bone, fontSize = 17.sp,
                 fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            TextButton(onClick = {
-                scope.launch {
-                    status = "يقرأ Gmail مباشرة بـIMAP…"
-                    status = crow126Tool(store, "gmail_api",
-                        org.json.JSONObject().put("action", "codes"),
-                        { _, _ -> true }, {}) ?: status
-                }
-            }) { Text("أكواد IMAP", fontSize = 12.sp) }
-            TextButton(onClick = { openMail() }) { Text("تحديث", fontSize = 12.sp) }
         }
-        if (status.isNotBlank()) Text(status, color = Color(0xFFE8A0B0), fontSize = 12.sp)
-        if (codes.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            codes.forEach { code ->
-                FilterChip(selected = false, onClick = {
-                    clipboard.setText(AnnotatedString(code))
-                    status = "اننسخ الكود $code ✓"
-                }, label = { Text("نسخ $code", fontSize = 11.sp) })
+        OutlinedTextField(query, { query = it },
+            placeholder = { Text("بحث YouTube", fontSize = 13.sp) },
+            singleLine = true,
+            trailingIcon = {
+                IconButton(onClick = { search(query) }) {
+                    Icon(Icons.Filled.Search, "بحث", tint = Dim)
+                }
+            },
+            modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
+        if (status.isNotBlank()) Text(status, color = Dim, fontSize = 11.5.sp,
+            modifier = Modifier.padding(bottom = 6.dp))
+        val now = playing
+        if (now != null) {
+            Text("▶ ${now.title}", color = Bone, fontSize = 13.sp,
+                fontWeight = FontWeight.Bold, maxLines = 2,
+                overflow = TextOverflow.Ellipsis)
+            Text(now.channel, color = Dim, fontSize = 11.5.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(vertical = 8.dp)) {
+                Button(onClick = {
+                    scope.launch {
+                        status = "يشغّل داخل التطبيق…"
+                        val made = runCatching {
+                            youtubePlay(store,
+                                "https://www.youtube.com/watch?v=${now.id}")
+                        }.getOrNull()
+                        status = made?.note
+                            ?: "تعذّر التشغيل داخل التطبيق لهذا الفيديو."
+                    }
+                }, colors = ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFFFF0033))) {
+                    Text("تشغيل هنا", color = Color.White)
+                }
+                OutlinedButton(onClick = { playing = null }) {
+                    Text("رجوع للنتائج", color = Bone)
+                }
             }
         }
-        links.take(2).forEach { link ->
-            Text(linkDisplayTitle(link, "") + " — اضغط للفتح",
-                color = Color(0xFFE8A0B0), fontSize = 12.sp, maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.clickable {
-                    scope.launch { CrowBrowser.open(ctx, link) }
-                }.padding(vertical = 2.dp))
+        LazyColumn(Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(videos) { v ->
+                Row(Modifier.fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp)).background(Panel2)
+                    .clickable { playing = v }
+                    .padding(10.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(width = 92.dp, height = 54.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color(0xFF2A0208)),
+                        contentAlignment = Alignment.Center) {
+                        Icon(Icons.Filled.PlayCircle, "تشغيل",
+                            tint = Color(0xFFFF0033),
+                            modifier = Modifier.size(30.dp))
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(v.title, color = Bone, fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold, maxLines = 2,
+                            overflow = TextOverflow.Ellipsis)
+                        Text(v.channel, color = Dim, fontSize = 11.5.sp,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
         }
-        CrowBrowserBox(Modifier.fillMaxWidth().weight(1f))
     }
 }
 
@@ -1173,9 +1314,6 @@ private fun DesktopSocialApp(store: CrowStore, url: String) {
                 CrowBrowser.open(store.appContext, url)
         }
     }
-    Column(Modifier.fillMaxSize()) {
-        if (note.isNotBlank()) Text(note, color = Color(0xFF9BE7C4),
-            fontSize = 11.sp, modifier = Modifier.padding(bottom = 6.dp))
-        CrowBrowserBox(Modifier.fillMaxSize())
-    }
+    // 1.30: no VPN note banner above the app (Aram's red box).
+    CrowBrowserBox(Modifier.fillMaxSize())
 }

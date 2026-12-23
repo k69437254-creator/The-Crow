@@ -394,43 +394,19 @@ fun startCrowVpn(ctx: Context, countryAr: String, configText: String,
  */
 fun stopCrowVpn(ctx: Context, fromController: Boolean = false): String {
     if (!fromController) CrowVpnController.cancelInFlight()
-    return try {
-        com.tim.openvpn.service.OpenVPNService.stopService(ctx)
-        VpnState.clearActive()
-        "أُلغي VPN فوراً ورجع اتصالك طبيعياً."
-    } catch (e: Throwable) {
-        VpnState.clearActive()
-        "تعذّر إيقاف VPN: ${e.message}"
-    }
+    // 1.30: VPN is an agent-only tunnel; stopping it touches nothing
+    // of Aram's connection. Any legacy system TUN is stopped too.
+    val msg = stopAgentTunnel()
+    runCatching { com.tim.openvpn.service.OpenVPNService.stopService(ctx) }
+    VpnState.clearActive()
+    return msg
 }
 
 /**
  * فحص صادق: الشارة القديمة لا تكفي؛ إن قيس IP الآن بدولة غير المتحقق
  * منها أو عاد IP ما قبل VPN، تُسقط الشارة ويُقال إن الاتصال سقط.
  */
-suspend fun vpnCheck(): String {
-    val info = currentIpInfo() ?: return "تعذّر فحص IP الآن؛ " +
-        if (VpnState.activeCountry.value.isNotBlank())
-            "آخر تحقق كان ${VpnState.activeCountry.value} " +
-                "(${VpnState.verifiedIp.value}) ولا أؤكد بقاءه دون قياس."
-        else "VPN غير مفعّل/غير متحقق."
-    val activeAr = VpnState.activeCountry.value
-    val activeEn = VpnState.activeCountryEn.value
-    if (activeAr.isBlank())
-        return "VPN غير مفعّل/غير متحقق\n${info.label()}"
-    val countryOk = activeEn.isBlank() ||
-        info.country.equals(activeEn, true) ||
-        info.country.contains(activeEn, true)
-    val ipOk = VpnState.verifiedIp.value.isBlank() ||
-        info.ip == VpnState.verifiedIp.value
-    if (!countryOk || !ipOk) {
-        VpnState.clearActive()
-        return "سقط اتصال VPN أو تغيّر دون تحقق، فأسقطت الشارة ولم أعد " +
-            "أسمّيه مفعّلاً.\n${info.label()}"
-    }
-    VpnState.verifiedIp.value = info.ip
-    return "VPN مفعّل ومتحقق ($activeAr)\n${info.label()}"
-}
+suspend fun vpnCheck(): String = tunnelCheck()
 
 // ---------- media provider registry (20+ free / free-tier tools) ----------
 data class MediaProvider(val id: String, val name: String, val kind: String,

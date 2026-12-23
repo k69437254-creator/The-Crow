@@ -238,6 +238,7 @@ fun crowTools(extra: JSONArray = JSONArray()): JSONArray {
     crowToolsPart7(all)
     crowToolsPart8(all)
     crow129Tools(all)
+    crow130Tools(all)
     val c126 = crow126ToolDefs()
     for (i in 0 until c126.length()) all.put(c126.getJSONObject(i))
     val c127 = crow127ToolDefs()
@@ -635,6 +636,7 @@ $lessons$skills
 ${crow126PromptNote()}
 ${crow127PromptNote()}
 ${crow129PromptNote()}
+${crow130PromptNote()}
 تطبيقات سطح مكتبك الآن 29 تطبيقاً فعلياً: العشرة الأصلية (Home/File Manager/Web Browser/Tor Browser/VPN Client/Gmail/GitHub/MCP/Phone/Trash) وTerminal و12 بقائمة Applications (Code Lab وSecurity Center وProject Dashboard وDatabase Explorer وMedia Studio وNotes & Docs وTask Scheduler وNetwork Tools وPassword Vault وAutomation Studio وLearning Center وScreenshot Manager) و6 تطبيقات ذكاء 1.27 (Self Verify وSkill Lab وKnowledge Graph وAgenda وEncrypted Backup وResource Manager)، وكلها تعمل فعلياً. تثبيت تطبيق جديد على سطح مكتبك بـinstall_desktop_app بموافقة آرام وتحقق بصمة فيظهر أيقونة ويعمل. فتح الكمبيوتر يفتح على سطح المكتب نفسه دائماً.
 """.trimIndent()
 
@@ -751,7 +753,9 @@ class CrowAgent(private val store: CrowStore) {
         var context = ""
         if (attachment != null) {
             onEvent("analyzing")
-            context += "\n\n[مرفق أرسله آرام وحلّلته فعلياً]\n" +
+            context += "\n\n[مرفق أرسله آرام، محفوظ فعلاً بمساحة " +
+                "عملك workspace/inbox/${attachment.name} " +
+                "(${attachment.length()} بايت) وحلّلته فعلياً]\n" +
                 CrowMedia.analyzeAttachment(store, attachment, attachmentMime, userText)
         }
         extractUrl(userText)?.let { url ->
@@ -1042,7 +1046,7 @@ suspend fun execute(name: String, a: JSONObject,
                                 onAttachment: (CreatedMedia) -> Unit = {},
                                 onReaction: (String) -> Unit = {}): String {
         kotlinx.coroutines.currentCoroutineContext().ensureActive()
-        if (name in SENSITIVE_TOOLS || name in CROW126_SENSITIVE || name in CROW127_SENSITIVE || name in CROW129_SENSITIVE || name.startsWith("mcp__")) {
+        if (name in SENSITIVE_TOOLS || name in CROW126_SENSITIVE || name in CROW127_SENSITIVE || name in CROW129_SENSITIVE || name in CROW130_SENSITIVE || name.startsWith("mcp__")) {
             // Precise approval text: what Crow will do, on which
             // account/files/content — rows (▸ label: value) fill the
             // details box of the allow/deny card exactly.
@@ -1548,7 +1552,8 @@ suspend fun execute(name: String, a: JSONObject,
                 "current_time" -> "الآن: ${scheduleLabel(System.currentTimeMillis())} (Asia/Baghdad حسب جهاز آرام)"
                 "request_login" -> if (login(a.optString("url"), a.optString("reason")))
                     "أكمل آرام تسجيل الدخول بنفسه في النافذة الداخلية. تابع المهمة." else "ألغى آرام تسجيل الدخول."
-                else -> crow129Tool(store, name, a, approval, onAttachment)
+                else -> crow130Tool(store, name, a)
+                    ?: crow129Tool(store, name, a, approval, onAttachment)
                     ?: crow127Tool(store, name, a, approval, onAttachment)
                     ?: crow126Tool(store, name, a, approval, onAttachment)
                     ?: "أداة غير معروفة: $name"

@@ -215,7 +215,7 @@ suspend fun currentIpInfo(timeoutMs: Int = 9000): IpInfo? = coroutineScope {
         "https://ipwho.is/" to "ipwho",
         "https://ipinfo.io/json" to "ipinfo")
     suspend fun one(url: String, kind: String): IpInfo? = try {
-        val (code, body) = Http.request(url, timeoutMs = timeoutMs)
+        val (code, body) = Http.requestDirect(url, timeoutMs = timeoutMs)
         if (code !in 200..299 || body.isBlank()) null else {
             val o = JSONObject(body)
             val info = when (kind) {
@@ -323,7 +323,66 @@ object CrowVpnController {
      * إلى الدولة المسماة. فشل صادق بلا حالة وهمية، وإلغاء فوري بالجيل
      * أو بإلغاء المهمة، ونجاح مبكر يوقف الانتظار فوراً.
      */
+    /**
+     * 1.30: agent-only tunnel. The system-wide OpenVPN TUN is retired:
+     * its library ignores per-app routing, so a dead free server cut
+     * Aram's whole phone and the agent's chat. This tunnel routes only
+     * the agent's browsing/tools/WebView; Aram's connection and the
+     * agent's brain stay direct and can never be cut by it.
+     */
     suspend fun connectVerified(ctx: Context, countryAr: String, countryEn: String,
+                                onStatus: (String) -> Unit = {}): String {
+        if (busy.value) return "اتصال VPN جارٍ الآن؛ ألغه أولاً أو انتظر نتيجته."
+        val gen = generation.incrementAndGet()
+        activeGeneration = gen
+        busy.value = true; selectedCountry.value = countryAr
+        VpnState.clearActive()
+        VpnState.status.value = "يتصل بـ$countryAr…"
+        try {
+            val result = connectAgentTunnel(ctx, countryAr, countryEn, onStatus)
+            if (generation.get() != gen) {
+                stopAgentTunnel()
+                return "أُلغي اتصال VPN فوراً ولم تبقَ شارة وهمية."
+            }
+            lastResult.value = result
+            if (AgentTunnel.active()) startTunnelWatchdog(ctx, gen)
+            return result
+        } finally {
+            if (generation.get() == gen) busy.value = false
+        }
+    }
+
+    /** Tunnel watchdog: a dead tunnel is dropped and reported; Aram's
+     *  own connection was never routed through it. */
+    fun startTunnelWatchdog(ctx: Context, gen: Int) {
+        watchdogGen = gen
+        kotlinx.coroutines.CoroutineScope(
+            kotlinx.coroutines.SupervisorJob() + Dispatchers.IO).launch {
+            var fails = 0
+            while (watchdogGen == gen && generation.get() == gen &&
+                AgentTunnel.active()) {
+                delay(45_000)
+                if (watchdogGen != gen || generation.get() != gen) break
+                val p = AgentTunnel.proxy ?: break
+                val info = ipThroughProxy(p, timeoutMs = 8000)
+                if (info == null || info.ip != AgentTunnel.verifiedIp) {
+                    fails++
+                    if (fails >= 2) {
+                        val country = VpnState.activeCountry.value
+                        stopAgentTunnel()
+                        event.value = "سقط نفق VPN ($country) فأوقفته " +
+                            "تلقائياً وأسقطت الشارة. اتصالك ما تأثر أبداً " +
+                            "لأنه داخل الوكيل فقط يا آرام."
+                        eventNonce.value++
+                        break
+                    }
+                } else fails = 0
+            }
+        }
+    }
+
+    @Suppress("unused")
+    suspend fun connectVerifiedLegacyOpenVpn(ctx: Context, countryAr: String, countryEn: String,
                                 onStatus: (String) -> Unit = {}): String {
         if (busy.value) return "اتصال VPN جارٍ الآن؛ ألغه أولاً أو انتظر نتيجته."
         val gen = generation.incrementAndGet()

@@ -904,4 +904,26 @@ class CrowTest {
             .any { it.contains("when i close my eyes") })
         assertTrue(youtubeQueryVariants(typo).size >= 3)
     }
+
+    @Test fun crow130TunnelExplicitComputerAndReverse() {
+        // Agent-only tunnel: brain/credentials bypass, browsing tunnels.
+        assertTrue(tunnelBypassHost("https://x.cognitiveservices.azure.com/"))
+        assertTrue(tunnelBypassHost("https://accounts.google.com/signin"))
+        assertFalse(tunnelBypassHost("https://web.telegram.org/k/"))
+        val proxies = parseProxyList(
+            "socks5://1.2.3.4:1080\n5.6.7.8:4145\nbad-line\n1.2.3.4:1080",
+            "Germany")
+        assertEquals(2, proxies.size)
+        assertEquals("DE", COUNTRY_CODES["Germany"])
+        // Computer card only on explicit request, never on VPN mention.
+        assertFalse(explicitComputerRequest("تمام هسه خلينا نجرب الـvpn"))
+        assertTrue(explicitComputerRequest("استعرض شاشة كمبيوترك"))
+        assertTrue(explicitComputerRequest("افتح موقع https://example.com"))
+        // Reverse-engineering string/URL extraction.
+        val blob = "xxhttps://cdn.example.com/live/stream.m3u8?token=1yy" +
+            "\u0000https://api.example.com/v1/channels\u0000".toByteArray()
+        val strings = extractStrings(blob, 6, 100)
+        assertTrue(strings.any { it.contains("stream.m3u8") })
+        assertTrue(STREAM_URL_RE.containsMatchIn(strings.joinToString("\n")))
+    }
 }

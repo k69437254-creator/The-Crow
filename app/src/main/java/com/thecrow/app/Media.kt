@@ -429,8 +429,17 @@ object CrowMedia {
                     "ملف «$name» (${sizeKb}KB، ${text.lines().size} سطراً مقروءاً). محتواه:\n" +
                         text.take(30000) + if (file.length() > 60_000) "\n[قُرئ أول 60KB فقط من ${sizeKb}KB]" else ""
                 }
-                else -> "ملف «$name» من نوع $mime بحجم ${sizeKb}KB. لا أستطيع قراءة محتواه الثنائي مباشرة؛ " +
-                    "أرسله نصاً/كوداً/PDF/صورة لأحلله، أو اطلب فتحه بالتيرمنال."
+                name.endsWith(".apk", true) || name.endsWith(".zip", true) ||
+                    mime.contains("android.package") ||
+                    mime.contains("zip") ->
+                    // 1.30: large attachments ARE in his computer
+                    // (workspace/inbox) and analysed for real.
+                    withContext(Dispatchers.IO) {
+                        analyzeApkFile(store.appContext, file) }
+                else -> "ملف «$name» من نوع $mime بحجم ${sizeKb}KB محفوظ " +
+                    "فعلاً بمساحة عملي workspace/inbox/$name؛ حلّله " +
+                    "بأدواتك (apk_analyze/terminal/python) ولا تقل إنه " +
+                    "غير موجود بحاسوبك."
             }
         } catch (e: Throwable) {
             "تعذّر تحليل «$name»: ${e.message ?: e.javaClass.simpleName}"
