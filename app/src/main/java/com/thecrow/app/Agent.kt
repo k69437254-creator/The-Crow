@@ -1223,8 +1223,11 @@ class CrowAgent(private val store: CrowStore) {
                 }
                 // 1.42 independent reviewer: result vs contract
                 // criteria + evidence before delivery to Aram.
+                val invented = crow145InventedContext(text, userText,
+                    history.filter { it.role == "user" }
+                        .map { it.text }, toolEvidence)
                 val reviewIssues = crow142Review(contract142, text,
-                    toolEvidence) + listOfNotNull(
+                    toolEvidence) + invented + listOfNotNull(
                     if (explicitExecute && toolEvidence.isEmpty() &&
                         listOf("أبدأ", "ابدا", "تريدني", "هل أكمل",
                             "هل اكمل", "أكمل؟", "اكمل؟", "أرفعه؟",
@@ -1248,8 +1251,12 @@ class CrowAgent(private val store: CrowStore) {
                         "مراجع مستقل قارن نتيجتك بعقد المهمة " +
                         "ومعايير قبوله فوجد: " +
                         reviewIssues.joinToString("، ") +
-                        ". نفّذ/تحقق الآن بأداة حقيقية وارجع " +
-                        "بدليل، أو قل بصدق العائق الحقيقي وسببه."))
+                        ". احذف أي سياق أو مبلغ أو مفتاح أو قول " +
+                        "مختلق لم يقله آرام ولا مصدر له من المحادثة " +
+                        "أو أداة، وردّ على كلامه الفعلي فقط؛ عند " +
+                        "الغموض اسأله دون اختراع. نفّذ/تحقق الآن " +
+                        "بأداة حقيقية وارجع بدليل، أو قل بصدق " +
+                        "العائق الحقيقي وسببه."))
                     continue
                 }
                 crow142FinishContract(store, contract142,
@@ -1258,6 +1265,8 @@ class CrowAgent(private val store: CrowStore) {
                         "مراجعة مستقلة: مطابقة للعقد"
                     else "مراجعة: " + reviewIssues.joinToString("، "))
                 onEvent("writing")
+                if (invented.isNotEmpty())
+                    return crow145InventionCorrection()
                 val finalText = text.ifBlank { "خلصت يا سيدي." }
                 return if (networkNote.isNotBlank() &&
                     !finalText.contains("Tor")) networkNote + "\n" + finalText

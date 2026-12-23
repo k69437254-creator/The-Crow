@@ -1719,4 +1719,29 @@ class CrowTest {
             org.json.JSONObject(androidProjectFiles("X", "غامض")).toString())
             .contains("مرفوض"))
     }
+
+    @Test fun crow145NoInventedContext() {
+        // آرام's screenshot: «أنت ليش غبي» -> invented $50/OpenRouter.
+        val invented = crow145InventedContext(
+            "آسف، رصيدك 50 دولار في OpenRouter والمفتاح المحفوظ خلص",
+            "أنت ليش غبي", listOf("هلا"), emptyList())
+        assertTrue(invented.isNotEmpty())
+        // Real source: آرام himself said it -> allowed.
+        assertTrue(crow145InventedContext(
+            "رصيدك 50 دولار مثل ما قلت",
+            "رصيدي 50 دولار", emptyList(), emptyList()).isEmpty())
+        // Tool evidence is a real source too.
+        assertTrue(crow145InventedContext(
+            "الرصيد 50 دولار حسب الفحص", "افحص رصيدي",
+            emptyList(), listOf("balance 50 دولار رصيد")).isEmpty())
+        // Attributed quote آرام never said.
+        assertTrue(crow145InventedContext(
+            "قلتَ لي «اشتري لي سيارة حمراء»", "هلا",
+            emptyList(), emptyList()).isNotEmpty())
+        // Ordinary reply invents nothing.
+        assertTrue(crow145InventedContext(
+            "حقك عليّ، وين غلطت؟ وضّح لي وأصلحه",
+            "أنت ليش غبي", emptyList(), emptyList()).isEmpty())
+        assertTrue(crow145PromptNote().contains("لا اختلاق"))
+    }
 }

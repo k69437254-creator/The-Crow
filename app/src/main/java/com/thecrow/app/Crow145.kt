@@ -668,7 +668,11 @@ fun crow145PromptNote(): String =
         "كاملة بشاشات وأزرار فعلية، وتحقق قبل التسليم من مسار الاستعمال " +
         "الفعلي؛ ممنوع قالب فارغ (وصف + خانة «اكتب هنا» + حفظ) وممنوع " +
         "تسليم ما لم يبنَ ويخضرّ. إن لم يوجد قالب وظيفي اكتب التنفيذ " +
-        "الحقيقي بنفسك وارفعه كوميتاً واحداً وراقب بناءه."
+        "الحقيقي بنفسك وارفعه كوميتاً واحداً وراقب بناءه. " +
+        "لا اختلاق أبداً: لا سياق ولا أموال ولا أرصدة ولا مفاتيح ولا " +
+        "أقوال تنسبها لآرام لم يقلها؛ ردّ على كلامه الفعلي وسياق " +
+        "المحادثة الحقيقي فقط، وعند الغموض اسأله دون اختراع، " +
+        "وأي ادعاء بلا مصدر من المحادثة أو نتيجة أداة مرفوض."
 
 // ------------------------------------------------------------------
 // 7) Permanent design system + app quality gate (آرام's standing order:
@@ -746,3 +750,54 @@ fun crow145AppQualityGate(feature: String, filesJson: String): String {
         else append("✗ مرفوض للتسليم: ${problems.joinToString("؛ ")}")
     }
 }
+
+// ------------------------------------------------------------------
+// 8) Anti-invention guard (آرام's screenshot: asked «أنت ليش غبي» the
+//    agent invented a $50 / OpenRouter balance / saved-key story he
+//    never said, then apologised and repeated it). A reply may only
+//    cite money, balances, keys, providers or things آرام "said"
+//    when they exist in his actual words, the real conversation, or
+//    a tool result. Otherwise the reviewer rejects it.
+// ------------------------------------------------------------------
+
+fun crow145InventedContext(reply: String, userText: String,
+                           history: List<String>,
+                           evidence: List<String>): List<String> {
+    val corpus = crow141Normalize(
+        (listOf(userText) + history + evidence).joinToString("\n"))
+    val r = crow141Normalize(reply)
+    val issues = mutableListOf<String>()
+    // Money / balance amounts not present in any real source.
+    val money = Regex("""(\d+(?:[.,]\d+)?)\s*(\$|دولار|usd|رصيد)""")
+    money.findAll(r).forEach { m ->
+        if (!corpus.contains(m.groupValues[1]) &&
+            !corpus.contains(m.value.trim()))
+            issues += "مبلغ/رصيد مختلق «${m.value.trim()}» لا مصدر له " +
+                "من كلام آرام أو المحادثة أو أداة"
+    }
+    if (r.contains("رصيد") && !corpus.contains("رصيد"))
+        issues += "حديث عن رصيد لم يذكره آرام ولا أي أداة"
+    // Providers / saved keys آرام never mentioned and no tool proved.
+    listOf("openrouter", "اوبن راوتر", "مفتاح محفوظ", "مفتاحك المحفوظ",
+        "api key محفوظ").forEach { term ->
+        if (r.contains(crow141Normalize(term)) &&
+            !corpus.contains(crow141Normalize(term)))
+            issues += "مزود/مفتاح مختلق «$term» لم يقله آرام"
+    }
+    // Attributed speech: «قلتَ لي …» quoting words absent from corpus.
+    Regex("""(?:قلت|طلبت مني|ذكرت لي|اخبرتني|أخبرتني)\s*[«"]([^»"]{4,80})[»"]""")
+        .findAll(reply).forEach { m ->
+            val quoted = crow141Normalize(m.groupValues[1])
+            val words = quoted.split(" ").filter { it.length >= 3 }
+            if (words.isNotEmpty() &&
+                words.none { corpus.contains(it) })
+                issues += "قول منسوب لآرام لم يقله: «${m.groupValues[1]}»"
+        }
+    return issues.distinct()
+}
+
+/** Honest replacement when invention survives the rewrite loop. */
+fun crow145InventionCorrection(): String =
+    "حقك عليّ يا آرام، كلامي السابق اختلق سياقاً ما قلته أنت ولا " +
+        "عندي مصدر له، فألغيه كله. ردّي على كلامك الفعلي فقط، " +
+        "وإن قصدك شيئاً ثانياً وضّحه لي وأجاوبك عليه دون اختراع."
