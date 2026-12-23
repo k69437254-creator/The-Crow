@@ -6,12 +6,18 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -28,9 +34,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -39,8 +47,10 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
@@ -113,6 +123,84 @@ fun extractMailLinks(text: String): List<String> =
         .map { it.value.trimEnd('.', '،', ')', ']') }
         .distinct().take(6).toList()
 
+/* ---- 1.34 premium desktop chrome (visual only) --------------------
+ * Glass gradients, hairline borders and soft shadows drawn locally —
+ * no copied assets. Every click target and navigation path below is
+ * exactly the one that existed before; only the surfaces changed. */
+
+/** Frosted-glass fill for the top bar, dock and pills. */
+private fun glassBrush(): Brush = Brush.verticalGradient(listOf(
+    Color.White.copy(alpha = 0.14f),
+    Color(0xFF14141F).copy(alpha = 0.72f),
+    Color.Black.copy(alpha = 0.78f)))
+
+/** Raised card fill inside app windows (replaces flat Panel2). */
+private fun cardBrush(): Brush = Brush.verticalGradient(listOf(
+    Color(0xFF242435), Color(0xFF16161F)))
+
+/** Hairline edge that catches light at the top and fades downward. */
+private fun glassEdge(): Brush = Brush.verticalGradient(listOf(
+    Color.White.copy(alpha = 0.42f),
+    Color.White.copy(alpha = 0.10f),
+    Color.Black.copy(alpha = 0.35f)))
+
+/** Luxurious app tile: tinted diagonal gradient, top gloss, lit edge. */
+@Composable
+private fun AppTile(d: DesktopApp, tile: Dp, glyph: Dp) {
+    val shape = RoundedCornerShape(tile * 0.30f)
+    Box(Modifier.size(tile)
+        .shadow(10.dp, shape, clip = false)
+        .clip(shape)
+        .background(Brush.linearGradient(listOf(
+            d.tint.copy(alpha = 0.98f),
+            d.tint.copy(alpha = 0.52f),
+            Color(0xFF0A0A12).copy(alpha = 0.92f))))
+        .border(1.dp, Brush.linearGradient(listOf(
+            Color.White.copy(alpha = 0.65f),
+            d.tint.copy(alpha = 0.75f),
+            Color.Black.copy(alpha = 0.45f))), shape),
+        contentAlignment = Alignment.Center) {
+        // Gloss sheen across the upper half, under the glyph.
+        Box(Modifier.align(Alignment.TopCenter)
+            .fillMaxWidth().fillMaxHeight(0.52f)
+            .background(Brush.verticalGradient(listOf(
+                Color.White.copy(alpha = 0.34f),
+                Color.White.copy(alpha = 0.02f)))))
+        Icon(d.icon, d.label, tint = Color.White,
+            modifier = Modifier.size(glyph)
+                .shadow(3.dp, CircleShape, clip = false))
+    }
+}
+
+/** Small frosted pill used in the top bar (Activities, clock, VPN…). */
+@Composable
+private fun TopBarPill(text: String, color: Color, bold: Boolean = false,
+                       modifier: Modifier = Modifier,
+                       onClick: (() -> Unit)? = null) {
+    val shape = RoundedCornerShape(999.dp)
+    Box(modifier.clip(shape).background(glassBrush())
+        .border(1.dp, glassEdge(), shape)
+        .then(if (onClick != null)
+            Modifier.clickable { onClick() } else Modifier)
+        .padding(horizontal = 9.dp, vertical = 4.dp)) {
+        Text(text, color = color, fontSize = 11.5.sp, maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            fontWeight = if (bold) FontWeight.Bold else FontWeight.Medium)
+    }
+}
+
+/** Window traffic-light dot with a gloss highlight. */
+@Composable
+private fun WindowDot(color: Color, onClick: () -> Unit) {
+    Box(Modifier.size(13.dp).shadow(4.dp, CircleShape, clip = false)
+        .clip(CircleShape)
+        .background(Brush.radialGradient(listOf(
+            Color.White.copy(alpha = 0.75f), color,
+            color.copy(alpha = 0.72f))))
+        .border(0.5.dp, Color.Black.copy(alpha = 0.35f), CircleShape)
+        .clickable { onClick() })
+}
+
 @Composable
 fun CrowDesktopScreen(store: CrowStore, back: () -> Unit,
                       openSettings: () -> Unit = {},
@@ -130,6 +218,10 @@ fun CrowDesktopScreen(store: CrowStore, back: () -> Unit,
     // والأيقونات والدوك) لا على آخر تطبيق/صفحة بيضاء؛ تطبيق محدد فقط
     // حين يُطلب صراحة عبر show().
     var app by remember { mutableStateOf("") }
+    // 1.34: keep the closing window's app composed through its exit
+    // animation instead of flashing the desktop/blank content.
+    var lastApp by remember { mutableStateOf("") }
+    LaunchedEffect(app) { if (app.isNotBlank()) lastApp = app }
     LaunchedEffect(CrowDesktopState.showNonce.value) {
         if (CrowDesktopState.showNonce.value > 0)
             app = CrowDesktopState.openApp.value
@@ -195,7 +287,8 @@ fun CrowDesktopScreen(store: CrowStore, back: () -> Unit,
             currentApp in SOCIAL_DESKTOP_URLS ||
             currentApp.startsWith("web:")
         Box(Modifier.fillMaxSize().clipToBounds()
-            .background(Color(0xFF111118))
+            .background(Brush.verticalGradient(listOf(
+                Color(0xFF191924), Color(0xFF0D0D14))))
             .padding(if (fullBleed) 0.dp else 10.dp)) {
             DesktopAppContent(store, currentApp, toolApps, webApps) { open(it) }
         }
@@ -204,38 +297,87 @@ fun CrowDesktopScreen(store: CrowStore, back: () -> Unit,
     Box(Modifier.fillMaxSize().clipToBounds().background(Color(0xFF0B0507))) {
         if (wallpaper != null) Image(wallpaper.asImageBitmap(), null,
             contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        // Cinematic grade over the crow wallpaper: deepened top and
+        // bottom for legible chrome, a blood-red glow low in the frame
+        // and a soft vignette — the picture itself is untouched.
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(
-            Color.Black.copy(alpha = 0.38f), Color.Transparent,
-            Color(0xFF2A0208).copy(alpha = 0.45f)))))
+            Color.Black.copy(alpha = 0.52f),
+            Color.Black.copy(alpha = 0.08f),
+            Color.Transparent,
+            Color(0xFF2A0208).copy(alpha = 0.38f),
+            Color.Black.copy(alpha = 0.62f)))))
+        Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(
+            Color.Transparent,
+            Color.Black.copy(alpha = 0.34f)))))
         Column(Modifier.fillMaxSize()) {
-            // GNOME-style top bar: Activities, Applications, live clock,
-            // real VPN/Tor indicators only when actually active.
-            Row(Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.72f))
-                .padding(horizontal = 10.dp, vertical = 5.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                Text("Activities", color = Color.White, fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.clickable { open("") })
-                Spacer(Modifier.width(14.dp))
-                Text("Applications ▾", color = Color.White, fontSize = 12.sp,
-                    modifier = Modifier.clickable { open("apps") })
-                Spacer(Modifier.weight(1f))
-                Text(desktopClock(now), color = Color.White, fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold, maxLines = 1)
-                Spacer(Modifier.weight(1f))
-                if (TorState.active.value) Text("🧅 Tor", color = Color(0xFFD9B8F0),
-                    fontSize = 11.sp, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.clickable { open("tor") })
-                if (VpnState.activeCountry.value.isNotBlank()) {
-                    Spacer(Modifier.width(8.dp))
-                    Text("🛡️ VPN ${VpnState.activeCountry.value}",
-                        color = Color(0xFF9BE7C4), fontSize = 11.sp,
+            // Frosted-glass top bar: Activities, Applications, live
+            // clock pill, real VPN/Tor pills only when actually
+            // active, and a glass back button. Same targets as before;
+            // the clock pill shrinks first on narrow screens so the
+            // back button is never pushed off-screen.
+            Column(Modifier.fillMaxWidth()
+                .shadow(14.dp, RoundedCornerShape(0.dp), clip = false)
+                .background(glassBrush())) {
+                Row(Modifier.fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(7.dp).clip(CircleShape)
+                        .background(Brush.radialGradient(listOf(
+                            Color(0xFFFF5C7A), Blood))))
+                    Spacer(Modifier.width(5.dp))
+                    Text("Activities", color = Color.White, fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold, maxLines = 1,
-                        modifier = Modifier.clickable { open("vpn") })
+                        modifier = Modifier.clickable { open("") }
+                            .padding(vertical = 4.dp))
+                    Spacer(Modifier.width(9.dp))
+                    Text("Applications ▾", color = Color(0xFFD8DCE6),
+                        fontSize = 11.5.sp, maxLines = 1,
+                        modifier = Modifier.clickable { open("apps") }
+                            .padding(vertical = 4.dp))
+                    Spacer(Modifier.weight(1f))
+                    // Seconds dropped in the pill only, so the whole
+                    // bar fits a narrow phone without clipping.
+                    TopBarPill(desktopClock(now)
+                        .replace(Regex(":\\d{2} "), " "),
+                        Color.White, bold = true)
+                    Spacer(Modifier.weight(1f))
+                    Box(Modifier.size(29.dp).clip(CircleShape)
+                        .background(glassBrush())
+                        .border(1.dp, glassEdge(), CircleShape)
+                        .clickable { back() },
+                        contentAlignment = Alignment.Center) {
+                        Icon(Icons.Filled.ArrowBack, "رجوع للمحادثة",
+                            tint = Color.White,
+                            modifier = Modifier.size(16.dp))
+                    }
                 }
-                Spacer(Modifier.width(8.dp))
-                Icon(Icons.Filled.ArrowBack, "رجوع للمحادثة", tint = Color.White,
-                    modifier = Modifier.size(17.dp).clickable { back() })
+                // Real Tor/VPN state gets its own slim row, only
+                // while actually active — never squeezed or clipped.
+                if (TorState.active.value ||
+                    VpnState.activeCountry.value.isNotBlank()) {
+                    Row(Modifier.fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 5.dp),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically) {
+                        if (TorState.active.value) {
+                            TopBarPill("🧅 Tor", Color(0xFFD9B8F0),
+                                bold = true) { open("tor") }
+                            Spacer(Modifier.width(6.dp))
+                        }
+                        if (VpnState.activeCountry.value.isNotBlank())
+                            TopBarPill("🛡️ VPN " +
+                                VpnState.activeCountry.value,
+                                Color(0xFF9BE7C4), bold = true) {
+                                open("vpn") }
+                    }
+                }
+                Box(Modifier.fillMaxWidth().height(1.dp)
+                    .background(Brush.horizontalGradient(listOf(
+                        Color.Transparent,
+                        Color.White.copy(alpha = 0.35f),
+                        Blood.copy(alpha = 0.55f),
+                        Color.White.copy(alpha = 0.35f),
+                        Color.Transparent))))
             }
             Box(Modifier.weight(1f)) {
                 // Desktop icons, left column like the picture.
@@ -244,8 +386,8 @@ fun CrowDesktopScreen(store: CrowStore, back: () -> Unit,
                 if (app.isBlank()) Column(Modifier.align(Alignment.TopStart)
                     .fillMaxHeight()
                     .verticalScroll(rememberScrollState())
-                    .padding(start = 8.dp, top = 10.dp, bottom = 84.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    .padding(start = 10.dp, top = 14.dp, bottom = 98.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     DESKTOP_APPS.forEach { d ->
                         DesktopIcon(d, app == d.id) { open(d.id) }
                     }
@@ -262,77 +404,151 @@ fun CrowDesktopScreen(store: CrowStore, back: () -> Unit,
                             app == id) { open(id) }
                     }
                 }
-                // Open window.
+                // Open window: floating glass frame, gradient title
+                // bar with the app's own tile, traffic lights, network
+                // badge pill and a round close button. 1.29 sizing
+                // (centred, 86% height) and every target unchanged.
                 androidx.compose.animation.AnimatedVisibility(app.isNotBlank(),
-                    enter = fadeIn() + scaleIn(initialScale = 0.96f),
-                    // 1.29: square window at half the old height, centred.
+                    enter = fadeIn(tween(220)) +
+                        scaleIn(tween(260), initialScale = 0.94f),
+                    exit = fadeOut(tween(160)) +
+                        scaleOut(tween(180), targetScale = 0.96f),
                     modifier = Modifier.align(Alignment.Center)
                         .padding(horizontal = 12.dp, vertical = 8.dp)
                         .fillMaxWidth()
                         .fillMaxHeight(0.86f)) {
-                    val title = (DESKTOP_APPS + CROW126_DESKTOP_APPS + CROW127_DESKTOP_APPS).firstOrNull { it.id == app }?.label
+                    val windowApp = app.ifBlank { lastApp }
+                    val windowDesktopApp = (DESKTOP_APPS +
+                        CROW126_DESKTOP_APPS + CROW127_DESKTOP_APPS)
+                        .firstOrNull { it.id == windowApp }
+                    val title = windowDesktopApp?.label
                         ?: when {
-                            app == "apps" -> "Applications"
-                            app == "terminal" -> "Terminal — Linux"
-                            app.startsWith("tool:") -> app.removePrefix("tool:")
-                            app.startsWith("web:") ->
-                                webApps.firstOrNull { it.first == app }?.second ?: app
-                            else -> app
+                            windowApp == "apps" -> "Applications"
+                            windowApp == "terminal" -> "Terminal — Linux"
+                            windowApp.startsWith("tool:") ->
+                                windowApp.removePrefix("tool:")
+                            windowApp.startsWith("web:") ->
+                                webApps.firstOrNull { it.first == windowApp }
+                                    ?.second ?: windowApp
+                            else -> windowApp
                         }
-                    Column(Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp))
-                        .background(Color(0xFF111118))
-                        .border(1.dp, Blood.copy(alpha = 0.65f),
-                            RoundedCornerShape(16.dp))) {
-                        Row(Modifier.fillMaxWidth()
-                            .background(Color(0xFF1A1A26))
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically) {
-                            listOf(Color(0xFFE01B3C), Color(0xFFE8B93C),
-                                Color(0xFF2ECC71)).forEach { c ->
-                                Box(Modifier.size(11.dp).clip(CircleShape)
-                                    .background(c).clickable { open("") })
-                                Spacer(Modifier.width(6.dp))
+                    val titleApp = windowDesktopApp ?: DesktopApp(windowApp,
+                        title, when {
+                            windowApp == "apps" -> Icons.Filled.Apps
+                            windowApp == "terminal" -> Icons.Filled.Terminal
+                            windowApp.startsWith("tool:") ->
+                                Icons.Filled.Extension
+                            else -> Icons.Filled.Language
+                        }, Color(0xFFB9C4D6))
+                    val windowShape = RoundedCornerShape(22.dp)
+                    Column(Modifier.fillMaxSize()
+                        .shadow(34.dp, windowShape, clip = false)
+                        .clip(windowShape)
+                        .background(Brush.verticalGradient(listOf(
+                            Color(0xFF1B1B29), Color(0xFF101018),
+                            Color(0xFF0B0B11))))
+                        .border(1.dp, Brush.verticalGradient(listOf(
+                            Color.White.copy(alpha = 0.38f),
+                            Blood.copy(alpha = 0.55f),
+                            Color.White.copy(alpha = 0.08f))), windowShape)) {
+                        Column(Modifier.fillMaxWidth()
+                            .background(Brush.verticalGradient(listOf(
+                                Color.White.copy(alpha = 0.10f),
+                                Color(0xFF1E1E2E),
+                                Color(0xFF14141F))))) {
+                            Row(Modifier.fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically) {
+                                listOf(Color(0xFFE01B3C), Color(0xFFE8B93C),
+                                    Color(0xFF2ECC71)).forEach { c ->
+                                    WindowDot(c) { open("") }
+                                    Spacer(Modifier.width(7.dp))
+                                }
+                                AppTile(titleApp, 27.dp, 15.dp)
+                                Spacer(Modifier.width(9.dp))
+                                Text(title, color = Bone,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 14.5.sp, maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f))
+                                val badge = CrowBrowser.networkBadgeShort()
+                                if (badge.isNotBlank()) {
+                                    TopBarPill(badge, Color(0xFF9BE7C4),
+                                        bold = true)
+                                    Spacer(Modifier.width(8.dp))
+                                }
+                                Box(Modifier.size(29.dp).clip(CircleShape)
+                                    .background(glassBrush())
+                                    .border(1.dp, glassEdge(), CircleShape)
+                                    .clickable { open("") },
+                                    contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Filled.Close, "إغلاق النافذة",
+                                        tint = Bone,
+                                        modifier = Modifier.size(16.dp))
+                                }
                             }
-                            Text(title, color = Bone, fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp, maxLines = 1,
-                                modifier = Modifier.weight(1f))
-                            val badge = CrowBrowser.networkBadgeShort()
-                            if (badge.isNotBlank()) Text(badge,
-                                color = Color(0xFF9BE7C4), fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold)
-                            Spacer(Modifier.width(6.dp))
-                            Icon(Icons.Filled.Close, "إغلاق النافذة", tint = Dim,
-                                modifier = Modifier.size(18.dp)
-                                    .clickable { open("") })
+                            Box(Modifier.fillMaxWidth().height(1.dp)
+                                .background(Brush.horizontalGradient(listOf(
+                                    Color.Transparent,
+                                    Blood.copy(alpha = 0.65f),
+                                    Color.White.copy(alpha = 0.22f),
+                                    Color.Transparent))))
                         }
-                        Box(Modifier.weight(1f).padding(10.dp)) {
-                            DesktopAppContent(store, app, toolApps, webApps) { open(it) }
+                        Box(Modifier.weight(1f).padding(6.dp)
+                            .clip(RoundedCornerShape(15.dp))
+                            .background(Color(0xFF0E0E15)
+                                .copy(alpha = 0.55f))
+                            .border(1.dp,
+                                Color.White.copy(alpha = 0.06f),
+                                RoundedCornerShape(15.dp))
+                            .padding(4.dp)) {
+                            DesktopAppContent(store, windowApp, toolApps,
+                                webApps) { open(it) }
                         }
                     }
                 }
             }
-            // Dock, bottom center like the picture. Hidden while a
-            // window is open (Aram: nothing behind/below the window).
-            if (app.isBlank()) Row(Modifier.align(Alignment.CenterHorizontally)
-                .padding(bottom = 10.dp).clip(RoundedCornerShape(18.dp))
-                .background(Color.Black.copy(alpha = 0.68f))
-                .border(1.dp, Color.White.copy(alpha = 0.16f),
-                    RoundedCornerShape(18.dp))
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                listOf("browser", "files", "tor", "vpn", "gmail", "github", "phone")
-                    .forEach { id ->
+            // Polished glass dock, bottom center like the picture.
+            // Hidden while a window is open (Aram: nothing behind or
+            // below the window). Tile size is derived from the real
+            // width so all ten icons always fit — none is ever
+            // clipped off a narrow phone screen.
+            if (app.isBlank()) BoxWithConstraints(
+                Modifier.fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 10.dp),
+                contentAlignment = Alignment.Center) {
+                val gap = 6.dp
+                // 10 tiles + divider + 10 gaps + row padding.
+                val tile = ((maxWidth - 25.dp - gap * 10) / 10)
+                    .coerceIn(26.dp, 42.dp)
+                val dockShape = RoundedCornerShape(24.dp)
+                Row(Modifier.shadow(26.dp, dockShape, clip = false)
+                    .clip(dockShape)
+                    .background(glassBrush())
+                    .border(1.dp, glassEdge(), dockShape)
+                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                    horizontalArrangement = Arrangement.spacedBy(gap),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    listOf("browser", "files", "tor", "vpn", "gmail",
+                        "github", "phone").forEach { id ->
                         val d = DESKTOP_APPS.first { it.id == id }
-                        DockIcon(d, app == id) { open(id) }
+                        DockIcon(d, app == id, tile) { open(id) }
                     }
-                DockIcon(DesktopApp("terminal", "Terminal",
-                    Icons.Filled.Terminal, Color(0xFF9BE29B)),
-                    app == "terminal") { open("terminal") }
-                Icon(Icons.Filled.Settings, "الإعدادات", tint = Color(0xFFD8DCE6),
-                    modifier = Modifier.size(26.dp).clickable { openSettings() })
-                Icon(Icons.Filled.Apps, "كل التطبيقات", tint = Color.White,
-                    modifier = Modifier.size(26.dp).clickable { open("apps") })
+                    DockIcon(DesktopApp("terminal", "Terminal",
+                        Icons.Filled.Terminal, Color(0xFF9BE29B)),
+                        app == "terminal", tile) { open("terminal") }
+                    Box(Modifier.width(1.dp).height(tile)
+                        .background(Brush.verticalGradient(listOf(
+                            Color.Transparent,
+                            Color.White.copy(alpha = 0.35f),
+                            Color.Transparent))))
+                    DockIcon(DesktopApp("settings", "الإعدادات",
+                        Icons.Filled.Settings, Color(0xFFD8DCE6)),
+                        false, tile) { openSettings() }
+                    DockIcon(DesktopApp("apps", "كل التطبيقات",
+                        Icons.Filled.Apps, Color.White),
+                        false, tile) { open("apps") }
+                }
             }
         }
     }
@@ -371,31 +587,61 @@ private fun DesktopAppContent(store: CrowStore, app: String,
 
 @Composable
 private fun DesktopIcon(d: DesktopApp, active: Boolean, onClick: () -> Unit) {
-    Column(Modifier.width(62.dp).clip(RoundedCornerShape(12.dp))
-        .background(if (active) Blood.copy(alpha = 0.35f) else Color.Transparent)
-        .clickable { onClick() }.padding(vertical = 5.dp),
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) 0.90f else 1f,
+        tween(140), label = "desktopIconPress")
+    Column(Modifier.width(70.dp)
+        .graphicsLayer { scaleX = scale; scaleY = scale }
+        .clip(RoundedCornerShape(16.dp))
+        .background(if (active) Brush.verticalGradient(listOf(
+            Blood.copy(alpha = 0.42f), Blood.copy(alpha = 0.16f)))
+            else Brush.verticalGradient(listOf(
+                Color.Transparent, Color.Transparent)))
+        .then(if (active) Modifier.border(1.dp,
+            Blood.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
+            else Modifier)
+        .clickable(interactionSource = interaction, indication = null) {
+            onClick() }
+        .padding(vertical = 6.dp, horizontal = 3.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp))
-            .background(Brush.linearGradient(listOf(
-                d.tint.copy(alpha = 0.85f), d.tint.copy(alpha = 0.35f),
-                Color.Black.copy(alpha = 0.55f))))
-            .border(1.dp, d.tint.copy(alpha = 0.8f), RoundedCornerShape(13.dp)),
-            contentAlignment = Alignment.Center) {
-            Icon(d.icon, d.label, tint = Color.White,
-                modifier = Modifier.size(24.dp))
+        AppTile(d, 50.dp, 27.dp)
+        Spacer(Modifier.height(5.dp))
+        // Label on a dark glass chip so it stays legible over any
+        // part of the wallpaper; two lines before it ellipsises.
+        Box(Modifier.clip(RoundedCornerShape(7.dp))
+            .background(Color.Black.copy(alpha = 0.48f))
+            .border(0.5.dp, Color.White.copy(alpha = 0.14f),
+                RoundedCornerShape(7.dp))
+            .padding(horizontal = 5.dp, vertical = 2.dp)) {
+            Text(d.label, color = Color.White, fontSize = 10.sp,
+                fontWeight = FontWeight.Medium, maxLines = 2,
+                textAlign = TextAlign.Center,
+                overflow = TextOverflow.Ellipsis)
         }
-        Text(d.label, color = Color.White, fontSize = 10.sp, maxLines = 1,
-            overflow = TextOverflow.Ellipsis)
     }
 }
 
 @Composable
-private fun DockIcon(d: DesktopApp, active: Boolean, onClick: () -> Unit) {
+private fun DockIcon(d: DesktopApp, active: Boolean, tile: Dp = 34.dp,
+                     onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) 0.88f else 1f,
+        tween(140), label = "dockIconPress")
     Column(horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.clickable { onClick() }) {
-        Icon(d.icon, d.label, tint = d.tint, modifier = Modifier.size(27.dp))
-        Box(Modifier.size(4.dp).clip(CircleShape)
-            .background(if (active) Blood else Color.Transparent))
+        modifier = Modifier
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .clickable(interactionSource = interaction, indication = null) {
+                onClick() }) {
+        AppTile(d, tile, tile * 0.56f)
+        Spacer(Modifier.height(4.dp))
+        Box(Modifier.width(if (active) 15.dp else 4.dp).height(4.dp)
+            .clip(RoundedCornerShape(999.dp))
+            .background(if (active) Brush.horizontalGradient(listOf(
+                Color(0xFFFF5C7A), Blood))
+                else Brush.horizontalGradient(listOf(
+                    Color.Transparent, Color.Transparent))))
     }
 }
 
@@ -408,11 +654,24 @@ private fun DesktopHome(store: CrowStore, open: (String) -> Unit) {
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("كمبيوتر الغراب 🐦‍⬛", color = Bone, fontSize = 20.sp,
-            fontWeight = FontWeight.Bold)
-        Text("سطح مكتب حقيقي: كل تطبيق هنا يعمل فعلياً — ملفاتي وذكرياتي " +
-            "ومهاراتي ومتصفحي وTor وVPN وGmail وهاتفي.",
-            color = Dim, fontSize = 13.sp)
+        Column(Modifier.fillMaxWidth()
+            .shadow(16.dp, RoundedCornerShape(18.dp), clip = false)
+            .clip(RoundedCornerShape(18.dp))
+            .background(Brush.linearGradient(listOf(
+                Color(0xFF3A0714), Color(0xFF1B1B29),
+                Color(0xFF0E0E16))))
+            .border(1.dp, Brush.linearGradient(listOf(
+                Blood.copy(alpha = 0.65f),
+                Color.White.copy(alpha = 0.16f),
+                Color.Transparent)), RoundedCornerShape(18.dp))
+            .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text("كمبيوتر الغراب 🐦‍⬛", color = Bone, fontSize = 21.sp,
+                fontWeight = FontWeight.Bold)
+            Text("سطح مكتب حقيقي: كل تطبيق هنا يعمل فعلياً — ملفاتي وذكرياتي " +
+                "ومهاراتي ومتصفحي وTor وVPN وGmail وهاتفي.",
+                color = Color(0xFFC9C2D4), fontSize = 13.sp, lineHeight = 19.sp)
+        }
         listOf(
             "🧠 ذكريات المحادثة الدائمة: $memories رسالة" to "files",
             "🩸 مهارات مفعّلة: $skills" to "files",
@@ -430,12 +689,25 @@ private fun DesktopHome(store: CrowStore, open: (String) -> Unit) {
             ("🔌 MCP: " + CrowMcp.loadServers(store)
                 .count { it.enabled } + " خادم مفعّل مربوط دائماً") to "mcp"
         ).forEach { (label, target) ->
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                .background(Panel2).clickable { open(target) }
-                .padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth()
+                .shadow(8.dp, RoundedCornerShape(15.dp), clip = false)
+                .clip(RoundedCornerShape(15.dp))
+                .background(Brush.verticalGradient(listOf(
+                    Color(0xFF232333), Color(0xFF15151F))))
+                .border(1.dp, glassEdge(), RoundedCornerShape(15.dp))
+                .clickable { open(target) }
+                .padding(horizontal = 14.dp, vertical = 13.dp),
+                verticalAlignment = Alignment.CenterVertically) {
                 Text(label, color = Bone, fontSize = 13.sp,
-                    modifier = Modifier.weight(1f))
-                Text("›", color = Dim, fontSize = 16.sp)
+                    lineHeight = 18.sp, modifier = Modifier.weight(1f))
+                Spacer(Modifier.width(8.dp))
+                Box(Modifier.size(24.dp).clip(CircleShape)
+                    .background(Blood.copy(alpha = 0.28f))
+                    .border(0.5.dp, Blood.copy(alpha = 0.55f), CircleShape),
+                    contentAlignment = Alignment.Center) {
+                    Text("›", color = Bone, fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold)
+                }
             }
         }
     }
@@ -445,20 +717,34 @@ private fun DesktopHome(store: CrowStore, open: (String) -> Unit) {
 private fun DesktopAppsGrid(toolApps: List<String>,
                             webApps: List<Pair<String, String>> = emptyList(),
                             open: (String) -> Unit) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        (DESKTOP_APPS + CROW126_DESKTOP_APPS + CROW127_DESKTOP_APPS + DesktopApp("terminal", "Terminal",
+    val all = DESKTOP_APPS + CROW126_DESKTOP_APPS + CROW127_DESKTOP_APPS +
+        DesktopApp("terminal", "Terminal",
             Icons.Filled.Terminal, Color(0xFF9BE29B)) +
-            toolApps.map { DesktopApp("tool:$it", it,
-                Icons.Filled.Extension, Color(0xFFE8B93C)) } +
-            webApps.map { DesktopApp(it.first, it.second,
-                Icons.Filled.Language, Color(0xFF7FC8E8)) }).forEach { d ->
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                .background(Panel2).clickable { open(d.id) }.padding(12.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                Icon(d.icon, d.label, tint = d.tint, modifier = Modifier.size(24.dp))
-                Spacer(Modifier.width(10.dp))
-                Text(d.label, color = Bone, fontWeight = FontWeight.Bold)
+        toolApps.map { DesktopApp("tool:$it", it,
+            Icons.Filled.Extension, Color(0xFFE8B93C)) } +
+        webApps.map { DesktopApp(it.first, it.second,
+            Icons.Filled.Language, Color(0xFF7FC8E8)) }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+        .padding(horizontal = 4.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        all.chunked(4).forEach { rowApps ->
+            Row(Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                rowApps.forEach { d ->
+                    Column(Modifier.weight(1f)
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable { open(d.id) }
+                        .padding(vertical = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally) {
+                        AppTile(d, 54.dp, 29.dp)
+                        Spacer(Modifier.height(6.dp))
+                        Text(d.label, color = Bone, fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Medium, maxLines = 2,
+                            textAlign = TextAlign.Center,
+                            overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                repeat(4 - rowApps.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }
@@ -498,11 +784,16 @@ private fun DesktopFiles(store: CrowStore) {
         val f = openFile
         if (f == null) {
             if (entries.isEmpty()) Text("المجلد فارغ.", color = Dim)
-            LazyColumn(Modifier.weight(1f)) {
+            LazyColumn(Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(entries) { e ->
-                    Row(Modifier.fillMaxWidth().clickable {
+                    Row(Modifier.fillMaxWidth()
+                        .clip(RoundedCornerShape(13.dp))
+                        .background(cardBrush())
+                        .border(1.dp, glassEdge(), RoundedCornerShape(13.dp))
+                        .clickable {
                         if (e.isDirectory) dir = e else openFile = e
-                    }.padding(vertical = 9.dp),
+                    }.padding(horizontal = 11.dp, vertical = 9.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         Text(if (e.isDirectory) "📁" else "📄", fontSize = 19.sp)
                         Spacer(Modifier.width(9.dp))
@@ -526,7 +817,6 @@ private fun DesktopFiles(store: CrowStore) {
                                 tint = Dim, modifier = Modifier.size(17.dp))
                         }
                     }
-                    HorizontalDivider(color = Panel)
                 }
             }
         } else {
@@ -685,11 +975,16 @@ private fun DesktopVpn(store: CrowStore) {
                 modifier = Modifier.heightIn(max = 110.dp)
                     .verticalScroll(rememberScrollState()))
         }
-        LazyColumn(Modifier.weight(1f)) {
+        LazyColumn(Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(6.dp)) {
             items(VPN_COUNTRIES) { (ar, en) ->
-                Row(Modifier.fillMaxWidth().clickable {
+                Row(Modifier.fillMaxWidth()
+                    .clip(RoundedCornerShape(13.dp))
+                    .background(cardBrush())
+                    .border(1.dp, glassEdge(), RoundedCornerShape(13.dp))
+                    .clickable {
                     if (!CrowVpnController.busy.value) connect(ar, en)
-                }.padding(vertical = 9.dp),
+                }.padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     Text(ar, color = Bone, fontSize = 15.sp,
                         modifier = Modifier.weight(1f))
@@ -698,7 +993,6 @@ private fun DesktopVpn(store: CrowStore) {
                         Text("  ✓ مفعّل", color = Color(0xFF9BE7C4),
                             fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 }
-                HorizontalDivider(color = Panel)
             }
         }
     }
@@ -753,7 +1047,7 @@ private fun DesktopGmail(store: CrowStore, openBrowser: () -> Unit) {
             }
         }
         if (showLogin) Column(Modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp)).background(Panel2)
+            .clip(RoundedCornerShape(14.dp)).background(cardBrush())
             .padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("سجّل دخول بريد الغراب بنفسك يا آرام: إيميله + كلمة سر " +
                 "تطبيق Gmail (App Password من myaccount.google.com/" +
@@ -793,7 +1087,7 @@ private fun DesktopGmail(store: CrowStore, openBrowser: () -> Unit) {
             }
         }
         if (showCompose) Column(Modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp)).background(Panel2)
+            .clip(RoundedCornerShape(14.dp)).background(cardBrush())
             .padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(toField, { toField = it },
                 label = { Text("إلى") }, singleLine = true,
@@ -873,7 +1167,7 @@ private fun DesktopGmail(store: CrowStore, openBrowser: () -> Unit) {
                 items(mails) { mail ->
                     Row(Modifier.fillMaxWidth()
                         .clip(RoundedCornerShape(14.dp))
-                        .background(Panel2)
+                        .background(cardBrush())
                         .clickable { openMail = mail }
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically) {
@@ -1062,7 +1356,7 @@ private fun DesktopYouTube(store: CrowStore) {
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(videos) { v ->
                 Row(Modifier.fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp)).background(Panel2)
+                    .clip(RoundedCornerShape(14.dp)).background(cardBrush())
                     .clickable {
                         playing = v; streamFile = null
                         CrowYouTubeState.play(v.id, v.title)
@@ -1157,9 +1451,14 @@ private fun DesktopTrash(store: CrowStore) {
             fontWeight = FontWeight.Bold)
         if (note.isNotBlank()) Text(note, color = Color(0xFF9BE7C4), fontSize = 12.sp)
         if (entries.isEmpty()) Text("سلة المهملات فارغة.", color = Dim)
-        LazyColumn(Modifier.weight(1f)) {
+        LazyColumn(Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(6.dp)) {
             items(entries) { e ->
-                Row(Modifier.fillMaxWidth().padding(vertical = 9.dp),
+                Row(Modifier.fillMaxWidth()
+                    .clip(RoundedCornerShape(13.dp))
+                    .background(cardBrush())
+                    .border(1.dp, glassEdge(), RoundedCornerShape(13.dp))
+                    .padding(horizontal = 11.dp, vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     Text("📄", fontSize = 18.sp); Spacer(Modifier.width(8.dp))
                     Column(Modifier.weight(1f)) {
@@ -1180,7 +1479,6 @@ private fun DesktopTrash(store: CrowStore) {
                         refresh++
                     }) { Text("حذف نهائي", color = Color(0xFFE8A0B0)) }
                 }
-                HorizontalDivider(color = Panel)
             }
         }
     }
@@ -1207,8 +1505,12 @@ private fun DesktopTerminal(store: CrowStore) {
                 color = Color(0xFF9BE29B), fontSize = 12.sp,
                 fontFamily = FontFamily.Monospace, lineHeight = 17.sp,
                 modifier = Modifier.weight(1f).fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(Color(0xFF050505)).padding(10.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Brush.verticalGradient(listOf(
+                        Color(0xFF0A120A), Color(0xFF030503))))
+                    .border(1.dp, Color(0xFF9BE29B).copy(alpha = 0.30f),
+                        RoundedCornerShape(14.dp))
+                    .padding(12.dp)
                     .verticalScroll(termScroll))
         }
         Spacer(Modifier.height(8.dp))
@@ -1369,7 +1671,7 @@ private fun DesktopGitHub(store: CrowStore) {
         SelectionContainer {
             Text(status, color = Bone, fontSize = 12.sp,
                 modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-                    .background(Panel2).padding(10.dp))
+                    .background(cardBrush()).padding(10.dp))
         }
     }
 }
@@ -1395,7 +1697,7 @@ private fun DesktopMcp(store: CrowStore) {
         servers.forEach { server ->
             val cache = CrowMcp.discoveryCache(store, server)
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                .background(Panel2).padding(10.dp),
+                .background(cardBrush()).padding(10.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(server.name + if (server.builtin) " (مدمج)" else "",
@@ -1480,7 +1782,7 @@ private fun DesktopMcp(store: CrowStore) {
         SelectionContainer {
             Text(status, color = Bone, fontSize = 12.sp,
                 modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-                    .background(Panel2).padding(10.dp))
+                    .background(cardBrush()).padding(10.dp))
         }
     }
 }

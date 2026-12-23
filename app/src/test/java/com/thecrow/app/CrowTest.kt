@@ -976,4 +976,36 @@ class CrowTest {
         assertEquals("browser", computerAppForTool("real_submit"))
         assertTrue(crow133PromptNote().contains("real_input"))
     }
+    @Test fun crow134ToolsAndIntents() {
+        val tools = org.json.JSONArray()
+        crow134Tools(tools)
+        val names = (0 until tools.length()).map {
+            tools.getJSONObject(it).getJSONObject("function")
+                .getString("name") }
+        assertEquals(50, names.size)
+        assertEquals(50, names.toSet().size)
+        assertTrue(CROW134_SENSITIVE.all { it in names })
+        // Screenshot of a named external place is never our chat.
+        assertTrue(screenshotNamesExternalPlace(
+            "ارسل لي سكرين من مستودع فريدا في غيتهوب"))
+        assertEquals("browser", isScreenshotRequest(
+            "ارسل لي سكرين من مستودع فريدا في غيتهوب"))
+        assertFalse(screenshotNamesExternalPlace("دز سكرين محادثتنا"))
+        assertEquals("chat", isScreenshotRequest("دز سكرين محادثتنا"))
+        // Close request recognised in Aram's phrasing.
+        assertTrue(isComputerCloseRequest("اغلق الكمبيوتر"))
+        // Depth classifier: worthy vs small talk.
+        assertTrue(crow134ClassifyDepth(
+            "قارن بين افضل ادوات فحص سلسلة التوريد وشنو تنصحني", false).worthy)
+        assertFalse(crow134ClassifyDepth("شلونك حبيبي", false).worthy)
+        // Credential intent without exposing values in sanitized text.
+        assertTrue(crow134IsCredentialUpdate(
+            "هذا ايميلك الجديد crow@example.com وباسوردك الجديد سر12345"))
+        val clean = crow134SanitizeCredentialMessage(
+            "ايميلك الجديد crow@example.com باسوردك الجديد سر12345")
+        assertFalse(clean.contains("سر12345"))
+        // Links extracted, emails are not links.
+        assertEquals(listOf("https://example.com/x"),
+            crow134ExtractUrls("شوف https://example.com/x وايميلي a@b.com"))
+    }
 }

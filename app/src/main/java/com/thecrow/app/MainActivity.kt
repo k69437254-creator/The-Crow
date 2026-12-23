@@ -149,7 +149,7 @@ fun CrowAvatar(size: Int = 44) {
 fun CrowApp() {
     val ctx = LocalContext.current
     val store = remember { CrowStore(ctx) }
-    LaunchedEffect(Unit) { scheduleProactive(ctx) }
+    LaunchedEffect(Unit) { scheduleProactive(ctx); scheduleCrow134PendingWatch(ctx) }
     val agent = remember { CrowAgent(store) }
     // Application-level scope: work survives leaving the chat/screen.
     val scope = remember { kotlinx.coroutines.CoroutineScope(
@@ -379,7 +379,31 @@ fun CrowApp() {
     fun send() {
         val text = input.trim()
         val att = pendingFile; val attMime = pendingMime
+        // 1.34: new agent email/password from chat updates the
+        // encrypted settings itself; values never reach history,
+        // memory, logs or the model — only the sanitized text does.
+        if (att == null && text.isNotEmpty()) {
+            crow134ApplyCredentialUpdate(store, text)?.let { r ->
+                input = ""
+                messages.add(Msg("user", r.sanitizedText)); persist()
+                messages.add(Msg("crow", r.confirmation)); persist()
+                return
+            }
+        }
+        // 1.34: «اغلقه» works even while Crow is busy — it must never
+        // queue behind a running task or be answered by the model.
+        if (att == null && text.isNotEmpty() && isComputerCloseRequest(text)) {
+            input = ""
+            messages.add(Msg("user", text)); persist()
+            closePopup()
+            val verifiedClosed = !splitOpen && !CrowPresence.popupOpen.value
+            messages.add(Msg("crow", if (verifiedClosed)
+                "أغلقت نافذة الكمبيوتر يا آرام، وتأكدت إنها انغلقت فعلاً."
+                else "حاولت أغلق النافذة بس بعدها ظاهرة يا آرام؛ اضغط ✕ جواها وأصلحها."))
+            persist(); return
+        }
         if ((text.isEmpty() && att == null) || busy) return
+        CrowPresence.allowAgentShow()
         input = ""; pendingFile = null; pendingMime = ""
         // 1.29: screenshot gate resets every turn; only an explicit
         // request in THIS message may send one.
@@ -392,13 +416,6 @@ fun CrowApp() {
             messages.add(Msg("user", text)); persist()
             CrowPlayback.stop()
             messages.add(Msg("crow", "أوقفت التشغيل يا آرام ⏸"))
-            persist(); return
-        }
-        // 1.31 smart popup: «اغلقه» closes the computer window now.
-        if (att == null && isComputerCloseRequest(text)) {
-            messages.add(Msg("user", text)); persist()
-            closePopup()
-            messages.add(Msg("crow", "أغلقت نافذة الكمبيوتر يا آرام."))
             persist(); return
         }
         // Explicit open («افتح كمبيوترك/يوتيوب/جيميل») shows the popup
@@ -420,7 +437,12 @@ fun CrowApp() {
             }
         }
         // سكرين دقيق بطلب آرام: يُلتقط فوراً ويُرسل صورة حقيقية.
-        val shotTarget = if (att == null) isScreenshotRequest(text) else null
+        // 1.34: a screenshot OF a named external place goes to the
+        // agent: it opens that place, verifies the page matches the
+        // request, then screenshots — never our chat instead.
+        val shotTarget = if (att == null &&
+            !screenshotNamesExternalPlace(text))
+            isScreenshotRequest(text) else null
         if (shotTarget != null) {
             messages.add(Msg("user", text)); persist()
             scope.launch {

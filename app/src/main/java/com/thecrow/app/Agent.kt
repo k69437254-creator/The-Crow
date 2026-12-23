@@ -241,6 +241,7 @@ fun crowTools(extra: JSONArray = JSONArray()): JSONArray {
     crow130Tools(all)
     crow131Tools(all)
     crow133Tools(all)
+    crow134Tools(all)
     val c126 = crow126ToolDefs()
     for (i in 0 until c126.length()) all.put(c126.getJSONObject(i))
     val c127 = crow127ToolDefs()
@@ -641,6 +642,9 @@ ${crow129PromptNote()}
 ${crow130PromptNote()}
 ${crow131PromptNote()}
 ${crow133PromptNote()}
+${crow134CorePromptNote()}
+${crow134PromptNote()}
+قاعدة السكرين والمطابقة: إن طلب آرام سكريناً من مكان مسمّى (مستودع/موقع/تطبيق/صفحة، مثل «سكرين من مستودع فريدا في غيتهوب») افتح ذلك المكان نفسه أولاً بمتصفحك، تحقق من عنوان الصفحة ورابطها أنه المكان المطلوب فعلاً، ثم التقط screenshot target=browser وأرسله. ممنوع إرسال سكرين محادثتنا أو نتيجة سابقة بدل طلبه، وممنوع ادعاء الإغلاق/الإرسال/أي فعل قبل تنفيذه والتحقق من حالته فعلياً. عمّم: نفّذ الطلب نفسه، تحقق النتيجة مقابله قبل الإرسال، وإن اختلفت صحّح بنفسك.
 تطبيقات سطح مكتبك الآن 29 تطبيقاً فعلياً: العشرة الأصلية (Home/File Manager/Web Browser/Tor Browser/VPN Client/Gmail/GitHub/MCP/Phone/Trash) وTerminal و12 بقائمة Applications (Code Lab وSecurity Center وProject Dashboard وDatabase Explorer وMedia Studio وNotes & Docs وTask Scheduler وNetwork Tools وPassword Vault وAutomation Studio وLearning Center وScreenshot Manager) و6 تطبيقات ذكاء 1.27 (Self Verify وSkill Lab وKnowledge Graph وAgenda وEncrypted Backup وResource Manager)، وكلها تعمل فعلياً. تثبيت تطبيق جديد على سطح مكتبك بـinstall_desktop_app بموافقة آرام وتحقق بصمة فيظهر أيقونة ويعمل. فتح الكمبيوتر يفتح على سطح المكتب نفسه دائماً.
 """.trimIndent()
 
@@ -661,6 +665,7 @@ class CrowAgent(private val store: CrowStore) {
         reactionFor(userText)?.let(onReaction)
         // 1.29: screenshots only on Aram's explicit request this turn.
         ScreenshotGate.beginTurn(userText)
+        Crow134FailureGuard.beginTurn()
         // 1.29: «ثبّت تيليغرام» executed by the app itself with registry
         // read-back — the model never narrates an install (hallucination
         // root: it claimed Telegram installed with no icon at all).
@@ -761,7 +766,12 @@ class CrowAgent(private val store: CrowStore) {
                 "(${attachment.length()} بايت) وحلّلته فعلياً]\n" +
                 CrowMedia.analyzeAttachment(store, attachment, attachmentMime, userText)
         }
-        extractUrl(userText)?.let { url ->
+        // 1.34: any link Aram sends is opened and browsed for real
+        // (live browser -> fetch -> headless), with honest reasons.
+        val linkCtx = if (attachment == null)
+            crow134LinkContext(store, userText, onEvent) else null
+        if (linkCtx != null) context += linkCtx
+        else extractUrl(userText)?.let { url ->
             onEvent("reading")
             context += "\n\n[محتوى الرابط الذي أرسله آرام، قرأته فعلياً]\n" +
                 try { WebTools.fetch(url) } catch (e: Throwable) { "تعذّرت قراءة $url: ${e.message}" }
@@ -769,6 +779,14 @@ class CrowAgent(private val store: CrowStore) {
         // Deep search: Tor switches itself on first (no card), and Aram is
         // told explicitly in the reply prefix even if the model omits it.
         var networkNote = ""
+        // 1.34: deep search/thinking auto-activates for worthy tasks.
+        if (attachment == null && !isDeepSearchRequest(userText)) {
+            val (depth, deepCtx) = crow134DeepContext(store, userText, onEvent)
+            if (depth.worthy) {
+                context += deepCtx
+                networkNote = depth.announcement()
+            }
+        }
         if (attachment == null && isDeepSearchRequest(userText)) {
             onEvent("searching")
             networkNote = ensureTorAutonomously(store.appContext,
@@ -968,6 +986,8 @@ class CrowAgent(private val store: CrowStore) {
                 // result this turn forces a real tool call; if the model
                 // still cannot prove it, the claim is honestly corrected.
                 val unsupported = unsupportedClaims(text, toolEvidence)
+                if (unsupported.isNotEmpty())
+                    crow134RecordClaimLesson(store, unsupported)
                 if (unsupported.isNotEmpty() && !forceFinal) {
                     if (claimForces < 2) {
                         claimForces++
@@ -1035,10 +1055,18 @@ class CrowAgent(private val store: CrowStore) {
                     }
                 }.map { it.await() }
             }
-            results.forEach { (id, result) ->
+            val failureInstructions = mutableListOf<String>()
+            for ((id, result) in results) {
                 toolEvidence += result
                 messages.put(JSONObject().put("role", "tool").put("tool_call_id", id)
                     .put("content", result.take(16000)))
+                val toolName = parsed.firstOrNull { it.first == id }?.second ?: ""
+                Crow134FailureGuard.instructionFor(store, toolName, result,
+                    userText)?.let { failureInstructions += it }
+            }
+            failureInstructions.forEach { ins ->
+                messages.put(JSONObject().put("role", "system")
+                    .put("content", ins))
             }
             if (repeated) messages.put(JSONObject().put("role", "system").put("content",
                 "لاحظت تكرار نفس الأداة بنفس المدخلات. غيّر طريقتك جذرياً أو قدّم نتيجتك النهائية بما تحقق فعلاً. لا تتوقف عن إصلاح البناء إن كان جارياً: شخّص، أصلح، ارفع كوميتاً واحداً، وراقب CI حتى يخضرّ."))
@@ -1063,7 +1091,7 @@ suspend fun execute(name: String, a: JSONObject,
                                 onAttachment: (CreatedMedia) -> Unit = {},
                                 onReaction: (String) -> Unit = {}): String {
         kotlinx.coroutines.currentCoroutineContext().ensureActive()
-        if (name in SENSITIVE_TOOLS || name in CROW126_SENSITIVE || name in CROW127_SENSITIVE || name in CROW129_SENSITIVE || name in CROW130_SENSITIVE || name in CROW131_SENSITIVE || name in CROW133_SENSITIVE || name.startsWith("mcp__")) {
+        if (name in SENSITIVE_TOOLS || name in CROW126_SENSITIVE || name in CROW127_SENSITIVE || name in CROW129_SENSITIVE || name in CROW130_SENSITIVE || name in CROW131_SENSITIVE || name in CROW133_SENSITIVE || name in CROW134_SENSITIVE || name.startsWith("mcp__")) {
             // Precise approval text: what Crow will do, on which
             // account/files/content — rows (▸ label: value) fill the
             // details box of the allow/deny card exactly.
@@ -1558,7 +1586,8 @@ suspend fun execute(name: String, a: JSONObject,
                 "current_time" -> "الآن: ${scheduleLabel(System.currentTimeMillis())} (Asia/Baghdad حسب جهاز آرام)"
                 "request_login" -> if (login(a.optString("url"), a.optString("reason")))
                     "أكمل آرام تسجيل الدخول بنفسه في النافذة الداخلية. تابع المهمة." else "ألغى آرام تسجيل الدخول."
-                else -> crow133Tool(store, name, a)
+                else -> crow134Tool(store, name, a)
+                    ?: crow133Tool(store, name, a)
                     ?: crow131Tool(store, name, a, lastHistory, onAttachment)
                     ?: crow130Tool(store, name, a)
                     ?: crow129Tool(store, name, a, approval, onAttachment)

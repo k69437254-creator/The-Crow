@@ -771,7 +771,7 @@ private suspend fun c126LinuxPkg(store: CrowStore, a: JSONObject,
             "سيثبّت الغراب فعلياً داخل لينكس proot الخاص به: ${valid.joinToString(" ")}\n" +
             "▸ المدير: $manager\n▸ كود خارجي من مستودعاته الرسمية، بمهلة حتى 10 دقائق\n" +
             "▸ لا يمسّ هاتفك خارج مساحة التطبيق"))
-        return "رفض آرام تثبيت حزم $manager، فلم أثبّت شيئاً."
+        return "رفض آرام تثبيت حزم ${manager}، فلم أثبّت شيئاً."
     if (manager == "apk") {
         val out = CrowLinux.apkAdd(store.appContext,
             valid.map { it.substringBefore('=') })
@@ -1110,7 +1110,7 @@ private suspend fun c126Github(store: CrowStore, a: JSONObject,
             if (number <= 0) "أعطني رقم PR لدمجه."
             else if (!approval("دمج Pull Request #$number في $repo",
                     "دمج حقيقي بتوكن آرام؛ لا تراجع سهلاً بعده. تأكد من مراجعة الـPR ونجاح CI."))
-                "رفض آرام دمج PR #$number، فلم أدمج شيئاً."
+                "رفض آرام دمج PR #${number}، فلم أدمج شيئاً."
             else {
                 val (code, raw) = call("PUT", "$base/pulls/$number/merge",
                     JSONObject().put("merge_method", "merge"))
@@ -1560,7 +1560,7 @@ private suspend fun c126InstallApp(store: CrowStore, a: JSONObject,
             return "تعذّر تنزيل «$name» من PyPI (HTTP $dlCode)؛ لم أثبّت شيئاً."
         val actual = sha256Bytes(data)
         if (digest.isNotBlank() && actual != digest)
-            return "أوقفت التثبيت: بصمة SHA-256 لا تطابق PyPI (متوقع $digest، فعلي $actual)."
+            return "أوقفت التثبيت: بصمة SHA-256 لا تطابق PyPI (متوقع ${digest}، فعلي $actual)."
         val dest = File(store.computer,
             "tools/python/${pypiName.replace(Regex("""[^a-z0-9._-]"""), "_")}")
         if (dest.exists()) dest.deleteRecursively()
@@ -2060,7 +2060,7 @@ private suspend fun c126PythonPkg(store: CrowStore, a: JSONObject): String =
                 shellQuote(pkg) + " && python3 -c " +
                 shellQuote("import $importName; print('import OK')")
             val out = CrowLinux.shell(store.appContext, cmd, 600)
-            return@withContext "لا wheel نقية لـ$pkg $version، فثبّتها " +
+            return@withContext "لا wheel نقية لـ$pkg ${version}، فثبّتها " +
                 "داخل لينكس الغراب فعلياً (حزم C-extension تعمل هناك " +
                 "بـsite-packages كاملة):\n" + out.take(3000)
         }
@@ -2261,8 +2261,33 @@ fun isScreenshotRequest(text: String): String? {
     if (!listOf("سكرين", "لقطة شاشة", "screenshot", "صوّر الشاشة", "صور الشاشة",
             "التقط صورة للشاشة").any { t.contains(it) }) return null
     return when {
+        // 1.34: «سكرين من مستودع فريدا في غيتهوب» names an external
+        // place — it is a browser screenshot OF THAT PLACE, never a
+        // screenshot of our chat (Aram's screenshot proved the bug).
+        screenshotNamesExternalPlace(text) -> "browser"
         listOf("موقع", "متصفح", "صفحة", "browser", "web").any { t.contains(it) } -> "browser"
         listOf("كمبيوتر", "سطح المكتب", "مكتبك", "مكتب", "desktop").any { t.contains(it) } -> "desktop"
         else -> "chat"
     }
+}
+
+/** 1.34: screenshot request naming an external place (repo/site/app/
+ *  named thing after «من/لـ») — the agent must OPEN that place first,
+ *  verify the visible page matches the request, then screenshot it.
+ *  Pure/testable. «سكرين محادثتنا/شاشتك/كمبيوترك» is not external. */
+fun screenshotNamesExternalPlace(text: String): Boolean {
+    val t = text.lowercase()
+    if (listOf("محادثتنا", "محادثتي", "شاشتك", "كمبيوترك", "سطح مكتبك",
+            "مكتبك").any { t.contains(it) }) return false
+    val places = listOf("مستودع", "غيتهوب", "github", "موقع", "صفحة",
+        "تطبيق", "يوتيوب", "youtube", "جيميل", "gmail", "تيليغرام",
+        "telegram", "انستا", "instagram", "فيسبوك", "facebook", "repo",
+        "repository", "حساب", "قناة", "منتدى", "متجر")
+    if (places.any { t.contains(it) }) return true
+    // «سكرين من X» / «لقطة من X» where X is a named thing, not chat.
+    val m = Regex("(?:سكرين|لقطة|screenshot)\\s+(?:من|لـ|ل|of)\\s+(.+)")
+        .find(t) ?: return false
+    val rest = m.groupValues[1].trim()
+    return rest.length >= 3 && listOf("محادث", "شاشة", "كمبيوتر")
+        .none { rest.startsWith(it) }
 }

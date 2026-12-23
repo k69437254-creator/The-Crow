@@ -53,10 +53,18 @@ object CrowPresence {
     val openNonce = mutableStateOf(0)
     val closeNonce = mutableStateOf(0)
     @Volatile var openedByAgentUse = false
+    // 1.34: Aram closed the popup himself — agent computer use must
+    // NOT reopen it until his next (non-close) request. His screenshot:
+    // «اغلق الكمبيوتر» was answered «تم إغلاق» while the window stayed
+    // visible because later tool use reopened it.
+    @Volatile var suppressAgentShow = false
+    fun allowAgentShow() { suppressAgentShow = false }
 
     /** Agent actually using the computer for the requested task, or
      *  Aram explicitly asking: show the popup with that app. */
     fun show(app: String, byAgentUse: Boolean = true) {
+        if (byAgentUse && suppressAgentShow) return
+        if (!byAgentUse) suppressAgentShow = false
         if (app.isNotBlank()) {
             popupApp.value = app
             CrowDesktopState.show(app)
@@ -67,6 +75,7 @@ object CrowPresence {
     }
 
     fun close() {
+        suppressAgentShow = true
         popupOpen.value = false
         openedByAgentUse = false
         closeNonce.value++
