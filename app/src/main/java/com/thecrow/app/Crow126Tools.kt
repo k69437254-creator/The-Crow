@@ -167,6 +167,11 @@ fun crow126ToolDefs(): JSONArray {
     all.put(c126Tool("multitask_status",
         "حالة العمل المتوازي الحالية بصدق من سطح العمل الحي: ما يجري الآن، آخر الخطوات، المتصفح/لينكس، المهام المجدولة ونقطة الاستئناف",
         JSONObject()))
+    all.put(c126Tool("doc_reader",
+        "قارئ مستندات كامل: PDF (كل الصفحات OCR حتى max_pages)، EPUB وWord ‏docx (استخراج نص حقيقي من بنيتهما)، ونصوص عادية",
+        JSONObject().put("path", c126S("مسار الملف داخل كمبيوتر الغراب"))
+            .put("max_pages", c126N("أقصى صفحات PDF (افتراضي 20)")),
+        listOf("path")))
     all.put(c126Tool("silent_dev",
         "تطوير صامت: يحفظ مهمة تطوير ويجدولها بـWorkManager لتنفَّذ دون إزعاج، والنتيجة بإشعار وملف (يحتاج موافقة آرام)",
         JSONObject().put("action", c126S("schedule/list"))
@@ -201,7 +206,7 @@ suspend fun crow126Tool(store: CrowStore, name: String, a: JSONObject,
         "screen_vision", "adb_device", "docker_container", "vector_search", "notify",
         "github_pr", "social_api", "auto_run", "device_fs", "night_mode", "ocr_read",
         "install_desktop_app", "desktop_apps", "sentiment", "predict_needs",
-        "file_understand", "silent_dev", "long_context", "multitask_status")
+        "file_understand", "silent_dev", "long_context", "multitask_status", "doc_reader")
     if (name !in known) return null
     return try {
         when (name) {
@@ -229,6 +234,7 @@ suspend fun crow126Tool(store: CrowStore, name: String, a: JSONObject,
             "file_understand" -> c126FileUnderstand(store, a)
             "long_context" -> c126LongContext(store, a)
             "multitask_status" -> c126Multitask(store)
+            "doc_reader" -> c126DocReader(store, a)
             else -> null
         }
     } catch (e: Throwable) {
@@ -689,6 +695,14 @@ private suspend fun c126Browser(store: CrowStore, a: JSONObject,
             if (text.isBlank()) "أعطني نص الزر/الرابط لأضغطه فعلياً."
             else CrowBrowser.clickText(text)
         }
+        "save" -> {
+            val shot = c126Screenshot(store) {}
+            val elements = c126FormatElements(c126EvalJs(store, C126_ELEMENTS_JS))
+            store.rememberVisual("شاشة ${CrowBrowser.url.value}",
+                elements.take(1500))
+            shot + "\nحُفظت اللقطة وعناصرها بذاكرتي البصرية الدائمة:\n" +
+                elements.take(4000)
+        }
         "type" -> c126BrowserType(store, a.optString("text"),
             a.optString("selector").trim(), a.optBoolean("submit", false))
         "text" -> "الصفحة الحالية: ${CrowBrowser.title.value} — ${CrowBrowser.url.value}\n" +
@@ -751,7 +765,7 @@ private suspend fun c126ScreenVision(store: CrowStore, a: JSONObject): String {
         }
         "type" -> c126BrowserType(store, a.optString("text"),
             a.optString("selector").trim(), a.optBoolean("submit", false))
-        else -> "action غير معروفة: $action (elements/click_text/click_xy/type)."
+        else -> "action غير معروفة: $action (elements/click_text/click_xy/type/save)."
     }
 }
 
@@ -1939,4 +1953,85 @@ private suspend fun c126FileUnderstand(store: CrowStore, a: JSONObject): String 
             }
         }
         sb.toString().take(10000)
+    }
+
+// ---------- doc_reader: PDF/EPUB/Word كاملاً ----------
+private suspend fun c126DocReader(store: CrowStore, a: JSONObject): String =
+    withContext(Dispatchers.IO) {
+        val f = c126Resolve(store, a.optString("path"))
+            ?: return@withContext "مسار خارج كمبيوتر الغراب أو فارغ."
+        if (!f.isFile) return@withContext "لا ملف: ${a.optString("path")}"
+        val ext = f.extension.lowercase()
+        fun stripXml(xml: String): String = xml
+            .replace(Regex("<w:p[ >]"), "\n<w:p ")
+            .replace(Regex("</(p|h[1-6]|li|div|tr)>", RegexOption.IGNORE_CASE), "\n")
+            .replace(Regex("<[^>]+>"), " ")
+            .replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
+            .replace("&quot;", "\"").replace("&#39;", "'").replace("&nbsp;", " ")
+            .replace(Regex("[ \t]+"), " ")
+            .replace(Regex("\n{3,}"), "\n\n").trim()
+        try {
+            when (ext) {
+                "pdf" -> {
+                    val maxPages = a.optDouble("max_pages", 20.0).toInt().coerceIn(1, 100)
+                    val fd = ParcelFileDescriptor.open(f,
+                        ParcelFileDescriptor.MODE_READ_ONLY)
+                    val renderer = PdfRenderer(fd)
+                    val sb = StringBuilder("PDF «${f.name}» — ${renderer.pageCount} صفحة\n")
+                    val pages = minOf(renderer.pageCount, maxPages)
+                    for (i in 0 until pages) {
+                        val page = renderer.openPage(i)
+                        val scale = 1000.0 / maxOf(page.width, 1)
+                        val bmp = Bitmap.createBitmap(
+                            (page.width * scale).toInt().coerceAtLeast(1),
+                            (page.height * scale).toInt().coerceAtLeast(1),
+                            Bitmap.Config.ARGB_8888)
+                        bmp.eraseColor(android.graphics.Color.WHITE)
+                        page.render(bmp, null, null,
+                            PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                        page.close()
+                        sb.append("\n— صفحة ${i + 1} —\n")
+                            .append(CrowMedia.ocrBitmap(bmp)
+                                .ifBlank { "(لا نص واضح بهذه الصفحة)" })
+                        bmp.recycle()
+                    }
+                    if (renderer.pageCount > pages)
+                        sb.append("\n(قُرئت $pages من ${renderer.pageCount} صفحة؛ زد max_pages للباقي)")
+                    renderer.close(); fd.close()
+                    sb.toString().take(30000)
+                }
+                "epub", "docx" -> {
+                    val zip = java.util.zip.ZipFile(f)
+                    val names = java.util.Collections.list(zip.entries())
+                        .map { it.name }
+                    val wanted = if (ext == "docx")
+                        names.filter { it == "word/document.xml" }
+                    else names.filter {
+                        it.endsWith(".xhtml", true) || it.endsWith(".html", true) ||
+                        it.endsWith(".htm", true) }.sorted()
+                    if (wanted.isEmpty()) {
+                        zip.close()
+                        "لا محتوى نصي داخل ${f.name} (إدخالاته: ${names.take(20).joinToString()})."
+                    } else {
+                        val sb = StringBuilder("${ext.uppercase()} «${f.name}»\n")
+                        for (name in wanted.take(200)) {
+                            val entry = zip.getEntry(name) ?: continue
+                            val xml = zip.getInputStream(entry)
+                                .bufferedReader(Charsets.UTF_8).readText()
+                            val text = stripXml(xml)
+                            if (text.isNotBlank()) sb.append("\n").append(text).append("\n")
+                            if (sb.length > 30000) break
+                        }
+                        zip.close()
+                        sb.toString().take(30000)
+                    }
+                }
+                "txt", "md", "csv", "json", "xml", "html", "log" ->
+                    f.readText().take(30000)
+                "doc" -> "صيغة Word القديمة .doc ثنائية؛ حوّلها docx أو PDF وأقرأها كاملة. لم أدّعِ قراءتها."
+                else -> "امتداد .$ext غير مدعوم بقارئ المستندات؛ جرّب file_understand لتحليله."
+            }
+        } catch (e: Throwable) {
+            "تعذّرت قراءة ${f.name}: ${e.message ?: e.javaClass.simpleName}"
+        }
     }

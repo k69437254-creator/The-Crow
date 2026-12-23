@@ -582,3 +582,26 @@ his. Docker and phone root are impossible inside proot — Linux fake root
   crash logs from the old version are cleared on read so no error
   card shows after updating. Arabic normalisation also folds ة->ه
   («الولايات المتحدة» resolves to United States).
+
+- Linux asset root fix (Aram's screenshots): AAPT strips the .gz
+  extension, so the APK carried alpine-aarch64.tar while the code
+  opened alpine-aarch64.tar.gz. The installer now accepts .tar.gz,
+  .tar, or any alpine-<arch>.* asset; the fetch script ships .tar
+  (gzip content) and noCompress keeps it intact. Agent items added:
+  Gmail IMAP codes button inside the desktop Gmail app, real
+  headless WebView browser (existing, verified in code), large files
+  sent as ONE whole chat file (no parts/manifest), Kotlin/Go/Rust
+  compiled and run inside Crow Linux via run_code, doc_reader for
+  full PDF (OCR all pages)/EPUB/Word docx, screen_vision save action
+  storing screenshot+elements in permanent visual memory, and VPN
+  with ~50 countries plus a 10-minute cached VPNGate list for faster
+  connect/country switching.
+
+- Live surface follows activity (Aram): LiveWork.activeSurface is
+  "terminal" while Crow uses terminal/Linux and "browser" while he
+  browses. The chat computer card shows the live Linux screen
+  (commands + output streamed from the output file while the command
+  runs) or the natural live web page accordingly; the desktop
+  auto-follows to Terminal/Web Browser when Aram is on the desktop,
+  terminal or browser (never hijacking another app he is using), and
+  the desktop Terminal mirrors LiveWork output live with auto-scroll.

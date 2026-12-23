@@ -288,7 +288,15 @@ object CrowLinux {
             autoStartWeb(ctx)
             return "لينكس جاهز ($CROW_LINUX_VERSION)"
         }
-        val asset = "alpine-$arch.tar.gz"
+        // AAPT قد يحذف امتداد .gz عند الحزم فيصير الأصل
+        // alpine-aarch64.tar بينما الكود يبحث .tar.gz — سبب تعطّل
+        // لينكس عند آرام. نقبل الاسمين وأي alpine-<arch>.* موجود.
+        val assetNames = try { ctx.assets.list("")?.toList().orEmpty() }
+            catch (_: Throwable) { emptyList() }
+        val asset = listOf("alpine-$arch.tar.gz", "alpine-$arch.tar")
+            .firstOrNull { it in assetNames }
+            ?: assetNames.firstOrNull { it.startsWith("alpine-$arch") }
+            ?: "alpine-$arch.tar.gz"
         val staging = File(linuxDir(ctx), "rootfs.staging")
         deleteTreeNoFollow(staging)
         staging.mkdirs()
@@ -534,6 +542,12 @@ object CrowLinux {
                 if (proc.waitFor(300, TimeUnit.MILLISECONDS)) {
                     finished = true; break
                 }
+                // بث حي: آرام يرى مخرجات لينكس وهي تخرج لحظة بلحظة.
+                try {
+                    if (outFile.isFile && outFile.length() > 0)
+                        LiveWork.streamOutput(
+                            outFile.readText(Charsets.UTF_8).takeLast(6000))
+                } catch (_: Throwable) { }
             }
         } catch (e: Throwable) {
             proc.destroyForcibly()

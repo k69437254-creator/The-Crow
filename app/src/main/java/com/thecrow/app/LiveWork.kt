@@ -20,12 +20,17 @@ object LiveWork {
      *  so the computer card/screen shows the terminal strip. */
     val linuxActive = mutableStateOf(false)
     val lastCommand = mutableStateOf("")
+    /** الشاشة الحية الحالية: "terminal" حين يستعمل التيرمنال/لينكس،
+     *  "browser" حين يتصفح الويب — البطاقة وسطح المكتب يتبعانها. */
+    val activeSurface = mutableStateOf("")
+    private var termBase = ""
 
     fun start(task: String) {
         steps.clear(); working.value = true
         currentTitle.value = "يبدأ العمل"; currentCode.value = ""
         currentFile.value = ""; terminal.value = ""; browserUrl.value = ""
         stopped.value = false; linuxActive.value = false; lastCommand.value = ""
+        activeSurface.value = ""; termBase = ""
         log("بدأ المهمة", task.take(300), "task")
     }
     fun log(title: String, detail: String = "", kind: String = "step") {
@@ -47,13 +52,22 @@ object LiveWork {
         // Real Linux commands arrive as "[linux root] <cmd>" from CrowLinux.
         val isLinux = command.startsWith("[linux")
         if (isLinux) linuxActive.value = true
+        activeSurface.value = "terminal"
         lastCommand.value = command.removePrefix("[linux root] ").trim()
         terminal.value = (terminal.value + "\n$ $command" +
             if (output.isNotBlank()) "\n$output" else "").takeLast(20000)
+        termBase = terminal.value
         log(if (isLinux) "لينكس يعمل" else "تيرمنال",
             "$ $command" + if (output.isNotBlank()) "\n${output.take(800)}" else "", "terminal")
     }
+    /** مخرجات لينكس حية أثناء تنفيذ الأمر (تُبث من ملف المخرجات). */
+    fun streamOutput(text: String) {
+        if (text.isBlank()) return
+        activeSurface.value = "terminal"
+        terminal.value = (termBase + "\n" + text.trim()).takeLast(20000)
+    }
     fun browser(url: String, via: String = "") {
+        activeSurface.value = "browser"
         // onPageStarted + onPageFinished fire for the same URL: update the
         // live address every time, but log the step only once per address.
         val same = browserUrl.value == url &&

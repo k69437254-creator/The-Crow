@@ -28,11 +28,14 @@ suspend fun runCode(store: CrowStore, language: String, code: String, filename: 
     val lang = language.lowercase().trim()
     if (code.isBlank()) return "أرسل الكود لأشغّله فعلياً."
     if (lang in listOf("python", "py")) return runPython(store, code, filename, onAttachment)
+    if (lang in listOf("kotlin", "kt", "go", "golang", "rust", "rs"))
+        return runCompiledInLinux(store, lang, code, filename, onAttachment)
     val ext = when (lang) {
         "javascript", "js", "node" -> "js"; "lua" -> "lua"
         "java" -> "java"; "sql", "sqlite" -> "sql"; "shell", "sh", "bash" -> "sh"
         else -> return "اللغات المشغّلة فعلياً داخل التطبيق: Python وJavaScript وLua وJava وSQL وShell. " +
-            "لغة $language أكتب ملفها وأرسله، وأشغّلها عبر GitHub Actions إن طلبت بناءً/تشغيلاً بعيداً."
+            "لغة $language أكتب ملفها وأرسله، وأشغّلها عبر GitHub Actions إن طلبت بناءً/تشغيلاً بعيداً. " +
+            "المشغّلة فعلياً: Python/JavaScript/Lua/Java/SQL/Shell وKotlin/Go/Rust داخل لينكس الغراب."
     }
     val work = File(store.computer, "workspace/code").apply { mkdirs() }
     val name = filename.ifBlank { "crow_code.$ext" }
@@ -118,4 +121,29 @@ suspend fun runCode(store: CrowStore, language: String, code: String, filename: 
     // buffers code files and appends them after the reply text).
     onAttachment(CreatedMedia(file, "file", "ملف كود $language الذي شغّلته فعلياً: $name"))
     return "شغّلت $language فعلياً داخل التطبيق.\nالمخرجات:\n${result.take(6000)}\nوأرسلت ملف الكود $name نفسه بعد رسالتي."
+}
+
+/** Kotlin/Go/Rust حقيقياً داخل لينكس الغراب (apk عند الحاجة، بموافقة run_code). */
+suspend fun runCompiledInLinux(store: CrowStore, lang: String, code: String,
+                               filename: String,
+                               onAttachment: (CreatedMedia) -> Unit): String {
+    val ext = when (lang) { "kotlin", "kt" -> "kt"; "go", "golang" -> "go"; else -> "rs" }
+    val work = File(store.computer, "workspace/code").apply { mkdirs() }
+    val name = filename.ifBlank { "crow_code.$ext" }
+        .replace(Regex("[^A-Za-z0-9._-]"), "_")
+        .let { if (it.endsWith(".$ext")) it else "$it.$ext" }
+    val file = File(work, name); file.writeText(code)
+    onAttachment(CreatedMedia(file, "file", "ملف الكود: $name"))
+    val cmd = when (ext) {
+        "kt" -> "cd /root/workspace/code && " +
+            "(command -v kotlinc >/dev/null || apk add --no-cache kotlin openjdk17-jdk) && " +
+            "kotlinc $name -include-runtime -d crow_code.jar && java -jar crow_code.jar"
+        "go" -> "cd /root/workspace/code && " +
+            "(command -v go >/dev/null || apk add --no-cache go) && go run $name"
+        else -> "cd /root/workspace/code && " +
+            "(command -v rustc >/dev/null || apk add --no-cache rust cargo) && " +
+            "rustc -O $name -o crow_code_bin && ./crow_code_bin"
+    }
+    val out = CrowLinux.shell(store.appContext, cmd, 600)
+    return "تشغيل $lang داخل لينكس الغراب فعلياً:\n" + out.take(8000)
 }

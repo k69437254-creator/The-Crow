@@ -4,7 +4,7 @@
 Official sources only, pinned SHA-256 (2026-12-22):
 - proot/libtalloc/libandroid-shmem .deb from packages.termux.dev
 - Alpine minirootfs from dl-cdn.alpinelinux.org
-Outputs: <out>/jniLibs/<abi>/libproot.so etc and <out>/assets/alpine-<arch>.tar.gz
+Outputs: <out>/jniLibs/<abi>/libproot.so etc and <out>/assets/alpine-<arch>.tar (gzip content; .tar name survives AAPT)
 """
 import hashlib
 import io
@@ -119,7 +119,7 @@ def main():
         patch_talloc(os.path.join(jni_dir, "libproot.so"))
         patch_talloc(os.path.join(jni_dir, "libtalloc.so"))
         download(ALPINE + rootfs_path, rootfs_sha,
-                 os.path.join(out, "assets", f"alpine-{arch}.tar.gz"))
+                 os.path.join(out, "assets", f"alpine-{arch}.tar"))
         print(f"CrowLinux: {abi} proot+Alpine ready", flush=True)
 
 

@@ -101,39 +101,12 @@ fun sendLargeFile(store: CrowStore, path: String, partMb: Int,
     val root = store.computer.canonicalFile
     if (!f.canonicalFile.path.startsWith(root.path)) return "المسار خارج حاسوبي."
     if (!f.isFile) return "الملف غير موجود: $path"
-    val partSize = partMb.coerceIn(1, 25) * 1024 * 1024
-    if (f.length() <= partSize) {
-        onAttachment(CreatedMedia(f, kindFor(f.name), "ملف كامل: ${f.name}"))
-        return "أرسلت الملف كاملاً في المحادثة: ${f.name} (${f.length()} بايت)."
-    }
-    val dir = File(store.computer, "output/parts-${f.nameWithoutExtension}-${System.currentTimeMillis()}")
-        .apply { mkdirs() }
-    val parts = mutableListOf<File>(); val manifest = StringBuilder()
-    manifest.append("ملف: ${f.name}\nالحجم: ${f.length()} بايت\nSHA-256 الكلي: ${sha256(f)}\nالأجزاء:\n")
-    f.inputStream().buffered().use { input ->
-        var i = 1
-        while (true) {
-            val part = File(dir, "${f.name}.part%03d".format(i))
-            var written = 0L
-            part.outputStream().buffered().use { out ->
-                val buf = ByteArray(256 * 1024)
-                while (written < partSize) {
-                    val n = input.read(buf, 0, minOf(buf.size.toLong(), partSize - written).toInt())
-                    if (n < 0) break
-                    out.write(buf, 0, n); written += n
-                }
-            }
-            if (written == 0L) { part.delete(); break }
-            parts += part
-            manifest.append("${part.name}  $written بايت  SHA-256: ${sha256(part)}\n")
-            i++
-        }
-    }
-    manifest.append("\nإعادة التجميع: cat ${f.name}.part* > ${f.name}")
-    val mf = File(dir, "${f.name}.manifest.txt"); mf.writeText(manifest.toString())
-    parts.forEach { onAttachment(CreatedMedia(it, "file", "جزء من ${f.name}: ${it.name}")) }
-    onAttachment(CreatedMedia(mf, "file", "بيان أجزاء ${f.name} وبصماتها"))
-    return "أرسلت ${f.name} (${f.length()} بايت) في ${parts.size} جزءاً مرقماً متتالياً في المحادثة مع manifest ببصمات SHA-256 وطريقة إعادة التجميع."
+    // ملف واحد كامل في المحادثة مهما كبر: لا تقطيع ولا manifest
+    // (طلب آرام). بطاقة الملف تحمل زر تنزيل لحفظه على الهاتف.
+    onAttachment(CreatedMedia(f, kindFor(f.name),
+        "ملف كامل: ${f.name} (${f.length()} بايت)"))
+    return "أرسلت الملف كاملاً واحداً في المحادثة دون تقطيع: " +
+        "${f.name} (${f.length()} بايت). نزّله بزر التنزيل على بطاقته."
 }
 
 private fun sha256(f: File): String {

@@ -113,6 +113,17 @@ fun CrowDesktopScreen(store: CrowStore, back: () -> Unit,
             app = CrowDesktopState.openApp.value
     }
     fun open(id: String) { app = id; CrowDesktopState.openApp.value = id }
+    // متابعة حية: يستعمل التيرمنال تظهر شاشة لينكس، يتصفح تظهر
+    // شاشة الويب — فقط إن كان آرام على سطح المكتب/التيرمنال/المتصفح،
+    // لا خطف من تطبيق آخر يستعمله بنفسه.
+    LaunchedEffect(LiveWork.activeSurface.value, LiveWork.working.value) {
+        if (LiveWork.working.value && app in listOf("", "terminal", "browser")) {
+            when (LiveWork.activeSurface.value) {
+                "terminal" -> if (app != "terminal") open("terminal")
+                "browser" -> if (app != "browser") open("browser")
+            }
+        }
+    }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) {
         while (true) { now = System.currentTimeMillis(); delay(1000) }
@@ -639,6 +650,14 @@ private fun DesktopGmail(store: CrowStore, openBrowser: () -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("✉️ Gmail", color = Bone, fontSize = 15.sp,
                 fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            TextButton(onClick = {
+                scope.launch {
+                    status = "يقرأ Gmail مباشرة بـIMAP…"
+                    status = crow126Tool(store, "gmail_api",
+                        org.json.JSONObject().put("action", "codes"),
+                        { _, _ -> true }, {}) ?: status
+                }
+            }) { Text("أكواد IMAP", fontSize = 12.sp) }
             TextButton(onClick = { openMail() }) { Text("تحديث", fontSize = 12.sp) }
         }
         if (status.isNotBlank()) Text(status, color = Color(0xFFE8A0B0), fontSize = 12.sp)
@@ -746,6 +765,13 @@ private fun DesktopTerminal(store: CrowStore) {
     val scope = rememberCoroutineScope()
     var command by remember { mutableStateOf("") }
     var output by remember { mutableStateOf(LiveWork.terminal.value) }
+    // مخرجات الغراب الحية تصل هنا لحظة بلحظة أثناء عمله.
+    LaunchedEffect(LiveWork.terminal.value) {
+        if (LiveWork.terminal.value.isNotBlank())
+            output = LiveWork.terminal.value
+    }
+    val termScroll = rememberScrollState()
+    LaunchedEffect(output) { termScroll.scrollTo(termScroll.maxValue) }
     Column(Modifier.fillMaxSize()) {
         Text("⌨️ Terminal — Linux root@crow", color = Color(0xFF9BE29B),
             fontWeight = FontWeight.Bold, fontSize = 15.sp)
@@ -756,7 +782,7 @@ private fun DesktopTerminal(store: CrowStore) {
                 modifier = Modifier.weight(1f).fillMaxWidth()
                     .clip(RoundedCornerShape(10.dp))
                     .background(Color(0xFF050505)).padding(10.dp)
-                    .verticalScroll(rememberScrollState()))
+                    .verticalScroll(termScroll))
         }
         Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {

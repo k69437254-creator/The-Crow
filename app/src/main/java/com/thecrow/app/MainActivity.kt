@@ -2456,7 +2456,11 @@ fun LiveWorkCard(onOpen: () -> Unit) {
                 Text(LiveWork.currentTitle.value.ifBlank { "يعمل الآن…" },
                     color = Dim, fontSize = 11.sp, maxLines = 1)
             }
-            if (LiveWork.browserUrl.value.isNotBlank() || CrowBrowser.url.value.isNotBlank()) {
+            // الشاشة تتبع نشاطه: تيرمنال/لينكس = شاشة لينكس حية،
+            // تصفح = شاشة الويب الطبيعية الحية.
+            if (LiveWork.activeSurface.value != "terminal" &&
+                (LiveWork.browserUrl.value.isNotBlank() ||
+                 CrowBrowser.url.value.isNotBlank())) {
                 CrowBrowserBox(Modifier.fillMaxWidth().height(190.dp).padding(6.dp),
                     showControl = false, onTap = onOpen)
             } else if (LiveWork.terminal.value.isBlank()) {
@@ -2495,9 +2499,11 @@ fun LiveWorkCard(onOpen: () -> Unit) {
                                 fontFamily = FontFamily.Monospace)
                         }
                     }
-                    Text(LiveWork.terminal.value.trim().lines().takeLast(4)
+                    Text(LiveWork.terminal.value.trim().lines()
+                            .takeLast(if (LiveWork.activeSurface.value == "terminal") 9 else 4)
                             .joinToString("\n"),
-                        color = Color(0xFF9BE29B), fontSize = 11.sp, maxLines = 4,
+                        color = Color(0xFF9BE29B), fontSize = 11.sp,
+                        maxLines = if (LiveWork.activeSurface.value == "terminal") 9 else 4,
                         fontFamily = FontFamily.Monospace, lineHeight = 15.sp)
                 }
             }
@@ -2532,7 +2538,8 @@ fun LiveWorkScreen(back: () -> Unit, openDesktop: () -> Unit = {}) {
                     fontWeight = FontWeight.Bold, maxLines = 1)
             Text(CrowBrowser.url.value, color = Dim, fontSize = 11.sp, maxLines = 1,
                 fontFamily = FontFamily.Monospace)
-            CrowBrowserBox(Modifier.fillMaxWidth().height(320.dp))
+            CrowBrowserBox(Modifier.fillMaxWidth().height(
+                if (LiveWork.activeSurface.value == "terminal") 170.dp else 320.dp))
             Text(if (CrowBrowser.userControl.value)
                     "أنت تتحكم باللمس الآن — اضغط «تحكمك ✓» لإرجاع القيادة للغراب. جلستك وكوكيزك محفوظة."
                 else "الغراب يقود المتصفح — زر «التحكم» الصغير أسفل الشاشة يسلّمك اللمس متى أردت.",
@@ -2566,7 +2573,8 @@ fun LiveWorkScreen(back: () -> Unit, openDesktop: () -> Unit = {}) {
             LaunchedEffect(LiveWork.terminal.value) {
                 termScroll.scrollTo(termScroll.maxValue)
             }
-            Card(Modifier.fillMaxWidth().heightIn(max = 190.dp),
+            Card(Modifier.fillMaxWidth().heightIn(max =
+                    if (LiveWork.activeSurface.value == "terminal") 340.dp else 190.dp),
                 colors = CardDefaults.cardColors(containerColor = Color(0xFF050505)),
                 shape = RoundedCornerShape(12.dp),
                 border = BorderStroke(1.dp, Color(0xFF1E3A24))) {

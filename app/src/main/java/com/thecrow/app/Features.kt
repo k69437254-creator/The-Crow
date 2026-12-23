@@ -196,7 +196,19 @@ val VPN_COUNTRIES = listOf(
     "أستراليا" to "Australia", "إسبانيا" to "Spain", "إيطاليا" to "Italy",
     "السويد" to "Sweden", "سويسرا" to "Switzerland", "بولندا" to "Poland",
     "رومانيا" to "Romania", "تركيا" to "Turkey", "الإمارات" to "United Arab Emirates",
-    "سنغافورة" to "Singapore", "ماليزيا" to "Malaysia", "روسيا" to "Russian Federation")
+    "سنغافورة" to "Singapore", "ماليزيا" to "Malaysia", "روسيا" to "Russian Federation",
+    "النمسا" to "Austria", "بلجيكا" to "Belgium", "التشيك" to "Czech Republic",
+    "الدنمارك" to "Denmark", "فنلندا" to "Finland", "اليونان" to "Greece",
+    "المجر" to "Hungary", "أيرلندا" to "Ireland", "لاتفيا" to "Latvia",
+    "ليتوانيا" to "Lithuania", "لوكسمبورغ" to "Luxembourg",
+    "النرويج" to "Norway", "البرتغال" to "Portugal", "سلوفاكيا" to "Slovakia",
+    "أوكرانيا" to "Ukraine", "الأرجنتين" to "Argentina", "البرازيل" to "Brazil",
+    "تشيلي" to "Chile", "المكسيك" to "Mexico", "نيوزيلندا" to "New Zealand",
+    "جنوب أفريقيا" to "South Africa", "مصر" to "Egypt", "العراق" to "Iraq",
+    "قطر" to "Qatar", "الكويت" to "Kuwait", "عمان" to "Oman",
+    "الأردن" to "Jordan", "لبنان" to "Lebanon", "باكستان" to "Pakistan",
+    "بنغلاديش" to "Bangladesh", "الفلبين" to "Philippines",
+    "كامبوديا" to "Cambodia", "منغوليا" to "Mongolia", "كازاخستان" to "Kazakhstan")
 
 fun vpnCountryEn(text: String): String? {
     val t = text.trim()
@@ -222,14 +234,27 @@ fun parseVpnGate(csv: String): List<VpnServer> {
     return out.sortedByDescending { it.speed }
 }
 
+@Volatile private var vpnGateCache: Pair<Long, List<VpnServer>>? = null
+
 suspend fun fetchVpnServers(countryEn: String): List<VpnServer> {
-    val (code, body) = try {
-        Http.request("https://www.vpngate.net/api/iphone/", timeoutMs = 45000)
-    } catch (_: Throwable) { 0 to "" }
-    if (code !in 200..299 || body.isBlank()) return emptyList()
+    // قائمة VPNGate كاملة تُخزّن 10 دقائق: اتصال أسرع وتبديل دول
+    // دون إعادة تنزيل القائمة كل مرة.
+    val cached = vpnGateCache
+    val all = if (cached != null &&
+        System.currentTimeMillis() - cached.first < 600_000) cached.second
+    else {
+        val (code, body) = try {
+            Http.request("https://www.vpngate.net/api/iphone/", timeoutMs = 20000)
+        } catch (_: Throwable) { 0 to "" }
+        if (code !in 200..299 || body.isBlank())
+            return cached?.second?.filter { it.country.equals(countryEn, true) }
+                .orEmpty()
+        parseVpnGate(body).also { vpnGateCache = System.currentTimeMillis() to it }
+    }
+    return all
     // الدولة المطلوبة حصراً (مطابقة دقيقة/بادئة): الرجوع لدول أخرى أو
     // مطابقة جزئية فضفاضة («United») يجعل الشارة تكذب.
-    return parseVpnGate(body)
+    return all
         .filter { it.country.equals(countryEn, true) ||
             it.country.startsWith(countryEn, true) ||
             countryEn.startsWith(it.country, true) }

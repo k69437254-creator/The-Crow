@@ -19,6 +19,7 @@ android {
         versionName = "1.26.0"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
+    androidResources { noCompress += listOf("gz", "tar") }
     sourceSets { getByName("main") {
         jniLibs.srcDir(crowLinuxJni)
         assets.srcDir(crowLinuxAssets)
