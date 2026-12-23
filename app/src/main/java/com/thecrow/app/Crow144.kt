@@ -348,7 +348,9 @@ fun Crow144Taskbar(windows: List<Crow144Window>,
                         .height(3.dp)
                         .clip(RoundedCornerShape(999.dp))
                         .background(if (w.minimized)
-                            Color.White.copy(alpha = 0.35f)
+                            Brush.horizontalGradient(listOf(
+                                Color.White.copy(alpha = 0.35f),
+                                Color.White.copy(alpha = 0.35f)))
                             else Brush.horizontalGradient(listOf(
                                 Color(0xFFFF5C7A), Blood))))
                 }
