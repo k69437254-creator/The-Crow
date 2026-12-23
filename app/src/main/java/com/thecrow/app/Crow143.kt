@@ -31,44 +31,37 @@ import org.json.JSONObject
 fun crow143AppForTool(name: String): String? {
     val n = name.lowercase()
     return when {
-        // Talking to another model or a person: show the conversation.
+        // Talking to another model or a person: show the conversation
+        // in his real browser.
         n in setOf("model_conversation", "social_conversation",
             "consult_model") -> "browser"
-        // Terminal / Linux / code execution: Linux terminal view.
+        // Terminal / Linux / code execution and writing code:
+        // the terminal where he actually writes it.
         n in setOf("terminal", "linux_shell", "linux_toolkit",
             "linux_status", "run_code", "run_python", "run_js",
             "run_js_v8", "js_engine", "js_selftest", "lang_selftest",
             "download_and_run", "web_server", "database_local",
             "find_install_tool", "build_android_app",
             "build_from_archive", "github_build_repair",
-            "apk_analyze", "analyze_code") -> "terminal"
-        n == "youtube_play" || n == "youtube" ||
-            n == "youtube_download" -> "youtube"
-        n == "gmail_check" || n == "gmail_api" ||
-            n == "email_check" -> "gmail"
-        n.startsWith("github_") || n == "github" -> "github"
-        n.startsWith("vpn_") -> "vpn"
-        n.startsWith("tor_") -> "tor"
-        n.startsWith("mcp_") || n.startsWith("mcp__") -> "mcp"
-        n in setOf("install_desktop_app",
-            "uninstall_desktop_app") -> "apps"
-        // Files on his computer: file manager view.
-        n.startsWith("computer_") || n in setOf("create_file",
-            "analyze_file", "split_file", "send_large_file",
-            "doc_reader", "download_file", "persistent_storage",
-            "project_understand", "visual_memory_search") -> "files"
+            "github_push_one_commit", "github_create_or_update_file",
+            "apk_analyze", "analyze_code", "create_file",
+            "computer_write", "computer_edit") -> "terminal"
+        // GitHub work is seen in his real browser using GitHub
+        // itself, never the desktop GitHub app (آرام's order:
+        // desktop apps work silently in the background).
+        n.startsWith("github_") || n == "github" -> "browser"
         // Live browser work: the real page he is in.
         n.startsWith("browser_") || n.startsWith("real_") ||
             n in setOf("full_browser", "screen_vision",
             "computer_control", "visual_automation", "site_login",
             "account_create", "request_login", "social_browse",
             "social_fetch", "social", "outreach",
-            "digital_hands") -> "browser"
-        // Headless/parallel work happens inside his computer: show
-        // the computer itself, the live label says what he is doing.
-        n in setOf("headless_browser", "parallel_work",
-            "parallel_agents", "workflow") -> "home"
-        else -> computerAppForTool(name)
+            "digital_hands", "browser_perception") -> "browser"
+        // Everything else — desktop apps (YouTube/Gmail/files/apps/
+        // VPN/Tor/MCP), headless and background work — runs silently
+        // and opens no window. Only the actual work surface shows:
+        // his browser, his terminal, or the conversation.
+        else -> null
     }
 }
 
@@ -114,10 +107,14 @@ fun crow143LiveDetail(name: String, args: JSONObject): String {
 /** Full live label shown under the window. Pure. */
 fun crow143LiveLabel(name: String, args: JSONObject): String {
     val app = crow143AppForTool(name) ?: return ""
-    val where = if (name in setOf("model_conversation",
-            "social_conversation", "consult_model"))
-        "الغراب يجري محادثة" else
-        "الغراب داخل ${crow143SurfaceLabel(app)}"
+    val where = when {
+        name in setOf("model_conversation",
+            "social_conversation", "consult_model") ->
+            "الغراب يجري محادثة"
+        name.lowercase().startsWith("github") &&
+            app == "browser" -> "الغراب يستعمل GitHub بمتصفحه"
+        else -> "الغراب داخل ${crow143SurfaceLabel(app)}"
+    }
     val detail = crow143LiveDetail(name, args)
     return if (detail.isBlank()) "$where…" else "$where — $detail"
 }

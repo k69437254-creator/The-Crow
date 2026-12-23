@@ -1390,13 +1390,19 @@ class CrowTest {
         assertEquals("browser", crow143AppForTool("consult_model"))
         assertEquals("browser", crow143AppForTool("browser_open"))
         assertEquals("browser", crow143AppForTool("real_input"))
-        assertEquals("youtube", crow143AppForTool("youtube_play"))
-        assertEquals("gmail", crow143AppForTool("gmail_check"))
-        assertEquals("github",
+        // آرام: desktop apps work silently; only the actual surface
+        // shows — browser (GitHub inside it), terminal, conversation.
+        assertEquals(null, crow143AppForTool("youtube_play"))
+        assertEquals(null, crow143AppForTool("gmail_check"))
+        assertEquals("browser", crow143AppForTool("github_me"))
+        assertEquals("terminal",
             crow143AppForTool("github_push_one_commit"))
-        assertEquals("files", crow143AppForTool("computer_write"))
-        assertEquals("apps",
+        assertEquals("terminal", crow143AppForTool("computer_write"))
+        assertEquals(null,
             crow143AppForTool("install_desktop_app"))
+        assertEquals(null, crow143AppForTool("vpn_connect"))
+        assertTrue(crow143LiveLabel("github_me",
+            org.json.JSONObject()).contains("بمتصفحه"))
         // Background work opens nothing.
         assertEquals(null, crow143AppForTool("web_search"))
         assertEquals(null, crow143AppForTool("deep_search"))
