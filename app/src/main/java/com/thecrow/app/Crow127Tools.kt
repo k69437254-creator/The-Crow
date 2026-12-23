@@ -2080,7 +2080,7 @@ private fun c127MakeBackup(store: CrowStore, password: String, label: String,
         .put("ciphertext", Base64.encodeToString(ct, Base64.NO_WRAP))
     dest.parentFile?.mkdirs()
     c127WriteAtomic(dest, envelope.toString())
-    JSONObject().put("files", files.size).put("bytes", dest.length())
+    return JSONObject().put("files", files.size).put("bytes", dest.length())
         .put("manifest", manifest)
 }
 
