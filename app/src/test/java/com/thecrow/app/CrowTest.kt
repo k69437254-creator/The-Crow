@@ -1038,8 +1038,21 @@ class CrowTest {
             "بدون ما اتدخل", false, ""))
         assertEquals("start", crow136ConversationIntent(
             "ناقش ChatGPT بموضوع الذكاء الاصطناعي", false, ""))
-        assertEquals("start", crow136ConversationIntent(
+        assertEquals("resume", crow136ConversationIntent(
             "راسل Gemini وخليك مستمر وياه", false, ""))
+        // 1.37 root: Aram's live Qwen thread never entered the loop.
+        assertEquals("resume", crow136ConversationIntent(
+            "واصل الحديث معه دون انقطاع", false, "chat.qwen.ai"))
+        assertEquals("resume", crow136ConversationIntent(
+            "ابقى شغال وافحص الرد وارجع رد عليه", false,
+            "chat.qwen.ai"))
+        assertEquals("resume", crow136ConversationIntent(
+            "كمل النقاش وياه لا توقف", false, "example-chat.site"))
+        assertEquals("start", crow136ConversationIntent(
+            "حاور Qwen عن البرمجة بدون ما اتدخل", false, ""))
+        assertEquals("https://chat.qwen.ai/",
+            crow136ModelUrlFor("كيوين"))
+        assertTrue(crow136IsModelHost("chat.qwen.ai"))
         // Resume intent needs a session, a model page, or the model.
         assertEquals("resume", crow136ConversationIntent(
             "ابقى استمر", true, ""))
