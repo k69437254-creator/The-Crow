@@ -402,6 +402,14 @@ fun CrowApp() {
                 else "حاولت أغلق النافذة بس بعدها ظاهرة يا آرام؛ اضغط ✕ جواها وأصلحها."))
             persist(); return
         }
+        // 1.36: «توقف» typed during a long task (e.g. the model
+        // conversation loop) stops it at once — Aram never queues
+        // behind a running loop to end it.
+        if (att == null && busy && crow136IsStopRequest(text)) {
+            input = ""
+            messages.add(Msg("user", text)); persist()
+            stopWork(); return
+        }
         if ((text.isEmpty() && att == null) || busy) return
         CrowPresence.allowAgentShow()
         input = ""; pendingFile = null; pendingMime = ""

@@ -1030,4 +1030,82 @@ class CrowTest {
         assertFalse(Crow135Pending.active("chat.deepseek.com"))
         assertTrue(crow135PromptNote().contains("real_submit"))
     }
+
+    @Test fun crow136LongModelConversation() {
+        // Start intent: converse with another model, no intervention.
+        assertEquals("start", crow136ConversationIntent(
+            "حاور DeepSeek عن افضل لغة برمجة وخلي المحادثة طويلة " +
+            "بدون ما اتدخل", false, ""))
+        assertEquals("start", crow136ConversationIntent(
+            "ناقش ChatGPT بموضوع الذكاء الاصطناعي", false, ""))
+        assertEquals("start", crow136ConversationIntent(
+            "راسل Gemini وخليك مستمر وياه", false, ""))
+        // Resume intent needs a session, a model page, or the model.
+        assertEquals("resume", crow136ConversationIntent(
+            "ابقى استمر", true, ""))
+        assertEquals("resume", crow136ConversationIntent(
+            "استمر بالمحادثة وياه", false, "chat.deepseek.com"))
+        assertEquals("resume", crow136ConversationIntent(
+            "ارسل رد ثاني", true, ""))
+        assertEquals("resume", crow136ConversationIntent(
+            "أكمل مهمتي السابقة: استأنف محادثة النموذج الطويلة " +
+            "من جلستها المحفوظة", false, ""))
+        // Ordinary talk is never hijacked.
+        assertEquals(null, crow136ConversationIntent(
+            "استمر بالبحث عن اخبار ريال مدريد", false, ""))
+        assertEquals(null, crow136ConversationIntent(
+            "شلونك حبيبي", true, "chat.deepseek.com"))
+        // Known model pages.
+        assertEquals("https://chatgpt.com/",
+            crow136ModelUrlFor("حاور chatgpt"))
+        assertEquals("https://chat.deepseek.com/",
+            crow136ModelUrlFor("ديب سيك"))
+        assertTrue(crow136IsModelHost("chat.deepseek.com"))
+        assertFalse(crow136IsModelHost("example.com"))
+        // Generating indicators in English and Arabic.
+        assertTrue(crow136IsGeneratingLabel("Stop generating"))
+        assertTrue(crow136IsGeneratingLabel("إيقاف التوليد"))
+        assertFalse(crow136IsGeneratingLabel("Send"))
+        // New reply extraction skips baseline, our text and UI.
+        val snap = Crow136Snapshot(
+            candidates = listOf("سؤالي الأول", "Get App",
+                "جواب النموذج الكامل هنا"),
+            textTail = "سؤالي الأول\nجواب النموذج الكامل هنا")
+        assertEquals("جواب النموذج الكامل هنا",
+            crow136NewReply(snap, listOf("سؤالي الأول"), "سؤالي الأول"))
+        // Thread container yields only the part after our message.
+        val thread = Crow136Snapshot(candidates = listOf(
+            "قديم\nسؤالي\nرد جديد مفصل"))
+        assertEquals("رد جديد مفصل",
+            crow136NewReply(thread, listOf("قديم"), "سؤالي"))
+        // No new reply yet: nothing invented.
+        assertEquals("", crow136NewReply(
+            Crow136Snapshot(candidates = listOf("سؤالي")),
+            emptyList(), "سؤالي"))
+        // Completion: generating or unstable text never completes,
+        // however long the other model thinks.
+        assertFalse(crow136ReplyComplete("رد", true, 120000, 60000))
+        assertFalse(crow136ReplyComplete("رد", false, 120000, 3000))
+        assertFalse(crow136ReplyComplete("", false, 120000, 60000))
+        assertTrue(crow136ReplyComplete("رد كامل", false, 65000, 6000))
+        // Brain reply parsing: JSON and plain fallback.
+        val parsed = crow136ParseBrainReply(
+            "{\"done\":true,\"reply\":\"شكراً\"," +
+            "\"reason\":\"اكتمل الهدف\"}")
+        assertTrue(parsed.done)
+        assertEquals("شكراً", parsed.reply)
+        val plain = crow136ParseBrainReply("رد مباشر")
+        assertFalse(plain.done)
+        assertEquals("رد مباشر", plain.reply)
+        // Safety caps are clamped.
+        assertEquals(60, crow136ParseCap("", 60, 1, 120))
+        assertEquals(120, crow136ParseCap("999", 60, 1, 120))
+        assertEquals(1, crow136ParseCap("0", 60, 1, 120))
+        // Typed stop during the loop.
+        assertTrue(crow136IsStopRequest("توقف"))
+        assertTrue(crow136IsStopRequest("أوقف المحادثة"))
+        assertFalse(crow136IsStopRequest(
+            "توقف عن استعمال VPN وكمل المحادثة وياه"))
+        assertTrue(crow136PromptNote().contains("model_conversation"))
+    }
 }

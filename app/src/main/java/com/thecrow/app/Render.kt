@@ -420,6 +420,7 @@ fun statusLine(active: Collection<String>): String {
 
 /** Which activity a tool belongs to (for the smart status line). */
 fun activityForTool(name: String): String = when {
+    name == "model_conversation" -> "waiting"
     name.startsWith("create_") -> "generating"
     name in setOf("web_search", "deep_search", "github_repo_search", "github_code_search",
         "arxiv_search", "crossref_search", "hackernews_search", "stackoverflow_search",
