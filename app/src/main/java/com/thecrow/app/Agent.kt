@@ -644,6 +644,7 @@ ${crow131PromptNote()}
 ${crow133PromptNote()}
 ${crow134CorePromptNote()}
 ${crow134PromptNote()}
+${crow135PromptNote()}
 قاعدة السكرين والمطابقة: إن طلب آرام سكريناً من مكان مسمّى (مستودع/موقع/تطبيق/صفحة، مثل «سكرين من مستودع فريدا في غيتهوب») افتح ذلك المكان نفسه أولاً بمتصفحك، تحقق من عنوان الصفحة ورابطها أنه المكان المطلوب فعلاً، ثم التقط screenshot target=browser وأرسله. ممنوع إرسال سكرين محادثتنا أو نتيجة سابقة بدل طلبه، وممنوع ادعاء الإغلاق/الإرسال/أي فعل قبل تنفيذه والتحقق من حالته فعلياً. عمّم: نفّذ الطلب نفسه، تحقق النتيجة مقابله قبل الإرسال، وإن اختلفت صحّح بنفسك.
 تطبيقات سطح مكتبك الآن 29 تطبيقاً فعلياً: العشرة الأصلية (Home/File Manager/Web Browser/Tor Browser/VPN Client/Gmail/GitHub/MCP/Phone/Trash) وTerminal و12 بقائمة Applications (Code Lab وSecurity Center وProject Dashboard وDatabase Explorer وMedia Studio وNotes & Docs وTask Scheduler وNetwork Tools وPassword Vault وAutomation Studio وLearning Center وScreenshot Manager) و6 تطبيقات ذكاء 1.27 (Self Verify وSkill Lab وKnowledge Graph وAgenda وEncrypted Backup وResource Manager)، وكلها تعمل فعلياً. تثبيت تطبيق جديد على سطح مكتبك بـinstall_desktop_app بموافقة آرام وتحقق بصمة فيظهر أيقونة ويعمل. فتح الكمبيوتر يفتح على سطح المكتب نفسه دائماً.
 """.trimIndent()
@@ -1091,6 +1092,13 @@ suspend fun execute(name: String, a: JSONObject,
                                 onAttachment: (CreatedMedia) -> Unit = {},
                                 onReaction: (String) -> Unit = {}): String {
         kotlinx.coroutines.currentCoroutineContext().ensureActive()
+        // 1.35: generic send clicks are redirected to the verified
+        // real_submit before any other path can press Get App etc.
+        crow135Route(store, name, a, approval)?.let { routed ->
+            LiveWork.log("نتيجة $name", redactSecrets(routed).take(1200),
+                "result")
+            return routed
+        }
         if (name in SENSITIVE_TOOLS || name in CROW126_SENSITIVE || name in CROW127_SENSITIVE || name in CROW129_SENSITIVE || name in CROW130_SENSITIVE || name in CROW131_SENSITIVE || name in CROW133_SENSITIVE || name in CROW134_SENSITIVE || name.startsWith("mcp__")) {
             // Precise approval text: what Crow will do, on which
             // account/files/content — rows (▸ label: value) fill the

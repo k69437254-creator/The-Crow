@@ -226,7 +226,7 @@ function crow133Negative(e,lab){
   var txt=(e.innerText||e.value||'').trim();
   if(txt==='+'||txt==='＋')return 'plus-new-chat';
   var t=lab.toLowerCase();
-  if(/attach|upload|paperclip|attachment|إرفاق|ارفاق|مرفق|ملف|new chat|new conversation|دردشة جديدة|محادثة جديدة|تفكير|deep ?think|بحث|search|أدوات|ادوات|tools|mic|voice|ميكروفون|stop generating|إيقاف|ايقاف|camera|gallery|صورة/
+  if(/get app|download( the)? app|install( the)? app|open (in )?app|تنزيل التطبيق|تثبيت التطبيق|attach|upload|paperclip|attachment|إرفاق|ارفاق|مرفق|ملف|new chat|new conversation|دردشة جديدة|محادثة جديدة|تفكير|deep ?think|بحث|search|أدوات|ادوات|tools|mic|voice|ميكروفون|stop generating|إيقاف|ايقاف|camera|gallery|صورة/
       .test(t))return 'not-send-label';
   if(/paperclip|attach|upload/.test(crow133SvgText(e)))
     return 'attach-icon';
@@ -286,6 +286,11 @@ function crow133Score(field,fr,v,e,idx){
   else if(!crow133Enabled(e))reject='disabled';
   else if(!crow133InVp(r))reject='off-viewport';
   var neg=crow133Negative(e,lab);if(neg)reject=neg;
+  // 1.35: a header control (Get App and friends) is never the
+  // composer send button, whatever else it scores.
+  if(!reject&&e.type!=='submit'&&
+      !/send|submit|إرسال|ارسال/.test(lab.toLowerCase())&&
+      r.cy<v.vvOffT+v.vvH*0.18)reject='header-not-send';
   var pos=crow133Positive(e,lab);
   sc+=pos.sc;why=why.concat(pos.why);
   if(field&&e.form&&field.form&&e.form===field.form){
@@ -874,6 +879,8 @@ suspend fun crowRealInput(store: CrowStore, text: String,
             "(function(){" + CROW133_JS +
                 "return crow133SubmitJson('');})()"))
         val submitVisible = submit?.optBoolean("found") == true
+        if (typed > 0) Crow135Pending.mark(
+            CrowBrowser.hostOf(CrowBrowser.url.value))
         return buildString {
             if (failedAt < 0 && typed >= body.length) {
                 append("real_input ✓ كتبت فعلياً $typed حرفاً من " +
@@ -1094,6 +1101,7 @@ suspend fun crowRealSubmit(store: CrowStore, selector: String): String {
                         "بالصفحة؛ شوف بـcrow_see وجرّب selector " +
                         "للسهم بجانب الخانة أو تحكم آرام اللمسي")
         }
+        if (kind == "sent") Crow135Pending.clear()
         val state = powerPageState(store)
         return buildString {
             append("real_submit: اخترت زر «$label»" +

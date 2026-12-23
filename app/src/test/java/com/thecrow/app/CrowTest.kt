@@ -1008,4 +1008,26 @@ class CrowTest {
         assertEquals(listOf("https://example.com/x"),
             crow134ExtractUrls("شوف https://example.com/x وايميلي a@b.com"))
     }
+    @Test fun crow135SendRoutingLabels() {
+        // Send controls in any site's wording are recognised.
+        assertTrue(crow135IsSendLabel("Send"))
+        assertTrue(crow135IsSendLabel("إرسال"))
+        assertTrue(crow135IsSendLabel("↑"))
+        assertTrue(crow135IsSendLabel("زر الإرسال"))
+        // The video's wrong target and its class are never send.
+        assertTrue(crow135IsNeverSendLabel("Get App"))
+        assertTrue(crow135IsNeverSendLabel("Download app"))
+        assertTrue(crow135IsNeverSendLabel("New chat"))
+        assertTrue(crow135IsNeverSendLabel("Attach"))
+        assertTrue(crow135IsNeverSendLabel("دردشة جديدة"))
+        assertFalse(crow135IsSendLabel("Get App"))
+        assertFalse(crow135IsNeverSendLabel("Send"))
+        // Pending state is host-scoped.
+        Crow135Pending.mark("chat.deepseek.com")
+        assertTrue(Crow135Pending.active("chat.deepseek.com"))
+        assertFalse(Crow135Pending.active("example.com"))
+        Crow135Pending.clear()
+        assertFalse(Crow135Pending.active("chat.deepseek.com"))
+        assertTrue(crow135PromptNote().contains("real_submit"))
+    }
 }
