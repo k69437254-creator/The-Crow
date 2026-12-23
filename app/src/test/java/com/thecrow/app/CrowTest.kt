@@ -586,6 +586,11 @@ class CrowTest {
         assertTrue(gate.contains("<auth-user-pass>\nvpn\nvpn\n</auth-user-pass>"))
         assertEquals("Japan", countryNameForCode("JP"))
         val before = IpInfo("1.1.1.1", "Iraq", "IQ", "Najaf", "Earthlink")
+        assertTrue(isYoutubePlayRequest("شغل اغنية فيروز وخليها مشتغلة"))
+        assertTrue(isYoutubePlayRequest("شغّل هذا الفيديو https://youtu.be/abc123XYZ09"))
+        assertFalse(isYoutubePlayRequest("اوقف الاغنية"))
+        assertTrue(isPlaybackStopRequest("اوقف الاغنية"))
+        assertEquals("فيروز", youtubePlayQuery("شغل اغنية فيروز وخليه مشتغل"))
         assertFalse(vpnVerified(before, before, "Japan"))
         assertTrue(vpnVerified(before,
             IpInfo("2.2.2.2", "Japan", "JP", "Tokyo", "X"), "Japan"))

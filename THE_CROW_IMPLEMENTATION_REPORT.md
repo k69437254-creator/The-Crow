@@ -558,3 +558,13 @@ his. Docker and phone root are impossible inside proot — Linux fake root
   payment only with his approval and final payment by him; security
   tools authorised/defensive only; phone root and real Docker
   impossible inside proot. CI green is not proof on Aram's phone.
+
+- YouTube playback addition (Aram's screenshots 2026-12-23): «شغّل
+  أغنية/فيديو» now really plays inside the chat with full sound
+  (the inline player was muted before), loops until Aram stops it by
+  tapping it or saying «أوقف الأغنية», shows a live «▶ يشتغل الآن»
+  state from the player itself (rendering-start), and never opens or
+  leaves a browser page. youtube_play tool + strict intent resolve a
+  link or a song name (first public YouTube result); failure is
+  reported honestly. Optional social API tokens and a SAF device
+  folder picker were added to Settings (encrypted, never shown).

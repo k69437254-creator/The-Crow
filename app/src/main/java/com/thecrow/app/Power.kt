@@ -28,11 +28,47 @@ fun strictIntent(text: String): String? {
             .any { t.contains(it) } &&
             listOf("اصنع", "انشئ", "أنشئ", "ابني", "ابن", "سوّي", "سوي", "اعمل", "build", "create", "make", "ملف")
                 .any { t.contains(it) } -> "build_apk"
+        // «شغّل أغنية/فيديو» = تشغيل حقيقي بالمحادثة يبقى مشتغلاً،
+        // لا تصفح صفحة ثم مغادرتها ولا ادعاء تشغيل.
+        isYoutubePlayRequest(text) -> "youtube_play"
         (t.contains("youtube.com") || t.contains("youtu.be")) -> "youtube"
         listOf("twitter.com", "x.com/", "facebook.com", "instagram.com", "t.me/", "tiktok.com")
             .any { t.contains(it) } -> "social"
         else -> null
     }
+}
+
+/** طلب تشغيل أغنية/فيديو صريح (رابط يوتيوب أو اسم أغنية/يوتيوب). */
+fun isYoutubePlayRequest(text: String): Boolean {
+    val t = text.lowercase()
+    val play = listOf("شغل", "شغّل", "اسمع", "سمعني", "play")
+        .any { t.contains(it) }
+    val media = listOf("اغنية", "أغنية", "اغنيه", "فيديو", "مقطع",
+        "يوتيوب", "youtube", "youtube.com", "youtu.be", "song", "music")
+        .any { t.contains(it) }
+    val stop = listOf("اوقف", "أوقف", "وقف", "طفي", "اطفي", "stop")
+        .any { t.contains(it) }
+    return play && media && !stop
+}
+
+fun isPlaybackStopRequest(text: String): Boolean {
+    val t = text.lowercase()
+    return listOf("اوقف", "أوقف", "وقف", "طفي", "اطفي", "stop")
+        .any { t.contains(it) } &&
+        listOf("اغنية", "أغنية", "فيديو", "مقطع", "تشغيل", "يوتيوب",
+            "song", "music", "video").any { t.contains(it) }
+}
+
+/** اسم الأغنية/المقطع من طلب التشغيل بعد حذف كلمات الأمر. */
+fun youtubePlayQuery(text: String): String {
+    var q = text
+    listOf("شغل لي", "شغّل لي", "شغللي", "شغل", "شغّل", "اسمعني",
+        "سمعني", "اسمع", "من يوتيوب", "على يوتيوب", "يوتيوب",
+        "youtube", "اغنية", "أغنية", "اغنيه", "فيديو", "مقطع",
+        "وخليه مشتغل", "خليه مشتغل", "يبقى مشتغل", "play")
+        .forEach { q = q.replace(it, " ", ignoreCase = true) }
+    q = q.replace(Regex("https?://[^\\s]+"), " ")
+    return q.replace(Regex("\\s+"), " ").trim(' ', '،', '.', '؟', '?')
 }
 
 fun youtubeId(url: String): String? =
@@ -238,6 +274,38 @@ suspend fun youtubeDownload(store: CrowStore, url: String, audioOnly: Boolean): 
     return CreatedMedia(f, if (chosen.audioOnly) "audio" else "video",
         "نُزّل من يوتيوب فعلياً: ${title.ifBlank { id }} (${chosen.quality}، ${f.length() / 1024}KB). " +
             "استعمله بما يسمح به صاحب الحقوق وشروط المنصة.")
+}
+
+/** أول نتيجة بحث يوتيوب عامة لاسم أغنية/مقطع، أو null بصدق. */
+suspend fun youtubeSearchFirst(query: String): String? {
+    if (query.isBlank()) return null
+    val enc = URLEncoder.encode(query, "UTF-8")
+    val (code, body) = Http.request(
+        "https://www.youtube.com/results?search_query=$enc",
+        timeoutMs = 30000)
+    if (code !in 200..299) return null
+    return Regex("\\"videoId\\":\\"([A-Za-z0-9_-]{11})\\"")
+        .find(body)?.groupValues?.get(1)
+}
+
+/**
+ * تشغيل حقيقي: يجلب بث الفيديو المدمج (صورة+صوت) ويرسله مشغّلاً
+ * داخل المحادثة بصوت كامل ويبقى يعيد نفسه حتى يوقفه آرام بضغطة
+ * عليه أو بقول «أوقف الأغنية». لا يفتح صفحة متصفح ولا يغادرها،
+ * وحالة «يشتغل الآن» تظهر من المشغّل نفسه عند بدء العرض فعلياً.
+ */
+suspend fun youtubePlay(store: CrowStore, urlOrQuery: String): CreatedMedia {
+    val direct = youtubeId(urlOrQuery)
+    val id = direct ?: youtubeSearchFirst(
+        youtubePlayQuery(urlOrQuery).ifBlank { urlOrQuery })
+        ?: throw IllegalStateException(
+            "ما لقيت نتيجة يوتيوب عامة لـ«$urlOrQuery» حتى أشغّلها. " +
+                "أرسل اسم الأغنية بدقة أو رابطها وأشغّلها فوراً.")
+    val made = youtubeDownload(store, "https://www.youtube.com/watch?v=$id", false)
+    return CreatedMedia(made.file, "video",
+        "▶ ${made.note} يشتغل هسه قدامك بالمحادثة بصوته ويبقى " +
+            "مشتغلاً ويعيد نفسه حتى توقفه: اضغط عليه للإيقاف/التشغيل " +
+            "أو قلّي «أوقف الأغنية». ما غادرت المقطع.")
 }
 
 // ---------- public social browsing (open content only) ----------

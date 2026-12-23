@@ -97,6 +97,14 @@ internal val Dim = Color(0xFF9A94A8)
 private val UserBubble = Color(0xFF2A0E18)
 private val CrowBubble = Color(0xFF171722)
 
+/** حالة تشغيل حقيقية من المشغّل نفسه: لا ادعاء تشغيل بلا عرض فعلي. */
+object CrowPlayback {
+    val playing = mutableStateOf(false)
+    val title = mutableStateOf("")
+    val stopNonce = mutableStateOf(0)
+    fun stop() { stopNonce.value++; playing.value = false }
+}
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -326,6 +334,13 @@ fun CrowApp() {
         lastComputerTask = isComputerTask(text)
         val replyPrefix = replyTo?.let { "رداً على: «${it.text.take(120)}»\n" } ?: ""
         replyTo = null
+        // «أوقف الأغنية/الفيديو» يوقف المشغّل فعلاً فوراً.
+        if (att == null && isPlaybackStopRequest(text)) {
+            messages.add(Msg("user", text)); persist()
+            CrowPlayback.stop()
+            messages.add(Msg("crow", "أوقفت التشغيل يا آرام ⏸"))
+            persist(); return
+        }
         // Real local systems first. VPN card ONLY on explicit «فعّل VPN»;
         // mentioning VPN goes to the agent normally.
         val low = text.lowercase()
@@ -1609,6 +1624,59 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
         }, colors = ButtonDefaults.buttonColors(containerColor = Blood),
             modifier = Modifier.padding(top = 8.dp)) { Text("حفظ كلمة سر التطبيق") }
         Spacer(Modifier.height(18.dp))
+        Text("توكنات منصات التواصل (اختياري)", fontWeight = FontWeight.Bold, color = Bone)
+        Text("توكناتك أنت فقط، تُحفظ مشفرة ولا تظهر أبداً، وبها يستعمل الغراب APIs تيليغرام/X/واتساب بدل التصفح اليدوي. اترك ما لا تحتاجه فارغاً.",
+            color = Dim, fontSize = 12.sp)
+        var tgToken by remember { mutableStateOf("") }
+        var xBearer by remember { mutableStateOf("") }
+        var xAccess by remember { mutableStateOf("") }
+        var waToken by remember { mutableStateOf("") }
+        var waPhoneId by remember { mutableStateOf(store.secrets.get("whatsapp_phone_id")) }
+        listOf(
+            Triple("Telegram Bot token", tgToken, { v: String -> tgToken = v }),
+            Triple("X Bearer token", xBearer, { v: String -> xBearer = v }),
+            Triple("X Access token", xAccess, { v: String -> xAccess = v }),
+            Triple("WhatsApp token", waToken, { v: String -> waToken = v })
+        ).forEach { (label, value, set) ->
+            OutlinedTextField(value, set, Modifier.fillMaxWidth(),
+                label = { Text(label + " (فارغ للإبقاء)") }, singleLine = true,
+                visualTransformation = PasswordVisualTransformation())
+        }
+        OutlinedTextField(waPhoneId, { waPhoneId = it }, Modifier.fillMaxWidth(),
+            label = { Text("WhatsApp Phone Number ID") }, singleLine = true)
+        Button(onClick = {
+            if (tgToken.isNotBlank()) store.secrets.put("telegram_bot_token", tgToken.trim())
+            if (xBearer.isNotBlank()) store.secrets.put("x_bearer_token", xBearer.trim())
+            if (xAccess.isNotBlank()) store.secrets.put("x_access_token", xAccess.trim())
+            if (waToken.isNotBlank()) store.secrets.put("whatsapp_token", waToken.trim())
+            if (waPhoneId.isNotBlank()) store.secrets.put("whatsapp_phone_id", waPhoneId.trim())
+            tgToken = ""; xBearer = ""; xAccess = ""; waToken = ""
+            note = "حُفظت توكنات التواصل مشفرة ✓"
+        }, colors = ButtonDefaults.buttonColors(containerColor = Blood),
+            modifier = Modifier.padding(top = 8.dp)) { Text("حفظ التوكنات") }
+        Spacer(Modifier.height(18.dp))
+        Text("مجلد ملفات جهازك (اختياري)", fontWeight = FontWeight.Bold, color = Bone)
+        Text("اختر مجلداً واحداً من جهازك تمنح الغراب قراءته (صور/مستندات/مشاريع)؛ لا يصل لأي شيء خارجه، وتقدر تلغي المنح من إعدادات أندرويد.",
+            color = Dim, fontSize = 12.sp)
+        val ctxSettings = LocalContext.current
+        val treeLauncher = rememberLauncherForActivityResult(
+            ActivityResultContracts.OpenDocumentTree()) { uri ->
+            if (uri != null) {
+                try {
+                    ctxSettings.contentResolver.takePersistableUriPermission(uri,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                            Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                } catch (_: Throwable) { }
+                store.secrets.put("device_tree_uri", uri.toString())
+                note = "مُنح مجلد الجهاز للغراب ✓"
+            }
+        }
+        Button(onClick = { treeLauncher.launch(null) },
+            colors = ButtonDefaults.buttonColors(containerColor = Blood),
+            modifier = Modifier.padding(top = 8.dp)) {
+            Text(if (store.secrets.has("device_tree_uri"))
+                "تغيير مجلد الجهاز الممنوح" else "اختيار مجلد من الجهاز") }
+        Spacer(Modifier.height(18.dp))
         Text("🎨 مفتاح وسائط مجاني (اختياري)", fontWeight = FontWeight.Bold, color = Bone)
         Text("عندي أكثر من 20 أداة صور وفيديو بتبديل تلقائي. بلا مفتاح أستعمل المجاني المتاح، " +
             "وإن أضفت مفتاحاً مجانياً واحداً (pollinations أو zhipu أو siliconflow أو together أو fal أو huggingface أو cloudflare:account) " +
@@ -2055,18 +2123,54 @@ fun AttachmentView(m: Msg) {
                 }
             }
             m.mime.startsWith("video/") -> {
-                AndroidView(factory = { c ->
-                    VideoView(c).apply {
-                        setVideoPath(f.absolutePath)
-                        setOnPreparedListener { mp ->
-                            mp.isLooping = true
-                            try { mp.setVolume(0f, 0f) } catch (e: Throwable) {}
-                            start()
-                        }
-                        setOnClickListener { if (isPlaying) pause() else start() }
+                var player by remember { mutableStateOf<VideoView?>(null) }
+                var playingNow by remember { mutableStateOf(false) }
+                LaunchedEffect(CrowPlayback.stopNonce.value) {
+                    if (CrowPlayback.stopNonce.value > 0) {
+                        player?.pause(); playingNow = false
+                        CrowPlayback.playing.value = false
                     }
-                }, modifier = Modifier.fillMaxWidth().height(300.dp)
-                    .clip(RoundedCornerShape(12.dp)))
+                }
+                Column {
+                    AndroidView(factory = { c ->
+                        VideoView(c).apply {
+                            player = this
+                            setVideoPath(f.absolutePath)
+                            setOnPreparedListener { mp ->
+                                mp.isLooping = true
+                                // صوت كامل: أغنية بلا صوت ليست تشغيلاً.
+                                try { mp.setVolume(1f, 1f) } catch (e: Throwable) {}
+                                start()
+                            }
+                            setOnInfoListener { _, what, _ ->
+                                if (what == android.media.MediaPlayer
+                                        .MEDIA_INFO_VIDEO_RENDERING_START) {
+                                    playingNow = true
+                                    CrowPlayback.playing.value = true
+                                    CrowPlayback.title.value = f.name
+                                }
+                                false
+                            }
+                            setOnErrorListener { _, _, _ ->
+                                playingNow = false
+                                CrowPlayback.playing.value = false
+                                true
+                            }
+                            setOnClickListener {
+                                if (isPlaying) { pause(); playingNow = false
+                                    CrowPlayback.playing.value = false }
+                                else { start(); playingNow = true
+                                    CrowPlayback.playing.value = true }
+                            }
+                        }
+                    }, modifier = Modifier.fillMaxWidth().height(300.dp)
+                        .clip(RoundedCornerShape(12.dp)))
+                    Text(if (playingNow) "▶ يشتغل الآن بصوته — اضغط عليه للإيقاف، أو قل «أوقف الأغنية»"
+                        else "⏸ متوقف — اضغط عليه للتشغيل",
+                        color = if (playingNow) Color(0xFF9BE7C4) else Dim,
+                        fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(top = 4.dp))
+                }
             }
             m.mime.startsWith("audio/") -> {
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
