@@ -86,6 +86,9 @@ data class DesktopApp(val id: String, val label: String, val icon: ImageVector,
 val DESKTOP_APPS = listOf(
     DesktopApp("home", "Home", Icons.Filled.Home, Color(0xFFD8DCE6)),
     DesktopApp("files", "File Manager", Icons.Filled.Folder, Color(0xFFB9C4D6)),
+    // 1.44 native code editor, drawn by the app itself.
+    DesktopApp("editor", "Code Editor", Icons.Filled.Edit, Color(0xFF9BE7C4)),
+    DesktopApp("terminal", "Terminal", Icons.Filled.Terminal, Color(0xFF9BE29B)),
     DesktopApp("browser", "Web Browser", Icons.Filled.Public, Color(0xFFFF8A3C)),
     DesktopApp("tor", "Tor Browser", Icons.Filled.Radar, Color(0xFFB388E0)),
     DesktopApp("vpn", "VPN Client", Icons.Filled.Shield, Color(0xFF9BE7C4)),
@@ -218,15 +221,33 @@ fun CrowDesktopScreen(store: CrowStore, back: () -> Unit,
     // والأيقونات والدوك) لا على آخر تطبيق/صفحة بيضاء؛ تطبيق محدد فقط
     // حين يُطلب صراحة عبر show().
     var app by remember { mutableStateOf("") }
-    // 1.34: keep the closing window's app composed through its exit
-    // animation instead of flashing the desktop/blank content.
-    var lastApp by remember { mutableStateOf("") }
-    LaunchedEffect(app) { if (app.isNotBlank()) lastApp = app }
+    // 1.44 real desktop: multi-window manager + start menu. Several
+    // native apps open at once; taskbar restores minimized windows.
+    var windows by remember {
+        mutableStateOf<List<Crow144Window>>(emptyList()) }
+    var startOpen by remember { mutableStateOf(false) }
     LaunchedEffect(CrowDesktopState.showNonce.value) {
-        if (CrowDesktopState.showNonce.value > 0)
+        if (CrowDesktopState.showNonce.value > 0) {
             app = CrowDesktopState.openApp.value
+            if (app.isNotBlank() && !popupOnly)
+                windows = crow144Open(windows, app)
+        }
     }
-    fun open(id: String) { app = id; CrowDesktopState.openApp.value = id }
+    fun open(id: String) {
+        if (id.isBlank()) {
+            // Activities / show desktop: minimize all, keep running.
+            windows = windows.map { it.copy(minimized = true) }
+            app = ""; CrowDesktopState.openApp.value = ""
+            return
+        }
+        windows = crow144Open(windows, id)
+        app = id; CrowDesktopState.openApp.value = id
+        startOpen = false
+    }
+    fun syncFocused() {
+        app = crow144Focused(windows)?.appId ?: ""
+        CrowDesktopState.openApp.value = app
+    }
     // متابعة حية: يستعمل التيرمنال تظهر شاشة لينكس، يتصفح تظهر
     // شاشة الويب — فقط إن كان آرام على سطح المكتب/التيرمنال/المتصفح،
     // لا خطف من تطبيق آخر يستعمله بنفسه.
@@ -385,10 +406,10 @@ fun CrowDesktopScreen(store: CrowStore, back: () -> Unit,
                 // Desktop icons, left column like the picture.
                 // 1.29: scrollable column with dock clearance — no app
                 // hides behind another icon or behind the dock any more.
-                if (app.isBlank()) Column(Modifier.align(Alignment.TopStart)
+                Column(Modifier.align(Alignment.TopStart)
                     .fillMaxHeight()
                     .verticalScroll(rememberScrollState())
-                    .padding(start = 10.dp, top = 14.dp, bottom = 98.dp),
+                    .padding(start = 10.dp, top = 14.dp, bottom = 18.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     DESKTOP_APPS.forEach { d ->
                         DesktopIcon(d, app == d.id) { open(d.id) }
@@ -406,151 +427,88 @@ fun CrowDesktopScreen(store: CrowStore, back: () -> Unit,
                             app == id) { open(id) }
                     }
                 }
-                // Open window: floating glass frame, gradient title
-                // bar with the app's own tile, traffic lights, network
-                // badge pill and a round close button. 1.29 sizing
-                // (centred, 86% height) and every target unchanged.
-                androidx.compose.animation.AnimatedVisibility(app.isNotBlank(),
-                    enter = fadeIn(tween(220)) +
-                        scaleIn(tween(260), initialScale = 0.94f),
-                    exit = fadeOut(tween(160)) +
-                        scaleOut(tween(180), targetScale = 0.96f),
-                    modifier = Modifier.align(Alignment.Center)
-                        .padding(horizontal = 12.dp, vertical = 8.dp)
-                        .fillMaxWidth()
-                        .fillMaxHeight(0.86f)) {
-                    val windowApp = app.ifBlank { lastApp }
-                    val windowDesktopApp = (DESKTOP_APPS +
-                        CROW126_DESKTOP_APPS + CROW127_DESKTOP_APPS)
-                        .firstOrNull { it.id == windowApp }
-                    val title = windowDesktopApp?.label
-                        ?: when {
-                            windowApp == "apps" -> "Applications"
-                            windowApp == "terminal" -> "Terminal — Linux"
-                            windowApp.startsWith("tool:") ->
-                                windowApp.removePrefix("tool:")
-                            windowApp.startsWith("web:") ->
-                                webApps.firstOrNull { it.first == windowApp }
-                                    ?.second ?: windowApp
-                            else -> windowApp
-                        }
-                    val titleApp = windowDesktopApp ?: DesktopApp(windowApp,
-                        title, when {
-                            windowApp == "apps" -> Icons.Filled.Apps
-                            windowApp == "terminal" -> Icons.Filled.Terminal
-                            windowApp.startsWith("tool:") ->
-                                Icons.Filled.Extension
-                            else -> Icons.Filled.Language
-                        }, Color(0xFFB9C4D6))
-                    val windowShape = RoundedCornerShape(22.dp)
-                    Column(Modifier.fillMaxSize()
-                        .shadow(34.dp, windowShape, clip = false)
-                        .clip(windowShape)
-                        .background(Brush.verticalGradient(listOf(
-                            Color(0xFF1B1B29), Color(0xFF101018),
-                            Color(0xFF0B0B11))))
-                        .border(1.dp, Brush.verticalGradient(listOf(
-                            Color.White.copy(alpha = 0.38f),
-                            Blood.copy(alpha = 0.55f),
-                            Color.White.copy(alpha = 0.08f))), windowShape)) {
-                        Column(Modifier.fillMaxWidth()
-                            .background(Brush.verticalGradient(listOf(
-                                Color.White.copy(alpha = 0.10f),
-                                Color(0xFF1E1E2E),
-                                Color(0xFF14141F))))) {
-                            Row(Modifier.fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 9.dp),
-                                verticalAlignment = Alignment.CenterVertically) {
-                                listOf(Color(0xFFE01B3C), Color(0xFFE8B93C),
-                                    Color(0xFF2ECC71)).forEach { c ->
-                                    WindowDot(c) { open("") }
-                                    Spacer(Modifier.width(7.dp))
-                                }
-                                AppTile(titleApp, 27.dp, 15.dp)
-                                Spacer(Modifier.width(9.dp))
-                                Text(title, color = Bone,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 14.5.sp, maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f))
-                                val badge = CrowBrowser.networkBadgeShort()
-                                if (badge.isNotBlank()) {
-                                    TopBarPill(badge, Color(0xFF9BE7C4),
-                                        bold = true)
-                                    Spacer(Modifier.width(8.dp))
-                                }
-                                Box(Modifier.size(29.dp).clip(CircleShape)
-                                    .background(glassBrush())
-                                    .border(1.dp, glassEdge(), CircleShape)
-                                    .clickable { open("") },
-                                    contentAlignment = Alignment.Center) {
-                                    Icon(Icons.Filled.Close, "إغلاق النافذة",
-                                        tint = Bone,
-                                        modifier = Modifier.size(16.dp))
-                                }
+                // 1.44 multi-window desktop: every open native/web
+                // app is its own draggable floating window; the
+                // browser is one window among them, never the whole
+                // computer. Start menu floats above the taskbar.
+                val catalog = DESKTOP_APPS + CROW126_DESKTOP_APPS +
+                    CROW127_DESKTOP_APPS +
+                    toolApps.map { DesktopApp("tool:$it", it,
+                        Icons.Filled.Extension, Color(0xFFE8B93C)) } +
+                    webApps.map { DesktopApp(it.first, it.second,
+                        Icons.Filled.Language, Color(0xFF7FC8E8)) }
+                BoxWithConstraints(Modifier.fillMaxSize()) {
+                    val areaW = constraints.maxWidth.toFloat()
+                    val areaH = constraints.maxHeight.toFloat()
+                    windows.filter { !it.minimized }
+                        .sortedBy { it.z }.forEach { w ->
+                        val d = catalog.firstOrNull { it.id == w.appId }
+                            ?: DesktopApp(w.appId,
+                                crow144ArabicLabel(w.appId),
+                                Icons.Filled.Language,
+                                Color(0xFFB9C4D6))
+                        Box(Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center) {
+                            Crow144WindowFrame(w, d,
+                                focused = crow144Focused(windows)
+                                    ?.appId == w.appId,
+                                areaWidthPx = areaW,
+                                areaHeightPx = areaH,
+                                onFocus = {
+                                    windows = crow144Open(windows,
+                                        w.appId); syncFocused() },
+                                onMinimize = {
+                                    windows = crow144Minimize(
+                                        windows, w.appId)
+                                    syncFocused() },
+                                onMaximize = {
+                                    windows = crow144ToggleMaximize(
+                                        windows, w.appId)
+                                    syncFocused() },
+                                onClose = {
+                                    windows = crow144Close(
+                                        windows, w.appId)
+                                    syncFocused() },
+                                onMove = { mx, my ->
+                                    windows = crow144Move(
+                                        windows, w.appId, mx, my) }) {
+                                DesktopAppContent(store, w.appId,
+                                    toolApps, webApps) { open(it) }
                             }
-                            Box(Modifier.fillMaxWidth().height(1.dp)
-                                .background(Brush.horizontalGradient(listOf(
-                                    Color.Transparent,
-                                    Blood.copy(alpha = 0.65f),
-                                    Color.White.copy(alpha = 0.22f),
-                                    Color.Transparent))))
                         }
-                        Box(Modifier.weight(1f).padding(6.dp)
-                            .clip(RoundedCornerShape(15.dp))
-                            .background(Color(0xFF0E0E15)
-                                .copy(alpha = 0.55f))
-                            .border(1.dp,
-                                Color.White.copy(alpha = 0.06f),
-                                RoundedCornerShape(15.dp))
-                            .padding(4.dp)) {
-                            DesktopAppContent(store, windowApp, toolApps,
-                                webApps) { open(it) }
-                        }
+                    }
+                    if (startOpen) Box(Modifier.fillMaxSize()
+                        .padding(bottom = 10.dp),
+                        contentAlignment = Alignment.BottomCenter) {
+                        Crow144StartMenu(catalog,
+                            open = { open(it) },
+                            close = { startOpen = false })
                     }
                 }
             }
-            // Polished glass dock, bottom center like the picture.
-            // Hidden while a window is open (Aram: nothing behind or
-            // below the window). Tile size is derived from the real
-            // width so all ten icons always fit — none is ever
-            // clipped off a narrow phone screen.
-            if (app.isBlank()) BoxWithConstraints(
-                Modifier.fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 10.dp),
-                contentAlignment = Alignment.Center) {
-                val gap = 6.dp
-                // 10 tiles + divider + 10 gaps + row padding.
-                val tile = ((maxWidth - 25.dp - gap * 10) / 10)
-                    .coerceIn(26.dp, 42.dp)
-                val dockShape = RoundedCornerShape(24.dp)
-                Row(Modifier.shadow(26.dp, dockShape, clip = false)
-                    .clip(dockShape)
-                    .background(glassBrush())
-                    .border(1.dp, glassEdge(), dockShape)
-                    .padding(horizontal = 12.dp, vertical = 9.dp),
-                    horizontalArrangement = Arrangement.spacedBy(gap),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    listOf("browser", "files", "tor", "vpn", "gmail",
-                        "github", "phone").forEach { id ->
-                        val d = DESKTOP_APPS.first { it.id == id }
-                        DockIcon(d, app == id, tile) { open(id) }
-                    }
-                    DockIcon(DesktopApp("terminal", "Terminal",
-                        Icons.Filled.Terminal, Color(0xFF9BE29B)),
-                        app == "terminal", tile) { open("terminal") }
-                    Box(Modifier.width(1.dp).height(tile)
-                        .background(Brush.verticalGradient(listOf(
-                            Color.Transparent,
-                            Color.White.copy(alpha = 0.35f),
-                            Color.Transparent))))
-                    DockIcon(DesktopApp("settings", "الإعدادات",
-                        Icons.Filled.Settings, Color(0xFFD8DCE6)),
-                        false, tile) { openSettings() }
-                    DockIcon(DesktopApp("apps", "كل التطبيقات",
-                        Icons.Filled.Apps, Color.White),
-                        false, tile) { open("apps") }
-                }
+            // 1.44 taskbar: start (the crow), running windows,
+            // settings, live clock + real Tor/VPN state.
+            run {
+                val catalog = DESKTOP_APPS + CROW126_DESKTOP_APPS +
+                    CROW127_DESKTOP_APPS +
+                    toolApps.map { DesktopApp("tool:$it", it,
+                        Icons.Filled.Extension, Color(0xFFE8B93C)) } +
+                    webApps.map { DesktopApp(it.first, it.second,
+                        Icons.Filled.Language, Color(0xFF7FC8E8)) }
+                Crow144Taskbar(windows, catalog,
+                    desktopClock(now)
+                        .replace(Regex(":\\d{2} "), " "),
+                    startOpen = startOpen,
+                    onStart = { startOpen = !startOpen },
+                    onWindow = { id ->
+                        val w = windows.firstOrNull {
+                            it.appId == id }
+                        windows = if (w != null && !w.minimized &&
+                            crow144Focused(windows)?.appId == id)
+                            crow144Minimize(windows, id)
+                        else crow144Open(windows, id)
+                        syncFocused() },
+                    onSettings = { openSettings() })
             }
         }
     }
@@ -575,6 +533,7 @@ private fun DesktopAppContent(store: CrowStore, app: String,
         app == "phone" -> DesktopPhone(store)
         app == "trash" -> DesktopTrash(store)
         app == "terminal" -> DesktopTerminal(store)
+        app == "editor" -> Crow144CodeEditor(store)
         app == "apps" -> DesktopAppsGrid(toolApps, webApps) { open(it) }
         app == "youtube" -> DesktopYouTube(store)
         app in SOCIAL_DESKTOP_URLS ->
@@ -720,8 +679,6 @@ private fun DesktopAppsGrid(toolApps: List<String>,
                             webApps: List<Pair<String, String>> = emptyList(),
                             open: (String) -> Unit) {
     val all = DESKTOP_APPS + CROW126_DESKTOP_APPS + CROW127_DESKTOP_APPS +
-        DesktopApp("terminal", "Terminal",
-            Icons.Filled.Terminal, Color(0xFF9BE29B)) +
         toolApps.map { DesktopApp("tool:$it", it,
             Icons.Filled.Extension, Color(0xFFE8B93C)) } +
         webApps.map { DesktopApp(it.first, it.second,

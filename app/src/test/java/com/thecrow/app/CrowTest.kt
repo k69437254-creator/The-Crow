@@ -1450,4 +1450,68 @@ class CrowTest {
         assertTrue(advice.contains("دون كشف"))
         assertTrue(crow143PromptNote().contains("مستشار"))
     }
+
+    @Test fun crow144RealDesktopWindows() {
+        // Multi-window manager: open several native apps at once.
+        var w = emptyList<Crow144Window>()
+        w = crow144Open(w, "files")
+        w = crow144Open(w, "terminal")
+        w = crow144Open(w, "editor")
+        assertEquals(3, w.size)
+        assertEquals("editor", crow144Focused(w)?.appId)
+        // Reopening focuses + restores, never duplicates.
+        w = crow144Minimize(w, "files")
+        assertEquals("editor", crow144Focused(w)?.appId)
+        w = crow144Open(w, "files")
+        assertEquals(3, w.size)
+        assertEquals("files", crow144Focused(w)?.appId)
+        assertFalse(w.first { it.appId == "files" }.minimized)
+        // Maximize toggles and focuses; drag is clamped.
+        w = crow144ToggleMaximize(w, "terminal")
+        assertTrue(w.first { it.appId == "terminal" }.maximized)
+        assertEquals("terminal", crow144Focused(w)?.appId)
+        w = crow144ToggleMaximize(w, "terminal")
+        assertFalse(w.first { it.appId == "terminal" }.maximized)
+        w = crow144Move(w, "terminal", 5f, 5f)
+        val moved = w.first { it.appId == "terminal" }
+        assertTrue(moved.dx <= 0.42f && moved.dy <= 0.42f)
+        // Close removes only that window; taskbar keeps the rest.
+        w = crow144Close(w, "terminal")
+        assertEquals(2, crow144Taskbar(w).size)
+        assertEquals(null, crow144Open(w, "").firstOrNull {
+            it.appId.isBlank() })
+        // Native apps are drawn by the app; browser/web are web.
+        assertTrue(crow144IsNativeApp("files"))
+        assertTrue(crow144IsNativeApp("terminal"))
+        assertTrue(crow144IsNativeApp("editor"))
+        assertTrue(crow144IsNativeApp("notes"))
+        assertTrue(crow144IsNativeApp("media"))
+        assertTrue(crow144IsNativeApp("gmail"))
+        assertTrue(crow144IsNativeApp("github"))
+        assertFalse(crow144IsNativeApp("browser"))
+        assertFalse(crow144IsNativeApp("telegram"))
+        assertFalse(crow144IsNativeApp("web:example"))
+        // Start-menu search, Arabic and English.
+        val catalog = listOf(
+            DesktopApp("files", "File Manager",
+                androidx.compose.material.icons.Icons.Filled.Folder,
+                androidx.compose.ui.graphics.Color.White),
+            DesktopApp("editor", "Code Editor",
+                androidx.compose.material.icons.Icons.Filled.Edit,
+                androidx.compose.ui.graphics.Color.White),
+            DesktopApp("browser", "Web Browser",
+                androidx.compose.material.icons.Icons.Filled.Public,
+                androidx.compose.ui.graphics.Color.White))
+        assertEquals(3, crow144SearchApps(catalog, "").size)
+        assertEquals("editor",
+            crow144SearchApps(catalog, "محرر").single().id)
+        assertEquals("browser",
+            crow144SearchApps(catalog, "browser").single().id)
+        assertTrue(crow144SearchApps(catalog, "zzz").isEmpty())
+        assertEquals("لينكس (التيرمنال)",
+            crow144ArabicLabel("terminal"))
+        assertTrue(crow144PromptNote().contains("ليست نظام") ||
+            crow144PromptNote().contains("لست نظام"))
+        assertTrue(crow144PromptNote().contains("المتصفح تطبيق واحد"))
+    }
 }
