@@ -291,7 +291,8 @@ fun linkDisplayAddress(url: String): String {
 
 /** Split a long reply into several chat messages at paragraph boundaries.
  *  Limit is generous (6000) so a normal long answer stays one message. */
-fun splitReply(text: String, maxChars: Int = 6000): List<String> {
+fun splitReply(rawText: String, maxChars: Int = 6000): List<String> {
+    val text = stripDsmlToolCalls(rawText)
     val t = text.trim()
     if (t.length <= maxChars) return if (t.isEmpty()) emptyList() else listOf(t)
     val parts = mutableListOf<String>()

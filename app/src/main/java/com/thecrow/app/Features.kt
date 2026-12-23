@@ -88,6 +88,61 @@ fun normaliseToolCalls(calls: JSONArray): JSONArray {
     return out
 }
 
+
+// ---------- DSML / textual tool-call leakage guard ----------
+/**
+ * Some models emit tool calls as raw DSML/XML text in `content` instead of
+ * the structured tool_calls field. Parse them into real calls so they are
+ * executed; anything unparseable is stripped and never reaches chat/logs.
+ */
+fun parseDsmlToolCalls(text: String): JSONArray {
+    val out = JSONArray()
+    if (text.isBlank()) return out
+    val invoke = Regex(
+        "(?is)<\\s*(?:[\\w｜|]+:)?invoke\\s+name\\s*=\\s*\"([^\"]+)\"\\s*>(.*?)</\\s*(?:[\\w｜|]+:)?invoke\\s*>")
+    invoke.findAll(text).forEachIndexed { i, m ->
+        val name = m.groupValues[1].trim()
+        if (!Regex("[A-Za-z_][A-Za-z0-9_]*").matches(name)) return@forEachIndexed
+        val args = JSONObject()
+        val param = Regex(
+            "(?is)<\\s*(?:[\\w｜|]+:)?parameter\\s+name\\s*=\\s*\"([^\"]+)\"[^>]*>(.*?)</\\s*(?:[\\w｜|]+:)?parameter\\s*>")
+        param.findAll(m.groupValues[2]).forEach { pm ->
+            val raw = pm.groupValues[2].trim()
+            val value: Any = when {
+                raw == "true" -> true
+                raw == "false" -> false
+                raw == "null" -> JSONObject.NULL
+                raw.startsWith("{") || raw.startsWith("[") ->
+                    try { if (raw.startsWith("{")) JSONObject(raw) else JSONArray(raw) }
+                    catch (e: Throwable) { raw }
+                raw.toLongOrNull() != null -> raw.toLong()
+                raw.toDoubleOrNull() != null -> raw.toDouble()
+                else -> raw
+            }
+            args.put(pm.groupValues[1].trim(), value)
+        }
+        out.put(JSONObject().put("id", "dsml_$i").put("type", "function")
+            .put("function", JSONObject().put("name", name)
+                .put("arguments", args.toString())))
+    }
+    return out
+}
+
+/** Remove every DSML/XML tool-call block from user-visible text. */
+fun stripDsmlToolCalls(text: String): String {
+    var out = text
+    val blocks = listOf(
+        Regex("(?is)<\\s*[\\w｜|]*:?tool_calls\\s*>.*?</\\s*[\\w｜|]*:?tool_calls\\s*>"),
+        Regex("(?is)<\\s*[\\w｜|]*:?function_calls\\s*>.*?</\\s*[\\w｜|]*:?function_calls\\s*>"),
+        Regex("(?is)<\\s*(?:[\\w｜|]+:)?invoke\\s+name\\s*=\\s*\"[^\"]+\"\\s*>.*?</\\s*(?:[\\w｜|]+:)?invoke\\s*>"),
+        Regex("(?is)<\\s*[\\w｜|]*:?parameter\\s+name\\s*=\\s*\"[^\"]+\"[^>]*>.*?</\\s*[\\w｜|]*:?parameter\\s*>"),
+        Regex("(?i)[｜|]DSML[｜|][^\\n]*")
+    )
+    blocks.forEach { out = out.replace(it, " ") }
+    return out.replace(Regex("[ \\t]{2,}"), " ")
+        .replace(Regex("\\n{3,}"), "\n\n").trim()
+}
+
 // ---------- scheduling ----------
 data class CrowSchedule(val id: String, val task: String, val atMillis: Long)
 

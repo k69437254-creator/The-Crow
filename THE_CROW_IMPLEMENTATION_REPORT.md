@@ -711,3 +711,25 @@ his. Docker and phone root are impossible inside proot — Linux fake root
   multi-path scoring is deterministic evaluation of candidate paths,
   not extra model brains; local server dies with the app process.
   CI green is not proof on Aram's phone.
+- GitHub/build-repair root fix (Aram's screenshot, same batch):
+  `github_push_one_commit` now treats a JSON null (or "null") file value
+  and a `deletes` list as REAL deletion via Git Trees `sha=null`,
+  verified absent (404) after the commit — the old bug wrote a literal
+  4-byte "null" file. New tools: `github_delete_file` (real deletion,
+  approval, verified), `github_actions_log` (real CI log via GitHub API
+  with Aram's encrypted token: run/jobs/failed steps/annotations with
+  path+line and error lines from the zipped logs, secret-redacted),
+  `github_cleanup_empty` (finds 0..4-byte empty/"null" conflicting
+  files in the branch tree, confirms content, deletes them in one
+  commit, approval), and `github_build_repair` (diagnose/watch/
+  record_attempt/status loop state: attempts counted per error
+  signature, repeated error forces a root-cause strategy change,
+  lessons persisted — no surrender). `github_watch_build` failure now
+  returns the real actions log detail. Prompt mandates the repair
+  loop: read log → root-cause fix → real-delete conflicts → one
+  complete commit → watch → repeat until green, learning each time.
+- DSML leakage killed: textual DSML/XML tool calls in model content
+  are parsed (`parseDsmlToolCalls`) and executed as real structured
+  calls; unparseable blocks are stripped (`stripDsmlToolCalls`) from
+  the final reply, assistant history and `splitReply`, and secrets are
+  redacted — raw DSML never reaches chat or logs.

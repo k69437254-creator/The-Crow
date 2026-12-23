@@ -779,4 +779,39 @@ class CrowTest {
         assertTrue(crow127ParallelismRecommendation(
             3000, 6000, 90, true, false, 8).first >= 3)
     }
+    @Test fun githubDeleteAndDsmlGuard() {
+        val files = org.json.JSONObject(
+            "{\"keep.txt\":\"hi\",\"gone.txt\":null,\"also.txt\":\"null\"}")
+        assertTrue(githubIsDeleteValue(files, "gone.txt"))
+        assertTrue(githubIsDeleteValue(files, "also.txt"))
+        assertFalse(githubIsDeleteValue(files, "keep.txt"))
+        assertEquals("a/b.txt", githubSafePath("/a/b.txt"))
+        assertNull(githubSafePath("../secret"))
+        assertNull(githubSafePath("a/../b"))
+        val names = (0 until crowTools().length()).map {
+            crowTools().getJSONObject(it).getJSONObject("function")
+                .getString("name") }
+        listOf("github_delete_file", "github_actions_log",
+            "github_cleanup_empty", "github_build_repair")
+            .forEach { assertTrue(it, it in names) }
+        assertEquals(names.size, names.distinct().size)
+        assertTrue("github_delete_file" in SENSITIVE_TOOLS)
+        assertTrue("github_cleanup_empty" in SENSITIVE_TOOLS)
+        // DSML leaked as text parses into a real call and never shows raw.
+        val dsml = "<｜DSML｜tool_calls><｜DSML｜invoke name=\"github_actions_log\">" +
+            "<｜DSML｜parameter name=\"owner\" string=\"true\">me</｜DSML｜parameter>" +
+            "<｜DSML｜parameter name=\"repo\" string=\"true\">app</｜DSML｜parameter>" +
+            "</｜DSML｜invoke></｜DSML｜tool_calls>"
+        val calls = parseDsmlToolCalls(dsml)
+        assertEquals(1, calls.length())
+        assertEquals("github_actions_log",
+            calls.getJSONObject(0).getJSONObject("function").getString("name"))
+        assertTrue(calls.getJSONObject(0).getJSONObject("function")
+            .getString("arguments").contains("\"owner\":\"me\""))
+        val visible = stripDsmlToolCalls("أفحص الآن $dsml وانتهى")
+        assertFalse(visible.contains("DSML"))
+        assertFalse(visible.contains("invoke"))
+        assertTrue(visible.contains("أفحص الآن"))
+        assertTrue(splitReply(dsml).none { it.contains("DSML") })
+    }
 }

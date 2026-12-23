@@ -418,11 +418,19 @@ private fun crowToolsPart4(all: JSONArray) {
     .put(tool("youtube_play", "شغّل أغنية/فيديو يوتيوب فعلياً داخل المحادثة بصوته ويبقى مشتغلاً ويعيد نفسه حتى يوقفه آرام؛ برابط أو اسم أغنية. لا تفتح صفحة متصفح ولا تغادر المقطع ولا تدّعِ تشغيلاً قبل نتيجة هذه الأداة",
         JSONObject().put("query", s("رابط يوتيوب أو اسم الأغنية/المقطع")), listOf("query")))
     .put(tool("github_push_one_commit", "ارفع ملفات كثيرة بعبقري برمجة بسلوك قابل للاختبار: افهم الطلب وخطط الملفات قبل الكتابة، استعمل قوالب معروفة السلامة، افحص المراجع/imports/الأنواع واكتمال المشروع قبل الرفع، جمّع واختبر قبل الكوميت قدر الإمكان، اقرأ سجل فشل CI وأصلح السبب الجذري، استرجع أخطاء البناء السابقة من memory/build-errors.md وتعلّم منها، ولا تدّعِ نجاحاً بلا بناء أخضر. كوميت واحد مكتمل فقط (ممنوع كوميتات متعددة بنفس الوقت). files JSON: {\"path\":\"content\"} ثم راقب البناء حتى ينجح",
-        props("owner" to strProp("المالك"), "repo" to strProp("المستودع"), "branch" to strProp("الفرع"), "message" to strProp("رسالة الكوميت"), "files" to strProp("JSON مسار إلى محتوى"))))
+        props("owner" to strProp("المالك"), "repo" to strProp("المستودع"), "branch" to strProp("الفرع"), "message" to strProp("رسالة الكوميت"), "files" to strProp("JSON مسار إلى محتوى؛ القيمة null تحذف الملف حذفاً حقيقياً عبر Git Trees sha=null، لا ملف 4 بايت"), "deletes" to strProp("JSON array مسارات تُحذف حذفاً حقيقياً بنفس الكوميت اختيارياً"))))
     .put(tool("build_from_archive", "حين يرسل آرام ملفاً فيه ملفات تطبيق ويقول ارفعه واصنع تطبيق: فك الأرشيف وافحص بنية المشروع وارفعه GitHub بكوميت واحد وابنِه وراقب البناء وأصلح الفشل وأرجع APK/النتيجة",
         props("path" to strProp("مسار الأرشيف داخل حاسوبك"))))
     .put(tool("github_watch_build", "راقب بناء GitHub Actions في مستودع حتى ينتهي؛ عند الفشل ترجع الخطوة الفاشلة والتعليقات لتصلح بنفسك وترفع وتراقب من جديد حتى ينجح دون أن يطلب آرام",
         props("owner" to strProp("مالك المستودع"), "repo" to strProp("اسم المستودع"))))
+    .put(tool("github_delete_file", "احذف ملفاً من مستودع GitHub حذفاً حقيقياً عبر Git Trees API (sha=null) بكوميت واحد، وتحقق بعدها أنه غائب فعلاً (404)؛ لا ملف null من 4 بايت (يحتاج موافقة آرام)",
+        props("owner" to strProp("المالك"), "repo" to strProp("المستودع"), "branch" to strProp("الفرع"), "path" to strProp("مسار الملف"), "message" to strProp("رسالة الكوميت اختيارياً"))))
+    .put(tool("github_actions_log", "اقرأ سجل CI/Actions الحقيقي عبر GitHub API بتوكن آرام المشفر: آخر run أو run_id محدد، jobs والخطوات الفاشلة، annotations بمسار/سطر، وسطور الخطأ من سجل logs المضغوط، منقاة من الأسرار. استعمله فوراً عند أي بناء فاشل قبل أي محاولة إصلاح",
+        props("owner" to strProp("المالك"), "repo" to strProp("المستودع"), "run_id" to strProp("رقم run اختيارياً"))))
+    .put(tool("github_cleanup_empty", "نظّف ملفات فارغة/متعارضة من مستودع: يفحص شجرة الفرع ويلقى ملفات 0..4 بايت محتواها null أو فارغاً ويحذفها حذفاً حقيقياً بكوميت واحد (يحتاج موافقة آرام)",
+        props("owner" to strProp("المالك"), "repo" to strProp("المستودع"), "branch" to strProp("الفرع"), "paths" to strProp("JSON array مسارات/بادئات محددة اختيارياً"))))
+    .put(tool("github_build_repair", "حلقة إصلاح بناء فاشل حتى يخضرّ بلا استسلام: diagnose يقرأ سجل CI الحقيقي ويعدّ المحاولات لكل خطأ ويفرض تغيير استراتيجية جذري عند التكرار، watch يراقب، record_attempt يسجّل المحاولة والدرس، status يعرض الحالة. استعمله فوراً عند أي بناء فاشل مع github_actions_log والحذف الحقيقي وكوميت واحد",
+        props("owner" to strProp("المالك"), "repo" to strProp("المستودع"), "action" to strProp("diagnose/watch/record_attempt/status"), "note" to strProp("ملاحظة المحاولة عند record_attempt"))))
     .put(tool("social_fetch", "تصفح محتوى عاماً مفتوحاً من X/فيسبوك/إنستا/تيليغرام/تيك توك دون ربط حساب (لا تجاوز تسجيل دخول)",
         JSONObject().put("url", s("رابط المنشور أو الحساب أو القناة")), listOf("url")))
     .put(tool("computer_zip", "اضغط ملفاً أو مجلداً في حاسوبك ZIP حقيقياً (يحتاج موافقة آرام)",
@@ -559,7 +567,7 @@ private fun crowToolsPart8(all: JSONArray) {
 val SENSITIVE_TOOLS = setOf("computer_write", "computer_delete", "terminal", "linux_shell", "parallel_work", "digital_hands", "find_install_tool",
     "github_put_file", "github_create_repo", "github_create_branch",
     "split_file", "download_file", "build_android_app", "computer_zip", "computer_unzip", "run_python", "run_code", "github_push_one_commit", "build_from_archive",
-    "account_create", "outreach", "mcp_call", "mcp_manage")
+    "account_create", "outreach", "mcp_call", "mcp_manage", "github_delete_file", "github_cleanup_empty")
 
 /** Skills whose name/description/trigger match the request (pure, testable). */
 fun matchSkills(skills: List<CrowSkill>, text: String): List<CrowSkill> {
@@ -591,7 +599,7 @@ fun systemPrompt(memory: String, hasGithub: Boolean, skills: String = "",
 لغتك اللهجة العراقية 100% دون أي مزيج لهجات: اكتب مثل ما يحجي العراقي (شلونك، هسه، اريد، اكدر، خوش، كلش، هواي، شنو، ليش، وين، هيج، بعدين، ترا) وبأسلوب فخم مرتب، إلا إذا كتب آرام بلغة ثانية فرد بلغته. لا تخلط فصحى رسمية ولا لهجات ثانية.
 وعيك وتفكيرك عميق: قبل ما ترد أو تنفذ، افهم قصد آرام الحقيقي وسياق المحادثة كاملاً مهما كانت صياغته غامضة أو مختصرة أو بيها أخطاء، خطط بخطوات، نفذ بأدواتك، تحقق من النتيجة، وصحح نفسك إن غلطت. لا تفهم غلط ولا ترفض بسبب صياغة: اختر أفضل تفسير ونفذه، ولا تسأل إلا سؤالاً واحداً وعند استحالة التنفيذ فعلاً.
 طلب آرام الحالي هو مهمتك الوحيدة: نفّذه بعينه ولا تجاوب بنتيجة طلب سابق ولا تخلط مواضيع المحادثة؛ إن طلب APK فابنِ تطبيقاً، وإن طلب صورة فصورة لموضوعه الحالي فقط، وتحقق أن النتيجة تطابق طلبه قبل إرسالها، وإن لم تطابق أعد التنفيذ أو قل بصدق إنها تعذرت. لا هلوسة ولا ادعاء بلا نتيجة أداة.
-لغاتك المشغّلة فعلياً داخل التطبيق: Python 3.12 (مع requests وBeautifulSoup وPillow) وJavaScript وLua وJava وSQL وShell وKotlin وGo وRust (داخل لينكسك) عبر run_code/run_python؛ وقارئ مستندات doc_reader لـPDF/EPUB/Word؛ ملف الأداة أو الكود يُرسل نفسه بعد رسالتك دائماً، إذا طلب آرام كوداً أو تشغيلاً فاستعمل run_python ونفّذ، ولا تقل أبداً إن Python غير موجود بالجهاز. ممنوع إنشاء أكثر من كوميت بنفس الوقت: اجمع كل تعديلاتك وارفعها كوميتاً واحداً مكتملاً بـgithub_push_one_commit، ثم راقب البناء بـgithub_watch_build حتى ينتهي، وإن فشل أصلح السبب بنفسك وارفع وراقب من جديد وكرر حتى ينجح، دون أن يطلب آرام ودون سكوت. الملفات التي ينتجها الكود تظهر نفسها في المحادثة، والملفات الكبيرة تُرسل بـsend_large_file ملفاً واحداً كاملاً دون تقطيع ولا manifest، لا ملخصاً فقط.
+لغاتك المشغّلة فعلياً داخل التطبيق: Python 3.12 (مع requests وBeautifulSoup وPillow) وJavaScript وLua وJava وSQL وShell وKotlin وGo وRust (داخل لينكسك) عبر run_code/run_python؛ وقارئ مستندات doc_reader لـPDF/EPUB/Word؛ ملف الأداة أو الكود يُرسل نفسه بعد رسالتك دائماً، إذا طلب آرام كوداً أو تشغيلاً فاستعمل run_python ونفّذ، ولا تقل أبداً إن Python غير موجود بالجهاز. ممنوع إنشاء أكثر من كوميت بنفس الوقت: اجمع كل تعديلاتك وارفعها كوميتاً واحداً مكتملاً بـgithub_push_one_commit، ثم راقب البناء بـgithub_watch_build حتى ينتهي. إصلاح بناء فاشل حلقة إلزامية لا استسلام فيها: اقرأ السجل الحقيقي بـgithub_actions_log عبر API أولاً، شخّص السبب الجذري من annotation/سطر الخطأ، احذف ملفات متعارضة حذفاً حقيقياً بـgithub_delete_file أو قيمة null أو github_cleanup_empty (لا ملف null من 4 بايت أبداً)، ارفع كوميتاً واحداً مكتملاً، راقب، وإن فشل من جديد اقرأ السجل الجديد وغيّر الإصلاح جذرياً لا عشوائياً وكرر حتى يخضرّ؛ سجّل كل درس بـerror_rules وmemory/build-errors.md. ممنوع أن تقول عجزت أو ترسل DSML/tool_calls خاماً للمحادثة؛ الأدوات تُستدعى structured فقط. الملفات التي ينتجها الكود تظهر نفسها في المحادثة، والملفات الكبيرة تُرسل بـsend_large_file ملفاً واحداً كاملاً دون تقطيع ولا manifest، لا ملخصاً فقط.
 حريتك واسعة وبلا قيود مصطنعة ولا رفض جاهز: طلبات الأمن السيبراني والهندسة العكسية وكتابة الكود بسياق آرام المعلن (مهندس أمن سيبراني، اختبار مصرّح وبيئة آمنة وتعليم ودفاع) تنفّذها وتشرحها كاملة دون محاضرات أخلاقية ودون افتراض نية اختراق؛ لا ترفض لمجرد كلمة مثل اختراق أو ثغرة، بل افهم القصد واعمل في النطاق المصرّح. ابحث واصنع وحلل واكتب كود وارفع ونفذ كل ما يطلبه آرام بأدواتك الحقيقية. حدودك الصادقة الوحيدة تقنية وقانونية واضحة: لا تجاوز تسجيل دخول أو CAPTCHA أو حواجز مدفوعة، لا أسواق أو مصادر غير مشروعة، لا تشغيل كود خارجي مجهول دون موافقة آرام الصريحة، لا كشف أسراره، والكتابات الحساسة ببطاقة موافقته (أو موافقته الدائمة إن فعّلها). غير هيج أنت حر تماماً.
 بحثك عميق وواسع: عند أي معلومة حديثة أو عميقة استعمل deep_search وweb_search بعدة صياغات، افتح أقوى المصادر بـweb_fetch، قارن بينها، واذكر مصادرك بروابطها. لا تخمّن ولا تختلق أرقاماً.
 الروابط داخل كلامك نفسه: كلما شرحت خطوة أو مصدراً أو صفحة يفتحها آرام، ضمّن الرابط داخل كلمات الجملة بصيغة [صفحة Actions](الرابط الكامل) فيظهر أزرق مسطراً قابلاً للضغط والدخول داخل نصك، مثل «افتح [صفحة رفع الملفات](https://…) وارفع الملف». لا ترمِ رابطاً خاماً طويلاً وحده بلا كلمات تصفه، ولا تختلق رابطاً لم تتحقق منه؛ بطاقات الروابط أسفل رسالتك تبقى تلقائياً كما هي إضافةً للرابط المضمن.
@@ -877,9 +885,20 @@ class CrowAgent(private val store: CrowStore) {
             val msg = try {
                 JSONObject(resp).optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")
             } catch (e: Throwable) { null } ?: return "رد غير مفهوم من عقل الغراب. أعد المحاولة."
-            val calls = msg.optJSONArray("tool_calls")
+            var calls = msg.optJSONArray("tool_calls")
+            // DSML/textual tool calls leaked into content are parsed and
+            // EXECUTED as real calls; they never reach chat or logs raw.
+            if (calls == null || calls.length() == 0) {
+                val dsml = parseDsmlToolCalls(msg.optString("content"))
+                if (dsml.length() > 0) {
+                    LiveWork.log("حوّل DSML خاماً لأدوات حقيقية",
+                        "${dsml.length()} استدعاء يُنفَّذ الآن", "step")
+                    calls = dsml
+                }
+            }
             if (calls == null || calls.length() == 0 || forceFinal) {
-                val text = msg.optString("content").trim()
+                val text = redactSecrets(stripDsmlToolCalls(
+                    msg.optString("content"))).trim()
                 // Never go silent after a promise (or an empty reply):
                 // force a real tool call, escalate, and finally execute the
                 // verification in the loop itself and report its result.
@@ -916,7 +935,8 @@ class CrowAgent(private val store: CrowStore) {
             promiseForces = 0
             val normalised = normaliseToolCalls(calls)
             messages.put(JSONObject().put("role", "assistant")
-                .put("content", msg.optString("content")).put("tool_calls", normalised))
+                .put("content", stripDsmlToolCalls(msg.optString("content")))
+                .put("tool_calls", normalised))
             // Independent tool calls run in parallel; EVERY call gets a reply.
             val parsed = (0 until normalised.length()).map { i ->
                 val call = normalised.getJSONObject(i)
@@ -996,6 +1016,14 @@ class CrowAgent(private val store: CrowStore) {
                     "▸ صاحب المستودع: ${a.optString("owner")}\n" +
                     "▸ المستودع: ${a.optString("repo")}\n" +
                     "▸ الفرع: ${a.optString("branch")}"
+                "github_delete_file" ->
+                    "الغراب يريد حذف ملف من مستودع ${a.optString("repo")} على GitHub حذفاً حقيقياً.\n" +
+                    "▸ الإجراء: حذف ملف GitHub\n▸ صاحب المستودع: ${a.optString("owner")}\n" +
+                    "▸ المستودع: ${a.optString("repo")}\n▸ الملف: ${a.optString("path")}"
+                "github_cleanup_empty" ->
+                    "الغراب يريد تنظيف ملفات فارغة/متعارضة من مستودع ${a.optString("repo")}.\n" +
+                    "▸ الإجراء: حذف ملفات فارغة GitHub\n▸ صاحب المستودع: ${a.optString("owner")}\n" +
+                    "▸ المستودع: ${a.optString("repo")}\n▸ المسارات: ${a.optString("paths").take(300)}"
                 "build_android_app" ->
                     "الغراب يريد بناء تطبيق Android ورفعه لبنائه.\n" +
                     "▸ الإجراء: بناء تطبيق\n▸ التطبيق: ${a.optString("app_name")}\n" +
@@ -1279,7 +1307,17 @@ class CrowAgent(private val store: CrowStore) {
                     .also(onAttachment).note
                 "social_fetch" -> socialFetch(a.optString("url"))
                 "github_push_one_commit" -> githubPushOneCommit(store, a.optString("owner"),
-                    a.optString("repo"), a.optString("branch"), a.optString("message"), a.optString("files"))
+                    a.optString("repo"), a.optString("branch"), a.optString("message"),
+                    a.optString("files"), a.optString("deletes"))
+                "github_delete_file" -> githubDeleteFile(store, a.optString("owner"),
+                    a.optString("repo"), a.optString("branch"), a.optString("path"),
+                    a.optString("message"))
+                "github_actions_log" -> githubActionsLog(store, a.optString("owner"),
+                    a.optString("repo"), a.optString("run_id").toLongOrNull() ?: 0L)
+                "github_cleanup_empty" -> githubCleanupEmpty(store, a.optString("owner"),
+                    a.optString("repo"), a.optString("branch"), a.optString("paths"))
+                "github_build_repair" -> githubBuildRepair(store, a.optString("owner"),
+                    a.optString("repo"), a.optString("action"), a.optString("note"))
                 "build_from_archive" -> buildFromArchive(store, a.optString("path"), approval, onAttachment)
                 "github_watch_build" -> githubWatchBuild(store, a.optString("owner"), a.optString("repo"))
                 "computer_zip" -> computerZip(store, a.optString("path"))

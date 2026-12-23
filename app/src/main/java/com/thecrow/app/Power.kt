@@ -828,8 +828,10 @@ suspend fun githubWatchBuild(store: CrowStore, owner: String, repo: String,
                         mem.appendText("\n## ${java.util.Date()} $owner/$repo run $id $conclusion\n" +
                             detail.toString().take(2000) + "\n", Charsets.UTF_8)
                     } catch (e: Throwable) { }
+                    val logDetail = try { githubActionsLog(store, owner, repo, id) }
+                        catch (e: Throwable) { detail.toString() }
                     return "فشل البناء ($conclusion): https://github.com/$owner/$repo/actions/runs/$id\n" +
-                        detail.toString().take(4000) +
+                        logDetail.take(6000) +
                         "\n[تعليمات: أصلح سبب الفشل بنفسك الآن (اقرأ الملفات، عدّل، ارفع) ثم راقب البناء الجديد بـgithub_watch_build وكرر حتى ينجح، دون أن تطلب من آرام أو تسكت.]"
                 }
             }
@@ -839,30 +841,55 @@ suspend fun githubWatchBuild(store: CrowStore, owner: String, repo: String,
     return "ما زال البناء يعمل بعد $maxMinutes دقيقة في $owner/$repo؛ تابع مراقبته بـgithub_watch_build ولا تسكت."
 }
 
+/** Safe repo-relative path (no absolute, no traversal, no backslash). */
+fun githubSafePath(path: String): String? {
+    val clean = path.trim().replace('\\', '/').trimStart('/')
+    if (clean.isBlank() || clean.split('/').any { it == ".." || it.isBlank() }) return null
+    return clean
+}
+
+/** True when a files-JSON value means DELETE (JSON null or "null" string —
+ *  the old bug wrote the literal 4-byte file "null" instead of deleting). */
+fun githubIsDeleteValue(files: JSONObject, path: String): Boolean =
+    files.isNull(path) || files.opt(path) == JSONObject.NULL ||
+        files.optString(path) == "null"
+
 /** ONE complete commit for many files (Git Trees API), never a stream of
- *  small commits. Then Crow watches the build and fixes failures himself. */
+ *  small commits. A null value (or deletes list) deletes the file for real
+ *  via tree entry sha=null. Then Crow watches the build and fixes himself. */
 suspend fun githubPushOneCommit(store: CrowStore, owner: String, repo: String,
                                 branch: String, message: String,
-                                filesJson: String): String {
+                                filesJson: String, deletesJson: String = ""): String {
     val github = GitHub { store.secrets.get("github_token") }
-    val files = try { JSONObject(filesJson) } catch (e: Throwable) {
-        return "files يجب أن يكون JSON: {\"path\": \"content\", ...}" }
-    if (files.length() == 0) return "لا ملفات للرفع."
+    val files = try { JSONObject(filesJson.ifBlank { "{}" }) } catch (e: Throwable) {
+        return "files يجب أن يكون JSON: {\"path\": \"content\", \"path2\": null للحذف}" }
+    val deletes = linkedSetOf<String>()
+    if (deletesJson.isNotBlank()) try {
+        val arr = org.json.JSONArray(deletesJson)
+        for (i in 0 until arr.length()) arr.optString(i).takeIf { it.isNotBlank() }
+            ?.let { deletes += it }
+    } catch (e: Throwable) { return "deletes يجب أن يكون JSON array من المسارات." }
+    files.keys().forEach { path -> if (githubIsDeleteValue(files, path)) deletes += path }
+    val writes = files.keys().asSequence().filter { it !in deletes }.toList()
+    if (writes.isEmpty() && deletes.isEmpty()) return "لا ملفات للرفع أو الحذف."
+    (writes + deletes).forEach { path ->
+        if (githubSafePath(path) == null) return "مسار غير آمن رُفض: $path" }
     val ref = branch.ifBlank { "main" }
     val (rc, rb) = github.apiRaw("GET", "/repos/$owner/$repo/git/ref/heads/$ref")
-    if (rc != 200) return "تعذّرت قراءة فرع $ref (HTTP $rc): ${rb.take(250)}"
+    if (rc != 200) return "تعذّرت قراءة فرع $ref (HTTP $rc): ${redactSecrets(rb).take(250)}"
     val headSha = JSONObject(rb).optJSONObject("object")?.optString("sha")
         ?: return "لا SHA لرأس الفرع."
     val (cc, cb) = github.apiRaw("GET", "/repos/$owner/$repo/git/commits/$headSha")
     val baseTree = if (cc == 200) JSONObject(cb).optJSONObject("tree")?.optString("sha") else null
     val tree = org.json.JSONArray()
-    files.keys().forEach { path ->
+    writes.forEach { path ->
         val content = files.optString(path)
         if (content.startsWith("base64:")) {
             val (bc, bb) = github.apiRaw("POST", "/repos/$owner/$repo/git/blobs",
                 JSONObject().put("content", content.removePrefix("base64:"))
                     .put("encoding", "base64"))
             val sha = if (bc in 200..201) JSONObject(bb).optString("sha") else ""
+            if (sha.isBlank()) return "فشل إنشاء blob لـ$path (HTTP $bc)."
             tree.put(JSONObject().put("path", path)
                 .put("mode", if (path == "gradlew") "100755" else "100644")
                 .put("type", "blob").put("sha", sha))
@@ -872,23 +899,256 @@ suspend fun githubPushOneCommit(store: CrowStore, owner: String, repo: String,
                 .put("type", "blob").put("content", content))
         }
     }
+    // Real deletion: sha=null removes the path from the tree. Writing the
+    // string "null" (4 bytes) was the old bug and is now impossible here.
+    deletes.forEach { path ->
+        tree.put(JSONObject().put("path", path).put("mode", "100644")
+            .put("type", "blob").put("sha", JSONObject.NULL))
+    }
     val treeBody = JSONObject().put("tree", tree)
     if (!baseTree.isNullOrBlank()) treeBody.put("base_tree", baseTree)
     val (tc, tb) = github.apiRaw("POST", "/repos/$owner/$repo/git/trees", treeBody)
-    if (tc !in 200..201) return "فشل إنشاء شجرة الكوميت الواحد (HTTP $tc): ${tb.take(300)}"
+    if (tc !in 200..201) return "فشل إنشاء شجرة الكوميت الواحد (HTTP $tc): ${redactSecrets(tb).take(300)}"
     val treeSha = JSONObject(tb).optString("sha")
     val (mc, mb) = github.apiRaw("POST", "/repos/$owner/$repo/git/commits",
         JSONObject().put("message", message).put("tree", treeSha)
             .put("parents", org.json.JSONArray().put(headSha)))
-    if (mc !in 200..201) return "فشل إنشاء الكوميت (HTTP $mc): ${mb.take(300)}"
+    if (mc !in 200..201) return "فشل إنشاء الكوميت (HTTP $mc): ${redactSecrets(mb).take(300)}"
     val commitSha = JSONObject(mb).optString("sha")
     val (uc, ub) = github.apiRaw("PATCH", "/repos/$owner/$repo/git/refs/heads/$ref",
         JSONObject().put("sha", commitSha))
-    if (uc != 200) return "أُنشئ الكوميت $commitSha لكن تحديث الفرع فشل (HTTP $uc): ${ub.take(250)}"
-    LiveWork.log("كوميت واحد مكتمل", "$message — ${files.length()} ملفاً في كوميت واحد $commitSha", "step")
-    return "رفعت كوميتاً واحداً مكتملاً ✓ ${files.length()} ملفاً دفعة واحدة: " +
-        "https://github.com/$owner/$repo/commit/$commitSha\n" +
-        "الآن راقب البناء بـgithub_watch_build حتى ينجح، وإن فشل أصلحه وارفعه بكوميت واحد جديد."
+    if (uc != 200) return "أُنشئ الكوميت $commitSha لكن تحديث الفرع فشل (HTTP $uc): ${redactSecrets(ub).take(250)}"
+    // Verify deletions really landed: each deleted path must now 404.
+    val verify = StringBuilder()
+    deletes.forEach { path ->
+        val (vc, _) = github.apiRaw("GET",
+            "/repos/$owner/$repo/contents/$path?ref=$ref")
+        verify.append(if (vc == 404) "\n✓ حُذف فعلاً وغائب الآن: $path"
+            else "\n⚠ تحقق الحذف $path أعاد HTTP $vc")
+    }
+    LiveWork.log("كوميت واحد مكتمل",
+        "$message — ${writes.size} كتابة و${deletes.size} حذف حقيقي في كوميت واحد $commitSha", "step")
+    return "رفعت كوميتاً واحداً مكتملاً ✓ ${writes.size} ملفاً" +
+        (if (deletes.isNotEmpty()) " وحذفت ${deletes.size} ملفاً حذفاً حقيقياً (sha=null)" else "") +
+        " دفعة واحدة: https://github.com/$owner/$repo/commit/$commitSha$verify\n" +
+        "الآن راقب البناء بـgithub_watch_build حتى ينجح، وإن فشل اقرأ github_actions_log وأصلح جذرياً وارفعه بكوميت واحد جديد وكرر حتى يخضرّ."
+}
+
+/** Delete ONE file for real (Git Trees sha=null), verified absent after. */
+suspend fun githubDeleteFile(store: CrowStore, owner: String, repo: String,
+                             branch: String, path: String, message: String): String {
+    val clean = githubSafePath(path) ?: return "مسار غير آمن رُفض: $path"
+    val ref = branch.ifBlank { "main" }
+    val github = GitHub { store.secrets.get("github_token") }
+    val (gc, _) = github.apiRaw("GET", "/repos/$owner/$repo/contents/$clean?ref=$ref")
+    if (gc == 404) return "الملف $clean غائب أصلاً في $owner/$repo@$ref — لا حذف يلزم."
+    if (gc != 200) return "تعذّر التحقق من $clean قبل الحذف (HTTP $gc)."
+    return githubPushOneCommit(store, owner, repo, ref,
+        message.ifBlank { "Delete $clean" }, "{}", org.json.JSONArray().put(clean).toString())
+}
+
+/** Clean empty/conflicting files (0..4 bytes, content "null" or blank)
+ *  from a branch in ONE real-deletion commit. */
+suspend fun githubCleanupEmpty(store: CrowStore, owner: String, repo: String,
+                               branch: String, pathsJson: String): String {
+    val ref = branch.ifBlank { "main" }
+    val github = GitHub { store.secrets.get("github_token") }
+    val wanted = mutableListOf<String>()
+    if (pathsJson.isNotBlank()) try {
+        val arr = org.json.JSONArray(pathsJson)
+        for (i in 0 until arr.length()) arr.optString(i).takeIf { it.isNotBlank() }
+            ?.let { wanted += it.trim().trimStart('/') }
+    } catch (e: Throwable) { return "paths يجب أن يكون JSON array." }
+    val (rc, rb) = github.apiRaw("GET", "/repos/$owner/$repo/git/ref/heads/$ref")
+    if (rc != 200) return "تعذّرت قراءة فرع $ref (HTTP $rc)."
+    val headSha = JSONObject(rb).optJSONObject("object")?.optString("sha")
+        ?: return "لا SHA لرأس الفرع."
+    val (tc, tb) = github.apiRaw("GET",
+        "/repos/$owner/$repo/git/trees/$headSha?recursive=1")
+    if (tc != 200) return "تعذّرت قراءة شجرة $ref (HTTP $tc)."
+    val treeArr = JSONObject(tb).optJSONArray("tree") ?: return "شجرة فارغة."
+    val candidates = mutableListOf<String>()
+    for (i in 0 until treeArr.length()) {
+        val e = treeArr.getJSONObject(i)
+        if (e.optString("type") != "blob") continue
+        val path = e.optString("path"); val size = e.optLong("size", -1)
+        if (size !in 0..4) continue
+        if (wanted.isNotEmpty() && wanted.none { path == it || path.startsWith(it) }) continue
+        // Confirm content really is empty/"null" before deleting anything.
+        val (bc, bb) = github.apiRaw("GET", "/repos/$owner/$repo/git/blobs/${e.optString("sha")}")
+        if (bc != 200) continue
+        val content = try {
+            String(android.util.Base64.decode(
+                JSONObject(bb).optString("content").replace("\n", ""),
+                android.util.Base64.DEFAULT), Charsets.UTF_8)
+        } catch (ex: Throwable) { continue }
+        if (content.isBlank() || content.trim() == "null") candidates += path
+    }
+    if (candidates.isEmpty())
+        return "لا ملفات فارغة/متعارضة (0..4 بايت بمحتوى null/فارغ) في $owner/$repo@$ref."
+    return "وجدت ${candidates.size} ملفاً فارغاً/متعارضاً: ${candidates.joinToString(", ")}\n" +
+        githubPushOneCommit(store, owner, repo, ref,
+            "Clean ${candidates.size} empty/conflicting files", "{}",
+            org.json.JSONArray(candidates).toString())
+}
+
+/** Real CI/Actions log via GitHub API with Aram's encrypted token:
+ *  run, jobs, failed steps, annotations, and error lines from the zipped
+ *  logs — all secret-redacted. This is the first step of build repair. */
+suspend fun githubActionsLog(store: CrowStore, owner: String, repo: String,
+                             runId: Long = 0L): String {
+    val github = GitHub { store.secrets.get("github_token") }
+    var id = runId
+    var runObj: JSONObject? = null
+    if (id <= 0) {
+        val (c, b) = github.apiRaw("GET", "/repos/$owner/$repo/actions/runs?per_page=1")
+        if (c != 200) return "تعذّرت قراءة Actions (HTTP $c): ${redactSecrets(b).take(250)}"
+        runObj = JSONObject(b).optJSONArray("workflow_runs")?.optJSONObject(0)
+            ?: return "لا تشغيلات Actions في $owner/$repo بعد."
+        id = runObj.optLong("id")
+    } else {
+        val (c, b) = github.apiRaw("GET", "/repos/$owner/$repo/actions/runs/$id")
+        if (c == 200) runObj = JSONObject(b)
+    }
+    val out = StringBuilder()
+    out.append("Actions run #$id في $owner/$repo: ")
+        .append(runObj?.optString("name") ?: "").append(" — ")
+        .append(runObj?.optString("status") ?: "?").append(" / ")
+        .append(runObj?.optString("conclusion") ?: "?").append("\n")
+        .append("الفرع: ").append(runObj?.optString("head_branch") ?: "?")
+        .append("، الكوميت: ").append(runObj?.optString("head_sha")?.take(7) ?: "?")
+        .append("\nhttps://github.com/$owner/$repo/actions/runs/$id\n")
+    val (jc, jb) = github.apiRaw("GET", "/repos/$owner/$repo/actions/runs/$id/jobs")
+    if (jc == 200) {
+        val jobs = JSONObject(jb).optJSONArray("jobs")
+        if (jobs != null) for (i in 0 until jobs.length()) {
+            val job = jobs.getJSONObject(i)
+            out.append("Job: ").append(job.optString("name")).append(" — ")
+                .append(job.optString("status")).append("/")
+                .append(job.optString("conclusion")).append("\n")
+            val steps = job.optJSONArray("steps")
+            if (steps != null) for (j in 0 until steps.length()) {
+                val st = steps.getJSONObject(j)
+                if (st.optString("conclusion") == "failure")
+                    out.append("  ✗ خطوة فاشلة: ").append(st.optString("name")).append("\n")
+            }
+            val (ac, ab) = github.apiRaw("GET",
+                "/repos/$owner/$repo/check-runs/${job.optLong("id")}/annotations")
+            if (ac == 200) try {
+                val ann = org.json.JSONArray(ab)
+                for (k in 0 until minOf(ann.length(), 20)) {
+                    val a = ann.getJSONObject(k)
+                    out.append("  [").append(a.optString("annotation_level")).append("] ")
+                        .append(a.optString("path")).append(":")
+                        .append(a.optInt("start_line")).append(" ")
+                        .append(redactSecrets(a.optString("message")).take(400)).append("\n")
+                }
+            } catch (e: Throwable) { }
+        }
+    }
+    // Full logs zip (302 to a signed URL; token only on the API request).
+    try {
+        val token = store.secrets.get("github_token")
+        val (lc, bytes) = Http.bytesAuth(
+            "https://api.github.com/repos/$owner/$repo/actions/runs/$id/logs",
+            mapOf("Authorization" to "Bearer $token",
+                "Accept" to "application/vnd.github+json",
+                "X-GitHub-Api-Version" to "2022-11-28"))
+        if (lc in 200..299 && bytes.size > 4 && bytes[0] == 'P'.code.toByte()) {
+            val errorLines = mutableListOf<String>()
+            java.util.zip.ZipInputStream(java.io.ByteArrayInputStream(bytes)).use { zin ->
+                var entry = zin.nextEntry
+                while (entry != null && errorLines.size < 60) {
+                    val text = zin.readBytes().toString(Charsets.UTF_8)
+                    text.lineSequence().forEach { line ->
+                        val l = line.lowercase()
+                        if (listOf("error:", "error ", "failed", "failure",
+                                "exception", "unresolved", "missing return",
+                                "::error").any { l.contains(it) } &&
+                            errorLines.size < 60)
+                            errorLines += redactSecrets(line.trim()).take(300)
+                    }
+                    zin.closeEntry(); entry = zin.nextEntry
+                }
+            }
+            if (errorLines.isNotEmpty()) {
+                out.append("سطور الخطأ من سجل logs الحقيقي:\n")
+                errorLines.distinct().take(40).forEach { out.append("- ").append(it).append("\n") }
+            } else out.append("سجل logs قُرئ (${bytes.size} بايت) ولا سطور خطأ ظاهرة فيه.\n")
+        } else out.append("سجل logs غير متاح الآن (HTTP $lc)؛ annotations أعلاه هي الدليل.\n")
+    } catch (e: Throwable) {
+        out.append("تعذّر تنزيل logs: ${e.message ?: e.javaClass.simpleName}؛ annotations أعلاه هي الدليل.\n")
+    }
+    // Persist the diagnosis for the repair loop + learning.
+    try {
+        val mem = File(store.computer, "memory/build-errors.md")
+        mem.parentFile?.mkdirs()
+        mem.appendText("\n## ${java.util.Date()} $owner/$repo run $id (actions_log)\n" +
+            redactSecrets(out.toString()).take(2500) + "\n", Charsets.UTF_8)
+    } catch (e: Throwable) { }
+    return redactSecrets(out.toString()).take(12000) +
+        "\n[حلقة الإصلاح: شخّص السبب الجذري من هذا السجل، أصلح، احذف المتعارض حذفاً حقيقياً إن لزم، ارفع كوميتاً واحداً، راقب بـgithub_watch_build، وكرر حتى يخضرّ — لا استسلام ولا DSML خام.]"
+}
+
+
+/** Build-repair loop state + orchestrator: diagnose from the real CI log,
+ *  count attempts per error signature, force a root-cause strategy change
+ *  on repeats, and never surrender. Code edits stay with the agent model;
+ *  this tool guarantees the loop, evidence and learning around them. */
+suspend fun githubBuildRepair(store: CrowStore, owner: String, repo: String,
+                              action: String, note: String): String {
+    val stateFile = File(store.computer, "memory/build-repair.json")
+    fun load(): JSONObject = try {
+        if (stateFile.exists()) JSONObject(stateFile.readText()) else JSONObject()
+    } catch (e: Throwable) { JSONObject() }
+    fun save(o: JSONObject) {
+        try { stateFile.parentFile?.mkdirs(); stateFile.writeText(o.toString()) }
+        catch (e: Throwable) { }
+    }
+    return when (action.lowercase()) {
+        "diagnose" -> {
+            val log = githubActionsLog(store, owner, repo)
+            val sig = log.lineSequence().firstOrNull {
+                it.contains("error", true) || it.contains("✗") }?.take(160) ?: "unknown"
+            val st = load(); val key = "$owner/$repo"
+            val rec = st.optJSONObject(key) ?: JSONObject()
+            val attempts = if (rec.optString("signature") == sig)
+                rec.optInt("attempts") + 1 else 1
+            rec.put("signature", sig).put("attempts", attempts)
+                .put("updatedAt", System.currentTimeMillis())
+            st.put(key, rec); save(st)
+            log + "\n[محاولة إصلاح رقم $attempts لهذا الخطأ في $key. " +
+                (if (attempts >= 2)
+                    "تكرر نفس الخطأ: غيّر الاستراتيجية جذرياً (اقرأ الملف المذكور كاملاً، " +
+                    "تحقق imports/أنواع/مراجع، احذف المتعارض حذفاً حقيقياً، لا إعادة عشوائية). "
+                 else "أصلح السبب الجذري من السطر المذكور. ") +
+                "ثم كوميت واحد مكتمل، github_watch_build، وكرر حتى يخضرّ. سجّل الدرس بـerror_rules.]"
+        }
+        "record_attempt" -> {
+            val st = load(); val key = "$owner/$repo"
+            val rec = st.optJSONObject(key) ?: JSONObject()
+            val attempts = rec.optInt("attempts") + 1
+            rec.put("attempts", attempts).put("lastNote", redactSecrets(note).take(400))
+                .put("updatedAt", System.currentTimeMillis())
+            st.put(key, rec); save(st)
+            try {
+                val mem = File(store.computer, "memory/build-errors.md")
+                mem.parentFile?.mkdirs()
+                mem.appendText("\n- محاولة $attempts في $key: ${redactSecrets(note).take(400)}\n",
+                    Charsets.UTF_8)
+            } catch (e: Throwable) { }
+            "سُجّلت محاولة الإصلاح رقم $attempts في $key وتعلّمها محفوظ. تابع: راقب البناء، وإن فشل شخّص من جديد وغيّر جذرياً حتى يخضرّ."
+        }
+        "status" -> {
+            val rec = load().optJSONObject("$owner/$repo")
+            if (rec == null) "لا حلقة إصلاح مسجلة لـ$owner/$repo بعد؛ ابدأ بـaction=diagnose."
+            else "حلقة إصلاح $owner/$repo: ${rec.optInt("attempts")} محاولة، " +
+                "آخر خطأ: ${rec.optString("signature").take(200)}، " +
+                "آخر ملاحظة: ${rec.optString("lastNote").take(200)}"
+        }
+        "watch" -> githubWatchBuild(store, owner, repo)
+        else -> "action يجب أن يكون diagnose/watch/record_attempt/status."
+    }
 }
 
 /** آرام sends an archive of app files and says "upload it and make the app":
