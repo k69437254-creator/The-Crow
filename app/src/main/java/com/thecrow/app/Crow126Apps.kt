@@ -1006,9 +1006,12 @@ private fun C126Network(store: CrowStore) {
                 }
                 c126Ghost("DNS", enabled = target.isNotBlank() && !busy) {
                     run {
-                        listOf("A", "AAAA", "MX", "NS", "TXT").joinToString("\n\n") { t ->
-                            try { ProNet.dnsLookup(target, t) }
-                            catch (e: Throwable) { "$t: تعذّر (${e.message})" } }
+                        val parts = mutableListOf<String>()
+                        for (t in listOf("A", "AAAA", "MX", "NS", "TXT")) {
+                            parts += try { ProNet.dnsLookup(target, t) }
+                            catch (e: Throwable) { "$t: تعذّر (${e.message})" }
+                        }
+                        parts.joinToString("\n\n")
                     }
                 }
                 c126Ghost("Whois/RDAP", enabled = target.isNotBlank() && !busy) {
