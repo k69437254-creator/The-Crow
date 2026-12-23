@@ -90,6 +90,11 @@ import org.json.JSONObject
 
 val CROW133_SENSITIVE = setOf("real_submit")
 
+/** 1.39 typing ladder order: radically different paths, each
+ *  verified by actual field length before handing over. */
+val CROW139_TYPING_PATHS =
+    listOf("keys", "ime", "exec", "native", "paste")
+
 fun crow133Tools(all: JSONArray) {
     fun s(desc: String) = JSONObject().put("type", "string")
         .put("description", desc)
@@ -131,7 +136,7 @@ fun crow133Tools(all: JSONArray) {
 fun crow133PromptNote(): String = """
 قواعد 1.33/1.34 الملزمة:
 - عندك real_input وreal_submit حقيقيتان بمستوى Android: لصناديق دردشة/بحث المواقع الحديثة (React/Next/Vue/Svelte مثل DeepSeek Chat) اكتب بـreal_input حرفاً حرفاً (لمس + أحداث مفاتيح أصلية + IME commitText) فيظهر زر الإرسال، ثم real_submit بموافقة آرام لضغطه بلمس حقيقي. لا تستعمل browser_type لهذه الصناديق ولا تقل إن الكتابة مستحيلة أو تحتاج تدخل آرام؛ تحقق من عدد الحروف الفعلية الذي ترجعه الأداة ومن حالة الصفحة بعد الإرسال، وإن فشل حرف غيّر الطريقة وسمِّ السبب الحقيقي. الباسورد وحده يبقى browser_type field=password من الإعدادات المشفرة.
-- كتابتك بكيبوردك الخاص: real_input لا يُظهر لوحة مفاتيح هاتف آرام أبداً أثناء كتابتك (inputmode=none مؤقتاً + WebView بلا تركيز IME + إخفاء قسري)، وأحداث مفاتيحك الأصلية تعمل رغم ذلك؛ لا تطلب منه الكتابة عنك ولا تعتذر عن لوحة مفاتيحه.
+- كتابتك بكيبوردك الخاص: real_input لا يُظهر لوحة مفاتيح هاتف آرام أبداً أثناء كتابتك (inputmode=none مؤقتاً + تركيز Android حقيقي للمتصفح + إخفاء قسري + سلّم مسارات كتابة يبدّل الطريقة بنفسه عند فشل أي مسار)، وأحداث مفاتيحك الأصلية تعمل رغم ذلك؛ لا تطلب منه الكتابة عنك ولا تعتذر عن لوحة مفاتيحه.
 - real_submit يختار زر الإرسال بذكاء ويميزه عن المشبك ودردشة جديدة وتفكير عميق وبحث وأدوات، ويضغط مركزه الحقيقي بإحداثيات مقاسة لحظة الضغط، ويتحقق بعده من فراغ الخانة و/أو ظهور الرسالة، ويعيد عند الفشل بطريقة مختلفة (لمس Android ثم DOM click ثم Enter). لا تدّعِ أن الرسالة أُرسلت إلا بدليل التحقق الذي ترجعه الأداة، ولا تلم جلسة/ضيوفاً ولا تقل إن الموقع يرفض الضيوف دون دليل ظاهر بالصفحة نفسها؛ إن بقي النص بالخانة فالضغط لم يُرسل بعد — قل ذلك وغيّر الطريقة. إن ظهر طلب تسجيل دخول فعلاً بعد ضغط صحيح يُبلَّغ كطلب دخول ويُعرض لآرام، وكابتشا/OTP لآرام دائماً دون تجاوز.
 - نافذة كمبيوترك المنبثقة بلا شريط علوي، أكبر قليلاً (~45%)، وأيقونتا التكبير والتحكم صغيرتان جداً أسفلها خارجها.
 """.trimIndent()
@@ -460,6 +465,72 @@ function crow133StateJson(){
     sentOcc:needle.length>=4?crow133Count(body,needle):0,
     loginScore:crow133LoginScore(),
     captcha:b.captcha,otp:b.otp,alert:alert});}
+
+function crow133FieldText(e){
+  if(!e)return '';
+  return e.isContentEditable?(e.innerText||''):(e.value||'');}
+function crow133TypedOk(beforeLen,expected){
+  var e=crow133Field();if(!e)return false;
+  var t=crow133FieldText(e);
+  return t.length>=beforeLen+expected.length&&
+    t.substring(beforeLen,beforeLen+expected.length)===expected;}
+function crow133PlaceCaretEnd(e){
+  try{e.focus({preventScroll:true});}catch(_){try{e.focus();}catch(__){}}
+  if(e.isContentEditable){
+    try{var r=document.createRange();r.selectNodeContents(e);
+      r.collapse(false);var sel=window.getSelection();
+      sel.removeAllRanges();sel.addRange(r);}catch(_){}}
+  else{try{var v=e.value||'';
+    e.setSelectionRange(v.length,v.length);}catch(_){}}}
+function crow133ExecInsert(text){
+  var e=crow133Field();if(!e)return -1;
+  crow133PlaceCaretEnd(e);
+  var ok=false;
+  try{ok=document.execCommand('insertText',false,text);}
+  catch(_){ok=false;}
+  return crow133Len(e);}
+function crow133NativeInsert(text){
+  var e=crow133Field();if(!e)return -1;
+  crow133PlaceCaretEnd(e);
+  try{e.dispatchEvent(new InputEvent('beforeinput',
+    {bubbles:true,cancelable:true,inputType:'insertText',
+     data:text}));}catch(_){}
+  if(e.isContentEditable){
+    var sel=window.getSelection();
+    if(sel&&sel.rangeCount){
+      var r=sel.getRangeAt(0);r.deleteContents();
+      var node=document.createTextNode(text);
+      r.insertNode(node);r.setStartAfter(node);r.collapse(true);
+      sel.removeAllRanges();sel.addRange(r);}
+    else e.appendChild(document.createTextNode(text));}
+  else{
+    var start=(e.selectionStart==null?(e.value||'').length:
+      e.selectionStart);
+    var end=(e.selectionEnd==null?start:e.selectionEnd);
+    var v=e.value||'';
+    var nv=v.slice(0,start)+text+v.slice(end);
+    var proto=e.tagName==='TEXTAREA'?
+      window.HTMLTextAreaElement.prototype:
+      window.HTMLInputElement.prototype;
+    var desc=Object.getOwnPropertyDescriptor(proto,'value');
+    if(desc&&desc.set)desc.set.call(e,nv);else e.value=nv;
+    try{e.setSelectionRange(start+text.length,
+      start+text.length);}catch(_){}}
+  try{e.dispatchEvent(new InputEvent('input',
+    {bubbles:true,inputType:'insertText',data:text}));}
+  catch(_){e.dispatchEvent(new Event('input',{bubbles:true}));}
+  e.dispatchEvent(new Event('change',{bubbles:true}));
+  return crow133Len(e);}
+function crow133PasteInsert(text){
+  var e=crow133Field();if(!e)return -1;
+  crow133PlaceCaretEnd(e);
+  try{
+    var dt=new DataTransfer();
+    dt.setData('text/plain',text);
+    e.dispatchEvent(new ClipboardEvent('paste',
+      {bubbles:true,cancelable:true,clipboardData:dt}));
+  }catch(_){}
+  return crow133Len(e);}
 function crow133BeginSubmitJson(){
   var field=crow133Field();
   // Kept only in page memory for the sent-visible check; the text
@@ -511,12 +582,14 @@ private suspend fun crow133Attached(store: CrowStore): WebView? {
  *     Chromium then treats it as hardware-keyboard-only and does not
  *     request a virtual keyboard for it, while native key events and
  *     InputConnection.commitText still insert text.
- *  2. The WebView is made non-focusable (and cleared of Android
- *     focus) for the duration, and requestFocus() is never called:
- *     the IME serves the Android-focused view, so with no focus
- *     target Chromium's showSoftInput has nowhere to attach. Touch
- *     and key events are dispatched straight to the WebView object,
- *     so DOM focus/typing keep working without Android focus.
+ *  2. (1.39 root fix) The WebView KEEPS Android focus: 1.34 made
+ *     it non-focusable and cleared focus to hide the phone IME,
+ *     but Chromium then drops dispatched KeyEvents and
+ *     onCreateInputConnection returns no usable connection, so
+ *     real_input typed 0 chars at char 1 in DeepSeek/Qwen while
+ *     the tap/mouse still looked alive. Focus is therefore
+ *     requested for real; the phone keyboard is kept away by
+ *     inputmode=none (layer 1) plus forced hides (layer 3).
  *  3. hideSoftInputFromWindow is forced after the tap/focus and
  *     periodically while typing, covering any race (e.g. Aram's
  *     chat keyboard already open, or a page focusing itself).
@@ -545,8 +618,21 @@ private class Crow133ImeGuard(
         withContext(Dispatchers.Main) {
             wv.isFocusable = prevFocusable
             wv.isFocusableInTouchMode = prevFocusableInTouchMode
-            // Restoring focusability must not pop the keyboard back:
-            // no requestFocus, and one last forced hide.
+            // Android focus stays with the WebView (clearing it is
+            // what broke typing in 1.34-1.38); Aram tapping his
+            // chat box takes focus back naturally. Hide now and
+            // again shortly after, covering inputmode restoration.
+            hideNow()
+            wv.postDelayed({ hideNow() }, 350)
+        }
+    }
+
+    /** Real Android focus for the WebView, phone IME hidden. */
+    suspend fun focusWebView() {
+        withContext(Dispatchers.Main) {
+            wv.isFocusable = true
+            wv.isFocusableInTouchMode = true
+            if (!wv.hasFocus()) wv.requestFocus()
             hideNow()
         }
     }
@@ -557,9 +643,11 @@ private suspend fun crow133BeginAgentKeyboard(
 ): Crow133ImeGuard = withContext(Dispatchers.Main) {
     val guard = Crow133ImeGuard(
         wv, wv.isFocusable, wv.isFocusableInTouchMode)
-    wv.isFocusable = false
-    wv.isFocusableInTouchMode = false
-    if (wv.hasFocus()) wv.clearFocus()
+    // 1.39: focus, never clear it — see the class doc. The phone
+    // keyboard stays away via inputmode=none + forced hides.
+    wv.isFocusable = true
+    wv.isFocusableInTouchMode = true
+    if (!wv.hasFocus()) wv.requestFocus()
     guard.hideNow()
     guard
 }
@@ -808,60 +896,139 @@ suspend fun crowRealInput(store: CrowStore, text: String,
             "catch(_){}}" +
             "return 'focused';})()")
         guard.hide()
+        guard.focusWebView()
+        guard.hide()
         val before = crow133FieldLen(wv)
             .takeIf { it >= 0 } ?: focus!!.optInt("len", 0)
-        var expected = before
-        var viaKeys = 0
-        var viaIme = 0
-        var failedAt = -1
+        // 1.39 typing ladder. Root cause of "0 chars at char 1" in
+        // DeepSeek/Qwen (Aram's screenshots): the 1.34 agent-
+        // keyboard guard cleared Android focus, so Chromium
+        // dropped every dispatched KeyEvent and gave no usable
+        // InputConnection. Focus is now real (above), AND typing
+        // no longer stops at the first failing path: each path
+        // that makes no progress hands the REMAINING text to the
+        // next, radically different path, verified by the field's
+        // actual length + exact typed prefix after every step:
+        //   keys  Android KeyCharacterMap events (focused WebView)
+        //   ime   InputConnection.commitText (one connection)
+        //   exec  document.execCommand('insertText') editing cmd
+        //   native prototype value setter + InputEvent (React)
+        //   paste ClipboardEvent paste with DataTransfer
+        // All are the agent's own keyboard: inputmode=none plus
+        // forced hides keep Aram's phone IME away throughout.
+        val pathCounts = linkedMapOf<String, Int>()
+        val pathNotes = mutableListOf<String>()
+        suspend fun typedSoFar(): Int =
+            (crow133FieldLen(wv) - before).coerceIn(0, body.length)
+        suspend fun prefixOk(typed: Int): Boolean {
+            if (typed <= 0) return true
+            val raw = crow133Js(wv, "(function(){" + CROW133_JS +
+                "return String(crow133TypedOk($before," +
+                JSONObject.quote(body.take(typed)) + "));})()")
+            return raw.trim() == "true"
+        }
+        suspend fun refocusField() {
+            guard.focusWebView()
+            crow133Js(wv, "(function(){" + CROW133_JS +
+                "var e=crow133Field();" +
+                "if(e)crow133PlaceCaretEnd(e);" +
+                "return 'focused';})()")
+            guard.hide()
+        }
         val keyMap = KeyCharacterMap.load(
             KeyCharacterMap.VIRTUAL_KEYBOARD)
-        for ((index, ch) in body.withIndex()) {
-            val target = expected + 1
-            // 1) Android key events for this exact character,
-            // dispatched straight to the WebView (no Android focus
-            // or phone IME involved).
-            withContext(Dispatchers.Main) {
-                if (ch == '\n') {
-                    val now = SystemClock.uptimeMillis()
-                    wv.dispatchKeyEvent(KeyEvent(now, now,
-                        KeyEvent.ACTION_DOWN,
-                        KeyEvent.KEYCODE_ENTER, 0))
-                    wv.dispatchKeyEvent(KeyEvent(now, now + 30,
-                        KeyEvent.ACTION_UP,
-                        KeyEvent.KEYCODE_ENTER, 0))
-                } else {
-                    val events = try {
-                        keyMap.getEvents(charArrayOf(ch))
-                    } catch (e: Throwable) { null }
-                    events?.forEach { wv.dispatchKeyEvent(it) }
+        var typedNow = 0
+        for (path in CROW139_TYPING_PATHS) {
+            if (typedNow >= body.length) break
+            if (!prefixOk(typedNow)) {
+                pathNotes += "$path:توقف-نص-غير-مطابق"
+                break
+            }
+            refocusField()
+            val startTyped = typedNow
+            var noProgress = 0
+            when (path) {
+                "keys", "ime" -> {
+                    val ic = if (path == "ime")
+                        withContext(Dispatchers.Main) {
+                            try {
+                                wv.onCreateInputConnection(
+                                    EditorInfo())
+                            } catch (e: Throwable) { null }
+                        } else null
+                    if (path == "ime" && ic == null)
+                        pathNotes += "ime:لا-اتصال-إدخال"
+                    while (typedNow < body.length &&
+                        noProgress < 3 &&
+                        !(path == "ime" && ic == null)) {
+                        val ch = body[typedNow]
+                        withContext(Dispatchers.Main) {
+                            if (path == "ime") {
+                                runCatching {
+                                    ic!!.commitText(
+                                        ch.toString(), 1)
+                                }
+                            } else if (ch == '\n') {
+                                val now =
+                                    SystemClock.uptimeMillis()
+                                wv.dispatchKeyEvent(KeyEvent(
+                                    now, now, KeyEvent.ACTION_DOWN,
+                                    KeyEvent.KEYCODE_ENTER, 0))
+                                wv.dispatchKeyEvent(KeyEvent(
+                                    now, now + 30,
+                                    KeyEvent.ACTION_UP,
+                                    KeyEvent.KEYCODE_ENTER, 0))
+                            } else {
+                                val events = try {
+                                    keyMap.getEvents(
+                                        charArrayOf(ch))
+                                } catch (e: Throwable) { null }
+                                events?.forEach {
+                                    wv.dispatchKeyEvent(it)
+                                }
+                            }
+                        }
+                        delay(35)
+                        val nowTyped = typedSoFar()
+                        if (nowTyped > typedNow) {
+                            typedNow = nowTyped
+                            noProgress = 0
+                        } else noProgress++
+                        if (typedNow % 8 == 7) guard.hide()
+                    }
+                }
+                else -> {
+                    val fn = when (path) {
+                        "exec" -> "crow133ExecInsert"
+                        "native" -> "crow133NativeInsert"
+                        else -> "crow133PasteInsert"
+                    }
+                    while (typedNow < body.length &&
+                        noProgress < 2) {
+                        val chunk = body.substring(typedNow,
+                            minOf(body.length, typedNow + 40))
+                        crow133Js(wv, "(function(){" +
+                            CROW133_JS + "return String(" + fn +
+                            "(" + JSONObject.quote(chunk) +
+                            "));})()")
+                        delay(60)
+                        val nowTyped = typedSoFar()
+                        if (nowTyped > typedNow) {
+                            typedNow = nowTyped
+                            noProgress = 0
+                        } else noProgress++
+                        guard.hide()
+                    }
                 }
             }
-            delay(35)
-            var len = crow133FieldLen(wv)
-            if (len >= target) { viaKeys++; expected = len }
-            else {
-                // 2) IME path: the WebView's own
-                // InputConnection.commitText, the same channel a
-                // real keyboard uses — called directly, so the
-                // system keyboard UI still never appears.
-                val committed = withContext(Dispatchers.Main) {
-                    try {
-                        val ic = wv.onCreateInputConnection(
-                            EditorInfo())
-                        ic?.commitText(ch.toString(), 1) ?: false
-                    } catch (e: Throwable) { false }
-                }
-                delay(35)
-                len = crow133FieldLen(wv)
-                if (committed && len >= target) {
-                    viaIme++; expected = len
-                } else {
-                    failedAt = index
-                    break
-                }
-            }
-            if (index % 8 == 7) guard.hide()
+            val gained = typedNow - startTyped
+            if (gained > 0) pathCounts[path] = gained
+            pathNotes += "$path:+$gained"
+            if (typedNow < body.length)
+                LiveWork.log("مسار كتابة لم يكمل، أغيّر الطريقة",
+                    "المسار $path كتب $gained من ${body.length} " +
+                    "في $fieldLabel؛ أكمل الباقي بمسار آخر دون " +
+                    "الرجوع لآرام", "step")
         }
         guard.hide()
         val after = crow133FieldLen(wv)
@@ -879,15 +1046,24 @@ suspend fun crowRealInput(store: CrowStore, text: String,
             "(function(){" + CROW133_JS +
                 "return crow133SubmitJson('');})()"))
         val submitVisible = submit?.optBoolean("found") == true
+        if (typed >= body.length && pathCounts.size > 1)
+            store.recordLesson(
+                "real_input احتاج تبديل مسار كتابة في " +
+                    CrowBrowser.hostOf(CrowBrowser.url.value),
+                "مسار كتابة لم يتقدم فأكمل مسار آخر الباقي: " +
+                    pathNotes.joinToString("، "),
+                "لا تتوقف عند أول مسار كتابة فاشل ولا ترجع لآرام؛ " +
+                    "بدّل الطريقة جذرياً وتحقق بعدد الحروف الفعلية")
         if (typed > 0) Crow135Pending.mark(
             CrowBrowser.hostOf(CrowBrowser.url.value))
         return buildString {
-            if (failedAt < 0 && typed >= body.length) {
+            if (typed >= body.length) {
                 append("real_input ✓ كتبت فعلياً $typed حرفاً من " +
-                    "${body.length} في حقل «$fieldLabel» بمستوى " +
-                    "Android وبكيبوردي الخاص دون لوحة مفاتيح هاتف " +
-                    "آرام (أحداث مفاتيح: $viaKeys، IME commitText: " +
-                    "$viaIme)، وتحققت من طول الحقل الفعلي " +
+                    "${body.length} في حقل «$fieldLabel» بكيبوردي " +
+                    "الخاص دون لوحة مفاتيح هاتف آرام (مسارات: " +
+                    pathCounts.entries.joinToString("، ") {
+                        "${it.key}=${it.value}" } +
+                    ")، وتحققت من طول الحقل الفعلي والنص المكتوب " +
                     "قبل=$before بعد=$after. ")
                 append(if (submitVisible)
                     "زر الإرسال الحقيقي ظاهر الآن بالصفحة " +
@@ -898,11 +1074,11 @@ suspend fun crowRealInput(store: CrowStore, text: String,
                     "بـcrow_see قبل الإرسال.")
             } else {
                 append("real_input جزئي: انكتب $typed حرفاً فعلياً " +
-                    "من ${body.length} (توقف عند الحرف " +
-                    "${failedAt + 1}) في ${CrowBrowser.url.value}. " +
-                    "الصفحة/الحقل رفض الباقي؛ شوف بـcrow_see وغيّر " +
-                    "الطريقة (selector أدق أو صفحة أخرى) ولا تدّعِ " +
-                    "أن النص كامل.")
+                    "من ${body.length} في ${CrowBrowser.url.value} " +
+                    "بعد تجربة كل مسارات الكتابة " +
+                    "(${pathNotes.joinToString("، ")}). " +
+                    "لا تدّعِ أن النص كامل؛ الحلقة المستمرة تعيد " +
+                    "المحاولة بنفسها دون طلب «استمر» من آرام.")
             }
         }
     } finally {

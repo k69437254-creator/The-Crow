@@ -676,7 +676,50 @@ private suspend fun crow136BrainReply(store: CrowStore,
         transient = true)
 }
 
+
+/**
+ * 1.39: a transient brain/network failure must NOT end the long
+ * conversation or return to Aram. Retry with capped backoff in a
+ * visible executing state until it succeeds or Aram stops the
+ * loop; only a non-transient blocker (bad key/endpoint) returns.
+ * A blank non-done reply is treated as transient too.
+ */
+private suspend fun crow136BrainReplyResilient(
+    store: CrowStore, s: Crow136Session, latest: String
+): Crow136BrainReply {
+    var attempt = 0
+    while (true) {
+        currentCoroutineContext().ensureActive()
+        try {
+            val r = crow136BrainReply(store, s, latest)
+            if (r.reply.isNotBlank() || r.done) return r
+            throw Crow136Blocker("رد فارغ من العقل",
+                transient = true)
+        } catch (e: CancellationException) { throw e
+        } catch (e: Crow136Blocker) {
+            if (!e.transient) throw e
+            attempt++
+            val waitSec = minOf(300L, 30L * attempt)
+            CrowTaskState.progress(store, "thinking",
+                "يعيد توليد رده لـ${s.host} — محاولة $attempt")
+            CrowTaskState.header.value =
+                "الغراب شغال ويعيد توليد رده لـ${s.host}…"
+            LiveWork.log("تعثر توليد الرد، أعيد بنفسي",
+                "${e.message} — أبقى بحالة تنفيذ وأعيد بعد " +
+                "$waitSec ثانية دون الرجوع لآرام", "step")
+            delay(waitSec * 1000)
+        }
+    }
+}
+
 // ------------------------------------------------------------- loop
+
+/** 1.39: capped backoff between send attempts inside the loop;
+ *  the loop itself never returns to Aram on a typing/submit
+ *  failure — it retries until verified, a real blocker, or Aram
+ *  stops it. */
+fun crow136SendRetryWaitSec(attempt: Int): Long =
+    minOf(60L, 3L shl minOf((attempt - 1).coerceAtLeast(0), 4))
 
 private data class Crow136Wait(val kind: String, val reply: String,
                                val snap: Crow136Snapshot)
@@ -979,7 +1022,7 @@ suspend fun crow136Tool(store: CrowStore, name: String,
                         "دون انتظار أمر آرام", "step")
                     CrowTaskState.progress(store, "thinking",
                         "يكتب رده التالي لـ${s.host}")
-                    val brain = crow136BrainReply(store, s, s.lastReply)
+                    val brain = crow136BrainReplyResilient(store, s, s.lastReply)
                     if (brain.done && brain.reply.isBlank()) {
                         s.phase = "done"
                         s.reason = brain.reason.ifBlank {
@@ -999,7 +1042,7 @@ suspend fun crow136Tool(store: CrowStore, name: String,
                     if (s.pendingText.isBlank()) {
                         LiveWork.log("يولّد أول رسالة بنفسه",
                             "من هدف المحادثة دون انتظار آرام", "step")
-                        val brain = crow136BrainReply(store, s, "")
+                        val brain = crow136BrainReplyResilient(store, s, "")
                         if (brain.reply.isBlank()) {
                             s.phase = "blocked"
                             s.reason = "العقل لم يولّد رسالة افتتاحية"
@@ -1014,61 +1057,149 @@ suspend fun crow136Tool(store: CrowStore, name: String,
                             brain.reason
                         crow136SaveSession(store, s)
                     }
-                    snap = crow136Snapshot()
-                    val draft = snap.composer.trim()
-                    if (draft.isNotBlank() &&
-                        crow136Normalize(draft) !=
-                        crow136Normalize(s.pendingText)) {
-                        s.phase = "blocked"
-                        s.reason = "نص موجود أصلاً بخانة كتابة ${s.host}"
-                        crow136SaveSession(store, s)
-                        return crow136Summary(s,
-                            "بخانة كتابة ${s.host} نص موجود أصلاً " +
-                            "مو مني، فما كتبت فوقه ولا مسحته. " +
-                            "أرسله أو امسحه ثم قل «استمر» وأكمل " +
-                            "الحلقة من الجلسة المحفوظة.")
-                    }
-                    s.baseline = snap.candidates
-                    s.lastSent = s.pendingText
-                    crow136SaveSession(store, s)
-                    LiveWork.log("يرسل للنموذج الآخر",
-                        "الجولة ${s.round + 1}: " +
-                        s.pendingText.take(300), "step")
-                    CrowTaskState.progress(store, "executing",
-                        "يرسل لـ${s.host} — الجولة ${s.round + 1}")
-                    val typed = if (draft.isNotBlank()) "موجود" else
-                        crowRealInput(store, s.pendingText, "")
-                    if (draft.isBlank() &&
-                        !typed.contains("كتبت فعلياً")) {
-                        s.phase = "blocked"
-                        s.reason = "الكتابة لم تتحقق كاملة في ${s.host}"
-                        crow136SaveSession(store, s)
-                        return crow136Summary(s,
-                            "ما أرسلت: الكتابة بخانة ${s.host} لم " +
-                            "تتحقق كاملة. $typed الجلسة محفوظة؛ " +
-                            "قل «استمر» بعد فتح صفحة المحادثة " +
-                            "وأعيد من النص نفسه.")
-                    }
-                    val submitted = crowRealSubmit(store, "")
-                    val afterSnap = crow136Snapshot()
-                    val verified = submitted.contains("✓ أُرسلت فعلياً") ||
-                        (afterSnap.composer.isBlank() &&
-                            crow136NewReply(afterSnap, s.baseline,
-                                s.pendingText).isNotBlank()) ||
-                        (afterSnap.composer.isBlank() &&
-                            afterSnap.candidates.any {
-                                crow136Normalize(it) ==
-                                    crow136Normalize(s.pendingText) })
-                    if (!verified) {
-                        s.phase = "blocked"
-                        s.reason = "الإرسال لم يتحقق في ${s.host}"
-                        crow136SaveSession(store, s)
-                        return crow136Summary(s,
-                            "ما أُرسلت الرسالة بعد في ${s.host} " +
-                            "رغم الكتابة المتحققة، فما انتظرت رداً " +
-                            "على رسالة لم تصل. $submitted " +
-                            "الجلسة والنص محفوظان؛ قل «استمر» " +
-                            "وأعيد الإرسال المتحقق من حيث توقفت.")
+                    // 1.39 acceptance (Aram): the long discussion
+                    // itself must keep going round after round in
+                    // a permanent executing state until HE stops
+                    // it. A typing/submit failure therefore never
+                    // returns to Aram with «قل استمر»: the loop
+                    // re-checks the page, retypes only the missing
+                    // remainder (real_input itself ladders through
+                    // radically different typing paths), re-presses
+                    // send only while the text is still in the
+                    // box (no duplicates), reopens the page if the
+                    // composer vanished, and backs off capped —
+                    // forever, until verified sent, a real blocker
+                    // (CAPTCHA/OTP/login/foreign draft), or Aram
+                    // stops it.
+                    var attempt = 0
+                    var submitAttempted = false
+                    while (true) {
+                        attempt++
+                        currentCoroutineContext().ensureActive()
+                        snap = crow136Snapshot()
+                        if (snap.captcha || snap.otp ||
+                            (snap.loginForm && !snap.hasComposer)) {
+                            s.phase = "blocked"
+                            s.reason = when {
+                                snap.captcha ->
+                                    "CAPTCHA ظاهر بصفحة ${s.host}"
+                                snap.otp ->
+                                    "رمز تحقق OTP مطلوب بصفحة ${s.host}"
+                                else ->
+                                    "تسجيل دخول مطلوب بصفحة ${s.host}"
+                            }
+                            crow136SaveSession(store, s)
+                            CrowBrowser.userControl.value = true
+                            return crow136Summary(s,
+                                "توقفت المحادثة الطويلة عند عائق " +
+                                "حقيقي: ${s.reason}. الصفحة معروضة " +
+                                "لك بتحكمك اللمسي لتكمله بنفسك دون " +
+                                "تجاوز مني؛ بعدها قل «استمر» وأكمل " +
+                                "من الجلسة المحفوظة.")
+                        }
+                        val draft = snap.composer.trim()
+                        val draftNorm = crow136Normalize(draft)
+                        val pendingNorm =
+                            crow136Normalize(s.pendingText)
+                        if (draft.isNotBlank() &&
+                            draftNorm != pendingNorm &&
+                            !pendingNorm.startsWith(draftNorm) &&
+                            !draftNorm.startsWith(pendingNorm)) {
+                            s.phase = "blocked"
+                            s.reason = "نص موجود أصلاً بخانة " +
+                                "كتابة ${s.host}"
+                            crow136SaveSession(store, s)
+                            return crow136Summary(s,
+                                "بخانة كتابة ${s.host} نص موجود " +
+                                "أصلاً مو مني، فما كتبت فوقه ولا " +
+                                "مسحته. أرسله أو امسحه ثم قل " +
+                                "«استمر» وأكمل الحلقة من الجلسة " +
+                                "المحفوظة.")
+                        }
+                        if (attempt == 1) {
+                            s.baseline = snap.candidates
+                            s.lastSent = s.pendingText
+                            crow136SaveSession(store, s)
+                        }
+                        // Already sent on an earlier attempt but
+                        // verification missed it: never duplicate.
+                        if (submitAttempted && draft.isBlank() &&
+                            (snap.generating ||
+                                snap.candidates.any {
+                                    crow136Normalize(it) ==
+                                        pendingNorm } ||
+                                crow136NewReply(snap, s.baseline,
+                                    s.pendingText).isNotBlank()))
+                            break
+                        CrowTaskState.progress(store, "executing",
+                            "يرسل لـ${s.host} — الجولة " +
+                                "${s.round + 1}، محاولة $attempt")
+                        CrowTaskState.header.value =
+                            "الغراب شغال ويرسل لـ${s.host}…"
+                        CrowTaskState.lastProgressAt =
+                            System.currentTimeMillis()
+                        val toType = when {
+                            draft.isBlank() -> s.pendingText
+                            draftNorm == pendingNorm -> ""
+                            s.pendingText.startsWith(draft) ->
+                                s.pendingText.substring(draft.length)
+                            else -> ""
+                        }
+                        var typedOk = toType.isBlank()
+                        var typed = ""
+                        if (toType.isNotBlank() &&
+                            snap.hasComposer) {
+                            typed = crowRealInput(store, toType, "")
+                            typedOk =
+                                typed.contains("كتبت فعلياً")
+                        }
+                        var verified = false
+                        var submitted = ""
+                        if (typedOk) {
+                            submitAttempted = true
+                            submitted = crowRealSubmit(store, "")
+                            val afterSnap = crow136Snapshot()
+                            verified =
+                                submitted.contains("✓ أُرسلت فعلياً") ||
+                                (afterSnap.composer.isBlank() &&
+                                    (afterSnap.generating ||
+                                        crow136NewReply(afterSnap,
+                                            s.baseline,
+                                            s.pendingText)
+                                            .isNotBlank() ||
+                                        afterSnap.candidates.any {
+                                            crow136Normalize(it) ==
+                                                pendingNorm }))
+                        }
+                        if (verified) break
+                        val waitSec =
+                            crow136SendRetryWaitSec(attempt)
+                        LiveWork.log(
+                            "لم تتحقق الكتابة/الإرسال، أعيد بنفسي",
+                            "محاولة $attempt في ${s.host}: " +
+                            (if (!typedOk) typed.take(300)
+                             else submitted.take(300)) +
+                            " — أبقى بحالة تنفيذ مستمر وأعيد بعد " +
+                            "$waitSec ثانية بفحص الصفحة من جديد، " +
+                            "دون الرجوع لآرام ودون طلب «استمر»",
+                            "step")
+                        store.recordLesson(
+                            "كتابة/إرسال لم يتحقق في ${s.host} " +
+                                "بالمحادثة الطويلة",
+                            "محاولة $attempt: " +
+                                (if (!typedOk) typed.take(200)
+                                 else submitted.take(200)),
+                            "لا ترجع لآرام ولا تطلب «استمر»؛ بدّل " +
+                                "مسار الكتابة، أعد فتح الصفحة إن " +
+                                "اختفت الخانة، وأعد حتى يتحقق " +
+                                "الإرسال أو يوقفك آرام")
+                        delay(waitSec * 1000)
+                        if (!snap.hasComposer &&
+                            s.url.isNotBlank()) {
+                            CrowBrowser.open(store.appContext,
+                                s.url)
+                            delay(2500)
+                        }
                     }
                     s.round++
                     s.exchanges += "crow" to s.pendingText

@@ -1148,4 +1148,24 @@ class CrowTest {
             "توقف عن استعمال VPN وكمل المحادثة وياه"))
         assertTrue(crow136PromptNote().contains("model_conversation"))
     }
+
+    @Test fun crow139TypingLadderAndLoopRetry() {
+        // 1.39 root: 0 chars at char 1 in DeepSeek/Qwen because
+        // the agent-keyboard guard cleared Android focus. Typing
+        // now ladders through radically different verified paths
+        // instead of stopping at the first failure.
+        assertEquals(
+            listOf("keys", "ime", "exec", "native", "paste"),
+            CROW139_TYPING_PATHS)
+        assertEquals(CROW139_TYPING_PATHS.size,
+            CROW139_TYPING_PATHS.toSet().size)
+        // Send retry backoff is capped; the loop itself keeps
+        // executing until verified, a real blocker, or Aram stops
+        // it — never a return asking him to say «استمر».
+        assertEquals(3L, crow136SendRetryWaitSec(1))
+        assertEquals(6L, crow136SendRetryWaitSec(2))
+        assertEquals(48L, crow136SendRetryWaitSec(5))
+        assertEquals(60L, crow136SendRetryWaitSec(6))
+        assertEquals(60L, crow136SendRetryWaitSec(100))
+    }
 }
