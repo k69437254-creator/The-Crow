@@ -883,39 +883,6 @@ fun crow145BitmapBlank(bmp: Bitmap): Boolean {
     return colors.size <= 3
 }
 
-// ---------------------------------------------- full / headless browser
-
-/** Screenshot the live WebView to a real PNG in his computer. */
-suspend fun powerScreenshot(store: CrowStore, note: String = ""): CreatedMedia {
-    val bmp = withContext(Dispatchers.Main) {
-        val wv = CrowBrowser.obtain(store.appContext)
-        if (wv.width <= 0 || wv.height <= 0) {
-            wv.measure(
-                android.view.View.MeasureSpec.makeMeasureSpec(1080,
-                    android.view.View.MeasureSpec.EXACTLY),
-                android.view.View.MeasureSpec.makeMeasureSpec(1920,
-                    android.view.View.MeasureSpec.EXACTLY))
-            wv.layout(0, 0, 1080, 1920)
-        }
-        val b = Bitmap.createBitmap(wv.width.coerceAtLeast(1),
-            wv.height.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
-        wv.draw(Canvas(b))
-        b
-    }
-    val dir = File(store.computer, "workspace/output/screenshots").apply { mkdirs() }
-    val file = File(dir, "crow_screen_${System.currentTimeMillis()}.png")
-    withContext(Dispatchers.IO) {
-        file.outputStream().buffered().use { bmp.compress(Bitmap.CompressFormat.PNG, 92, it) }
-    }
-    val st = powerPageState(store)
-    val desc = "${st.optString("title")} — ${st.optString("url")} " +
-        st.optString("text").replace(Regex("\\s+"), " ").take(300) +
-        (if (note.isNotBlank()) " | $note" else "")
-    store.rememberVisual("لقطة شاشة", "${file.name}: $desc")
-    return CreatedMedia(file, "image",
-        "لقطة شاشتي الحقيقية: ${st.optString("title")} (${st.optString("url")})")
-}
-
 /**
  * full_browser: open/click/type/submit/scroll/back/forward/reload/read/
  * state/screenshot/download/wait on the one live WebView آرام can watch.
