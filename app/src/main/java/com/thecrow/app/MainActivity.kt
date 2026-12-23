@@ -181,10 +181,12 @@ fun CrowApp() {
     var lastComputerTask by remember { mutableStateOf(false) }
     var workJob by remember { mutableStateOf<Job?>(null) }
     var pendingVpn by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var pendingVpnSite by remember { mutableStateOf("") }
     var vpnPermLauncherRef by remember {
         mutableStateOf<androidx.activity.result.ActivityResultLauncher<Intent>?>(null) }
     fun persist() { val snapshot = messages.toList(); scope.launch(Dispatchers.IO) { store.saveChat(snapshot) } }
-    fun connectVpn(countryAr: String, countryEn: String) {
+    fun connectVpn(countryAr: String, countryEn: String,
+                   openAfter: String = "") {
         if (CrowVpnController.busy.value) {
             val wait = "اتصال VPN جارٍ الآن يا آرام؛ أنتظر نتيجته وأرد عليك بها، أو قلّي «ألغي VPN»."
             if (messages.lastOrNull()?.text != wait) {
@@ -195,6 +197,7 @@ fun CrowApp() {
         val prep = android.net.VpnService.prepare(ctx)
         if (prep != null) {
             pendingVpn = countryAr to countryEn
+            pendingVpnSite = openAfter
             messages.add(Msg("crow", "وافق على إذن VPN من Android مرة واحدة، وبعدها أكمل الاتصال بـ$countryAr بنفسي وأتحقق من IP."))
             persist()
             vpnPermLauncherRef?.launch(prep)
@@ -219,12 +222,23 @@ fun CrowApp() {
             if (messages.lastOrNull()?.text != result)
                 messages.add(Msg("crow", result))
             persist()
+            // موقع محظور طلبه آرام (تيليغرام مثلاً): يُفتح فوراً بعد
+            // تحقق VPN على كمبيوتر الغراب.
+            if (openAfter.isNotBlank() &&
+                VpnState.activeCountry.value.isNotBlank()) {
+                CrowBrowser.open(ctx, openAfter)
+                CrowDesktopState.show("browser"); screen = "computer"
+                messages.add(Msg("crow",
+                    "فتحت لك الموقع بعد تفعيل VPN المتحقق: $openAfter"))
+                persist()
+            }
         }
     }
     vpnPermLauncherRef = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()) { result ->
         val p = pendingVpn; pendingVpn = null
-        if (result.resultCode == android.app.Activity.RESULT_OK && p != null) connectVpn(p.first, p.second)
+        if (result.resultCode == android.app.Activity.RESULT_OK && p != null)
+            connectVpn(p.first, p.second, pendingVpnSite)
         else if (p != null) {
             messages.add(Msg("crow", "ما وافقت على إذن VPN من Android، فما اشتغل. وافق مرة واحدة وأكمل بنفسي."))
             persist()
@@ -356,7 +370,8 @@ fun CrowApp() {
                     messages.add(Msg("crow", "🛡️ تحقق VPN\n" + withContext(Dispatchers.IO) { vpnCheck() })); persist()
                 }
                 else -> if (vpnIntent.countryAr.isNotBlank())
-                    connectVpn(vpnIntent.countryAr, vpnIntent.countryEn)
+                    connectVpn(vpnIntent.countryAr, vpnIntent.countryEn,
+                        blockedSiteUrl(text))
                 else showVpn = true
             }
             persist(); return
@@ -2991,4 +3006,20 @@ private fun CapStatusRow(icon: androidx.compose.ui.graphics.vector.ImageVector,
         Box(Modifier.size(9.dp).clip(CircleShape)
             .background(if (on) Color(0xFF2ECC71) else Color(0xFF4A4A5E)))
     }
+}
+
+/** موقع محظور ذكره آرام مع طلب VPN (تيليغرام وغيره) ليُفتح بعد التحقق. */
+fun blockedSiteUrl(text: String): String {
+    val t = text.lowercase()
+    val sites = listOf(
+        listOf("telegram", "تيليغرام", "تليجرام", "تلغرام") to "https://web.telegram.org/k/",
+        listOf("whatsapp", "واتساب") to "https://web.whatsapp.com/",
+        listOf("discord", "ديسكورد") to "https://discord.com/app",
+        listOf("youtube", "يوتيوب") to "https://www.youtube.com/",
+        listOf("x.com", "تويتر", "twitter") to "https://x.com/",
+        listOf("instagram", "انستغرام") to "https://www.instagram.com/",
+        listOf("facebook", "فيسبوك") to "https://www.facebook.com/",
+        listOf("tiktok", "تيك توك") to "https://www.tiktok.com/")
+    return sites.firstOrNull { (keys, _) -> keys.any { t.contains(it) } }
+        ?.second ?: extractUrl(text).orEmpty()
 }

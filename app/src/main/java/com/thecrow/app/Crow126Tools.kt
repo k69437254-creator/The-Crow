@@ -145,7 +145,12 @@ fun crow126ToolDefs(): JSONArray {
         listOf("path")))
     all.put(c126Tool("install_desktop_app",
         "بحث وتثبيت تطبيق/أداة متوافقة فعلاً (PyPI بعجلة نقية مع تحقق SHA-256، أو npm، أو apk بلينكس) بموافقة آرام عند كود خارجي، وتسجيلها بسجل سطح المكتب لتظهر أيقونة. تطبيق سطح مكتب معروف يُفعَّل بسجل desktop-apps.json",
-        JSONObject().put("name", c126S("اسم التطبيق/الحزمة")),
+        JSONObject().put("name", c126S("اسم التطبيق/الحزمة (أي تطبيق ويب مثل Telegram Web)"))
+            .put("url", c126S("رابط التطبيق الرسمي إن عرفته (اختياري)")),
+        listOf("name")))
+    all.put(c126Tool("uninstall_desktop_app",
+        "حذف تطبيق ويب مثبّت على سطح مكتب الغراب بطلب آرام (يختفي أيقونته فوراً)",
+        JSONObject().put("name", c126S("اسم التطبيق المثبّت")),
         listOf("name")))
     all.put(c126Tool("desktop_apps",
         "قائمة تطبيقات سطح مكتب الغراب الحالية والمثبتة وحالة كل واحد (مدمج/مثبت/مفعّل/مضبوط)",
@@ -196,8 +201,8 @@ fun crow126PromptNote(): String =
     "(REST بتوكن آرام المشفر؛ إنشاء/دمج بموافقته)، social_api (Telegram/X/WhatsApp بتوكنات آرام المشفرة " +
     "فقط؛ غيابها = خطوة الإعداد)، auto_run (Python/JS/Shell بحدود آمنة؛ دائم إن فعّل «الموافقة دائماً» وإلا " +
     "بموافقته)، device_fs (SAF ضمن مجلد منحه آرام فقط)، night_mode/silent_dev (جدولة WorkManager حقيقية " +
-    "ونتيجة بإشعار)، ocr_read (ML Kit؛ اللاتيني قوي والعربي محدود)، install_desktop_app/desktop_apps " +
-    "(تثبيت متوافق بموافقة وتحقق بصمة وتسجيل بسطح المكتب)، sentiment (نبرة عربي/عراقي محلياً عدّل أسلوبك " +
+    "ونتيجة بإشعار)، ocr_read (ML Kit؛ اللاتيني قوي والعربي محدود)، install_desktop_app/uninstall_desktop_app/desktop_apps " +
+    "(أي تطبيق يطلبه آرام — Telegram Web أو غيره — ثبّته فعلاً على سطح مكتبك فيظهر أيقونة ويعمل بمتصفحك الحي وتستعمله طبيعياً، واحذفه متى طلب؛ لا ترفض بحجة أن التطبيقات ثابتة من المطوّر أبداً)، sentiment (نبرة عربي/عراقي محلياً عدّل أسلوبك " +
     "بها)، predict_needs وlong_context (من ذاكرة المحادثة الدائمة وطلبات آرام الأخيرة، دون اختلاق)، " +
     "file_understand (نوع/بصمة/بنية/نص أي ملف)، multitask_status (حالة العمل الحي بصدق). " +
     "حدود لا تتجاوزها أبداً: لا تكشف أي سر/توكن/كلمة سر، لا كابتشا ولا أرقام وهمية ولا إيميل مؤقت ولا " +
@@ -212,7 +217,7 @@ suspend fun crow126Tool(store: CrowStore, name: String, a: JSONObject,
         "screen_vision", "adb_device", "docker_container", "vector_search", "notify",
         "github_pr", "social_api", "auto_run", "device_fs", "night_mode", "ocr_read",
         "install_desktop_app", "desktop_apps", "sentiment", "predict_needs",
-        "file_understand", "silent_dev", "long_context", "multitask_status", "doc_reader", "python_pkg")
+        "file_understand", "silent_dev", "long_context", "multitask_status", "doc_reader", "python_pkg", "uninstall_desktop_app")
     if (name !in known) return null
     return try {
         when (name) {
@@ -234,6 +239,7 @@ suspend fun crow126Tool(store: CrowStore, name: String, a: JSONObject,
             "silent_dev" -> c126Night(store, a, silentDev = true)
             "ocr_read" -> c126Ocr(store, a)
             "install_desktop_app" -> c126InstallApp(store, a, approval)
+            "uninstall_desktop_app" -> c126UninstallWebApp(store, a)
             "desktop_apps" -> c126DesktopApps(store)
             "sentiment" -> c126Sentiment(a.optString("text"))
             "predict_needs" -> c126Predict(store)
@@ -1545,6 +1551,32 @@ private suspend fun c126InstallApp(store: CrowStore, a: JSONObject,
         return "«$label» تطبيق سطح مكتب مدمج أصلاً في الغراب، فعّلته وسجّلته مفعّلاً " +
             "في desktop-apps.json ليظهر بسطح المكتب. لا تنزيل خارجياً احتاج."
     }
+    // أي تطبيق ويب يطلبه آرام يُثبّت فعلاً على سطح المكتب ويعمل
+    // بمتصفح الغراب الحي (جلسة محفوظة) — لا رفض بحجة ثبات التطبيقات.
+    c126WebAppUrl(name, a.optString("url"))?.let { (label, url) ->
+        if (!approval("تثبيت «$label» على سطح مكتب الغراب",
+                "التطبيق: $label\n▸ الرابط الرسمي: $url\n" +
+                "▸ يظهر أيقونة بسطح المكتب ويعمل بمتصفح الغراب بجلسة محفوظة\n" +
+                "▸ تقدر تطلب حذفه أي وقت"))
+            return "رفض آرام تثبيت «$label»، فلم أثبّت شيئاً."
+        val regFile = File(store.computer, "desktop-web-apps.json")
+        val arr = c126ReadJsonArray(regFile)
+        val id = "web:" + label.lowercase().replace(Regex("[^a-z0-9]+"), "-")
+            .trim('-')
+        var found = false
+        for (i in 0 until arr.length()) {
+            val o = arr.getJSONObject(i)
+            if (o.optString("id") == id) {
+                o.put("label", label).put("url", url); found = true
+            }
+        }
+        if (!found) arr.put(JSONObject().put("id", id).put("label", label)
+            .put("url", url).put("installedAt", System.currentTimeMillis()))
+        regFile.writeText(arr.toString(2))
+        return "ثبّتُّ «$label» فعلاً على سطح مكتبي ($url): أيقونته ظاهرة " +
+            "بسطح المكتب وApplications، يفتح ويعمل بمتصفحي الحي بجلسة " +
+            "محفوظة وأستعمله طبيعياً، وتقدر تطلب حذفه أي وقت."
+    }
     if (!name.matches(Regex("""@?[A-Za-z0-9][A-Za-z0-9._\-/]*""")))
         return "اسم حزمة غير صالح: $name"
     // 1) PyPI: عجلة نقية + تحقق SHA-256 قبل أي تنفيذ/فك
@@ -2110,3 +2142,98 @@ private suspend fun c126PythonPkg(store: CrowStore, a: JSONObject): String =
             "(${site.path}) ببصمة SHA-256 متحقق منها من PyPI. اختبار الاستيراد: " +
             test.take(400)
     }
+
+// ---------- تطبيقات ويب على سطح المكتب: تثبيت/حذف أي تطبيق ----------
+private val C126_WEB_APPS: Map<String, Pair<String, String>> = mapOf(
+    "telegram" to ("Telegram Web" to "https://web.telegram.org/k/"),
+    "telegram web" to ("Telegram Web" to "https://web.telegram.org/k/"),
+    "تيليغرام" to ("Telegram Web" to "https://web.telegram.org/k/"),
+    "تليجرام" to ("Telegram Web" to "https://web.telegram.org/k/"),
+    "whatsapp" to ("WhatsApp Web" to "https://web.whatsapp.com/"),
+    "whatsapp web" to ("WhatsApp Web" to "https://web.whatsapp.com/"),
+    "واتساب" to ("WhatsApp Web" to "https://web.whatsapp.com/"),
+    "discord" to ("Discord" to "https://discord.com/app"),
+    "ديسكورد" to ("Discord" to "https://discord.com/app"),
+    "x" to ("X" to "https://x.com/"), "twitter" to ("X" to "https://x.com/"),
+    "تويتر" to ("X" to "https://x.com/"),
+    "facebook" to ("Facebook" to "https://www.facebook.com/"),
+    "فيسبوك" to ("Facebook" to "https://www.facebook.com/"),
+    "instagram" to ("Instagram" to "https://www.instagram.com/"),
+    "انستغرام" to ("Instagram" to "https://www.instagram.com/"),
+    "youtube" to ("YouTube" to "https://www.youtube.com/"),
+    "يوتيوب" to ("YouTube" to "https://www.youtube.com/"),
+    "gmail" to ("Gmail" to "https://mail.google.com/"),
+    "chatgpt" to ("ChatGPT" to "https://chatgpt.com/"),
+    "notion" to ("Notion" to "https://www.notion.so/"),
+    "spotify" to ("Spotify" to "https://open.spotify.com/"),
+    "netflix" to ("Netflix" to "https://www.netflix.com/"),
+    "tiktok" to ("TikTok" to "https://www.tiktok.com/"),
+    "تيك توك" to ("TikTok" to "https://www.tiktok.com/"),
+    "reddit" to ("Reddit" to "https://www.reddit.com/"),
+    "twitch" to ("Twitch" to "https://www.twitch.tv/"),
+    "linkedin" to ("LinkedIn" to "https://www.linkedin.com/"),
+    "pinterest" to ("Pinterest" to "https://www.pinterest.com/"),
+    "google drive" to ("Google Drive" to "https://drive.google.com/"),
+    "google docs" to ("Google Docs" to "https://docs.google.com/"),
+    "outlook" to ("Outlook" to "https://outlook.live.com/mail/"),
+    "signal" to ("Signal" to "https://signal.org/"),
+    "zoom" to ("Zoom" to "https://zoom.us/join"),
+    "teams" to ("Microsoft Teams" to "https://teams.microsoft.com/"),
+    "slack" to ("Slack" to "https://slack.com/"),
+    "figma" to ("Figma" to "https://www.figma.com/"),
+    "canva" to ("Canva" to "https://www.canva.com/"),
+    "ترجمة جوجل" to ("Google Translate" to "https://translate.google.com/"))
+
+private suspend fun c126WebAppUrl(name: String, givenUrl: String):
+        Pair<String, String>? {
+    val clean = name.trim()
+    val lower = clean.lowercase()
+    C126_WEB_APPS[lower]?.let { return it }
+    C126_WEB_APPS.entries.firstOrNull { lower.contains(it.key) }?.let { return it.value }
+    val url = givenUrl.trim().ifBlank {
+        when {
+            clean.startsWith("https://") || clean.startsWith("http://") -> clean
+            clean.contains('.') && !clean.contains(' ') -> "https://$clean"
+            else -> ""
+        }
+    }
+    if (url.startsWith("https://")) {
+        // تحقق وصول فعلي قبل التثبيت، لا أيقونة شكلية لرابط ميت
+        val (code, _) = try { Http.request(url, timeoutMs = 20000) }
+            catch (_: Throwable) { 0 to "" }
+        if (code in 200..499)
+            return clean.replaceFirstChar { it.uppercase() } to url
+        return null
+    }
+    // اسم غير معروف بلا رابط: جرّب النطاق الرسمي المعتاد وتحقق منه
+    val slug = lower.replace(Regex("[^a-z0-9]"), "")
+    if (slug.length in 2..30) {
+        for (candidate in listOf("https://www.$slug.com/", "https://$slug.com/")) {
+            val (code, _) = try { Http.request(candidate, timeoutMs = 15000) }
+                catch (_: Throwable) { 0 to "" }
+            if (code in 200..399)
+                return clean.replaceFirstChar { it.uppercase() } to candidate
+        }
+    }
+    return null
+}
+
+private fun c126UninstallWebApp(store: CrowStore, a: JSONObject): String {
+    val name = a.optString("name").trim().lowercase()
+    if (name.isBlank()) return "أعطني اسم التطبيق لأحذفه من سطح مكتبي."
+    val regFile = File(store.computer, "desktop-web-apps.json")
+    val arr = c126ReadJsonArray(regFile)
+    val kept = JSONArray(); var removed = ""
+    for (i in 0 until arr.length()) {
+        val o = arr.getJSONObject(i)
+        val label = o.optString("label")
+        if (label.lowercase().contains(name) || name.contains(label.lowercase()) ||
+            o.optString("id").contains(name.replace(' ', '-')))
+            removed = label
+        else kept.put(o)
+    }
+    if (removed.isBlank())
+        return "لا تطبيق ويب مثبّت باسم «${a.optString("name")}» على سطح مكتبي."
+    regFile.writeText(kept.toString(2))
+    return "حذفت «$removed» من سطح مكتبي فعلاً واختفت أيقونته."
+}

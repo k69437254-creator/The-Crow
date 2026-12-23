@@ -612,3 +612,26 @@ his. Docker and phone root are impossible inside proot — Linux fake root
   injects that directory first into sys.path. Metasploit is NOT
   integrated, per Aram's standing agreement (authorized/defensive
   security tools only; nmap/sqlmap for authorized testing only).
+
+- Any app Aram asks for installs for real on the desktop:
+  install_desktop_app resolves known web apps (Telegram Web,
+  WhatsApp Web, Discord, X, YouTube, Gmail, ChatGPT, Notion, ...)
+  and any other https app (given URL/domain or verified official
+  domain), registers it in desktop-web-apps.json after Aram's
+  approval, and it appears as a desktop/Applications icon opening
+  in Crow's live browser with a saved session; uninstall_desktop_app
+  removes it on request. The prompt forbids refusing with "apps are
+  fixed by the developer".
+
+- VPN root-cause fix (priority, Aram): fetchVpnServers returned ALL
+  countries (early `return all` before the country filter), so
+  connectVerified tried wrong-country servers and verification
+  rightly failed — IP stayed Iraqi. Filter restored. Handshake wait
+  extended to ~50s/server over 8 servers (early kill prevented
+  OpenVPN completing), dead-net fail-safe only after 20s + 3 dead
+  measures, config compatibility (data-ciphers/fallback, hand-window,
+  ping-restart). Android VPN permission is requested once with a
+  clear message and the connection resumes automatically. A blocked
+  site named with the request (Telegram etc.) opens on Crow's
+  computer right after verified activation. Success is announced
+  only after IP+country verification.

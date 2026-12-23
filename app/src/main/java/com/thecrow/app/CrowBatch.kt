@@ -183,7 +183,13 @@ fun normaliseVpnConfig(config: String, publicVpnGate: Boolean = false): String {
         "redirect-gateway def1 bypass-dhcp",
         "dhcp-option DNS 1.1.1.1",
         "dhcp-option DNS 8.8.8.8",
-        "connect-timeout 15",
+        "connect-timeout 20",
+        "connect-retry 2 5",
+        "hand-window 40",
+        "ping 10",
+        "ping-restart 90",
+        "data-ciphers AES-256-GCM:AES-128-GCM:AES-128-CBC",
+        "data-ciphers-fallback AES-128-CBC",
         "resolv-retry 2",
         "nobind",
         "verb 3"
@@ -351,7 +357,7 @@ object CrowVpnController {
                     "فما فعّلت شيئاً وهمياً. جرّب دولة ثانية أو إعداد .ovpn خاصاً."
             }
             val failures = mutableListOf<String>()
-            val attempts = servers.take(6)
+            val attempts = servers.take(8)
             for ((index, server) in attempts.withIndex()) {
                 if (cancelled()) return "أُلغي اتصال VPN فوراً."
                 currentCoroutineContext().ensureActive()
@@ -379,14 +385,21 @@ object CrowVpnController {
                 // فشل آمن سريع: خادم يقطع النت لا يبقي هاتف آرام ميتاً
                 // دقائق؛ قياسان ميتان متتاليان = إيقاف VPN فوراً واستعادة
                 // النت ثم تجربة الخادم التالي.
-                while (polls < 8 && !cancelled()) {
-                    delay(1200); polls++
+                // مصافحة OpenVPN مع خوادم مجانية قد تأخذ 15-40 ثانية؛
+                // القتل المبكر كان يمنع اكتمال الاتصال أصلاً. ننتظر حتى
+                // ~50 ثانية، ولا نحسب «موت النت» إلا بعد 20 ثانية
+                // وثلاثة قياسات ميتة متتالية (فشل آمن دون قتل مبكر).
+                val startedAt = System.currentTimeMillis()
+                while (polls < 22 && !cancelled()) {
+                    delay(2000); polls++
                     currentCoroutineContext().ensureActive()
                     after = currentIpInfo(timeoutMs = 3000)
                     if (vpnVerified(before, after, countryEn)) break
                     if (after == null) {
-                        deadMeasures++
-                        if (deadMeasures >= 2) break
+                        if (System.currentTimeMillis() - startedAt > 20_000) {
+                            deadMeasures++
+                            if (deadMeasures >= 3) break
+                        }
                     } else deadMeasures = 0
                 }
                 if (cancelled()) {

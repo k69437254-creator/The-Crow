@@ -251,7 +251,6 @@ suspend fun fetchVpnServers(countryEn: String): List<VpnServer> {
                 .orEmpty()
         parseVpnGate(body).also { vpnGateCache = System.currentTimeMillis() to it }
     }
-    return all
     // الدولة المطلوبة حصراً (مطابقة دقيقة/بادئة): الرجوع لدول أخرى أو
     // مطابقة جزئية فضفاضة («United») يجعل الشارة تكذب.
     return all

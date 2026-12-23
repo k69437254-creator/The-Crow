@@ -149,6 +149,20 @@ fun CrowDesktopScreen(store: CrowStore, back: () -> Unit,
             }
         } catch (e: Throwable) { emptyList() }
     }
+    // تطبيقات ويب ثبّتها الغراب بطلب آرام (Telegram Web وغيرها).
+    val webApps = remember(app) {
+        try {
+            val reg = File(store.computer, "desktop-web-apps.json")
+            if (!reg.exists()) emptyList()
+            else {
+                val arr = JSONArray(reg.readText())
+                (0 until arr.length()).map {
+                    val o = arr.getJSONObject(it)
+                    o.optString("id") to o.optString("label")
+                }.filter { it.first.isNotBlank() && it.second.isNotBlank() }
+            }
+        } catch (e: Throwable) { emptyList() }
+    }
     Box(Modifier.fillMaxSize().clipToBounds().background(Color(0xFF0B0507))) {
         if (wallpaper != null) Image(wallpaper.asImageBitmap(), null,
             contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
@@ -198,6 +212,11 @@ fun CrowDesktopScreen(store: CrowStore, back: () -> Unit,
                             Icons.Filled.Extension, Color(0xFFE8B93C)),
                             app == "tool:$name") { open("tool:$name") }
                     }
+                    webApps.forEach { (id, label) ->
+                        DesktopIcon(DesktopApp(id, label,
+                            Icons.Filled.Language, Color(0xFF7FC8E8)),
+                            app == id) { open(id) }
+                    }
                 }
                 // Open window.
                 androidx.compose.animation.AnimatedVisibility(app.isNotBlank(),
@@ -209,6 +228,8 @@ fun CrowDesktopScreen(store: CrowStore, back: () -> Unit,
                             app == "apps" -> "Applications"
                             app == "terminal" -> "Terminal — Linux"
                             app.startsWith("tool:") -> app.removePrefix("tool:")
+                            app.startsWith("web:") ->
+                                webApps.firstOrNull { it.first == app }?.second ?: app
                             else -> app
                         }
                     Column(Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp))
@@ -250,7 +271,8 @@ fun CrowDesktopScreen(store: CrowStore, back: () -> Unit,
                                 app == "phone" -> DesktopPhone(store)
                                 app == "trash" -> DesktopTrash(store)
                                 app == "terminal" -> DesktopTerminal(store)
-                                app == "apps" -> DesktopAppsGrid(toolApps) { open(it) }
+                                app == "apps" -> DesktopAppsGrid(toolApps, webApps) { open(it) }
+                                app.startsWith("web:") -> DesktopWebApp(store, app)
                                 app.startsWith("tool:") ->
                                     DesktopTool(store, app.removePrefix("tool:"))
                                 else -> Crow126DesktopApp(store, app) { open(it) }
@@ -355,13 +377,17 @@ private fun DesktopHome(store: CrowStore, open: (String) -> Unit) {
 }
 
 @Composable
-private fun DesktopAppsGrid(toolApps: List<String>, open: (String) -> Unit) {
+private fun DesktopAppsGrid(toolApps: List<String>,
+                            webApps: List<Pair<String, String>> = emptyList(),
+                            open: (String) -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         (DESKTOP_APPS + CROW126_DESKTOP_APPS + DesktopApp("terminal", "Terminal",
             Icons.Filled.Terminal, Color(0xFF9BE29B)) +
             toolApps.map { DesktopApp("tool:$it", it,
-                Icons.Filled.Extension, Color(0xFFE8B93C)) }).forEach { d ->
+                Icons.Filled.Extension, Color(0xFFE8B93C)) } +
+            webApps.map { DesktopApp(it.first, it.second,
+                Icons.Filled.Language, Color(0xFF7FC8E8)) }).forEach { d ->
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
                 .background(Panel2).clickable { open(d.id) }.padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically) {
@@ -1082,4 +1108,25 @@ private fun DesktopTool(store: CrowStore, name: String) {
             color = Dim, fontSize = 12.sp)
         SelectionContainer { Text(detail, color = Bone, fontSize = 13.sp) }
     }
+}
+
+/** تطبيق ويب مثبّت على سطح المكتب: يعمل بمتصفح الغراب الحي بجلسة محفوظة. */
+@Composable
+private fun DesktopWebApp(store: CrowStore, id: String) {
+    val entry = remember(id) {
+        try {
+            val reg = File(store.computer, "desktop-web-apps.json")
+            val arr = if (reg.exists()) JSONArray(reg.readText()) else JSONArray()
+            (0 until arr.length()).map { arr.getJSONObject(it) }
+                .firstOrNull { it.optString("id") == id }
+        } catch (e: Throwable) { null }
+    }
+    val url = entry?.optString("url").orEmpty()
+    LaunchedEffect(id) {
+        if (url.isNotBlank() && CrowBrowser.url.value != url)
+            CrowBrowser.open(store.appContext, url)
+    }
+    if (url.isBlank())
+        Text("هذا التطبيق لم يعد مثبّتاً على سطح المكتب.", color = Dim, fontSize = 13.sp)
+    else CrowBrowserBox(Modifier.fillMaxSize())
 }
