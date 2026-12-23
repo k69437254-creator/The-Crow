@@ -50,6 +50,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.zIndex
@@ -368,7 +369,7 @@ fun CrowApp() {
                     crow126Tool(store, "screenshot",
                         org.json.JSONObject().put("target", shotTarget),
                         { _, _ -> true }) { media ->
-                        messages.add(Msg("crow", media.caption,
+                        messages.add(Msg("crow", media.note,
                             file = media.file.absolutePath,
                             mime = mimeFor(media.file.name)))
                     } ?: "تعذّر السكرين."
@@ -1158,6 +1159,7 @@ fun MessageBubble(m: Msg, onReply: () -> Unit = {}, onReact: (String) -> Unit = 
     Row(Modifier.fillMaxWidth().scale(0.92f + 0.08f * enter),
         horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
         if (!mine) { CrowAvatar(28); Spacer(Modifier.width(4.dp)) }
+        Box(Modifier.padding(bottom = if (m.reaction.isNotBlank()) 12.dp else 0.dp)) {
         Column(Modifier.widthIn(min = 56.dp,
             max = if (m.file.isNotBlank()) 348.dp else 320.dp).wrapContentWidth()
             .clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp,
@@ -1214,20 +1216,24 @@ fun MessageBubble(m: Msg, onReply: () -> Unit = {}, onReact: (String) -> Unit = 
             if (m.file.isNotBlank()) AttachmentView(m)
             if (m.text.isNotBlank()) RichText(m.text, onOpenLink)
             Row(Modifier.align(Alignment.End), verticalAlignment = Alignment.CenterVertically) {
-                if (m.reaction.isNotBlank()) {
-                    // iPhone-style reaction chip; glyphs come from the system
-                    // emoji font (no Apple assets copied).
-                    val pop by animateFloatAsState(1f, tween(280), label = "reactionPop")
-                    Box(Modifier.scale(pop).clip(CircleShape)
-                        .background(Color(0xFF2A2A3A))
-                        .border(1.dp, Color(0xFF4A4A5E), CircleShape)
-                        .padding(horizontal = 7.dp, vertical = 2.dp)) {
-                        Text(m.reaction, fontSize = 16.sp)
-                    }
-                }
-
                 Text(if (mine) "$time ✓✓" else time, color = Dim, fontSize = 10.sp)
             }
+        }
+        if (m.reaction.isNotBlank()) {
+            // تفاعل بأسلوب آيفون: شارة دائرية تتداخل مع زاوية الفقاعة
+            // بأقصى اليسار. الرسم والخط من نظام الهاتف الحر، لا أصول
+            // Apple محمية منسوخة.
+            val pop by animateFloatAsState(1f, tween(280), label = "reactionPop")
+            Box(Modifier.align(Alignment.BottomStart)
+                .offset(x = (-8).dp, y = 10.dp).zIndex(2f).scale(pop)
+                .shadow(4.dp, CircleShape)
+                .clip(CircleShape)
+                .background(Color(0xFF26262E))
+                .border(1.5.dp, Color(0xFF0B0507), CircleShape)
+                .padding(horizontal = 7.dp, vertical = 3.dp)) {
+                Text(m.reaction, fontSize = 17.sp)
+            }
+        }
         }
     }
 }

@@ -642,3 +642,7 @@ his. Docker and phone root are impossible inside proot — Linux fake root
   «ارسل سكرين…» is handled immediately locally. Capturing other
   phone apps would need MediaProjection consent from Aram and is not
   claimed.
+
+- iPhone-style reaction: circular badge overlapping the bubble's
+  far-left bottom corner with pop animation and shadow, drawn with
+  the phone's free system emoji font (no Apple assets copied).
