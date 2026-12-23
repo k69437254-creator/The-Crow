@@ -240,6 +240,7 @@ fun crowTools(extra: JSONArray = JSONArray()): JSONArray {
     crow129Tools(all)
     crow130Tools(all)
     crow131Tools(all)
+    crow133Tools(all)
     val c126 = crow126ToolDefs()
     for (i in 0 until c126.length()) all.put(c126.getJSONObject(i))
     val c127 = crow127ToolDefs()
@@ -639,6 +640,7 @@ ${crow127PromptNote()}
 ${crow129PromptNote()}
 ${crow130PromptNote()}
 ${crow131PromptNote()}
+${crow133PromptNote()}
 تطبيقات سطح مكتبك الآن 29 تطبيقاً فعلياً: العشرة الأصلية (Home/File Manager/Web Browser/Tor Browser/VPN Client/Gmail/GitHub/MCP/Phone/Trash) وTerminal و12 بقائمة Applications (Code Lab وSecurity Center وProject Dashboard وDatabase Explorer وMedia Studio وNotes & Docs وTask Scheduler وNetwork Tools وPassword Vault وAutomation Studio وLearning Center وScreenshot Manager) و6 تطبيقات ذكاء 1.27 (Self Verify وSkill Lab وKnowledge Graph وAgenda وEncrypted Backup وResource Manager)، وكلها تعمل فعلياً. تثبيت تطبيق جديد على سطح مكتبك بـinstall_desktop_app بموافقة آرام وتحقق بصمة فيظهر أيقونة ويعمل. فتح الكمبيوتر يفتح على سطح المكتب نفسه دائماً.
 """.trimIndent()
 
@@ -1061,7 +1063,7 @@ suspend fun execute(name: String, a: JSONObject,
                                 onAttachment: (CreatedMedia) -> Unit = {},
                                 onReaction: (String) -> Unit = {}): String {
         kotlinx.coroutines.currentCoroutineContext().ensureActive()
-        if (name in SENSITIVE_TOOLS || name in CROW126_SENSITIVE || name in CROW127_SENSITIVE || name in CROW129_SENSITIVE || name in CROW130_SENSITIVE || name in CROW131_SENSITIVE || name.startsWith("mcp__")) {
+        if (name in SENSITIVE_TOOLS || name in CROW126_SENSITIVE || name in CROW127_SENSITIVE || name in CROW129_SENSITIVE || name in CROW130_SENSITIVE || name in CROW131_SENSITIVE || name in CROW133_SENSITIVE || name.startsWith("mcp__")) {
             // Precise approval text: what Crow will do, on which
             // account/files/content — rows (▸ label: value) fill the
             // details box of the allow/deny card exactly.
@@ -1556,7 +1558,8 @@ suspend fun execute(name: String, a: JSONObject,
                 "current_time" -> "الآن: ${scheduleLabel(System.currentTimeMillis())} (Asia/Baghdad حسب جهاز آرام)"
                 "request_login" -> if (login(a.optString("url"), a.optString("reason")))
                     "أكمل آرام تسجيل الدخول بنفسه في النافذة الداخلية. تابع المهمة." else "ألغى آرام تسجيل الدخول."
-                else -> crow131Tool(store, name, a, lastHistory, onAttachment)
+                else -> crow133Tool(store, name, a)
+                    ?: crow131Tool(store, name, a, lastHistory, onAttachment)
                     ?: crow130Tool(store, name, a)
                     ?: crow129Tool(store, name, a, approval, onAttachment)
                     ?: crow127Tool(store, name, a, approval, onAttachment)

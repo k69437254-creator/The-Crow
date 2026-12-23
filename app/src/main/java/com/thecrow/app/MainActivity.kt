@@ -192,7 +192,7 @@ fun CrowApp() {
     // request or while Crow actually uses the computer for his task;
     // closes on «اغلقه»/✕. «حاسوبي» is a separate full screen.
     var splitOpen by remember { mutableStateOf(false) }
-    var splitFraction by remember { mutableStateOf(0.40f) }
+    var splitFraction by remember { mutableStateOf(0.45f) }
     var splitMax by remember { mutableStateOf("none") } // none|computer
     fun openSplit() {
         splitOpen = true; splitMax = "none"; screen = "chat"
@@ -906,65 +906,80 @@ fun CrowApp() {
                                     listState.scrollToItem(total - 1)
                             }
                         }
-                        // 1.31 popup computer: small floating window at
-                        // the top (~40%) over the full-size chat, drag
-                        // its title bar to resize, ⤢ maximises, ✕ or
-                        // «اغلقه» closes. Stays composed while open, so
-                        // page/session/song survive typing below.
+                        // 1.33 popup computer (Aram's screenshot):
+                        // NO top bar above the window, slightly
+                        // bigger (~45%), and zoom/control are tiny
+                        // icons BELOW the computer screen, outside
+                        // it — never inside. Drag the icon row to
+                        // resize; ✕ or «اغلقه» closes.
                         if (splitOpen) BoxWithConstraints(
                             Modifier.align(Alignment.TopCenter)
                                 .fillMaxWidth().padding(horizontal = 8.dp)
                                 .padding(top = 6.dp)) {
+                            DisposableEffect(Unit) {
+                                CrowBrowser.popupMode.value = true
+                                onDispose {
+                                    CrowBrowser.popupMode.value = false
+                                }
+                            }
                             val popupHeight = if (splitMax == "computer")
                                 maxHeight * 0.96f
                             else maxHeight * splitFraction
-                            Column(Modifier.fillMaxWidth()
-                                .height(popupHeight)
-                                .shadow(18.dp, RoundedCornerShape(20.dp))
-                                .clip(RoundedCornerShape(20.dp))
-                                .background(Color(0xFF0D0D14))
-                                .border(1.dp, Blood.copy(alpha = 0.75f),
-                                    RoundedCornerShape(20.dp))) {
-                                Row(Modifier.fillMaxWidth()
-                                    .background(Panel2)
+                            Column(Modifier.fillMaxWidth()) {
+                                Box(Modifier.fillMaxWidth()
+                                    .height(popupHeight)
+                                    .shadow(18.dp, RoundedCornerShape(20.dp))
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .background(Color(0xFF0D0D14))
+                                    .border(1.dp, Blood.copy(alpha = 0.75f),
+                                        RoundedCornerShape(20.dp))
+                                    .clipToBounds()) {
+                                    // Only the currently open computer
+                                    // screen, never the desktop.
+                                    ComputerScreen(store, { closePopup() },
+                                        popupOnly = true) {
+                                        screen = "settings" }
+                                }
+                                // Tiny icons below/outside the screen.
+                                Row(Modifier.align(Alignment.End)
+                                    .padding(top = 3.dp, end = 4.dp)
                                     .pointerInput(Unit) {
                                         detectVerticalDragGestures { change, drag ->
                                             change.consume()
                                             splitMax = "none"
                                             splitFraction = (splitFraction +
                                                 drag / 1600f)
-                                                .coerceIn(0.25f, 0.65f)
+                                                .coerceIn(0.25f, 0.70f)
                                         }
-                                    }
-                                    .padding(horizontal = 12.dp,
-                                        vertical = 5.dp),
+                                    },
                                     verticalAlignment =
                                         Alignment.CenterVertically) {
-                                    Text("💻 كمبيوتر الغراب — اسحب لتغيير الحجم",
-                                        color = Dim, fontSize = 11.sp,
-                                        modifier = Modifier.weight(1f),
-                                        maxLines = 1)
-                                    TextButton(onClick = {
+                                    IconButton(onClick = {
                                         splitMax = if (splitMax == "computer")
-                                            "none" else "computer" }) {
-                                        Text(if (splitMax == "computer")
-                                            "تصغير" else "تكبير",
-                                            color = Bone, fontSize = 11.sp) }
+                                            "none" else "computer" },
+                                        modifier = Modifier.size(24.dp)) {
+                                        Icon(if (splitMax == "computer")
+                                            Icons.Filled.FullscreenExit
+                                            else Icons.Filled.Fullscreen,
+                                            "تكبير الكمبيوتر",
+                                            tint = Bone,
+                                            modifier = Modifier.size(14.dp)) }
+                                    IconButton(onClick = {
+                                        CrowBrowser.userControl.value =
+                                            !CrowBrowser.userControl.value },
+                                        modifier = Modifier.size(24.dp)) {
+                                        Icon(Icons.Filled.TouchApp,
+                                            "التحكم اللمسي",
+                                            tint = if (CrowBrowser
+                                                .userControl.value) Blood
+                                                else Bone,
+                                            modifier = Modifier.size(14.dp)) }
                                     IconButton(onClick = { closePopup() },
-                                        modifier = Modifier.size(28.dp)) {
+                                        modifier = Modifier.size(24.dp)) {
                                         Icon(Icons.Filled.Close,
                                             "إغلاق الكمبيوتر",
                                             tint = Color(0xFFE8A0B0),
-                                            modifier = Modifier.size(16.dp)) }
-                                }
-                                Box(Modifier.weight(1f).clipToBounds()) {
-                                    // 1.32 (Aram screenshot): popup holds
-                                    // ONLY the currently open computer
-                                    // screen (browser/app he is in),
-                                    // never the whole desktop behind it.
-                                    ComputerScreen(store, { closePopup() },
-                                        popupOnly = true) {
-                                        screen = "settings" }
+                                            modifier = Modifier.size(14.dp)) }
                                 }
                             }
                         }
@@ -2618,7 +2633,7 @@ fun CrowBrowserBox(modifier: Modifier = Modifier, showControl: Boolean = true,
                     .padding(horizontal = 6.dp, vertical = 2.dp))
         }
         // Tiny «التحكم» toggle at the bottom of the computer screen.
-        if (showControl) Row(
+        if (showControl && !CrowBrowser.popupMode.value) Row(
             Modifier.align(Alignment.BottomEnd).padding(6.dp)
                 .clip(RoundedCornerShape(10.dp))
                 .background(if (userControl) Blood else Color(0xCC111118))

@@ -130,6 +130,7 @@ fun computerAppForRequest(text: String): String? {
  *  research (web_search/deep_search) never pops anything up. */
 fun computerAppForTool(name: String): String? = when (name) {
     "browser_open", "browser_click", "browser_type", "browser_js",
+    "real_input", "real_submit",
     "full_browser", "real_browser", "screen_vision", "headless_browser",
     "computer_control", "visual_automation", "site_login",
     "account_create", "request_login", "social_browse" -> "browser"

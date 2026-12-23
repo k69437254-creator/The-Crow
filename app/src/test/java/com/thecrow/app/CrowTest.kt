@@ -964,4 +964,16 @@ class CrowTest {
         assertTrue(msg.contains("Subject: =?UTF-8?B?"))
         assertTrue(msg.endsWith("\r\n.\r\n"))
     }
+    @Test fun crow133RealInputTools() {
+        val tools = org.json.JSONArray()
+        crow133Tools(tools)
+        val names = (0 until tools.length()).map {
+            tools.getJSONObject(it).getJSONObject("function")
+                .getString("name") }
+        assertEquals(listOf("real_input", "real_submit"), names)
+        assertTrue("real_submit" in CROW133_SENSITIVE)
+        assertEquals("browser", computerAppForTool("real_input"))
+        assertEquals("browser", computerAppForTool("real_submit"))
+        assertTrue(crow133PromptNote().contains("real_input"))
+    }
 }

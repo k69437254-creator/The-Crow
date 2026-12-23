@@ -40,6 +40,9 @@ object CrowBrowser {
     /** Who drives the live WebView: false = Crow (default, touch blocked by
      *  a transparent layer), true = آرام's own touch after «التحكم». */
     val userControl = mutableStateOf(false)
+    /** 1.33: chat popup open — its control/zoom icons live BELOW the
+     *  popup outside it (Aram's order), never inside the screen. */
+    val popupMode = mutableStateOf(false)
 
     @Volatile private var view: WebView? = null
     @Volatile private var pageDone: CompletableDeferred<Boolean>? = null
