@@ -345,7 +345,10 @@ fun crow145NextAuthPhase(
     Crow145PageState.WEBVIEW_BLOCKED ->
         Crow145AuthPhase.UNSUPPORTED_LOGIN_FLOW
     Crow145PageState.CAPTCHA_OR_2FA, Crow145PageState.OTP ->
-        Crow145AuthPhase.WAITING_FOR_USER
+        // «أكملت» starts a re-check (VERIFYING), never proof; if the
+        // challenge is still really there the next read returns here.
+        if (userPressedDone) Crow145AuthPhase.VERIFYING
+        else Crow145AuthPhase.WAITING_FOR_USER
     Crow145PageState.SUBMITTING -> Crow145AuthPhase.SUBMITTING
     Crow145PageState.LOGIN_FORM -> when {
         // «أكملت» pressed but the form is still up: verify, don't claim.
@@ -439,7 +442,10 @@ fun crow145ClassifyVisionError(httpCode: Int, body: String): Crow145VisionError 
     if (has("unsupported image", "invalid image", "image format",
             "unsupported media", "unsupported file type",
             "could not process image", "unable to process image",
-            "invalid image url", "صيغة الصورة غير مدعومة"))
+            "invalid image url", "image_url is not supported",
+            "image url is not supported", "does not support image",
+            "doesn't support image", "image input is not supported",
+            "multimodal is not supported", "صيغة الصورة غير مدعومة"))
         return Crow145VisionError.UNSUPPORTED_IMAGE
     if (has("not configured", "no api key", "api key is missing",
             "api key missing", "missing api key", "no provider",
@@ -650,7 +656,7 @@ fun crow145NextLoopStep(
 /** Short Arabic instruction block for the agent's system prompt. */
 fun crow145PromptNote(): String =
     "إدراك/مصادقة: صنّف الصفحة من الأدلة قبل أي فعل، ولا تعلن تسجيل " +
-        "دخول ناجحاً إلا بعلامات حساب/خروج حقيقية وبلا حقل كلمة سر — " +
+        "دخول ناجحاً إلا بعلامات حساب/خروج حقيقية وبلا حقل كلمة سر — CAPTCHA " +
         "تغيّر الرابط، اختفاء الكابتشا، أو ضغط آرام «أكملت» وحده لا يثبت " +
         "شيئاً (يذهب للتحقق فقط). الكابتشا ورمز التحقق لآرام دائماً: " +
         "اعرضهما وانتظر، لا تجاوز. حد الإرسال 3 محاولات بفاصل 4 ثوانٍ، " +
