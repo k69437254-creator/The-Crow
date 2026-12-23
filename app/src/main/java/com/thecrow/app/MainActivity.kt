@@ -420,6 +420,32 @@ fun CrowApp() {
             messages.add(Msg("user", text)); persist()
             stopWork(); return
         }
+        // 1.44: progress question («اين وصلت بعملك») is answered
+        // from live state at once — busy or not — and NEVER read
+        // as «أوقف» (Aram live: it stopped his whole build).
+        if (att == null && text.isNotEmpty() &&
+            crow144ProgressQuestion(text)) {
+            input = ""
+            messages.add(Msg("user", text)); persist()
+            val lastStep = LiveWork.steps.lastOrNull()
+            val where = when {
+                busy -> "بعدني شغال على مهمتك يا آرام وما " +
+                    "وقفت: ${CrowTaskState.header.value}" +
+                    (lastStep?.let {
+                        " — آخر خطوة: ${it.title}" } ?: "") +
+                    ". أكمل وأرجع لك بالنتيجة والدليل."
+                store.openTaskText.isNotBlank() ->
+                    "مهمتك مفتوحة عندي: «" +
+                    store.openTaskText.take(160) +
+                    "» وآخر حالة: ${CrowTaskState.header.value}. " +
+                    "قل «واصل» وأكملها فوراً."
+                else -> "ما عندي مهمة جارية هسه يا آرام؛ " +
+                    "آخر حالة: ${CrowTaskState.header.value}. " +
+                    "اطلب وأنفّذ فوراً."
+            }
+            messages.add(Msg("crow", where)); persist()
+            return
+        }
         if ((text.isEmpty() && att == null) || busy) return
         CrowPresence.allowAgentShow()
         input = ""; pendingFile = null; pendingMime = ""

@@ -71,6 +71,10 @@ private fun crow141Contains(t: String, vararg phrases: String): Boolean =
 fun crow141IsStopRequest(text: String): Boolean {
     val t = crow141Normalize(text)
     if (t.isBlank() || t.length > 90) return false
+    // 1.44: a progress question («اين وصلت بعملك») is NEVER a
+    // stop order — Aram live: it was misread as «أوقف» and
+    // everything stopped mid-build.
+    if (crow144ProgressQuestion(text)) return false
     // "Don't stop" is the opposite order.
     if (crow141Contains(t, "لا توقف", "لا تتوقف", "لاتوقف",
             "لا توقفها", "لا توقفه", "لا تنهي", "لا تغلق"))

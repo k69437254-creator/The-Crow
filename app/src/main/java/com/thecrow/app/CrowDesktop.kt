@@ -488,14 +488,13 @@ fun CrowDesktopScreen(store: CrowStore, back: () -> Unit,
             }
             // 1.44 taskbar: start (the crow), running windows,
             // settings, live clock + real Tor/VPN state.
-            run {
-                val catalog = DESKTOP_APPS + CROW126_DESKTOP_APPS +
+            val taskbarCatalog = DESKTOP_APPS + CROW126_DESKTOP_APPS +
                     CROW127_DESKTOP_APPS +
                     toolApps.map { DesktopApp("tool:$it", it,
                         Icons.Filled.Extension, Color(0xFFE8B93C)) } +
                     webApps.map { DesktopApp(it.first, it.second,
                         Icons.Filled.Language, Color(0xFF7FC8E8)) }
-                Crow144Taskbar(windows, catalog,
+            Crow144Taskbar(windows, taskbarCatalog,
                     desktopClock(now)
                         .replace(Regex(":\\d{2} "), " "),
                     startOpen = startOpen,
@@ -508,8 +507,7 @@ fun CrowDesktopScreen(store: CrowStore, back: () -> Unit,
                             crow144Minimize(windows, id)
                         else crow144Open(windows, id)
                         syncFocused() },
-                    onSettings = { openSettings() })
-            }
+                onSettings = { openSettings() })
         }
     }
 }

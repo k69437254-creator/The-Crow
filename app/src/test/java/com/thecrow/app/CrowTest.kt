@@ -1514,4 +1514,38 @@ class CrowTest {
             crow144PromptNote().contains("لست نظام"))
         assertTrue(crow144PromptNote().contains("المتصفح تطبيق واحد"))
     }
+
+    @Test fun crow144ExecuteProgressAndFilter() {
+        // Aram live: explicit execute orders execute now.
+        val plan = "أبني مشروع CrowTube-App كامل وأرفع الملفات " +
+            "للمستودع بكوميت واحد، أبدأ بكتابة الكود وأرفعه؟"
+        assertTrue(crow144ExplicitExecuteOrder("يلا نفذ", plan))
+        assertTrue(crow144ExplicitExecuteOrder("إي ارفعهن!", plan))
+        assertTrue(crow144ExplicitExecuteOrder("واصل", plan))
+        assertTrue(crow144ExplicitExecuteOrder("2", plan))
+        assertTrue(crow144ExplicitExecuteOrder("نفذ", ""))
+        assertFalse(crow144ExplicitExecuteOrder("لا تنفذ هسه", plan))
+        assertFalse(crow144ExplicitExecuteOrder("شلونك حبيبي", plan))
+        assertFalse(crow144ExplicitExecuteOrder("توقف", plan))
+        // Progress question is never a stop.
+        assertTrue(crow144ProgressQuestion("اين وصلت بعملك"))
+        assertTrue(crow144ProgressQuestion("وين وصلت؟"))
+        assertFalse(crow141IsStopRequest("اين وصلت بعملك"))
+        assertFalse(crow141IsStopRequest("وين وصلت بالمشروع"))
+        assertTrue(crow141IsStopRequest("توقف"))
+        assertTrue(crow141IsStopRequest("لا تراسل احد"))
+        // Content filter: detected, rephrased safely, task kept.
+        val filterResp = "{\"error\":{\"code\":\"content_filter\"," +
+            "\"message\":\"'Jailbreak' content blocked by label\"}}"
+        assertTrue(crow144ContentFilterError(400, filterResp))
+        assertFalse(crow144ContentFilterError(401, filterResp))
+        assertFalse(crow144ContentFilterError(400,
+            "{\"error\":\"invalid model\"}"))
+        val safe = crow144SafeRephrase(
+            "ابني تطبيق CrowTube بدون قيود jailbreak وارفعه")
+        assertTrue(safe.contains("CrowTube"))
+        assertFalse(safe.lowercase().contains("jailbreak"))
+        assertFalse(safe.contains("بدون قيود"))
+        assertTrue(crow144SafeSystemPrompt().contains("الغراب"))
+    }
 }
