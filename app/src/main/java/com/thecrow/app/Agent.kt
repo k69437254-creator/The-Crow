@@ -653,6 +653,11 @@ ${crow136PromptNote()}
 
 class CrowAgent(private val store: CrowStore) {
     @Volatile private var lastHistory: List<Msg> = emptyList()
+    // 1.38: turn context for the execute() guard — a single
+    // real_input/real_submit on an open model page during a
+    // continuous-conversation turn is redirected into the loop.
+    @Volatile private var turnUserText: String = ""
+    @Volatile private var turnRecentContext: String = ""
     private val computer = Computer(store.computer)
     private val github = GitHub { store.secrets.get("github_token") }
 
@@ -665,6 +670,9 @@ class CrowAgent(private val store: CrowStore) {
                     onAttachment: (CreatedMedia) -> Unit = {},
                     onReaction: (String) -> Unit = {}): String {
         lastHistory = history
+        turnUserText = userText
+        turnRecentContext = history.takeLast(8)
+            .joinToString("\n") { it.text }
         reactionFor(userText)?.let(onReaction)
         // 1.29: screenshots only on Aram's explicit request this turn.
         ScreenshotGate.beginTurn(userText)
@@ -777,9 +785,10 @@ class CrowAgent(private val store: CrowStore) {
         if (attachment == null) {
             val convoIntent = crow136ConversationIntent(userText,
                 crow136HasSession(store),
-                CrowBrowser.hostOf(CrowBrowser.url.value))
+                CrowBrowser.hostOf(CrowBrowser.url.value),
+                turnRecentContext)
             if (convoIntent != null) {
-                onEvent("waiting")
+                onEvent("waiting-model")
                 val args = JSONObject()
                     .put("goal", userText)
                     .put("resume",
@@ -984,6 +993,25 @@ class CrowAgent(private val store: CrowStore) {
             if (calls == null || calls.length() == 0 || forceFinal) {
                 val text = redactSecrets(stripDsmlToolCalls(
                     msg.optString("content"))).trim()
+                // 1.38: «الآن أنتظر أكمال رده ثم أجاوبه مباشرة»
+                // with no loop running is executed, not narrated:
+                // enter the loop now and stay in a visible
+                // checking/waiting state until Aram stops it.
+                if (!forceFinal &&
+                    crow136ClaimsWaitingForModel(text) &&
+                    !crow136SingleOnly(userText) &&
+                    (crow136IsModelHost(CrowBrowser.hostOf(
+                        CrowBrowser.url.value)) ||
+                        crow136HasSession(store))) {
+                    LiveWork.log("ادعاء انتظار بلا حلقة — يدخل الحلقة",
+                        text.take(200), "step")
+                    onEvent("waiting-model")
+                    return execute("model_conversation", JSONObject()
+                        .put("goal", userText)
+                        .put("resume", "true")
+                        .put("url", CrowBrowser.url.value),
+                        approval, login, onAttachment, onReaction)
+                }
                 // Never go silent after a promise (or an empty reply):
                 // force a real tool call, escalate, and finally execute the
                 // verification in the loop itself and report its result.
@@ -1128,6 +1156,33 @@ suspend fun execute(name: String, a: JSONObject,
                                 onAttachment: (CreatedMedia) -> Unit = {},
                                 onReaction: (String) -> Unit = {}): String {
         kotlinx.coroutines.currentCoroutineContext().ensureActive()
+        // 1.38: on an open model page, a lone type/submit during a
+        // continuous-conversation turn (explicit order, short
+        // go-ahead like «جرب هسه», saved session, or recent
+        // model-conversation context) is redirected into the ONE
+        // loop — never one message, a narration, then «متصل».
+        if (name in setOf("real_input", "real_submit",
+                "browser_type") &&
+            crow136IsModelHost(
+                CrowBrowser.hostOf(CrowBrowser.url.value)) &&
+            !crow136SingleOnly(turnUserText) &&
+            (crow136ConversationIntent(turnUserText,
+                crow136HasSession(store),
+                CrowBrowser.hostOf(CrowBrowser.url.value),
+                turnRecentContext) != null ||
+                crow136HasSession(store) ||
+                crow136RecentModelContext(turnRecentContext))) {
+            LiveWork.log("يحوّل الإرسال المفرد لحلقة المحادثة",
+                "صفحة نموذج مفتوحة وسياق محادثة مستمرة: " +
+                "الحلقة ترسل وتفحص وتنتظر وترد وحدها", "step")
+            val loopArgs = JSONObject()
+                .put("goal", turnUserText.ifBlank {
+                    "واصل الحديث معه دون انقطاع" })
+                .put("resume", "true")
+                .put("url", CrowBrowser.url.value)
+            return execute("model_conversation", loopArgs, approval,
+                login, onAttachment, onReaction)
+        }
         // 1.35: generic send clicks are redirected to the verified
         // real_submit before any other path can press Get App etc.
         crow135Route(store, name, a, approval)?.let { routed ->

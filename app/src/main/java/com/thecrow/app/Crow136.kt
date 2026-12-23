@@ -129,10 +129,67 @@ fun crow136IsModelHost(host: String): Boolean {
         .any { h == it || h.endsWith(".$it") }
 }
 
+/** Short go-ahead («جرب هسه») after Aram and Crow were already
+ *  talking about the other-model conversation. */
+fun crow136IsGoAhead(text: String): Boolean {
+    val t = text.trim().lowercase()
+        .trim('.', '!', '؟', '?', '،', ' ')
+    if (t.length > 30) return false
+    return t in setOf("جرب هسه", "جرّب هسه", "جرب الان", "جرب الآن",
+        "جرّب الآن", "جرب", "يلا", "يلا جرب", "ابدأ", "ابدا",
+        "نفذ", "نفّذ", "تمام نفذ", "تمام نفّذ", "روح", "امشي",
+        "go", "try now", "start") ||
+        listOf("جرب هسه", "جرب الآن", "جرب الان").any { t.startsWith(it) }
+}
+
+/** Recent chat actually was about conversing with another model. */
+fun crow136RecentModelContext(recent: String): Boolean {
+    val t = recent.lowercase()
+    if (t.isBlank()) return false
+    val model = crow136ModelUrlFor(t) != null ||
+        listOf("النموذج الآخر", "النموذج الاخر", "نموذج آخر",
+            "محادثة النموذج", "المحادثة الطويلة").any { t.contains(it) }
+    val convo = listOf("واصل الحديث", "دون انقطاع", "بدون انقطاع",
+        "المحادثة وياه", "المحادثة معه", "النقاش وياه", "النقاش معه",
+        "انتظر رده", "أنتظر أكمال رده", "انتظر اكمال رده",
+        "أنتظر اكتمال رده", "انتظر اكتمال رده", "أجاوبه مباشرة",
+        "اجاوبه مباشرة", "يرجع يجاوبه", "حالة تنفيذ مستمر",
+        "يبقى شغال", "ابقى شغال", "لا ترجع لي", "ارسل رد ثاني",
+        "أرسل رد ثاني").any { t.contains(it) }
+    return model && convo
+}
+
+/** Final-reply narration claiming he is waiting for the other model
+ *  and will answer it — while no loop is actually running. Aram's
+ *  1.37 live case verbatim: «الآن أنتظر أكمال رده ثم أجاوبه
+ *  مباشرة» then «متصل» and silence. */
+fun crow136ClaimsWaitingForModel(text: String): Boolean {
+    val t = text.lowercase()
+    val waiting = listOf("أنتظر أكمال رده", "انتظر اكمال رده",
+        "أنتظر اكتمال رده", "انتظر اكتمال رده", "أنتظر رده",
+        "انتظر رده", "بانتظار رده", "أنتظر رد النموذج",
+        "انتظر رد النموذج", "waiting for his reply",
+        "waiting for the reply").any { t.contains(it) }
+    val willAnswer = listOf("أجاوبه", "اجاوبه", "أرد عليه",
+        "ارد عليه", "أكمل النقاش", "اكمل النقاش", "أكمل المحادثة",
+        "اكمل المحادثة", "أواصل الحديث", "اواصل الحديث")
+        .any { t.contains(it) }
+    return waiting && willAnswer
+}
+
+fun crow136SingleOnly(text: String): Boolean {
+    val t = text.lowercase()
+    return listOf("رسالة واحدة", "رساله واحده", "مرة واحدة فقط",
+        "مره واحده فقط", "بس هاي الرسالة", "بس هذه الرسالة",
+        "لا تكمل المحادثة", "لا تستمر", "لا تواصل", "وقف بعدها",
+        "توقف بعدها").any { t.contains(it) }
+}
+
 /** "start" / "resume" when Aram asks for a long model conversation
  *  or to keep one going; null otherwise (ordinary talk untouched). */
 fun crow136ConversationIntent(text: String, hasSession: Boolean,
-                              currentHost: String): String? {
+                              currentHost: String,
+                              recentContext: String = ""): String? {
     val t = text.lowercase()
     val modelCtx = crow136ModelUrlFor(text) != null ||
         listOf("النموذج الآخر", "النموذج الاخر", "نموذج آخر", "نموذج اخر",
@@ -157,11 +214,28 @@ fun crow136ConversationIntent(text: String, hasSession: Boolean,
     val convoCtx = modelCtx || listOf("المحادثة", "محادثة", "النقاش",
         "نقاش", "الحوار", "حوار", "الحديث", "حديث", "وياه", "معه",
         "يرد عليك", "رده", "الرد").any { t.contains(it) }
+    if (crow136SingleOnly(text)) return null
     if (t.contains("استأنف محادثة النموذج") ||
         t.contains("استأنف المحادثة الطويلة")) return "resume"
     if (continueWords && convoCtx &&
         (hasSession || pageOpen || modelCtx)) return "resume"
     if (continueWords && hasSession && t.length <= 40) return "resume"
+    // 1.38 root (Aram live, DeepSeek open): he said «جرب هسه» after
+    // the continuous-conversation talk, no explicit continue word
+    // in that short message, so the deterministic intent missed,
+    // the LLM sent ONE message and narrated waiting, then «متصل».
+    // A short go-ahead / continue word with a model page open, a
+    // saved session, or recent model-conversation context IS the
+    // order to enter the loop. An explicit other task («استمر
+    // بالبحث») is never hijacked.
+    val otherTask = listOf("بالبحث", "ابحث", "صورة", "فيديو",
+        "اغنية", "أغنية", "يوتيوب", "اخبار", "أخبار", "بناء",
+        "تطبيق").any { t.contains(it) }
+    val modelPage = crow136IsModelHost(currentHost)
+    val recentCtx = crow136RecentModelContext(recentContext)
+    if (!otherTask && (crow136IsGoAhead(text) || continueWords) &&
+        (modelPage || (hasSession && recentCtx) ||
+            (pageOpen && recentCtx))) return "resume"
     val startWords = listOf("حاور", "ناقش", "تحدث", "تكلم", "راسل",
         "دردش", "محادثة طويلة", "حوار طويل", "نقاش طويل",
         "بدون ما اتدخل", "بدون تدخلي", "بدون ما أتدخل",
@@ -623,10 +697,16 @@ private suspend fun crow136WaitReply(store: CrowStore,
     LiveWork.log("ينتظر رد النموذج الآخر",
         "الجولة ${s.round}: أرسلت وأنتظر اكتمال التوليد في ${s.host} " +
         "دون إبلاغ آرام بكل خطوة", "step")
+    CrowTaskState.progress(store, "waiting-model",
+        "يفحص وينتظر اكتمال رد ${s.host} — الجولة ${s.round}")
     while (true) {
         currentCoroutineContext().ensureActive()
         val now = System.currentTimeMillis()
         CrowTaskState.lastProgressAt = now
+        // Visible executing state the whole wait, never «متصل»
+        // while the loop is polling the other model's reply.
+        CrowTaskState.header.value =
+            "الغراب يفحص وينتظر اكتمال رد ${s.host}…"
         val snap = crow136Snapshot()
         if (snap.captcha) return Crow136Wait("captcha", lastReply, snap)
         if (snap.otp) return Crow136Wait("otp", lastReply, snap)
@@ -661,8 +741,8 @@ private suspend fun crow136WaitReply(store: CrowStore,
         }
         if (now - lastLog >= 60_000L) {
             lastLog = now
-            CrowTaskState.progress(store, "waiting",
-                "ينتظر اكتمال رد ${s.host} — الجولة ${s.round}")
+            CrowTaskState.progress(store, "waiting-model",
+                "يفحص وينتظر اكتمال رد ${s.host} — الجولة ${s.round}")
             LiveWork.log("ما زال ينتظر رد النموذج الآخر",
                 "مرت ${(now - started) / 1000} ثانية؛ " +
                 if (snap.generating)
@@ -728,6 +808,30 @@ suspend fun crow136Tool(store: CrowStore, name: String,
             a.optString("max_rounds"), 1000, 1, 5000)
         if (firstMessage.isNotBlank()) s.pendingText = firstMessage
     }
+    // 1.38: the live open model page wins over a stale saved
+    // session on another host — Aram's open thread is the
+    // conversation, never reload an old page and lose it.
+    var adoptedOpenPage = false
+    if (resume) {
+        val openUrl = CrowBrowser.url.value
+        val openHost = CrowBrowser.hostOf(openUrl)
+        if (openUrl.isNotBlank() && openUrl != "about:blank" &&
+            crow136IsModelHost(openHost) &&
+            openHost != CrowBrowser.hostOf(s.url)) {
+            s.url = openUrl
+            s.exchanges.clear()
+            s.baseline = emptyList()
+            s.lastSent = ""
+            s.lastReply = ""
+            s.pendingText = ""
+            s.replies = 0
+            s.phase = "ready_to_send"
+            adoptedOpenPage = true
+            LiveWork.log("يتبنى صفحة النموذج المفتوحة",
+                "الخيط الحي في $openHost هو المحادثة؛ أكمله " +
+                "بدل جلسة قديمة بموقع آخر", "step")
+        }
+    }
     if (s.url.isBlank() || s.url == "about:blank")
         return "model_conversation: ما عندي صفحة نموذج مفتوحة ولا " +
             "رابط محدد. افتح ChatGPT/Gemini/DeepSeek بكمبيوتري أو " +
@@ -752,7 +856,8 @@ suspend fun crow136Tool(store: CrowStore, name: String,
         // session (Aram's live Qwen case): seed from the newest page
         // message so the loop replies to it instead of opening anew
         // or sending one message and returning to Aram.
-        if (resume && saved == null && s.exchanges.isEmpty() &&
+        if (resume && (saved == null || adoptedOpenPage) &&
+            s.exchanges.isEmpty() &&
             s.phase == "ready_to_send" && s.pendingText.isBlank()) {
             val last = snap.candidates.lastOrNull { it.trim().length >= 2 }
             if (!last.isNullOrBlank()) {

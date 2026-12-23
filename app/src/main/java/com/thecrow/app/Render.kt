@@ -400,6 +400,7 @@ fun activityLabel(key: String): String = when (key) {
     "verifying" -> "يتأكد"
     "checking" -> "يفحص"
     "waiting" -> "ينتظر"
+    "waiting-model" -> "يفحص وينتظر اكتمال الرد"
     "waiting-approval" -> "ينتظر موافقتك"
     "waiting-login" -> "ينتظر تسجيل دخولك"
     "analyzing" -> "يحلل"

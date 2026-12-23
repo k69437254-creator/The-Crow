@@ -26,7 +26,8 @@ fun phaseForActivity(key: String): CrowPhase = when (key) {
     "writing" -> CrowPhase.WRITING
     "analyzing" -> CrowPhase.ANALYZING
     "generating" -> CrowPhase.GENERATING
-    "waiting", "waiting-approval", "waiting-login" -> CrowPhase.WAITING
+    "waiting", "waiting-approval", "waiting-login",
+        "waiting-model" -> CrowPhase.WAITING
     "waiting-network" -> CrowPhase.WAITING_NETWORK
     else -> CrowPhase.THINKING
 }
@@ -98,6 +99,8 @@ object CrowTaskState {
         header.value = when (key) {
             "waiting-approval" -> "الغراب ينتظر موافقتك…"
             "waiting-login" -> "الغراب ينتظر تسجيل دخولك…"
+            "waiting-model" ->
+                "الغراب يفحص وينتظر اكتمال الرد…"
             else -> headerForPhase(p)
         }
         if (note.isNotBlank()) detail.value = note.take(200)

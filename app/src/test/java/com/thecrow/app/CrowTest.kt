@@ -1067,7 +1067,34 @@ class CrowTest {
         assertEquals(null, crow136ConversationIntent(
             "استمر بالبحث عن اخبار ريال مدريد", false, ""))
         assertEquals(null, crow136ConversationIntent(
+            "استمر بالبحث عن اخبار ريال مدريد", false,
+            "chat.deepseek.com"))
+        assertEquals(null, crow136ConversationIntent(
             "شلونك حبيبي", true, "chat.deepseek.com"))
+        // 1.38 root (Aram live, DeepSeek open): «جرب هسه» after the
+        // continuous-conversation talk must enter the loop.
+        assertEquals("resume", crow136ConversationIntent(
+            "جرب هسه", false, "chat.deepseek.com",
+            "واصل الحديث معه دون انقطاع"))
+        assertEquals("resume", crow136ConversationIntent(
+            "جرب هسه", true, "",
+            "حاور DeepSeek وواصل الحديث معه دون انقطاع"))
+        assertEquals("resume", crow136ConversationIntent(
+            "استمر", false, "chat.deepseek.com"))
+        assertEquals(null, crow136ConversationIntent(
+            "جرب هسه", false, ""))
+        assertEquals(null, crow136ConversationIntent(
+            "اكتب له رسالة واحدة بس", false, "chat.deepseek.com"))
+        assertTrue(crow136IsGoAhead("جرب هسه"))
+        assertFalse(crow136IsGoAhead("شلونك حبيبي"))
+        assertTrue(crow136RecentModelContext(
+            "الآن أنتظر أكمال رده ثم أجاوبه مباشرة. " +
+            "المحادثة الجديدة على chat.deepseek.com"))
+        // Waiting narration with no loop running is executed.
+        assertTrue(crow136ClaimsWaitingForModel(
+            "الآن أنتظر أكمال رده ثم أجاوبه مباشرة."))
+        assertFalse(crow136ClaimsWaitingForModel(
+            "أنتظر ردك يا آرام"))
         // Known model pages.
         assertEquals("https://chatgpt.com/",
             crow136ModelUrlFor("حاور chatgpt"))
