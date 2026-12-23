@@ -719,7 +719,10 @@ private suspend fun crow136BrainReplyResilient(
  *  failure — it retries until verified, a real blocker, or Aram
  *  stops it. */
 fun crow136SendRetryWaitSec(attempt: Int): Long =
-    minOf(60L, 3L shl minOf((attempt - 1).coerceAtLeast(0), 4))
+    // 3, 6, 12, 24, 48, then the 60s cap. The shift must be
+    // allowed to reach 5 (3 shl 5 = 96) or the wait would be
+    // stuck at 48 forever and never reach the intended cap.
+    minOf(60L, 3L shl minOf((attempt - 1).coerceAtLeast(0), 5))
 
 private data class Crow136Wait(val kind: String, val reply: String,
                                val snap: Crow136Snapshot)

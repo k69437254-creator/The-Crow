@@ -1164,6 +1164,8 @@ class CrowTest {
         // it — never a return asking him to say «استمر».
         assertEquals(3L, crow136SendRetryWaitSec(1))
         assertEquals(6L, crow136SendRetryWaitSec(2))
+        assertEquals(12L, crow136SendRetryWaitSec(3))
+        assertEquals(24L, crow136SendRetryWaitSec(4))
         assertEquals(48L, crow136SendRetryWaitSec(5))
         assertEquals(60L, crow136SendRetryWaitSec(6))
         assertEquals(60L, crow136SendRetryWaitSec(100))
