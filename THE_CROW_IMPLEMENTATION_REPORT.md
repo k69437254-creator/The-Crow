@@ -733,3 +733,8 @@ his. Docker and phone root are impossible inside proot — Linux fake root
   calls; unparseable blocks are stripped (`stripDsmlToolCalls`) from
   the final reply, assistant history and `splitReply`, and secrets are
   redacted — raw DSML never reaches chat or logs.
+- CI evidence: head `1e7fb2776418939989c82a53dc0cba49342250e8` green on
+  all three workflows (Android runs 51217295744 + 51217295625, Android
+  Release Signed run 51217295590), unit tests included. Earlier failures
+  in this batch (missing return, DSML prefix) were read from real
+  annotations and fixed root-cause. No Release published for 1.27.0.
