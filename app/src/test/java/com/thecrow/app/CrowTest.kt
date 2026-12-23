@@ -1609,10 +1609,12 @@ class CrowTest {
         val back = Crow145AuthCheckpoint.fromJson(cp.toJson())
         assertEquals("x.test", back?.host)
         assertFalse(cp.toJson().toString().contains("password"))
-        // Submit guard: cap + spacing.
-        assertFalse(crow145MaySubmit(cp.copy(submitCount = 3), 999999L))
-        assertFalse(crow145MaySubmit(cp.copy(updatedAt = 10000L), 11000L))
-        assertTrue(crow145MaySubmit(cp.copy(updatedAt = 10000L), 20000L))
+        // Submit guard: cap + spacing + never while waiting on the user.
+        val filling = cp.copy(phase = Crow145AuthPhase.FILLING)
+        assertFalse(crow145MaySubmit(filling.copy(submitCount = 3), 999999L))
+        assertFalse(crow145MaySubmit(filling.copy(updatedAt = 10000L), 11000L))
+        assertTrue(crow145MaySubmit(filling.copy(updatedAt = 10000L), 20000L))
+        assertFalse(crow145MaySubmit(cp.copy(updatedAt = 10000L), 20000L))
     }
 
     @Test fun crow145VisionErrorClassification() {
