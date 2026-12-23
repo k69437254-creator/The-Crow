@@ -55,6 +55,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.ui.text.font.FontWeight
@@ -185,6 +186,14 @@ fun CrowApp() {
     var showTor by remember { mutableStateOf(false) }
     var showCaps by remember { mutableStateOf(false) }
     var lastComputerTask by remember { mutableStateOf(false) }
+    // 1.30 split screen: computer pane (top ~35%) + chat (bottom ~65%)
+    // live together; opened only on Aram's explicit request and closed
+    // only by him. The pane stays composed while open, so its WebView,
+    // page, session and playing audio/video survive chatting below.
+    var splitOpen by remember { mutableStateOf(false) }
+    var splitFraction by remember { mutableStateOf(0.35f) }
+    var splitMax by remember { mutableStateOf("none") } // none|computer|chat
+    fun openSplit() { splitOpen = true; splitMax = "none"; screen = "chat" }
     var workJob by remember { mutableStateOf<Job?>(null) }
     var pendingVpn by remember { mutableStateOf<Pair<String, String>?>(null) }
     var pendingVpnSite by remember { mutableStateOf("") }
@@ -233,7 +242,7 @@ fun CrowApp() {
             if (openAfter.isNotBlank() &&
                 VpnState.activeCountry.value.isNotBlank()) {
                 CrowBrowser.open(ctx, openAfter)
-                CrowDesktopState.show("browser"); screen = "computer"
+                CrowDesktopState.show("browser"); openSplit()
                 messages.add(Msg("crow",
                     "فتحت لك الموقع بعد تفعيل VPN المتحقق: $openAfter"))
                 persist()
@@ -434,7 +443,7 @@ fun CrowApp() {
         if (att == null && isDesktopShowRequest(text)) {
             messages.add(Msg("user", text)); persist()
             CrowDesktopState.show("")
-            screen = "computer"
+            openSplit()
             messages.add(Msg("crow",
                 "هذا سطح مكتبي الحقيقي قدامك يا آرام — تطبيقاتي على اليسار والدوك تحت، اضغط أي تطبيق يفتح فعلياً."))
             persist(); return
@@ -609,7 +618,7 @@ fun CrowApp() {
                 screen == "settings" -> SettingsScreen(store) { screen = "chat" }
                 screen == "computer" -> ComputerScreen(store, { screen = "chat" }) { screen = "settings" }
                 screen == "live" -> LiveWorkScreen({ screen = "chat" }) {
-                    CrowDesktopState.show("browser"); screen = "computer"
+                    CrowDesktopState.show("browser"); openSplit()
                 }
                 else -> Column(Modifier.fillMaxSize()) {
                     // WhatsApp/Matheux-style header
@@ -716,7 +725,7 @@ fun CrowApp() {
                                 Text("الإعدادات ⚙", color = Color.White, fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold, maxLines = 1)
                             }
-                            Button(onClick = { CrowDesktopState.show(""); screen = "computer" },
+                            Button(onClick = { CrowDesktopState.show(""); openSplit() },
                                 modifier = Modifier.weight(1f),
                                 colors = ButtonDefaults.buttonColors(containerColor = Panel2),
                                 shape = RoundedCornerShape(16.dp),
@@ -725,6 +734,55 @@ fun CrowApp() {
                                 Spacer(Modifier.width(4.dp))
                                 Text("حاسوبي", color = Bone, fontSize = 14.sp, maxLines = 1)
                             }
+                        }
+                    }
+                    if (splitOpen) {
+                        // Computer pane: stays composed (WebView/session/
+                        // audio alive) even when chat is maximised — then
+                        // it shrinks to 1dp instead of being destroyed.
+                        Box(Modifier.fillMaxWidth()
+                            .then(if (splitMax == "chat")
+                                Modifier.height(1.dp)
+                            else Modifier.weight(
+                                if (splitMax == "computer") 1f
+                                else splitFraction))
+                            .clipToBounds()) {
+                            ComputerScreen(store, { splitOpen = false }) {
+                                screen = "settings" }
+                        }
+                        // Drag handle + maximise/close (Aram only).
+                        Row(Modifier.fillMaxWidth().height(34.dp)
+                            .background(Panel2)
+                            .pointerInput(Unit) {
+                                detectVerticalDragGestures { change, drag ->
+                                    change.consume()
+                                    splitMax = "none"
+                                    splitFraction = (splitFraction +
+                                        drag / 1400f).coerceIn(0.2f, 0.7f)
+                                }
+                            }
+                            .padding(horizontal = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Text("═ كمبيوتر الغراب ═ اسحب لتغيير الحجم",
+                                color = Dim, fontSize = 11.sp,
+                                modifier = Modifier.weight(1f), maxLines = 1)
+                            TextButton(onClick = {
+                                splitMax = if (splitMax == "computer")
+                                    "none" else "computer" }) {
+                                Text(if (splitMax == "computer")
+                                    "تصغير" else "تكبير الكمبيوتر",
+                                    color = Bone, fontSize = 11.sp) }
+                            TextButton(onClick = {
+                                splitMax = if (splitMax == "chat")
+                                    "none" else "chat" }) {
+                                Text(if (splitMax == "chat")
+                                    "إظهار الكمبيوتر" else "تكبير المحادثة",
+                                    color = Bone, fontSize = 11.sp) }
+                            IconButton(onClick = { splitOpen = false },
+                                modifier = Modifier.size(30.dp)) {
+                                Icon(Icons.Filled.Close, "إغلاق الكمبيوتر",
+                                    tint = Color(0xFFE8A0B0),
+                                    modifier = Modifier.size(17.dp)) }
                         }
                     }
                     if (crashLog.isNotBlank()) {
@@ -750,7 +808,10 @@ fun CrowApp() {
                     // request; background browsing never opens it.
                     if (busy && lastComputerTask)
                         LiveWorkCard { screen = "live" }
-                    Box(Modifier.weight(1f)) {
+                    Box(Modifier.weight(
+                        if (!splitOpen) 1f
+                        else if (splitMax == "computer") 0.001f
+                        else 1f - splitFraction)) {
                         FeatherBackground()
                         val listState = rememberLazyListState()
                         // Reading old messages must never be yanked away by a
