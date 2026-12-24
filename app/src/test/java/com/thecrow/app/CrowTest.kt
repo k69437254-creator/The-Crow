@@ -3005,7 +3005,7 @@ class CrowTest {
 
     @Test fun crow164LongPressSwipeMenuAndNoFalseCompletion() {
         // 1) long-press options, a little under a second (1.72)
-        assertEquals(850L, CROW164_LONG_PRESS_MS)
+        assertEquals(750L, CROW164_LONG_PRESS_MS)
         // 2) reply = swipe left only; right swipe never moves it
         assertEquals(0f, crow164SwipeOffsetDp(40f))
         assertEquals(-96f, crow164SwipeOffsetDp(-200f))
@@ -3052,8 +3052,8 @@ class CrowTest {
     }
 
     @Test fun crow165LongPressGateCardAndNameCard() {
-        // 1) 850ms exactly, both constants agree
-        assertEquals(850L, CROW165_LONG_PRESS_MS)
+        // 1) 750ms exactly, both constants agree
+        assertEquals(750L, CROW165_LONG_PRESS_MS)
         assertEquals(CROW165_LONG_PRESS_MS, CROW164_LONG_PRESS_MS)
         // 2) ready-search gate card (clockmauytinaram scenario):
         // Crow's question above, allow/deny each send a real chat
@@ -3107,8 +3107,8 @@ class CrowTest {
     @Test fun crow168StaticSendDesktopNameIconViewer() {
         assertFalse(CROW168_SEND_BUTTON_ANIMATED)
         assertEquals("Crow Agent", CROW168_APP_NAME)
-        assertEquals(850L, CROW168_LONG_PRESS_MS)
-        assertEquals(850L, CROW164_LONG_PRESS_MS)
+        assertEquals(750L, CROW168_LONG_PRESS_MS)
+        assertEquals(750L, CROW164_LONG_PRESS_MS)
         assertTrue(CROW168_DESKTOP_TILE_DP < 50)
         assertTrue(CROW168_DESKTOP_GRID_TILE_DP < 54)
         assertEquals(184, CROW168_IMAGE_THUMB_MAX_DP)
@@ -3129,7 +3129,7 @@ class CrowTest {
 
     @Test fun crow172AvatarGalleryDesktopCleanup() {
         // long-press a little shorter, not much
-        assertEquals(850L, CROW172_LONG_PRESS_MS)
+        assertEquals(750L, CROW172_LONG_PRESS_MS)
         assertEquals(CROW172_LONG_PRESS_MS, CROW164_LONG_PRESS_MS)
         // grouped images: gallery layout + overflow
         assertEquals(1, crow172GalleryColumns(1))
@@ -3371,6 +3371,8 @@ class CrowTest {
         // composer line moves exactly as before (آرام addition)
         assertTrue(CROW183_COMPOSER_MOTION_AS_BEFORE)
         assertEquals(3200, CROW183_COMPOSER_SWEEP_MS)
+        assertEquals(750L, CROW183_LONG_PRESS_MS)
+        assertEquals(CROW183_LONG_PRESS_MS, CROW164_LONG_PRESS_MS)
         // dots are born on the taskbar line and end at the top
         assertEquals(CROW183_DOT_ORIGIN_Y, crow183DotY(0f), 0.001f)
         assertEquals(CROW183_DOT_TOP_Y, crow183DotY(1f), 0.001f)

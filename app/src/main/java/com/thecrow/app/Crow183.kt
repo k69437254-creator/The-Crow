@@ -82,3 +82,7 @@ fun crow183DotAlpha(progress: Float): Float {
 /** Dots shrink gently as they rise and fade. */
 fun crow183DotRadiusScale(progress: Float): Float =
     1f - 0.45f * progress.coerceIn(0f, 1f)
+
+/** Addition during execution (آرام): «قلل مدة الضغط على
+ * الرسالة قليلا» — long-press a little shorter: 750ms. */
+const val CROW183_LONG_PRESS_MS = 750L

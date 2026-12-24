@@ -15,7 +15,7 @@ package com.thecrow.app
  */
 
 const val CROW168_APP_NAME = "Crow Agent"
-const val CROW168_LONG_PRESS_MS = 850L
+const val CROW168_LONG_PRESS_MS = 750L
 const val CROW168_SEND_BUTTON_ANIMATED = false
 const val CROW168_DESKTOP_TILE_DP = 40
 const val CROW168_DESKTOP_GRID_TILE_DP = 46

@@ -26,7 +26,7 @@ package com.thecrow.app
  */
 
 /** Long-press duration before message options open (آرام: 1.85s). */
-const val CROW164_LONG_PRESS_MS = 850L
+const val CROW164_LONG_PRESS_MS = 750L
 
 /** Swipe-left reply: visual offset clamp + trigger (dp values). */
 const val CROW164_SWIPE_MAX_DP = 96f

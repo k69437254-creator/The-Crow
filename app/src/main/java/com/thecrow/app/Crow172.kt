@@ -21,7 +21,7 @@ import androidx.compose.ui.graphics.Color
  *    bar always stays visible, luxurious.
  */
 
-const val CROW172_LONG_PRESS_MS = 850L
+const val CROW172_LONG_PRESS_MS = 750L
 const val CROW172_WINDOW_HEIGHT_FRACTION = 0.75f
 const val CROW172_MAX_IMAGES = 10
 const val CROW172_DESKTOP_SIDE_RAIL = false
