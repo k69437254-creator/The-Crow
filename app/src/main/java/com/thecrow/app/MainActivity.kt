@@ -160,6 +160,10 @@ fun CrowApp() {
     // MonotonicFrameClock أبداً (النطاق المخصص أعلاه بلا ساعة إطارات).
     val uiScope = rememberCoroutineScope()
     var screen by remember { mutableStateOf("chat") }
+    // 1.63: ask the user's own name on first open (once), so Crow
+    // calls every person by their name, not آرام for everyone.
+    var askName by remember { mutableStateOf(store.userName.isBlank()) }
+    var nameInput by remember { mutableStateOf("") }
     if (askName) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { },
@@ -196,10 +200,6 @@ fun CrowApp() {
         })
         if (isEmpty()) add(Msg("crow", CROW_WELCOME))
     } }
-    // 1.63: ask the user's own name on first open (once), so Crow
-    // calls every person by their name, not آرام for everyone.
-    var askName by remember { mutableStateOf(store.userName.isBlank()) }
-    var nameInput by remember { mutableStateOf("") }
     var input by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("متصل") }

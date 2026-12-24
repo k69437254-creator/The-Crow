@@ -727,7 +727,7 @@ class CrowAgent(private val store: CrowStore) {
     // app_build_custom has run in the same turn.
     @Volatile private var turnBuildToolRan: Boolean = false
     // 1.63 one-task lock: repo/project this turn is locked onto.
-    @Volatile private var turnLockedTarget: String = 
+    @Volatile private var turnLockedTarget: String = ""
     private val computer = Computer(store.computer)
     private val github = GitHub { store.secrets.get("github_token") }
 
