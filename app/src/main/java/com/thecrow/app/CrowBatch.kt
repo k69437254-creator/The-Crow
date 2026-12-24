@@ -71,6 +71,7 @@ fun parseVpnIntent(text: String): VpnIntent? {
         return VpnIntent("check")
     if (question) return null // سؤال/شرح عن VPN: يذهب للوكيل طبيعياً
     val activate = word("فعل", "شغل", "اتصل", "بدل", "غير", "حول",
+        "افتح", "افتحلي", "شغلي", "فعلي", "open",
         "activate", "connect", "start", "switch", "change") ||
         t.contains("turn on")
     if (!activate) return null
@@ -100,7 +101,8 @@ fun parseTorIntent(text: String): TorIntent? {
     val question = word("شنو", "هل", "شلون", "كيف", "ليش", "لماذا",
         "رايك", "يعني", "ما هو", "شنهي")
     if (question) return null
-    val activate = word("فعل", "شغل", "اتصل", "activate", "connect",
+    val activate = word("فعل", "شغل", "اتصل", "افتح", "افتحلي",
+        "شغلي", "فعلي", "open", "activate", "connect",
         "start") || t.contains("turn on")
     if (!activate) return null
     return TorIntent("activate")

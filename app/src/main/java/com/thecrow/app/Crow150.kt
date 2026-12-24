@@ -41,7 +41,7 @@ fun crow150AppKind(feature: String): String {
         "مقاطع", "clip", "ريلز", "reels")
     return when {
         download && video -> "youtube_downloader"
-        c150Has(f, "حاسبة", "calculator", "عمليات حسابية", "arithmetic") ->
+        c150Has(f, "حاسبة", "calculator", "حسابية", "حساب", "arithmetic") ->
             "calculator"
         c150Has(f, "مؤقت", "منبه", "timer", "stopwatch", "ساعة توقيت",
             "عد تنازلي", "countdown", "بومودورو", "pomodoro") -> "timer"
@@ -49,6 +49,11 @@ fun crow150AppKind(feature: String): String {
             "convert units", "تحويل عملات", "currency") -> "converter"
         c150Has(f, "ملاحظات", "notes", "مذكرة", "يوميات", "diary") ->
             "notes"
+        // Games / media players / cameras need model-written code
+        // through app_build_custom, not the records engine.
+        c150Has(f, "لعبة", "game", "سباق", "racing", "مشغل فيديو",
+            "كاميرا", "camera", "متصفح", "browser", "رسم", "drawing") ->
+            "custom"
         // The general workspace engine: any app whose core is records
         // the user creates / tracks / organises / searches — expenses,
         // habits, tasks, shopping, recipes, workouts, study, reading,
