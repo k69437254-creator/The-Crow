@@ -3004,8 +3004,8 @@ class CrowTest {
     }
 
     @Test fun crow164LongPressSwipeMenuAndNoFalseCompletion() {
-        // 1) long-press options after a full 3 seconds
-        assertEquals(3000L, CROW164_LONG_PRESS_MS)
+        // 1) long-press options after 1.85 seconds (1.65)
+        assertEquals(1850L, CROW164_LONG_PRESS_MS)
         // 2) reply = swipe left only; right swipe never moves it
         assertEquals(0f, crow164SwipeOffsetDp(40f))
         assertEquals(-96f, crow164SwipeOffsetDp(-200f))
@@ -3049,5 +3049,43 @@ class CrowTest {
         assertEquals(null, crow164CompletionIssue("خلصت قهوتي 😂",
             emptyList(), "ordinary", false, false))
         assertFalse(crow164HonestIncomplete().contains("خلصت يا"))
+    }
+
+    @Test fun crow165LongPressGateCardAndNameCard() {
+        // 1) 1.85s exactly, both constants agree
+        assertEquals(1850L, CROW165_LONG_PRESS_MS)
+        assertEquals(CROW165_LONG_PRESS_MS, CROW164_LONG_PRESS_MS)
+        // 2) ready-search gate card (clockmauytinaram scenario):
+        // Crow's question above, allow/deny each send a real chat
+        // message and he executes based on it
+        val card = crow165GateCard("ready-search",
+            "كتابة مشروع تطبيق جديد قبل البحث الجاهز",
+            "github_push_one_commit")
+        assertTrue(crow165IsGateCardTitle(card.title))
+        assertTrue(card.question.contains("بوابة البحث الجاهز"))
+        assertEquals(card.allowMessage,
+            crow165GateAnswerMessage(card.detail, true))
+        assertEquals(card.denyMessage,
+            crow165GateAnswerMessage(card.detail, false))
+        assertTrue(card.allowMessage.startsWith("سماح:"))
+        assertTrue(card.denyMessage.contains("ابحث عن جاهز أولاً"))
+        // neighbours: one-commit + task-lock + generic gate
+        assertEquals("one-commit", crow165GateKind(
+            "رفع ملف-ملف لمشروع تطبيق جديد"))
+        assertEquals("ready-search", crow165GateKind(
+            "كتابة مشروع تطبيق جديد قبل البحث الجاهز"))
+        val lock = crow165GateCard("task-lock", "قفل", "x", "a ← b")
+        assertTrue(lock.denyMessage.contains("ابقَ على مهمتك"))
+        assertTrue(crow165GateCard("gate", "سبب")
+            .allowMessage.startsWith("سماح:"))
+        // ordinary approval is not a gate card, no fake message
+        assertFalse(crow165IsGateCardTitle("رفع ملف إلى GitHub"))
+        assertEquals("", crow165GateAnswerMessage(
+            "تفاصيل عادية", true))
+        // question renders above the card via approvalView
+        val view = approvalView(card.title, card.detail)
+        assertEquals(card.question, view.question)
+        assertTrue(view.rows.any { it.first == "عند السماح" })
+        assertTrue(view.rows.any { it.first == "عند الرفض" })
     }
 }

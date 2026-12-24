@@ -3,8 +3,8 @@ package com.thecrow.app
 /**
  * 1.64 — آرام's five live complaints, fixed at their roots:
  *
- * 1. Long-press on a message takes a full 3 seconds before the
- *    options open (his explicit correction: «لازم تصير 3 ثواني»).
+ * 1. Long-press on a message takes 1.85 seconds before the
+ *    options open (1.65 correction of the 3 seconds of 1.64).
  * 2. No «رد» row in the options; reply is swipe-the-message-left
  *    with a crow-style swipe effect. The quote bar above the input
  *    and the agent understanding the quoted message stay (1.62).
@@ -25,8 +25,8 @@ package com.thecrow.app
  *    task open for self-resume instead of lying.
  */
 
-/** Long-press duration before message options open (آرام: 3s). */
-const val CROW164_LONG_PRESS_MS = 3000L
+/** Long-press duration before message options open (آرام: 1.85s). */
+const val CROW164_LONG_PRESS_MS = 1850L
 
 /** Swipe-left reply: visual offset clamp + trigger (dp values). */
 const val CROW164_SWIPE_MAX_DP = 96f

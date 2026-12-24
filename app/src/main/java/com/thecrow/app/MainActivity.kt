@@ -171,33 +171,93 @@ fun CrowApp() {
     var askName by remember { mutableStateOf(store.userName.isBlank()) }
     var nameInput by remember { mutableStateOf("") }
     if (askName) {
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { },
-            title = { Text("شنو اسمك؟", color = Bone) },
-            text = {
-                Column {
-                    Text("حتى أناديك باسمك دائماً. تكدر تغيّره بعدين من الإعدادات.",
-                        color = Dim, fontSize = 13.sp)
-                    Spacer(Modifier.height(10.dp))
-                    OutlinedTextField(nameInput, { nameInput = it },
-                        Modifier.fillMaxWidth(),
-                        label = { Text("اسمك") }, singleLine = true)
-                }
-            },
-            confirmButton = {
-                Button(onClick = {
-                    val n = crow163CleanUserName(nameInput)
-                    if (n.isNotBlank()) {
-                        store.userName = n; askName = false
+        // 1.65: luxurious dark/blood name card in Crow's identity,
+        // never the plain white dialog.
+        Dialog(onDismissRequest = { }) {
+            Column(Modifier.fillMaxWidth()
+                .clip(RoundedCornerShape(28.dp))
+                .background(Brush.verticalGradient(listOf(
+                    Color(0xFF1E0A12), Color(0xFF14141C),
+                    Color(0xFF0B0B10))))
+                .border(1.dp, Blood.copy(alpha = 0.55f),
+                    RoundedCornerShape(28.dp))
+                .padding(22.dp)) {
+                CompositionLocalProvider(
+                    LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    Column(horizontalAlignment =
+                        Alignment.CenterHorizontally) {
+                        CrowAvatar(72)
+                        Spacer(Modifier.height(12.dp))
+                        Text("شنو اسمك؟", color = Bone,
+                            fontSize = 24.sp,
+                            fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(6.dp))
+                        Text("حتى أناديك باسمك دائماً. تكدر " +
+                            "تغيّره بعدين من الإعدادات.",
+                            color = Dim, fontSize = 13.5.sp,
+                            textAlign = TextAlign.Center,
+                            lineHeight = 20.sp)
+                        Spacer(Modifier.height(16.dp))
+                        OutlinedTextField(nameInput,
+                            { nameInput = it },
+                            Modifier.fillMaxWidth(),
+                            label = { Text("اسمك") },
+                            singleLine = true,
+                            shape = RoundedCornerShape(16.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedTextColor = Bone,
+                                unfocusedTextColor = Bone,
+                                focusedBorderColor = Blood,
+                                unfocusedBorderColor =
+                                    Blood.copy(alpha = 0.45f),
+                                focusedLabelColor =
+                                    Color(0xFFFF5C7A),
+                                unfocusedLabelColor = Dim,
+                                cursorColor = Blood,
+                                focusedContainerColor = Panel2,
+                                unfocusedContainerColor = Panel2))
+                        Spacer(Modifier.height(18.dp))
+                        Row(Modifier.fillMaxWidth(),
+                            horizontalArrangement =
+                                Arrangement.spacedBy(10.dp)) {
+                            Button(onClick = {
+                                store.userName = "صديقي"
+                                askName = false
+                            }, modifier = Modifier.weight(1f)
+                                .height(54.dp),
+                                shape = RoundedCornerShape(27.dp),
+                                colors = ButtonDefaults
+                                    .buttonColors(containerColor =
+                                        Color(0xFF2A2A32)),
+                                border = BorderStroke(1.dp,
+                                    Blood.copy(alpha = 0.7f))) {
+                                Text("تخطي",
+                                    color = Color(0xFFFF5C7A),
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold)
+                            }
+                            Button(onClick = {
+                                val n = crow163CleanUserName(
+                                    nameInput)
+                                if (n.isNotBlank()) {
+                                    store.userName = n
+                                    askName = false
+                                }
+                            }, modifier = Modifier.weight(1f)
+                                .height(54.dp),
+                                shape = RoundedCornerShape(27.dp),
+                                colors = ButtonDefaults
+                                    .buttonColors(
+                                        containerColor = Blood)) {
+                                Text("حفظ", color = Color.White,
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold)
+                            }
+                        }
                     }
-                }, colors = ButtonDefaults.buttonColors(
-                    containerColor = Blood)) { Text("حفظ") }
-            },
-            dismissButton = {
-                TextButton(onClick = {
-                    store.userName = "صديقي"; askName = false
-                }) { Text("تخطي") }
-            })
+                }
+            }
+        }
     }
     val messages = remember { mutableStateListOf<Msg>().apply {
         addAll(store.loadChat().map { m ->
@@ -711,8 +771,11 @@ fun CrowApp() {
                 reply = withContext(Dispatchers.IO) {
                     agent.run(history, replyPrompt,
                         approval = { title, detail ->
-                            // Auto-approval on: act directly, card never shows.
-                            if (!shouldShowApproval(store.approveAlways)) true
+                            // Auto-approval on: act directly, card never
+                            // shows — except a 1.65 gate card, which
+                            // always shows so آرام decides the gate.
+                            if (!crow165IsGateCardTitle(title) &&
+                                !shouldShowApproval(store.approveAlways)) true
                             else withContext(Dispatchers.Main) {
                                 setActivity("waiting-approval")
                                 CrowNotify.done(ctx, "قرار يحتاج موافقتك: $title")
@@ -1251,8 +1314,26 @@ fun CrowApp() {
                     approval?.let { (title, detail) ->
                         ApprovalCard(title, detail,
                             onAllow = {
+                                // 1.65 gate card: the press sends its
+                                // answer message into the chat itself.
+                                if (crow165IsGateCardTitle(title)) {
+                                    val msg165 = crow165GateAnswerMessage(
+                                        detail, true)
+                                    if (msg165.isNotBlank()) {
+                                        messages.add(Msg("user", msg165))
+                                        persist()
+                                    }
+                                }
                                 approvalDeferred?.complete(true); approval = null },
                             onDeny = {
+                                if (crow165IsGateCardTitle(title)) {
+                                    val msg165 = crow165GateAnswerMessage(
+                                        detail, false)
+                                    if (msg165.isNotBlank()) {
+                                        messages.add(Msg("user", msg165))
+                                        persist()
+                                    }
+                                }
                                 approvalDeferred?.complete(false); approval = null })
                     }
                     pendingFile?.let { pf ->

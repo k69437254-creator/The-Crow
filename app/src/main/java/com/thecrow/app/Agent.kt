@@ -728,6 +728,8 @@ class CrowAgent(private val store: CrowStore) {
     @Volatile private var turnBuildToolRan: Boolean = false
     // 1.63 one-task lock: repo/project this turn is locked onto.
     @Volatile private var turnLockedTarget: String = ""
+    // 1.65: آرام allowed a gate bypass on its card this turn.
+    @Volatile private var turnGateOverride165: Boolean = false
     private val computer = Computer(store.computer)
     private val github = GitHub { store.secrets.get("github_token") }
 
@@ -790,6 +792,7 @@ class CrowAgent(private val store: CrowStore) {
         lastHistory = history
         turnUserText = userText
         turnBuildToolRan = false
+        turnGateOverride165 = false
         turnLockedTarget = crow163RepoTarget(userText)
             .ifBlank { crow163RepoTarget(store.openTaskText) }
         turnRecentContext = history.takeLast(8)
@@ -1821,17 +1824,36 @@ suspend fun execute(name: String, a: JSONObject,
         val lock163 = crow163LockDecision(turnLockedTarget, name,
             lockTarget163)
         if (lock163.blocked) {
-            LiveWork.log("قفل مهمة واحدة منع القفز لمستودع آخر",
-                "$name -> $lockTarget163 (مقفل على $turnLockedTarget)",
-                "step")
-            return lock163.reason
+            // 1.65: gate card — Crow's question above «سماح - رفض»;
+            // the press sends its message into the chat itself and
+            // he executes based on it.
+            val card165 = crow165GateCard("task-lock",
+                lock163.reason, name,
+                "$turnLockedTarget ← $lockTarget163")
+            val allowed165 = approval(card165.title, card165.detail)
+            LiveWork.log("بطاقة قفل مهمة واحدة",
+                "$name -> $lockTarget163 (مقفل على " +
+                    "$turnLockedTarget) قرار آرام: " +
+                    if (allowed165) "سماح" else "رفض", "step")
+            if (allowed165) turnLockedTarget = lockTarget163
+            else return lock163.reason +
+                "\nرفض آرام على بطاقة البوابة: ابقَ على مهمتك " +
+                "الحالية وكملها حتى نتيجتها، لا تقفز لمستودع آخر."
         }
-        if (gate162.blocked) {
-            LiveWork.log("بوابة البحث الجاهز منعت كتابة يدوية",
-                "$name: ${gate162.reason} — أعيد التوجيه إلى " +
-                    "build_android_app مع search_keywords",
+        if (gate162.blocked && !turnGateOverride165) {
+            val card165 = crow165GateCard(
+                crow165GateKind(gate162.reason),
+                gate162.reason, name)
+            val allowed165 = approval(card165.title, card165.detail)
+            LiveWork.log("بطاقة بوابة البحث الجاهز",
+                "$name: ${gate162.reason} قرار آرام: " +
+                    if (allowed165) "سماح بالتجاوز" else "رفض",
                 "step")
-            return gate162.redirect
+            if (allowed165) turnGateOverride165 = true
+            else return gate162.redirect +
+                "\nرفض آرام على بطاقة البوابة: لا تتجاوزها، " +
+                "ابحث عن جاهز أولاً وكمل بأداة البناء الآن " +
+                "بنفس الدور دون سؤال أو توقف."
         }
         // 1.38: on an open model page, a lone type/submit during a
         // continuous-conversation turn (explicit order, short

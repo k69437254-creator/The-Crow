@@ -388,9 +388,17 @@ fun approvalView(title: String, detail: String): ApprovalView {
         "computer" in hay || "file" in hay || "ملف" in hay -> "كمبيوتر الغراب"
         else -> "الغراب"
     }
-    val question = if (service == "GitHub")
+    // 1.65 gate card: Crow's own question sits above the card,
+    // exactly as he asked it; ordinary approvals keep theirs.
+    val question = if (crow165IsGateCardTitle(title))
+        descLines.firstOrNull()?.trim()?.ifBlank { null }
+            ?: "بوابة وقفتني بنص الشغل، شنو قرارك؟"
+    else if (service == "GitHub")
         "هل تريد السماح للغراب بتنفيذ هذا الإجراء في حسابك على GitHub؟"
     else "هل تريد السماح للغراب بتنفيذ هذا الإجراء؟"
+    if (crow165IsGateCardTitle(title) && description == question)
+        description = "اضغط «السماح» أو «رفض» وراح تنرسل رسالتك " +
+            "داخل الشات لحالها وأنفذ بناءً عليها فوراً."
     return ApprovalView(question, description, rows, service)
 }
 
