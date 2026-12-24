@@ -3031,6 +3031,26 @@ fun SkillsSection(store: CrowStore) {
     var pendingSkill by remember { mutableStateOf<Pair<CrowSkill, String>?>(null) }
     fun persist() { store.saveSkills(skills.toList()) }
     fun clearForm() { editingId = null; name = ""; desc = ""; instructions = ""; whenToUse = "" }
+    // 1.91: one save path, rendered in place for edits.
+    fun saveSkillForm() {
+        if (name.isBlank() || instructions.isBlank()) {
+            note = "الاسم والتعليمات مطلوبان."
+        } else if (editingId == null) {
+            skills.add(CrowSkill("skill_${System.currentTimeMillis()}",
+                name.trim(), desc.trim(), instructions.trim(),
+                whenToUse.trim(), true))
+            persist(); note = "أُضيفت مهارة «${name.trim()}» ومفعّلة ✓"
+            clearForm(); showForm = false
+        } else {
+            val i = skills.indexOfFirst { it.id == editingId }
+            if (i >= 0) skills[i] = skills[i].copy(name = name.trim(),
+                description = desc.trim(),
+                instructions = instructions.trim(),
+                whenToUse = whenToUse.trim())
+            persist(); note = "حُفظ تعديل المهارة ✓"
+            clearForm(); showForm = false
+        }
+    }
     Text("المفعّلة تدخل موجّه الوكيل فعلياً وتُطبق تعليماتها عند مطابقة طلبك. المهارات الجاهزة قابلة للتعديل والحذف.",
         color = Dim, fontSize = 12.sp)
     Spacer(Modifier.height(10.dp))
@@ -3087,11 +3107,17 @@ fun SkillsSection(store: CrowStore) {
                     }
                     Row {
                         TextButton(onClick = {
-                            editingId = skill.id; name = skill.name
-                            desc = skill.description
-                            instructions = skill.instructions
-                            whenToUse = skill.whenToUse; showForm = true
-                        }) { Text("تعديل", color = Color(0xFFE8A0B0)) }
+                            if (editingId == skill.id) {
+                                clearForm(); showForm = false
+                            } else {
+                                editingId = skill.id; name = skill.name
+                                desc = skill.description
+                                instructions = skill.instructions
+                                whenToUse = skill.whenToUse
+                                showForm = false
+                            }
+                        }) { Text(if (editingId == skill.id) "إغلاق التعديل"
+                            else "تعديل", color = Color(0xFFE8A0B0)) }
                         TextButton(onClick = {
                             skills.removeAll { it.id == skill.id }; persist()
                             if (editingId == skill.id) { clearForm(); showForm = false }
@@ -3099,6 +3125,18 @@ fun SkillsSection(store: CrowStore) {
                             note = "حُذفت مهارة «${skill.name}»"
                         }) { Text("حذف", color = Dim) }
                     }
+                    // 1.91: edit in the same slot, not list bottom.
+                    if (crow191EditInThisSlot(openId, editingId, skill.id))
+                        Crow191SkillForm(
+                            editing = true,
+                            name = name, onName = { name = it },
+                            desc = desc, onDesc = { desc = it },
+                            instructions = instructions,
+                            onInstructions = { instructions = it },
+                            whenToUse = whenToUse,
+                            onWhenToUse = { whenToUse = it },
+                            onSave = { saveSkillForm() },
+                            onCancel = { clearForm(); showForm = false })
                 }
             }
         }
@@ -3176,51 +3214,19 @@ fun SkillsSection(store: CrowStore) {
             modifier = Modifier.size(22.dp)
                 .rotate(if (showForm && editingId == null) 180f else 0f))
     }
-    if (showForm) Column(Modifier.padding(top = 10.dp)) {
-        Text(if (editingId == null) "مهارة جديدة" else "تعديل مهارة",
-            fontWeight = FontWeight.Bold, color = Bone)
-        Spacer(Modifier.height(6.dp))
-        OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(),
-            label = { Text("اسم المهارة") }, singleLine = true)
-        Spacer(Modifier.height(8.dp))
-        OutlinedTextField(desc, { desc = it }, Modifier.fillMaxWidth(),
-            label = { Text("الوصف") }, singleLine = true)
-        Spacer(Modifier.height(8.dp))
-        OutlinedTextField(instructions, { instructions = it },
-            Modifier.fillMaxWidth(),
-            label = { Text("التعليمات (ماذا يفعل الغراب فعلياً)") },
-            minLines = 2, maxLines = 5)
-        Spacer(Modifier.height(8.dp))
-        OutlinedTextField(whenToUse, { whenToUse = it },
-            Modifier.fillMaxWidth(),
-            label = { Text("متى تُستعمل") }, singleLine = true)
-        Spacer(Modifier.height(10.dp))
-        Row {
-            Button(onClick = {
-                if (name.isBlank() || instructions.isBlank()) {
-                    note = "الاسم والتعليمات مطلوبان."
-                } else if (editingId == null) {
-                    skills.add(CrowSkill("skill_${System.currentTimeMillis()}",
-                        name.trim(), desc.trim(), instructions.trim(),
-                        whenToUse.trim(), true))
-                    persist(); note = "أُضيفت مهارة «${name.trim()}» ومفعّلة ✓"
-                    clearForm(); showForm = false
-                } else {
-                    val i = skills.indexOfFirst { it.id == editingId }
-                    if (i >= 0) skills[i] = skills[i].copy(name = name.trim(),
-                        description = desc.trim(),
-                        instructions = instructions.trim(),
-                        whenToUse = whenToUse.trim())
-                    persist(); note = "حُفظ تعديل المهارة ✓"
-                    clearForm(); showForm = false
-                }
-            }, colors = ButtonDefaults.buttonColors(containerColor = Blood)) {
-                Text(if (editingId == null) "إضافة المهارة" else "حفظ التعديل") }
-            Spacer(Modifier.width(8.dp))
-            OutlinedButton(onClick = { clearForm(); showForm = false }) {
-                Text("إلغاء") }
-        }
-    }
+    // 1.91: bottom form adds a NEW skill only; edits live in
+    // their own slot above.
+    if (crow191BottomFormIsNewOnly(showForm, editingId))
+        Crow191SkillForm(
+            editing = false,
+            name = name, onName = { name = it },
+            desc = desc, onDesc = { desc = it },
+            instructions = instructions,
+            onInstructions = { instructions = it },
+            whenToUse = whenToUse,
+            onWhenToUse = { whenToUse = it },
+            onSave = { saveSkillForm() },
+            onCancel = { clearForm(); showForm = false })
     if (note.isNotBlank()) Text(note, color = Dim,
         modifier = Modifier.padding(top = 8.dp))
 }

@@ -3621,4 +3621,20 @@ class CrowTest {
         assertFalse(crow190ShouldAskBatteryExemption(
             ignoring = false, askedBefore = true))
     }
+
+    @Test fun crow191EditInPlace() {
+        assertTrue(CROW191_EDIT_IN_PLACE)
+        // Aram's case: editing the opened skill renders in its slot.
+        assertTrue(crow191EditInThisSlot("a", "a", "a"))
+        assertFalse(crow191EditInThisSlot("a", "a", "b"))
+        assertFalse(crow191EditInThisSlot(null, "a", "a"))
+        assertFalse(crow191EditInThisSlot("a", null, "a"))
+        // Bottom form is new-entry only, never an edit.
+        assertTrue(crow191BottomFormIsNewOnly(
+            showForm = true, editingId = null))
+        assertFalse(crow191BottomFormIsNewOnly(
+            showForm = true, editingId = "a"))
+        assertFalse(crow191BottomFormIsNewOnly(
+            showForm = false, editingId = null))
+    }
 }
