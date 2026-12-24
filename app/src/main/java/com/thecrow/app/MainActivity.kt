@@ -1127,7 +1127,7 @@ fun CrowApp() {
                             // 1.77: professional capabilities /
                             // system-status emblem (live gauge),
                             // fitting its function, crow style.
-                            Crow180BrainButton { showCaps = true }
+                            Crow181EngravedBrainButton { showCaps = true }
                         }
                         // Explicit top banner: «الوكيل يستخدم Tor/VPN» only
                         // on verified connection; «يفعّل…» while trying.
@@ -1851,7 +1851,7 @@ fun ApprovalCard(title: String, detail: String,
                                 RoundedCornerShape(16.dp)),
                             contentAlignment = Alignment.Center) {
                             when (view.service) {
-                                "GitHub" -> Text("🐙", fontSize = 30.sp)
+                                "GitHub" -> Crow175ArtImage("🐙", 42)
                                 "MCP" -> Text("🔌", fontSize = 28.sp)
                                 "Linux" -> Text("🐧", fontSize = 28.sp)
                                 "موقع" -> Text("🌐", fontSize = 28.sp)

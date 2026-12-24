@@ -1336,7 +1336,6 @@ private fun DesktopYouTube(store: CrowStore) {
 @Composable
 private fun DesktopPhone(store: CrowStore) {
     val ctx = LocalContext.current
-    val clipboard = LocalClipboardManager.current
     var number by remember { mutableStateOf(store.agentPhone) }
     var note by remember { mutableStateOf("") }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
@@ -1367,22 +1366,25 @@ private fun DesktopPhone(store: CrowStore) {
             lineHeight = 18.sp)
         OutlinedTextField(number, { number = it }, Modifier.fillMaxWidth(),
             label = { Text("رقم الهاتف الحقيقي") }, singleLine = true)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // 1.81: «نسخ» deleted; save/call share the row equally
+        // and «اتصال» stays clear on one line, never broken.
+        Row(Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = {
                 store.agentPhone = number.trim(); note = "حُفظ الرقم ✓"
-            }, colors = ButtonDefaults.buttonColors(containerColor = Blood)) {
-                Text("حفظ الرقم")
+            }, modifier = Modifier.weight(1f),
+                colors = ButtonDefaults.buttonColors(containerColor = Blood)) {
+                Text("حفظ الرقم", maxLines = 1, softWrap = false)
             }
-            OutlinedButton(onClick = {
-                clipboard.setText(AnnotatedString(number.trim()))
-                note = "اننسخ الرقم ✓"
-            }) { Text("نسخ") }
             OutlinedButton(onClick = {
                 try {
                     ctx.startActivity(Intent(Intent.ACTION_DIAL,
                         Uri.parse("tel:" + number.trim())))
                 } catch (e: Throwable) { note = "تعذّر فتح الاتصال: ${e.message}" }
-            }) { Text("اتصال") }
+            }, modifier = Modifier.weight(1f)) {
+                Text("اتصال", maxLines = CROW181_PHONE_CALL_MAX_LINES,
+                    softWrap = false)
+            }
         }
         if (note.isNotBlank()) Text(note, color = Color(0xFF9BE7C4), fontSize = 13.sp)
     }

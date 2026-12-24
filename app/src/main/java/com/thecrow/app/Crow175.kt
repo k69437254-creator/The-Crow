@@ -67,7 +67,7 @@ fun crow175ArtKind(emoji: String): String = when {
     emoji.contains("👤") -> "person"
     emoji.contains("🧠") -> "brain"
     emoji.contains("👁") -> "eye"
-    emoji.contains("🐙") -> "octopus"
+    emoji.contains("🐙") -> "github"
     emoji.contains("🛡") -> "shield"
     emoji.contains("📱") -> "phone"
     emoji.contains("✉") -> "mail"
@@ -227,32 +227,8 @@ fun Crow175ArtImage(emoji: String, sizeDp: Int = 40) {
                         strokeWidth = r(0.028f), cap = StrokeCap.Round)
                 }
             }
-            "octopus" -> {
-                val core = Color(0xFFFF8A66); val edge = Color(0xFFC93A1E)
-                for (i in 0..4) {
-                    val x = 0.24f + i * 0.13f
-                    drawPath(Path().apply {
-                        moveTo(p(x, 0.62f).x, p(x, 0.62f).y)
-                        cubicTo(p(x - 0.10f, 0.82f).x, p(x - 0.10f, 0.82f).y,
-                            p(x + 0.12f, 0.86f).x, p(x + 0.12f, 0.86f).y,
-                            p(x + 0.04f, 0.97f).x, p(x + 0.04f, 0.97f).y)
-                    }, edge, style = Stroke(r(0.085f),
-                        cap = StrokeCap.Round))
-                }
-                drawOval(Brush.radialGradient(listOf(core, edge),
-                    center = p(0.38f, 0.26f), radius = r(0.55f)),
-                    topLeft = p(0.18f, 0.08f), size = Size(r(0.64f), r(0.62f)))
-                ball(0.40f, 0.44f, 0.075f, Color.White, Color(0xFFD8D2C4))
-                ball(0.60f, 0.44f, 0.075f, Color.White, Color(0xFFD8D2C4))
-                drawCircle(Color(0xFF1A0D08), r(0.038f), p(0.40f, 0.45f))
-                drawCircle(Color(0xFF1A0D08), r(0.038f), p(0.60f, 0.45f))
-                gloss(0.385f, 0.425f, 0.018f, 0.95f)
-                gloss(0.585f, 0.425f, 0.018f, 0.95f)
-                drawArc(Color(0xFF7A1E0E), 25f, 130f, false,
-                    topLeft = p(0.42f, 0.50f), size = Size(r(0.16f), r(0.12f)),
-                    style = Stroke(r(0.026f), cap = StrokeCap.Round))
-                gloss(0.36f, 0.22f, 0.08f, 0.45f)
-            }
+            // 1.81: original GitHub mark, not octopus art
+            "github" -> crow181GithubMark()
             "shield" -> {
                 fun shieldPath(s: Float) = Path().apply {
                     moveTo(p(0.50f, 0.06f + (1 - s) * 0.2f).x,
@@ -659,7 +635,8 @@ fun Crow175CapRow(icon: ImageVector, title: String, detail: String,
 fun Crow175CapTile(icon: ImageVector, label: String, index: Int,
                    modifier: Modifier = Modifier) {
     Crow175Entrance(index) {
-        Column(modifier
+        // 1.81: every tile exactly the same size
+        Column(modifier.height(CROW181_CAP_TILE_HEIGHT_DP.dp)
             .shadow(6.dp, RoundedCornerShape(16.dp),
                 ambientColor = Blood.copy(alpha = 0.35f),
                 spotColor = Blood.copy(alpha = 0.35f))
@@ -680,8 +657,13 @@ fun Crow175CapTile(icon: ImageVector, label: String, index: Int,
                     modifier = Modifier.size(20.dp))
             }
             Spacer(Modifier.height(6.dp))
-            Text(label, color = Bone, fontSize = 10.5.sp,
-                textAlign = TextAlign.Center, lineHeight = 14.sp)
+            Box(Modifier.fillMaxWidth()
+                .height(CROW181_CAP_TILE_LABEL_HEIGHT_DP.dp),
+                contentAlignment = Alignment.Center) {
+                Text(label, color = Bone, fontSize = 10.5.sp,
+                    textAlign = TextAlign.Center, lineHeight = 14.sp,
+                    maxLines = 2)
+            }
         }
     }
 }

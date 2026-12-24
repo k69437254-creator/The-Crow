@@ -3229,7 +3229,7 @@ class CrowTest {
         assertEquals("person", crow175ArtKind("👤"))
         assertEquals("brain", crow175ArtKind("🧠"))
         assertEquals("eye", crow175ArtKind("👁️"))
-        assertEquals("octopus", crow175ArtKind("🐙"))
+        assertEquals("github", crow175ArtKind("🐙"))
         assertEquals("shield", crow175ArtKind("🛡️"))
         assertEquals("phone", crow175ArtKind("📱"))
         assertEquals("mail", crow175ArtKind("✉️"))
@@ -3327,5 +3327,21 @@ class CrowTest {
         assertTrue(crow180AppFramePaddingDp("phone") > 0)
         assertTrue(crow180AppFramePaddingDp("terminal") > 0)
         assertTrue(crow180AppFramePaddingDp("screenshots") > 0)
+    }
+
+    @Test fun crow181PhoneTilesEngravedBrainGithubMark() {
+        // Phone: copy button deleted, call one clear line
+        assertFalse(CROW181_PHONE_COPY_BUTTON)
+        assertEquals(1, CROW181_PHONE_CALL_MAX_LINES)
+        // capabilities tiles: one fixed size for all
+        assertEquals(108, CROW181_CAP_TILE_HEIGHT_DP)
+        assertTrue(CROW181_CAP_TILE_LABEL_HEIGHT_DP in 24..40)
+        // header brain: engraved symbol, not emoji
+        assertEquals("engraved-brain-symbol",
+            crow181SystemEmblemKind())
+        // settings GitHub: original mark, not octopus artwork
+        assertEquals("github-mark", crow181GithubArtKind())
+        assertEquals("github", crow175ArtKind("🐙"))
+        assertTrue(crow180SettingsArtIsPicture("🐙"))
     }
 }
