@@ -112,6 +112,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         CrowWindow.activity = java.lang.ref.WeakReference(this)
+        crow162InitEmoji(this) // 1.62 bundled open emoji font
         setContent { CrowApp() }
     }
 }
@@ -410,13 +411,21 @@ fun CrowApp() {
     fun send() {
         val text = input.trim()
         val att = pendingFile; val attMime = pendingMime
+        // 1.62: the exact message آرام replied to travels with his
+        // sent bubble (quote) and into the agent prompt, busy or not.
+        val replyTarget = replyTo; replyTo = null
+        fun userMsg(t: String, kind: String = "text",
+                    file: String = "", mime: String = "") = Msg("user", t,
+            kind = kind, file = file, mime = mime,
+            quote = replyTarget?.let { crow162QuoteText(it).take(600) } ?: "",
+            quoteRole = replyTarget?.role ?: "")
         // 1.34: new agent email/password from chat updates the
         // encrypted settings itself; values never reach history,
         // memory, logs or the model — only the sanitized text does.
         if (att == null && text.isNotEmpty()) {
             crow134ApplyCredentialUpdate(store, text)?.let { r ->
                 input = ""
-                messages.add(Msg("user", r.sanitizedText)); persist()
+                messages.add(userMsg( r.sanitizedText)); persist()
                 messages.add(Msg("crow", r.confirmation)); persist()
                 return
             }
@@ -425,7 +434,7 @@ fun CrowApp() {
         // queue behind a running task or be answered by the model.
         if (att == null && text.isNotEmpty() && isComputerCloseRequest(text)) {
             input = ""
-            messages.add(Msg("user", text)); persist()
+            messages.add(userMsg( text)); persist()
             closePopup()
             val verifiedClosed = !splitOpen && !CrowPresence.popupOpen.value
             messages.add(Msg("crow", if (verifiedClosed)
@@ -441,7 +450,7 @@ fun CrowApp() {
         if (att == null && text.isNotEmpty() &&
             crow141IsStopRequest(text)) {
             input = ""
-            messages.add(Msg("user", text)); persist()
+            messages.add(userMsg( text)); persist()
             stopWork(); return
         }
         // 1.44: progress question («اين وصلت بعملك») is answered
@@ -450,7 +459,7 @@ fun CrowApp() {
         if (att == null && text.isNotEmpty() &&
             crow144ProgressQuestion(text)) {
             input = ""
-            messages.add(Msg("user", text)); persist()
+            messages.add(userMsg( text)); persist()
             val lastStep = LiveWork.steps.lastOrNull()
             val plan147 = crow147PlanSummary(store)
             val where = when {
@@ -479,10 +488,11 @@ fun CrowApp() {
         // corrupted; a new instruction joins the running task.
         if (busy && att == null && text.isNotEmpty()) {
             input = ""
-            messages.add(Msg("user", text)); persist()
+            messages.add(userMsg( text)); persist()
             scope.launch {
                 val answer = try {
-                    withContext(Dispatchers.IO) { agent.sideChat(text) }
+                    withContext(Dispatchers.IO) { agent.sideChat(
+                        crow162ReplyPrompt(replyTarget, text)) }
                 } catch (e: Throwable) {
                     crow154SideFallback(crow154LiveSnapshot(
                         CrowTaskState.header.value,
@@ -496,7 +506,8 @@ fun CrowApp() {
             }
             return
         }
-        if ((text.isEmpty() && att == null) || busy) return
+        if ((text.isEmpty() && att == null) || busy) {
+            replyTo = replyTarget; return }
         // 1.49: a new message does NOT by itself reopen the
         // computer after a stop. Only Aram's new explicit order
         // clears the latch + window suppression; ordinary talk
@@ -513,11 +524,11 @@ fun CrowApp() {
         // request in THIS message may send one.
         ScreenshotGate.beginTurn(text)
         lastComputerTask = explicitComputerRequest(text)
-        val replyPrefix = replyTo?.let { "رداً على: «${it.text.take(120)}»\n" } ?: ""
         replyTo = null
+        val replyPrompt = crow162ReplyPrompt(replyTarget, text)
         // «أوقف الأغنية/الفيديو» يوقف المشغّل فعلاً فوراً.
         if (att == null && isPlaybackStopRequest(text)) {
-            messages.add(Msg("user", text)); persist()
+            messages.add(userMsg( text)); persist()
             CrowPlayback.stop()
             messages.add(Msg("crow", "أوقفت التشغيل يا آرام ⏸"))
             persist(); return
@@ -535,7 +546,7 @@ fun CrowApp() {
                 "ابحث", "سجل", "ادخل", "نزّل", "حمل").none {
                 text.lowercase().contains(it) }
             if (onlyOpen) {
-                messages.add(Msg("user", text)); persist()
+                messages.add(userMsg( text)); persist()
                 messages.add(Msg("crow",
                     "فتحت لك الكمبيوتر بالنافذة المنبثقة بالأعلى يا آرام — " +
                     "المحادثة باقية جواه، وقلّي «اغلقه» وأغلقه."))
@@ -550,7 +561,7 @@ fun CrowApp() {
             !screenshotNamesExternalPlace(text))
             isScreenshotRequest(text) else null
         if (shotTarget != null) {
-            messages.add(Msg("user", text)); persist()
+            messages.add(userMsg( text)); persist()
             scope.launch {
                 val result = try {
                     crow126Tool(store, "screenshot",
@@ -572,7 +583,7 @@ fun CrowApp() {
         val low = text.lowercase()
         val vpnIntent = if (att == null) parseVpnIntent(text) else null
         if (vpnIntent != null) {
-            messages.add(Msg("user", text)); persist()
+            messages.add(userMsg( text)); persist()
             when (vpnIntent.action) {
                 "stop" -> { messages.add(Msg("crow", stopCrowVpn(ctx))); store.vpnCountry = "" }
                 "check" -> scope.launch {
@@ -591,7 +602,7 @@ fun CrowApp() {
         val onionUrl = if (att == null) extractUrl(text) else null
         if (torIntent != null || (onionUrl != null && onionUrl.contains(".onion") &&
                 listOf("افتح", "اجلب", "تصفح", "fetch").any { low.contains(it) })) {
-            messages.add(Msg("user", text)); persist()
+            messages.add(userMsg( text)); persist()
             when {
                 onionUrl != null && listOf("افتح", "اجلب", "تصفح", "fetch")
                     .any { low.contains(it) } -> scope.launch {
@@ -611,7 +622,7 @@ fun CrowApp() {
         // «استعرض شاشة كمبيوترك» = الشاشة المفتوحة حالياً فقط بالنافذة
         // المنبثقة (1.32)، لا سطح المكتب كله ولا جدول نصي/لقطة قديمة.
         if (att == null && isDesktopShowRequest(text)) {
-            messages.add(Msg("user", text)); persist()
+            messages.add(userMsg( text)); persist()
             openSplit()
             messages.add(Msg("crow",
                 "هذه الشاشة المفتوحة بكمبيوتري هسه قدامك يا آرام بالنافذة المنبثقة، وقلّي «اغلقه» وأغلقها."))
@@ -624,12 +635,12 @@ fun CrowApp() {
                 "أدواتك المفعلة", "الادوات المفعلة", "استعرض قدرات", "عرض القدرات",
                 "شنو عندك أدوات", "system status", "your capabilities"
             ).any { low.contains(it) }) {
-            messages.add(Msg("user", text)); persist(); showCaps = true; return
+            messages.add(userMsg( text)); persist(); showCaps = true; return
         }
         if (att == null) parseSchedule(text)?.let { sched ->
             if (listOf("جدول", "جدولة", "ذكرني", "ذكّرني", "تذكير").any { low.contains(it) } ||
                 Regex("الساعة\\s*\\d").containsMatchIn(text)) {
-                messages.add(Msg("user", text))
+                messages.add(userMsg( text))
                 store.saveSchedule(sched); enqueueSchedule(ctx, sched)
                 messages.add(Msg("crow",
                     "⏰ بطاقة جدولة\nالمهمة: ${sched.task}\nالموعد: ${scheduleLabel(sched.atMillis)}\n" +
@@ -638,7 +649,7 @@ fun CrowApp() {
                 persist(); return
             }
         }
-        messages.add(Msg("user", text.ifBlank { "حلّل هذا المرفق" },
+        messages.add(userMsg( text.ifBlank { "حلّل هذا المرفق" },
             kind = if (att == null) "text" else "attachment",
             file = att?.absolutePath ?: "", mime = attMime)); persist()
         busy = true; activities.clear(); LiveWork.start(text)
@@ -659,7 +670,7 @@ fun CrowApp() {
             try {
                 val history = messages.dropLast(1)
                 reply = withContext(Dispatchers.IO) {
-                    agent.run(history, replyPrefix + text,
+                    agent.run(history, replyPrompt,
                         approval = { title, detail ->
                             // Auto-approval on: act directly, card never shows.
                             if (!shouldShowApproval(store.approveAlways)) true
@@ -1227,14 +1238,7 @@ fun CrowApp() {
                         }
                     }
                     replyTo?.let { rt ->
-                        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)
-                            .clip(RoundedCornerShape(12.dp)).background(Panel2).padding(8.dp),
-                            verticalAlignment = Alignment.CenterVertically) {
-                            Text("↩ رد على: ${rt.text.take(80)}", color = Bone, fontSize = 12.sp,
-                                modifier = Modifier.weight(1f), maxLines = 1)
-                            IconButton(onClick = { replyTo = null }) {
-                                Icon(Icons.Filled.Close, "إلغاء الرد", tint = Dim) }
-                        }
+                        Crow162QuoteBar(rt) { replyTo = null }
                     }
                     Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         // The old attach button is gone: a + inside the
@@ -1575,44 +1579,30 @@ fun MessageBubble(m: Msg, onReply: () -> Unit = {}, onReact: (String) -> Unit = 
         horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
         if (!mine) { CrowAvatar(28); Spacer(Modifier.width(4.dp)) }
         Box(Modifier.padding(bottom = if (m.reaction.isNotBlank()) 12.dp else 0.dp)) {
-        Column(Modifier.widthIn(min = 56.dp,
-            max = if (m.file.isNotBlank()) 348.dp else 320.dp).wrapContentWidth()
+        val isImage = m.mime.startsWith("image/") && m.file.isNotBlank()
+        Column((if (isImage) Modifier.fillMaxWidth(0.96f)
+            else Modifier.widthIn(min = 56.dp,
+                max = if (m.file.isNotBlank()) 348.dp else 320.dp)
+                    .wrapContentWidth())
             .clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp,
                 bottomStart = if (mine) 14.dp else 2.dp, bottomEnd = if (mine) 2.dp else 14.dp))
             .background(if (mine) Brush.horizontalGradient(listOf(Color(0xFF3D0A18), UserBubble)) else Brush.horizontalGradient(listOf(CrowBubble, Color(0xFF1E0A12)))).border(1.dp, if (mine) Blood.copy(alpha = 0.55f) else Color(0xFF3A1220), RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp, bottomStart = if (mine) 14.dp else 2.dp, bottomEnd = if (mine) 2.dp else 14.dp))
             .combinedClickable(onClick = {}, onLongClick = { menu = true })
             .padding(if (mediaOnly) 4.dp else 10.dp)) {
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                Row(Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    listOf("❤️", "😂", "🔥", "👍", "😮", "🩸").forEach { e ->
-                        Text(e, fontSize = 22.sp, modifier = Modifier.clickable {
-                            onReact(e); menu = false })
-                    }
-                }
-                HorizontalDivider()
-                DropdownMenuItem(text = { Text("رد") }, onClick = { menu = false; onReply() })
-                if (!mine) DropdownMenuItem(
-                    text = { Text("غلط") },
-                    onClick = { menu = false; onWrong() })
-                if (m.text.isNotBlank()) {
-                    DropdownMenuItem(text = { Text("نسخ") }, onClick = {
-                        clipboard.setText(AnnotatedString(m.text)); menu = false })
-                    DropdownMenuItem(text = { Text("تحديد النص") }, onClick = {
-                        menu = false; selecting = true })
-                }
-                DropdownMenuItem(text = { Text("مشاركة") }, onClick = {
-                    menu = false; shareMsg(ctx, m) })
-                if (m.file.isNotBlank()) {
-                    HorizontalDivider()
-                    DropdownMenuItem(text = { Text("حفظ الملف") }, onClick = {
-                        menu = false; saveFileToDownloads(ctx, File(m.file), m.mime) })
-                    DropdownMenuItem(text = { Text("فتح الملف") }, onClick = {
-                        menu = false; openFile(ctx, File(m.file), m.mime) })
-                    DropdownMenuItem(text = { Text("مشاركة الملف") }, onClick = {
-                        menu = false; shareMsg(ctx, m) })
-                }
-            }
+            if (menu) Crow162LongPressMenu(
+                mine = mine, hasText = m.text.isNotBlank(),
+                hasFile = m.file.isNotBlank(),
+                currentReaction = m.reaction,
+                onDismiss = { menu = false },
+                onReact = { e -> onReact(e) },
+                onReply = { onReply() },
+                onWrong = { onWrong() },
+                onCopy = { clipboard.setText(AnnotatedString(m.text)) },
+                onSelect = { selecting = true },
+                onShare = { shareMsg(ctx, m) },
+                onSaveFile = { saveFileToDownloads(ctx, File(m.file), m.mime) },
+                onOpenFile = { openFile(ctx, File(m.file), m.mime) },
+                onShareFile = { shareMsg(ctx, m) })
             if (selecting) Dialog(onDismissRequest = { selecting = false }) {
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
                     .background(Panel).padding(16.dp)) {
@@ -1631,7 +1621,8 @@ fun MessageBubble(m: Msg, onReply: () -> Unit = {}, onReact: (String) -> Unit = 
                         modifier = Modifier.align(Alignment.End)) { Text("إغلاق") }
                 }
             }
-            if (m.file.isNotBlank()) AttachmentView(m)
+            Crow162QuoteInBubble(m.quote, m.quoteRole)
+            if (m.file.isNotBlank()) AttachmentView(m) { menu = true }
             if (m.text.isNotBlank()) RichText(m.text, onOpenLink)
             Row(Modifier.align(Alignment.End), verticalAlignment = Alignment.CenterVertically) {
                 Text(if (mine) "$time ✓✓" else time, color = Dim, fontSize = 10.sp)
@@ -1649,7 +1640,7 @@ fun MessageBubble(m: Msg, onReply: () -> Unit = {}, onReact: (String) -> Unit = 
                 .background(Color(0xFF26262E))
                 .border(1.5.dp, Color(0xFF0B0507), CircleShape)
                 .padding(horizontal = 7.dp, vertical = 3.dp)) {
-                Text(m.reaction, fontSize = 17.sp)
+                CrowEmojiText(m.reaction, 17)
             }
         }
         }
@@ -1727,12 +1718,17 @@ fun RichText(raw: String, onOpenLink: (String) -> Unit = {}) {
                         fontSize = when (block.level) { 1 -> 19.sp; 2 -> 17.sp; else -> 15.sp },
                         fontWeight = FontWeight.Bold, lineHeight = 23.sp,
                         textAlign = TextAlign.Start)
-                    is Block.Para -> Text(inlineAnnotated(block.text, onOpenLink), color = Bone,
+                    is Block.Para -> if (crow162HasEmoji(block.text) &&
+                        !block.text.contains("**") && !block.text.contains("`") &&
+                        !block.text.contains("http"))
+                        Crow162EmojiParagraph(block.text, Bone, 15, 22, rtl)
+                    else Text(inlineAnnotated(block.text, onOpenLink), color = Bone,
                         fontSize = 15.sp, lineHeight = 22.sp,
                         textAlign = TextAlign.Start)
                     is Block.Bullet -> Row {
-                        Text(if (block.ordered) "${block.index}." else "🩸",
+                        if (block.ordered) Text("${block.index}.",
                             color = Blood, fontSize = 13.sp)
+                        else CrowEmojiText("🩸", 12)
                         Spacer(Modifier.width(6.dp))
                         Text(inlineAnnotated(block.text, onOpenLink), color = Bone, fontSize = 15.sp,
                             lineHeight = 22.sp, textAlign = TextAlign.Start)
@@ -2005,11 +2001,12 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
             IconButton(onClick = back) { Icon(Icons.Filled.ArrowBack, "رجوع", tint = Bone) }
             Text("إعدادات الغراب", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Bone)
         }
-        Text("ثلاثة أشياء فقط لعقل الغراب، كما وصلتك بالضبط. تُحفظ مشفرة على جهازك فقط.",
+        Text("اضغط أي قسم لفتحه وطيّه. كل شيء يُحفظ مشفراً على جهازك فقط.",
             color = Dim, fontSize = 13.sp)
         Spacer(Modifier.height(16.dp))
-        Text("🧠 عقل الغراب", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Bone)
-        Spacer(Modifier.height(8.dp))
+        Crow162SettingsSection("🧠", "عقل الغراب",
+            "نقطة النهاية والمفتاح واسم النموذج — ثلاثة أشياء فقط كما وصلتك بالضبط",
+            initiallyExpanded = true) {
         OutlinedTextField(azureEndpoint, { azureEndpoint = it }, Modifier.fillMaxWidth(),
             label = { Text("نقطة النهاية (Endpoint)") },
             placeholder = { Text("الصق الرابط الكامل كما وصلك", color = Dim) },
@@ -2044,8 +2041,9 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
                     azureKey.ifBlank { store.secrets.get("azure_key") }, model)
             }
         }) { Text("اختبار الاتصال") }
-        Spacer(Modifier.height(18.dp))
-        Text("👁 نموذج الرؤية (اختياري)", fontWeight = FontWeight.Bold, color = Bone)
+        }
+        Crow162SettingsSection("👁️", "نموذج الرؤية (اختياري)",
+            "قدرة منفصلة عن عقل النص لفهم الصور، باختبار توافق حقيقي") {
         Text("الرؤية قدرة منفصلة عن عقل النص: إن كان نموذجك يدعم الصور فعلاً اتركها فارغة، " +
             "وإن لم يدعمها ضع نقطة نهاية ونموذج رؤية ومفتاحه هنا. تُحفظ مشفرة، " +
             "واختبار الرؤية يثبت التوافق بصورة صغيرة دون افتراض.",
@@ -2084,9 +2082,13 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
                 }
             }) { Text("اختبار الرؤية") }
         }
-        Spacer(Modifier.height(22.dp))
+        }
+        Crow162SettingsSection("🐙", "ربط GitHub",
+            "اربط حسابك مرة واحدة فيكتب الغراب ويرفع لمستودعاتك بنفسه") {
         GithubConnectCard(store) { note = it }
-        Spacer(Modifier.height(18.dp))
+        }
+        Crow162SettingsSection("🛡️", "الموافقة والوعي",
+            "الموافقة التلقائية على الإجراءات الحساسة، ومبادرة الغراب ووعيه") {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("الموافقة التلقائية", fontWeight = FontWeight.Bold, color = Bone)
@@ -2111,8 +2113,9 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
                 if (it) scheduleProactive(store.appContext)
             })
         }
-        Spacer(Modifier.height(18.dp))
-        Text("رقم هاتف الوكيل", fontWeight = FontWeight.Bold, color = Bone)
+        }
+        Crow162SettingsSection("📱", "رقم هاتف الوكيل",
+            "رقمك أنت مع رمز الدولة لتعبئة نماذج الدخول، والتحقق بيدك") {
         Text("رقمك أنت مع رمز الدولة (مثل +964...). يُحفظ على جهازك ويُستعمل لتعبئة نماذج تسجيل الدخول/إنشاء الحساب، وأنت تدخل رمز التحقق بنفسك. لا أرقام وهمية ولا تجاوز تحقق SMS.",
             color = Dim, fontSize = 12.sp)
         var agentPhone by remember { mutableStateOf(store.agentPhone) }
@@ -2121,8 +2124,9 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
         Button(onClick = { store.agentPhone = agentPhone; note = "حُفظ رقم الهاتف ✓" },
             colors = ButtonDefaults.buttonColors(containerColor = Blood),
             modifier = Modifier.padding(top = 8.dp)) { Text("حفظ الرقم") }
-        Spacer(Modifier.height(18.dp))
-        Text("إيميل الغراب الخاص", fontWeight = FontWeight.Bold, color = Bone)
+        }
+        Crow162SettingsSection("✉️", "إيميل الغراب وGmail",
+            "إيميل الغراب الخاص وكلمة سر تطبيق Gmail، مشفرة ولا تظهر أبداً") {
         Text("إيميل Google تصنعه أنت للغراب. كلمة السر تُحفظ مشفرة AndroidKeyStore ولا تظهر أبداً، ويستعمله الغراب لتسجيل الدخول للمواقع بنفسه؛ إن طلب موقع تحققاً إضافياً/CAPTCHA يعرض لك نافذة تكمله بنفسك دون تجاوز.",
             color = Dim, fontSize = 12.sp)
         var agentEmail by remember { mutableStateOf(store.secrets.get("agent_email")) }
@@ -2158,8 +2162,9 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
             gmailAppPass = ""; note = "حُفظت كلمة سر تطبيق Gmail مشفرة ✓"
         }, colors = ButtonDefaults.buttonColors(containerColor = Blood),
             modifier = Modifier.padding(top = 8.dp)) { Text("حفظ كلمة سر التطبيق") }
-        Spacer(Modifier.height(18.dp))
-        Text("توكنات منصات التواصل (اختياري)", fontWeight = FontWeight.Bold, color = Bone)
+        }
+        Crow162SettingsSection("🔗", "توكنات منصات التواصل (اختياري)",
+            "توكنات تيليغرام وX وواتساب الخاصة بك، مشفرة ولا تظهر أبداً") {
         Text("توكناتك أنت فقط، تُحفظ مشفرة ولا تظهر أبداً، وبها يستعمل الغراب APIs تيليغرام/X/واتساب بدل التصفح اليدوي. اترك ما لا تحتاجه فارغاً.",
             color = Dim, fontSize = 12.sp)
         var tgToken by remember { mutableStateOf("") }
@@ -2189,8 +2194,9 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
             note = "حُفظت توكنات التواصل مشفرة ✓"
         }, colors = ButtonDefaults.buttonColors(containerColor = Blood),
             modifier = Modifier.padding(top = 8.dp)) { Text("حفظ التوكنات") }
-        Spacer(Modifier.height(18.dp))
-        Text("مجلد ملفات جهازك (اختياري)", fontWeight = FontWeight.Bold, color = Bone)
+        }
+        Crow162SettingsSection("📁", "مجلد ملفات جهازك (اختياري)",
+            "مجلد واحد من جهازك تمنح الغراب قراءته، ولا يصل لخارجه") {
         Text("اختر مجلداً واحداً من جهازك تمنح الغراب قراءته (صور/مستندات/مشاريع)؛ لا يصل لأي شيء خارجه، وتقدر تلغي المنح من إعدادات أندرويد.",
             color = Dim, fontSize = 12.sp)
         val ctxSettings = LocalContext.current
@@ -2211,8 +2217,9 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
             modifier = Modifier.padding(top = 8.dp)) {
             Text(if (store.secrets.has("device_tree_uri"))
                 "تغيير مجلد الجهاز الممنوح" else "اختيار مجلد من الجهاز") }
-        Spacer(Modifier.height(18.dp))
-        Text("مفاتيح API النماذج (اختياري)", fontWeight = FontWeight.Bold, color = Bone)
+        }
+        Crow162SettingsSection("🔑", "مفاتيح API النماذج (اختياري)",
+            "مفاتيح DeepSeek وGemini وQwen وOpenAI لاستشارة مباشرة") {
         Text("إن عندك مفتاح DeepSeek أو Gemini أو Qwen أو OpenAI الصقه هنا بنفسك؛ يُحفظ مشفراً ولا يظهر أبداً، وبه يستشير الغراب النموذج مباشرة دون تصفح. اترك ما لا عندك فارغاً، وبدونها يستشير بصفحات النماذج.",
             color = Dim, fontSize = 12.sp)
         var dsKey by remember { mutableStateOf("") }
@@ -2238,8 +2245,9 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
             note = "حُفظت مفاتيح API النماذج مشفرة ✓"
         }, colors = ButtonDefaults.buttonColors(containerColor = Blood),
             modifier = Modifier.padding(top = 8.dp)) { Text("حفظ مفاتيح النماذج") }
-        Spacer(Modifier.height(18.dp))
-        Text("🎨 مفتاح وسائط مجاني (اختياري)", fontWeight = FontWeight.Bold, color = Bone)
+        }
+        Crow162SettingsSection("🎨", "مفتاح وسائط مجاني (اختياري)",
+            "مفتاح واحد يجعل توليد الصور والفيديو أسرع وأثبت") {
         Text("عندي أكثر من 20 أداة صور وفيديو بتبديل تلقائي. بلا مفتاح أستعمل المجاني المتاح، " +
             "وإن أضفت مفتاحاً مجانياً واحداً (pollinations أو zhipu أو siliconflow أو together أو fal أو huggingface أو cloudflare:account) " +
             "تصير الصور أسرع وأثبت. يُحفظ مشفراً.", color = Dim, fontSize = 12.sp)
@@ -2258,14 +2266,18 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
             mediaKey = ""; note = "حُفظ مفتاح الوسائط مشفراً ✓"
         }, colors = ButtonDefaults.buttonColors(containerColor = Blood),
             modifier = Modifier.padding(top = 8.dp)) { Text("حفظ مفتاح الوسائط") }
+        }
         if (note.isNotBlank()) Text(note, color = Dim, modifier = Modifier.padding(top = 10.dp))
         if (crash.isNotBlank()) {
-            Spacer(Modifier.height(18.dp))
-            Text("سجل خطأ محلي", fontWeight = FontWeight.Bold, color = Bone)
+            Crow162SettingsSection("🐛", "سجل خطأ محلي",
+                "آخر خطأ محفوظ على الجهاز لتشخيصه") {
             Text(crash.take(1000), color = Dim, fontSize = 11.sp)
+            }
         }
-        Spacer(Modifier.height(24.dp))
+        Crow162SettingsSection("🩸", "مهارات الغراب",
+            "اضغط لعرض أسماء المهارات، واضغط أي مهارة لعرضها وتعديلها") {
         SkillsSection(store)
+        }
     }
 }
 
@@ -2454,6 +2466,8 @@ suspend fun githubDevicePoll(clientId: String, deviceCode: String): String {
 
 @Composable
 fun SkillsSection(store: CrowStore) {
+    // 1.62: names only first — tap a skill to see/edit it; install and
+    // add live behind their own rows. Every old function stays.
     val skills = remember { mutableStateListOf<CrowSkill>().apply { addAll(store.loadSkills()) } }
     var editingId by remember { mutableStateOf<String?>(null) }
     var name by remember { mutableStateOf("") }
@@ -2461,121 +2475,207 @@ fun SkillsSection(store: CrowStore) {
     var instructions by remember { mutableStateOf("") }
     var whenToUse by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
-    // Application-level scope: work survives leaving the chat/screen.
+    var openId by remember { mutableStateOf<String?>(null) }
+    var showInstall by remember { mutableStateOf(false) }
+    var showForm by remember { mutableStateOf(false) }
     val scope = remember { kotlinx.coroutines.CoroutineScope(
         kotlinx.coroutines.SupervisorJob() + Dispatchers.Main) }
     var skillUrl by remember { mutableStateOf("") }
     var pendingSkill by remember { mutableStateOf<Pair<CrowSkill, String>?>(null) }
     fun persist() { store.saveSkills(skills.toList()) }
     fun clearForm() { editingId = null; name = ""; desc = ""; instructions = ""; whenToUse = "" }
-    Text("مهارات الغراب 🩸", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Bone)
-    Text("أضف مهارة باسم ووصف وتعليمات ومتى تُستعمل؛ المفعّلة تدخل موجّه الوكيل فعلياً وتُطبق تعليماتها عند مطابقة طلبك. المهارات الجاهزة قابلة للتعديل والحذف.",
-        color = Dim, fontSize = 13.sp)
-    Spacer(Modifier.height(10.dp))
-    Text("تثبيت مهارة من رابط GitHub", fontWeight = FontWeight.Bold, color = Bone)
-    Text("الصق رابط مستودع أو ملف SKILL.md؛ أقرأه وأعرضه عليك، ولا يُثبّت ولا يُشغّل أي كود خارجي إلا بموافقتك.",
+    Text("المفعّلة تدخل موجّه الوكيل فعلياً وتُطبق تعليماتها عند مطابقة طلبك. المهارات الجاهزة قابلة للتعديل والحذف.",
         color = Dim, fontSize = 12.sp)
-    Spacer(Modifier.height(6.dp))
-    OutlinedTextField(skillUrl, { skillUrl = it }, Modifier.fillMaxWidth(),
-        label = { Text("رابط GitHub للمهارة") }, singleLine = true)
-    Spacer(Modifier.height(8.dp))
-    OutlinedButton(onClick = {
-        note = "يقرأ المهارة من GitHub…"
-        scope.launch {
-            val fetched = try { fetchSkillFromGitHub(store, skillUrl.trim()) } catch (e: Throwable) { null }
-            if (fetched == null) note = "تعذّرت قراءة مهارة من الرابط؛ تحقق منه أو أضف GitHub token للمستودعات الخاصة."
-            else { pendingSkill = fetched; note = "" }
-        }
-    }) { Text("قراءة المهارة") }
-    pendingSkill?.let { (skill, source) ->
-        Card(Modifier.fillMaxWidth().padding(top = 8.dp),
-            colors = CardDefaults.cardColors(containerColor = Panel2),
-            shape = RoundedCornerShape(14.dp)) {
-            Column(Modifier.padding(12.dp)) {
-                Text("🩸 تثبيت مهارة: ${skill.name}", color = Bone, fontWeight = FontWeight.Bold)
-                Text(skill.description, color = Dim, fontSize = 13.sp)
-                Text("المصدر: $source", color = Dim, fontSize = 12.sp)
-                Row {
-                    Button(onClick = {
-                        val i = skills.indexOfFirst { it.id == skill.id }
-                        if (i >= 0) skills[i] = skill else skills.add(skill)
-                        persist(); pendingSkill = null; skillUrl = ""
-                        note = "ثُبّتت مهارة «${skill.name}» ومفعّلة ✓"
-                    }, colors = ButtonDefaults.buttonColors(containerColor = Blood)) { Text("موافق، ثبّت") }
-                    Spacer(Modifier.width(8.dp))
-                    TextButton(onClick = { pendingSkill = null }) { Text("رفض", color = Dim) }
-                }
-            }
-        }
-    }
     Spacer(Modifier.height(10.dp))
     skills.forEach { skill ->
-        Card(Modifier.fillMaxWidth().padding(bottom = 8.dp),
+        val open = openId == skill.id
+        Card(Modifier.fillMaxWidth().padding(bottom = 8.dp)
+            .border(1.dp, if (open) Blood.copy(alpha = 0.6f)
+                else Color(0xFF2A2A3A), RoundedCornerShape(14.dp)),
             colors = CardDefaults.cardColors(containerColor = Panel2),
             shape = RoundedCornerShape(14.dp)) {
-            Column(Modifier.padding(12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(skill.name, color = Bone, fontWeight = FontWeight.Bold)
-                        Text(skill.description, color = Dim, fontSize = 12.sp)
-                        Text("تُستعمل: ${skill.whenToUse}", color = Dim, fontSize = 12.sp)
+            Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
+                Row(Modifier.fillMaxWidth()
+                    .clickable { openId = if (open) null else skill.id }
+                    .padding(vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(9.dp).clip(CircleShape)
+                        .background(if (skill.enabled) Color(0xFF2ECC71)
+                            else Color(0xFF4A4A5E)))
+                    Spacer(Modifier.width(10.dp))
+                    Text(skill.name, color = Bone,
+                        fontWeight = FontWeight.Bold, fontSize = 15.sp,
+                        modifier = Modifier.weight(1f), maxLines = 1,
+                        overflow = TextOverflow.Ellipsis)
+                    Icon(Icons.Filled.KeyboardArrowDown,
+                        if (open) "طي المهارة" else "عرض المهارة",
+                        tint = Dim, modifier = Modifier.size(22.dp)
+                            .rotate(if (open) 180f else 0f))
+                }
+                if (open) Column(Modifier.padding(bottom = 10.dp)) {
+                    if (skill.description.isNotBlank())
+                        Text(skill.description, color = Dim, fontSize = 13.sp)
+                    if (skill.whenToUse.isNotBlank())
+                        Text("تُستعمل: ${skill.whenToUse}", color = Dim,
+                            fontSize = 12.sp)
+                    Spacer(Modifier.height(6.dp))
+                    Box(Modifier.fillMaxWidth()
+                        .heightIn(max = 180.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color(0xFF0D0D14))
+                        .verticalScroll(rememberScrollState())
+                        .padding(10.dp)) {
+                        Text(skill.instructions, color = Bone,
+                            fontSize = 13.sp, lineHeight = 19.sp)
                     }
-                    Switch(checked = skill.enabled, onCheckedChange = { on ->
-                        val i = skills.indexOfFirst { it.id == skill.id }
-                        if (i >= 0) { skills[i] = skill.copy(enabled = on); persist() }
-                    })
-                }
-                Row {
-                    TextButton(onClick = {
-                        editingId = skill.id; name = skill.name; desc = skill.description
-                        instructions = skill.instructions; whenToUse = skill.whenToUse
-                    }) { Text("تعديل", color = Color(0xFFE8A0B0)) }
-                    TextButton(onClick = {
-                        skills.removeAll { it.id == skill.id }; persist()
-                        if (editingId == skill.id) clearForm()
-                        note = "حُذفت مهارة «${skill.name}»"
-                    }) { Text("حذف", color = Dim) }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (skill.enabled) "مفعّلة" else "معطّلة",
+                            color = if (skill.enabled) Color(0xFF9BE7C4)
+                                else Dim, fontSize = 13.sp,
+                            modifier = Modifier.weight(1f))
+                        Switch(checked = skill.enabled, onCheckedChange = { on ->
+                            val i = skills.indexOfFirst { it.id == skill.id }
+                            if (i >= 0) { skills[i] = skill.copy(enabled = on); persist() }
+                        })
+                    }
+                    Row {
+                        TextButton(onClick = {
+                            editingId = skill.id; name = skill.name
+                            desc = skill.description
+                            instructions = skill.instructions
+                            whenToUse = skill.whenToUse; showForm = true
+                        }) { Text("تعديل", color = Color(0xFFE8A0B0)) }
+                        TextButton(onClick = {
+                            skills.removeAll { it.id == skill.id }; persist()
+                            if (editingId == skill.id) { clearForm(); showForm = false }
+                            if (openId == skill.id) openId = null
+                            note = "حُذفت مهارة «${skill.name}»"
+                        }) { Text("حذف", color = Dim) }
+                    }
                 }
             }
         }
     }
-    Spacer(Modifier.height(6.dp))
-    Text(if (editingId == null) "مهارة جديدة" else "تعديل مهارة", fontWeight = FontWeight.Bold, color = Bone)
-    Spacer(Modifier.height(6.dp))
-    OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(),
-        label = { Text("اسم المهارة") }, singleLine = true)
-    Spacer(Modifier.height(8.dp))
-    OutlinedTextField(desc, { desc = it }, Modifier.fillMaxWidth(),
-        label = { Text("الوصف") }, singleLine = true)
-    Spacer(Modifier.height(8.dp))
-    OutlinedTextField(instructions, { instructions = it }, Modifier.fillMaxWidth(),
-        label = { Text("التعليمات (ماذا يفعل الغراب فعلياً)") }, minLines = 2, maxLines = 5)
-    Spacer(Modifier.height(8.dp))
-    OutlinedTextField(whenToUse, { whenToUse = it }, Modifier.fillMaxWidth(),
-        label = { Text("متى تُستعمل") }, singleLine = true)
-    Spacer(Modifier.height(10.dp))
-    Row {
-        Button(onClick = {
-            if (name.isBlank() || instructions.isBlank()) {
-                note = "الاسم والتعليمات مطلوبان."
-            } else if (editingId == null) {
-                skills.add(CrowSkill("skill_${System.currentTimeMillis()}", name.trim(),
-                    desc.trim(), instructions.trim(), whenToUse.trim(), true))
-                persist(); note = "أُضيفت مهارة «${name.trim()}» ومفعّلة ✓"; clearForm()
-            } else {
-                val i = skills.indexOfFirst { it.id == editingId }
-                if (i >= 0) skills[i] = skills[i].copy(name = name.trim(), description = desc.trim(),
-                    instructions = instructions.trim(), whenToUse = whenToUse.trim())
-                persist(); note = "حُفظ تعديل المهارة ✓"; clearForm()
+    // Install from a GitHub link, behind its own row.
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+        .background(Panel2).border(1.dp, Color(0xFF2A2A3A),
+            RoundedCornerShape(14.dp))
+        .clickable { showInstall = !showInstall }
+        .padding(horizontal = 12.dp, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Filled.Download, "تثبيت مهارة من رابط",
+            tint = Color(0xFFE8A0B0), modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(10.dp))
+        Text("تثبيت مهارة من رابط GitHub", color = Bone,
+            fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        Icon(Icons.Filled.KeyboardArrowDown, "فتح التثبيت", tint = Dim,
+            modifier = Modifier.size(22.dp)
+                .rotate(if (showInstall) 180f else 0f))
+    }
+    if (showInstall) Column(Modifier.padding(top = 8.dp)) {
+        Text("الصق رابط مستودع أو ملف SKILL.md؛ أقرأه وأعرضه عليك، ولا يُثبّت ولا يُشغّل أي كود خارجي إلا بموافقتك.",
+            color = Dim, fontSize = 12.sp)
+        Spacer(Modifier.height(6.dp))
+        OutlinedTextField(skillUrl, { skillUrl = it }, Modifier.fillMaxWidth(),
+            label = { Text("رابط GitHub للمهارة") }, singleLine = true)
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(onClick = {
+            note = "يقرأ المهارة من GitHub…"
+            scope.launch {
+                val fetched = try { fetchSkillFromGitHub(store, skillUrl.trim()) } catch (e: Throwable) { null }
+                if (fetched == null) note = "تعذّرت قراءة مهارة من الرابط؛ تحقق منه أو أضف GitHub token للمستودعات الخاصة."
+                else { pendingSkill = fetched; note = "" }
             }
-        }, colors = ButtonDefaults.buttonColors(containerColor = Blood)) {
-            Text(if (editingId == null) "إضافة المهارة" else "حفظ التعديل") }
-        if (editingId != null) {
+        }) { Text("قراءة المهارة") }
+        pendingSkill?.let { (skill, source) ->
+            Card(Modifier.fillMaxWidth().padding(top = 8.dp),
+                colors = CardDefaults.cardColors(containerColor = Panel2),
+                shape = RoundedCornerShape(14.dp)) {
+                Column(Modifier.padding(12.dp)) {
+                    Text("🩸 تثبيت مهارة: ${skill.name}", color = Bone, fontWeight = FontWeight.Bold)
+                    Text(skill.description, color = Dim, fontSize = 13.sp)
+                    Text("المصدر: $source", color = Dim, fontSize = 12.sp)
+                    Row {
+                        Button(onClick = {
+                            val i = skills.indexOfFirst { it.id == skill.id }
+                            if (i >= 0) skills[i] = skill else skills.add(skill)
+                            persist(); pendingSkill = null; skillUrl = ""
+                            note = "ثُبّتت مهارة «${skill.name}» ومفعّلة ✓"
+                        }, colors = ButtonDefaults.buttonColors(containerColor = Blood)) { Text("موافق، ثبّت") }
+                        Spacer(Modifier.width(8.dp))
+                        TextButton(onClick = { pendingSkill = null }) { Text("رفض", color = Dim) }
+                    }
+                }
+            }
+        }
+    }
+    Spacer(Modifier.height(8.dp))
+    // Add a new skill, behind its own row (edit opens the same form).
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+        .background(Panel2).border(1.dp, Color(0xFF2A2A3A),
+            RoundedCornerShape(14.dp))
+        .clickable {
+            if (showForm && editingId == null) showForm = false
+            else { clearForm(); showForm = true }
+        }
+        .padding(horizontal = 12.dp, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Filled.Add, "مهارة جديدة",
+            tint = Color(0xFFE8A0B0), modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(10.dp))
+        Text("مهارة جديدة", color = Bone, fontWeight = FontWeight.Bold,
+            modifier = Modifier.weight(1f))
+        Icon(Icons.Filled.KeyboardArrowDown, "فتح الإضافة", tint = Dim,
+            modifier = Modifier.size(22.dp)
+                .rotate(if (showForm && editingId == null) 180f else 0f))
+    }
+    if (showForm) Column(Modifier.padding(top = 10.dp)) {
+        Text(if (editingId == null) "مهارة جديدة" else "تعديل مهارة",
+            fontWeight = FontWeight.Bold, color = Bone)
+        Spacer(Modifier.height(6.dp))
+        OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(),
+            label = { Text("اسم المهارة") }, singleLine = true)
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(desc, { desc = it }, Modifier.fillMaxWidth(),
+            label = { Text("الوصف") }, singleLine = true)
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(instructions, { instructions = it },
+            Modifier.fillMaxWidth(),
+            label = { Text("التعليمات (ماذا يفعل الغراب فعلياً)") },
+            minLines = 2, maxLines = 5)
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(whenToUse, { whenToUse = it },
+            Modifier.fillMaxWidth(),
+            label = { Text("متى تُستعمل") }, singleLine = true)
+        Spacer(Modifier.height(10.dp))
+        Row {
+            Button(onClick = {
+                if (name.isBlank() || instructions.isBlank()) {
+                    note = "الاسم والتعليمات مطلوبان."
+                } else if (editingId == null) {
+                    skills.add(CrowSkill("skill_${System.currentTimeMillis()}",
+                        name.trim(), desc.trim(), instructions.trim(),
+                        whenToUse.trim(), true))
+                    persist(); note = "أُضيفت مهارة «${name.trim()}» ومفعّلة ✓"
+                    clearForm(); showForm = false
+                } else {
+                    val i = skills.indexOfFirst { it.id == editingId }
+                    if (i >= 0) skills[i] = skills[i].copy(name = name.trim(),
+                        description = desc.trim(),
+                        instructions = instructions.trim(),
+                        whenToUse = whenToUse.trim())
+                    persist(); note = "حُفظ تعديل المهارة ✓"
+                    clearForm(); showForm = false
+                }
+            }, colors = ButtonDefaults.buttonColors(containerColor = Blood)) {
+                Text(if (editingId == null) "إضافة المهارة" else "حفظ التعديل") }
             Spacer(Modifier.width(8.dp))
-            OutlinedButton(onClick = { clearForm() }) { Text("إلغاء") }
+            OutlinedButton(onClick = { clearForm(); showForm = false }) {
+                Text("إلغاء") }
         }
     }
-    if (note.isNotBlank()) Text(note, color = Dim, modifier = Modifier.padding(top = 8.dp))
+    if (note.isNotBlank()) Text(note, color = Dim,
+        modifier = Modifier.padding(top = 8.dp))
 }
 
 @Composable
@@ -2605,7 +2705,7 @@ fun mimeFor(f: File, kind: String): String = when (f.extension.lowercase()) {
  * is an interactive viewer you rotate by hand, and a file opens on tap.
  */
 @Composable
-fun AttachmentView(m: Msg) {
+fun AttachmentView(m: Msg, onLongPress: () -> Unit = {}) {
     val ctx = LocalContext.current
     val f = remember(m.file) { File(m.file) }
     if (!f.exists()) {
@@ -2639,53 +2739,23 @@ fun AttachmentView(m: Msg) {
                     try {
                         val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                         BitmapFactory.decodeFile(m.file, opts)
-                        opts.inSampleSize = maxOf(1, maxOf(opts.outWidth, opts.outHeight) / 720)
+                        opts.inSampleSize = maxOf(1, maxOf(opts.outWidth, opts.outHeight) / 1080)
                         opts.inJustDecodeBounds = false
                         BitmapFactory.decodeFile(m.file, opts)
                     } catch (e: Throwable) { null }
                 }
                 if (bmp != null) Image(bmp.asImageBitmap(), f.name,
-                    Modifier.fillMaxWidth().heightIn(max = 320.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable { fullImage = true },
-                    contentScale = ContentScale.FillWidth)
-                if (fullImage) {
-                    Dialog(onDismissRequest = { fullImage = false }) {
-                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                            .background(Color.Black).padding(8.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally) {
-                            val full = remember(m.file) {
-                                try { BitmapFactory.decodeFile(m.file) }
-                                catch (e: Throwable) { null }
-                            }
-                            if (full != null) Image(full.asImageBitmap(), f.name,
-                                Modifier.fillMaxWidth().heightIn(max = 520.dp)
-                                    .clip(RoundedCornerShape(12.dp)),
-                                contentScale = ContentScale.Fit)
-                            Row(Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceEvenly) {
-                                TextButton(onClick = { saveImageToGallery(ctx, f) }) {
-                                    Icon(Icons.Filled.Download, "حفظ", tint = Color(0xFFE8A0B0),
-                                        modifier = Modifier.size(18.dp))
-                                    Spacer(Modifier.width(4.dp))
-                                    Text("حفظ بالمعرض", color = Color(0xFFE8A0B0)) }
-                                TextButton(onClick = {
-                                    try {
-                                        val uri = FileProvider.getUriForFile(
-                                            ctx, "com.thecrow.app.files", f)
-                                        ctx.startActivity(Intent.createChooser(
-                                            Intent(Intent.ACTION_SEND).setType(m.mime)
-                                                .putExtra(Intent.EXTRA_STREAM, uri)
-                                                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
-                                            "مشاركة"))
-                                    } catch (e: Throwable) { /* ignore */ }
-                                }) { Text("مشاركة", color = Dim) }
-                                TextButton(onClick = { fullImage = false }) {
-                                    Text("إغلاق", color = Dim) }
-                            }
-                        }
-                    }
-                }
+                    Modifier.fillMaxWidth()
+                        .aspectRatio((bmp.width.toFloat() /
+                            maxOf(1, bmp.height)).coerceIn(0.45f, 2.2f))
+                        .clip(RoundedCornerShape(18.dp))
+                        .combinedClickable(onClick = { fullImage = true },
+                            onLongClick = onLongPress),
+                    contentScale = ContentScale.Crop)
+                if (fullImage) Crow162ImageViewer(f,
+                    onDismiss = { fullImage = false },
+                    onSave = { saveImageToGallery(ctx, f) },
+                    onShare = { shareMsg(ctx, m) })
             }
             m.mime.startsWith("video/") -> {
                 var player by remember { mutableStateOf<VideoView?>(null) }
@@ -3587,8 +3657,6 @@ fun CapabilitiesCard(store: CrowStore, busy: Boolean, onClose: () -> Unit) {
                     repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
-            Text("حدود صريحة: لا تجاوز CAPTCHA/تحقق، لا أرقام وهمية، وروت لينكس وهمي داخل الغراب فقط.",
-                color = Dim, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
         }
     }
 }

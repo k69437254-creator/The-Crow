@@ -2608,4 +2608,333 @@ class CrowTest {
         assertEquals(adapted.files["app/build.gradle.kts"],
             pre.files["app/build.gradle.kts"])
     }
+
+    @Test fun crow162GateBlocksClockManualWriteNotExistingFix() {
+        // Aram live (clockmauytinaram): the model bypassed 1.61
+        // and wrote a clock app itself via computer_write. The
+        // deterministic gate must block that before the search.
+        val clockRequest = "اصنع تطبيق ساعة اسمه " +
+            "clockmauytinaram وارفعه في مستودع جديد"
+        assertTrue(crow162IsNewAppRequest(clockRequest))
+        assertEquals("clock alarm timer",
+            crow162SuggestKeywords(clockRequest))
+        val manual = crow162GateDecision(clockRequest, "",
+            "computer_write",
+            listOf("workspace/projects/clockmauytinaram/app/" +
+                "src/main/java/com/clock/MainActivity.kt"),
+            contentHint = "class MainActivity : " +
+                "AppCompatActivity() {}")
+        assertTrue(manual.blocked)
+        assertTrue(manual.redirect.contains("build_android_app"))
+        assertTrue(manual.redirect.contains("search_keywords"))
+        assertTrue(manual.redirect.contains("clock alarm timer"))
+        // Repo creation and shell writes are gated too.
+        assertTrue(crow162GateDecision(clockRequest, "",
+            "github_create_repo", emptyList(),
+            repoName = "clockmauytinaram",
+            contentHint = "clock app").blocked)
+        assertTrue(crow162GateDecision(clockRequest, "",
+            "linux_shell", emptyList(),
+            contentHint = "mkdir -p app/src/main && cat > " +
+                "app/src/main/AndroidManifest.xml").blocked)
+        assertTrue(crow162GateDecision(clockRequest, "",
+            "github_push_one_commit",
+            listOf("app/build.gradle.kts",
+                "app/src/main/AndroidManifest.xml"),
+            repoName = "clockmauytinaram").blocked)
+        // After the build tool ran this turn, repairs pass.
+        assertTrue(!crow162GateDecision(clockRequest, "",
+            "computer_write",
+            listOf("app/src/main/java/com/clock/MainActivity.kt"),
+            buildToolRanThisTurn = true).blocked)
+        assertTrue(!crow162GateDecision(clockRequest, "",
+            "build_android_app", emptyList()).blocked)
+        assertTrue(!crow162GateDecision(clockRequest, "",
+            "app_build_custom", emptyList()).blocked)
+        // A refused approval must not be bypassed manually.
+        assertTrue(!crow162BuildResultSatisfiesGate(
+            "رفض آرام الموافقة على بناء التطبيق."))
+        assertTrue(crow162BuildResultSatisfiesGate(
+            "بنيت تطبيق «ساعة» فعلياً"))
+        // Neighbour: fixing an EXISTING app is never blocked.
+        val fix = "اصلح تطبيق الساعة الحالي، ينهار عند الفتح " +
+            "وعدّل المنبه في مستودع clockmauytinaram الموجود"
+        assertTrue(crow162IsExistingAppFix(fix))
+        assertTrue(!crow162IsNewAppRequest(fix))
+        assertTrue(!crow162GateDecision(fix, "",
+            "github_push_one_commit",
+            listOf("app/src/main/java/com/clock/MainActivity.kt",
+                "app/build.gradle.kts"),
+            repoName = "clockmauytinaram").blocked)
+        assertTrue(!crow162GateDecision(
+            "عدّل على تطبيقنا الحالي وغير لون الأزرار", "",
+            "computer_write",
+            listOf("app/src/main/java/com/clock/MainActivity.kt"))
+            .blocked)
+        // Ordinary files during a new-app request pass.
+        assertTrue(!crow162GateDecision(clockRequest, "",
+            "create_file", listOf("report.txt"),
+            contentHint = "تقرير عن الساعات").blocked)
+        assertTrue(!crow162GateDecision(clockRequest, "",
+            "computer_write", listOf("workspace/notes.md"),
+            contentHint = "خطة التطبيق").blocked)
+        // Bare execute order referring back to the new-app
+        // request is still gated; after a built app it is not.
+        assertTrue(crow162IsNewAppRequest("يلا نفذ", clockRequest))
+        assertTrue(!crow162IsNewAppRequest("واصل",
+            clockRequest + "\nبنيت تطبيق «ساعة» فعلياً"))
+        // Expanded search: many query shapes for 10+ repos.
+        val queries = crow162SearchQueries("clock alarm timer")
+        assertTrue(queries.size >= 6)
+        assertTrue(queries.any { it.contains("language:Kotlin") })
+        assertTrue(queries.any { it.contains("language:Dart") })
+        assertEquals("flutter", crow162CustomKind(
+            mapOf("lib/main.dart" to "void main() {}")))
+        assertEquals("kotlin", crow162CustomKind(
+            mapOf("app/src/main/java/x/MainActivity.kt" to "x")))
+    }
+
+    private fun crow162Base(): Crow161Adapted {
+        val candidate = Crow161Candidate(
+            "dev/clock-base", "Clock alarm timer Android",
+            "Kotlin", 5000, 100, "2026-11-01", "MIT",
+            false, false, 5000, "main",
+            "https://github.com/dev/clock-base",
+            listOf("android"))
+        val files = mapOf(
+            "LICENSE" to "MIT License base text",
+            "settings.gradle.kts" to "rootProject.name = \"clock\"",
+            "app/build.gradle.kts" to
+                "plugins { id(\"org.jetbrains.kotlin.android\") }\n" +
+                "android { namespace = \"dev.clock\"\n" +
+                "defaultConfig { applicationId = " +
+                "\"com.crowbuilt.clock\" } }",
+            "app/src/main/AndroidManifest.xml" to
+                "<manifest><application " +
+                "android:label=\"@string/app_name\"/></manifest>",
+            "app/src/main/java/dev/clock/MainActivity.kt" to
+                "package dev.clock\n" +
+                "import android.os.Bundle\n" +
+                "class MainActivity { fun onCreate() {} }",
+            "CROW_NOTICE.md" to "base notice")
+        return Crow161Adapted(candidate, files, files,
+            listOf("هوية الغراب"))
+    }
+
+    private fun crow162Donor(index: Int, license: String = "MIT",
+                             extraFiles: Map<String, String> =
+                                 emptyMap()): Crow162DonorSource {
+        val candidate = Crow161Candidate(
+            "donor$index/clock-$index",
+            "Clock alarm timer Android", "Kotlin", 1000 - index,
+            10, "2026-10-01", license, false, false, 4000,
+            "main", "https://github.com/donor$index/clock-$index",
+            listOf("android"))
+        val helper = "package com.donor$index.clock\n" +
+            "import java.time.LocalTime\n" +
+            "import java.time.format.DateTimeFormatter\n" +
+            "/** Clock alarm timer helper $index. */\n" +
+            "class ClockHelper$index {\n" +
+            "    fun formatClock(time: LocalTime): String =\n" +
+            "        time.format(DateTimeFormatter.ofPattern(" +
+            "\"HH:mm\"))\n" +
+            "    fun alarmLabel(hour: Int, minute: Int): " +
+            "String = \"alarm \$hour:\$minute clock timer\"\n" +
+            "}\n"
+        return Crow162DonorSource(candidate, "LICENSE",
+            "$license License donor $index text",
+            mapOf("app/src/main/java/com/donor$index/clock/" +
+                "ClockHelper$index.kt" to helper) + extraFiles)
+    }
+
+    @Test fun crow162TenLicensedDonorsUnifiedWithNotice() {
+        val base = crow162Base()
+        val donors = (1..10).map {
+            crow162Donor(it, if (it % 2 == 0) "Apache-2.0"
+                else "MIT") }
+        val unified = crow162UnifyDonors(base, donors,
+            "ساعة الغراب", "clock alarm timer", 10)
+        assertEquals(10, unified.donors.size)
+        // Each donor file unified under our base package.
+        unified.donors.forEachIndexed { i, pick ->
+            val expected = "app/src/main/java/dev/clock/" +
+                "crowdonors/donor${i + 1}/ClockHelper${i + 1}.kt"
+            assertEquals(expected, pick.targetPath)
+            val content = unified.files[expected]!!
+            assertTrue(content.contains(
+                "package dev.clock.crowdonors.donor${i + 1}"))
+            assertTrue(content.contains(pick.candidate.htmlUrl))
+            assertTrue(content.contains(pick.candidate.licenseSpdx))
+        }
+        // Registry really links every donor type.
+        val registry = unified.files[
+            "app/src/main/java/dev/clock/CrowDonorRegistry.kt"]!!
+        for (i in 1..10)
+            assertTrue(registry.contains(
+                "dev.clock.crowdonors.donor$i.ClockHelper$i"))
+        // License copies: base + 10 donors, all visible.
+        assertEquals(11, unified.files.keys.count {
+            it.startsWith("licenses/") })
+        assertEquals("MIT License base text",
+            unified.files["licenses/dev-clock-base-LICENSE.txt"])
+        // Notice lists every source and license, honest count.
+        val notice = unified.files["CROW_NOTICE.md"]!!
+        assertTrue(notice.contains("https://github.com/dev/clock-base"))
+        for (i in 1..10) {
+            assertTrue(notice.contains(
+                "https://github.com/donor$i/clock-$i"))
+            assertTrue(notice.contains("licenses/"))
+        }
+        assertTrue(notice.contains("(10 من 10)"))
+        assertTrue(!notice.contains("لم أجد 10"))
+        // Protected paths cover notice/licenses/donors.
+        val protectedPaths = crow162ProtectedPaths(unified.files)
+        assertTrue("CROW_NOTICE.md" in protectedPaths)
+        assertTrue(protectedPaths.any {
+            it.contains("/crowdonors/") })
+        // Shortage is stated honestly, never fabricated.
+        val few = crow162UnifyDonors(base, donors.take(3),
+            "ساعة الغراب", "clock alarm timer", 10)
+        assertEquals(3, few.donors.size)
+        assertTrue(few.notice.contains("لم أجد 10"))
+        assertTrue(few.notice.contains("العدد الحقيقي 3"))
+    }
+
+    @Test fun crow162UnlicensedAndUnsafeDonorsExcluded() {
+        val base = crow162Base()
+        // Rejected licenses never become donors.
+        assertTrue(crow162PickDonor(
+            crow162Donor(21, ""), base.files,
+            "clock alarm timer", 1) == null)
+        assertTrue(crow162PickDonor(
+            crow162Donor(22, "NOASSERTION"), base.files,
+            "clock alarm timer", 1) == null)
+        // No LICENSE file in tree -> excluded even if SPDX ok.
+        val noLicenseFile = crow162Donor(23)
+            .copy(licensePath = "", licenseText = "")
+        assertTrue(crow162PickDonor(noLicenseFile, base.files,
+            "clock alarm timer", 1) == null)
+        // Unsafe donor files are excluded: unknown dependency,
+        // resource reference, embedded secret, stub body.
+        val layout = crow162BaseLayout(base.files)!!
+        fun unsafe(content: String): Boolean =
+            crow162DonorRejectReason(
+                "app/src/main/java/com/x/ClockUtil.kt",
+                content, layout) != null
+        assertTrue(unsafe(
+            "package com.x\nimport com.evil.secret.Engine\n" +
+                "class ClockUtil { fun clock() = Engine() }\n" +
+                "// clock alarm timer helper padding text here"))
+        assertTrue(unsafe(
+            "package com.x\nclass ClockUtil {\n" +
+                " fun label() = R.string.clock_name\n}\n" +
+                "// clock alarm timer helper padding text here"))
+        assertTrue(unsafe(
+            "package com.x\nclass ClockUtil {\n" +
+                " val apiKey = \"sk-live-1234567890abcdef\"\n" +
+                " fun clock() = apiKey\n}\n" +
+                "// clock alarm timer helper padding text"))
+        assertTrue(unsafe(
+            "package com.x\nclass ClockUtil {\n" +
+                " fun clock(): String = TODO()\n}\n" +
+                "// clock alarm timer helper padding text here"))
+        // A repo whose only file is unsafe yields no donor; a
+        // repo with an unsafe file plus a safe one unifies the
+        // safe file instead of breaking the build.
+        val onlyUnsafe = crow162Donor(24, extraFiles = emptyMap())
+            .copy(files = mapOf(
+                "app/src/main/java/com/x/ClockUtil.kt" to
+                    "package com.x\n" +
+                    "import com.evil.secret.Engine\n" +
+                    "class ClockUtil { fun clock() = Engine() }\n" +
+                    "// clock alarm timer helper padding text"))
+        assertTrue(crow162PickDonor(onlyUnsafe, base.files,
+            "clock alarm timer", 1) == null)
+        val mixed = crow162Donor(25, extraFiles = mapOf(
+            "app/src/main/java/com/x/ClockScreen.kt" to
+                "package com.x\n" +
+                "import com.evil.secret.Engine\n" +
+                "class ClockScreen { fun clock() = Engine() }\n" +
+                "// clock alarm timer screen padding text here"))
+        val pick = crow162PickDonor(mixed, base.files,
+            "clock alarm timer", 1)!!
+        assertTrue(pick.originalPath.contains("ClockHelper25"))
+        // Unify skips rejected donors and counts only real ones.
+        val unified = crow162UnifyDonors(base,
+            listOf(crow162Donor(21, ""), onlyUnsafe,
+                crow162Donor(1)), "ساعة الغراب",
+            "clock alarm timer", 10)
+        assertEquals(1, unified.donors.size)
+        assertTrue(unified.notice.contains("العدد الحقيقي 1"))
+        // Flutter neighbour: a Dart donor unifies under lib/ and
+        // the registry is linked from main.dart itself, or Dart
+        // would not compile it into the app at all.
+        val flutterBase = Crow161Adapted(
+            Crow161Candidate("dev/clock-flutter",
+                "Clock alarm timer Flutter Android", "Dart", 900,
+                5, "2026-10-01", "MIT", false, false, 3000,
+                "main", "https://github.com/dev/clock-flutter",
+                listOf("flutter", "android")),
+            mapOf(
+                "LICENSE" to "MIT flutter base",
+                "pubspec.yaml" to "name: clock_app\n" +
+                    "dependencies:\n  flutter:\n" +
+                    "    sdk: flutter\n",
+                "lib/main.dart" to
+                    "import 'package:flutter/material.dart';\n" +
+                    "void main() { runApp(MaterialApp()); }",
+                "CROW_NOTICE.md" to "base"),
+            emptyMap(), listOf("هوية"))
+        val dartDonor = Crow162DonorSource(
+            Crow161Candidate("donor/clock-dart",
+                "Clock alarm timer Flutter", "Dart", 500, 5,
+                "2026-10-01", "BSD-3-Clause", false, false, 3000,
+                "main", "https://github.com/donor/clock-dart",
+                listOf("flutter")),
+            "LICENSE", "BSD donor text",
+            mapOf("lib/clock_helper.dart" to
+                "import 'dart:math';\n" +
+                "/// Clock alarm timer helper.\n" +
+                "class ClockHelper {\n" +
+                "  String formatClock(int hour, int minute) =>\n" +
+                "      'clock alarm timer \$hour:\$minute';\n" +
+                "  int nextAlarm(int minutes) => " +
+                "max(0, minutes);\n}\n"))
+        val flutterUnified = crow162UnifyDonors(flutterBase,
+            listOf(dartDonor), "ساعة الغراب",
+            "clock alarm timer", 10)
+        assertEquals(1, flutterUnified.donors.size)
+        assertTrue(flutterUnified.files.containsKey(
+            "lib/crow_donors/donor1/clock_helper.dart"))
+        assertTrue(flutterUnified.files[
+            "lib/crow_donors/crow_donor_registry.dart"]!!
+            .contains("crow_donor_1.ClockHelper"))
+        assertTrue(flutterUnified.files["lib/main.dart"]!!
+            .contains("crow_donor_registry.dart"))
+        assertTrue(flutterUnified.files["lib/main.dart"]!!
+            .contains("crowDonorRegistryTouch"))
+    }
+
+    @Test fun crow162OneCommitOnlyNoFileByFilePush() {
+        val req = "تمام هسه اريدك تسوي مستودع جديد باسم " +
+            "clockmauytinaram فكرته تطبيق ساعة ذكية"
+        // Even after the build tool ran, file-by-file pushes of the
+        // new app project stay blocked (7 commits, build per file).
+        val d = crow162GateDecision(req, "", "github_put_file",
+            listOf("lib/main.dart"), "clockmauytinaram", "",
+            buildToolRanThisTurn = true)
+        assertTrue(d.blocked)
+        assertTrue(d.redirect.contains("github_push_one_commit"))
+        // One complete push is the allowed path.
+        assertTrue(!crow162GateDecision(req, "",
+            "github_push_one_commit", listOf("lib/main.dart"),
+            "clockmauytinaram", "", buildToolRanThisTurn = true)
+            .blocked)
+        // Existing-app fix is not blocked.
+        assertTrue(!crow162GateDecision(
+            "صلح تطبيق clockmauytinaram الموجود", "",
+            "github_put_file", listOf("lib/main.dart"),
+            "clockmauytinaram", "", buildToolRanThisTurn = true)
+            .blocked)
+    }
 }

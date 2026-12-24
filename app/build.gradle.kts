@@ -15,8 +15,8 @@ android {
         applicationId = "com.thecrow.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 67
-        versionName = "1.61.0"
+        versionCode = 68
+        versionName = "1.62.0"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
     androidResources { noCompress += listOf("gz", "tar") }
@@ -75,6 +75,10 @@ dependencies {
     implementation("io.github.tim06:openvpn:1.1.3")
     implementation("info.guardianproject:tor-android:0.4.9.5")
     implementation("androidx.webkit:webkit:1.12.1")
+    // 1.62: bundled OPEN emoji font (Noto Color Emoji) for a glossy
+    // iPhone-like look on every phone. Apple emoji artwork is
+    // copyrighted and is never copied into the app.
+    implementation("androidx.emoji2:emoji2-bundled:1.4.0")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
 }

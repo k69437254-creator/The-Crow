@@ -281,15 +281,19 @@ fun crowTools(extra: JSONArray = JSONArray()): JSONArray {
             .put("feature", s("وصف التطبيق ووظيفته كاملاً كما طلبه آرام")),
         listOf("feature")))
     all.put(tool("app_build_custom",
-        "ابنِ تطبيقاً كتبت كوده الحقيقي بنفسك خارج القوالب: ملفاتك تمر " +
-        "بمواصفة وبوابة قبول (أزرار مربوطة/تصميم/اختبار آلي) وبناء " +
-        "ومراقبة وإصلاح ذاتي حتى APK أخضر أو فشل صادق. files JSON " +
+        "ابنِ تطبيقاً كتبت كوده الحقيقي بنفسك: البحث الجاهز خطوة أولى " +
+        "إلزامية حتى مع ملفاتك — النظام يبحث عن 10 مستودعات مرخّصة " +
+        "على الأقل بنفس الفكرة ويكيّف أفضلها بهويتنا ويوحّد ملفاً من " +
+        "كل مانح، وملفاتك تندمج فوق الأساس دون كتابة فوق الإشعار أو " +
+        "الرخص أو المانحين، ثم مواصفة وبوابة قبول وبناء ومراقبة " +
+        "وإصلاح ذاتي حتى APK أخضر أو فشل صادق. files JSON " +
         "{path: content} ويجب أن يشمل MainActivity كاملاً بنظام تصميم الغراب",
         JSONObject().put("app_name", s("اسم التطبيق"))
             .put("feature", s("وصف التطبيق ووظيفته كاملاً"))
             .put("repo_name", s("اسم المستودع حرفياً إن سمّاه آرام"))
+            .put("search_keywords", s("كلمات إنجليزية دقيقة للبحث الجاهز، مثل clock alarm timer"))
             .put("files", s("JSON ملفات المشروع {path: content}")),
-        listOf("app_name", "feature", "files")))
+        listOf("app_name", "feature", "search_keywords", "files")))
     all.put(tool("sequential_plan",
         "نظام التتبع المتسلسل الصارم: اعرض خطة آرام المرقمة المحفوظة " +
         "وخطوتها الحالية ودليل كل خطوة، أو ألغها بطلبه. الطلبات " +
@@ -466,7 +470,7 @@ private fun crowToolsPart4(all: JSONArray) {
         JSONObject().put("path", s("مسار الملف")), listOf("path")))
     .put(tool("react_to_message", "ضع تفاعل إيموجي على رسالة آرام الأخيرة عند الضرورة وبمعنى حقيقي فقط (حب/ضحك/حزن/إنجاز)، لا على كل رسالة",
         JSONObject().put("emoji", s("إيموجي واحد")), listOf("emoji")))
-    .put(tool("build_android_app", "ابنِ تطبيق أندرويد حقيقياً: يبحث أولاً عن تطبيق جاهز قريب مفتوح المصدر برخصة تسمح في GitHub، ينسخ ملفاته لمستودعنا ويكيّفه بهويتنا جراحياً (عربي/اسم/أيقونة/حزمة جديدة) دون تخريب وظائفه وبقاء مصدره ورخصته ظاهرين، وإن لم يوجد مناسب يبني من القالب المثبت؛ مشروع كامل + APK عبر GitHub Actions (يحتاج موافقة آرام)",
+    .put(tool("build_android_app", "ابنِ تطبيق أندرويد حقيقياً — أول خطوة إلزامية عند أي طلب تطبيق جديد، والبوابة تمنع كتابة ملفات المشروع يدوياً قبلها: يبحث عن 10 مستودعات مرخّصة على الأقل بنفس الفكرة في GitHub، يكيّف أفضلها بهويتنا جراحياً (عربي/اسم/أيقونة/حزمة جديدة) دون تخريب وظائفه ويوحّد ملفاً جاهزاً من كل مانح مع نسخ رخص كل المصادر وإشعار ظاهر، وإن لم يوجد مناسب يبني من القالب المثبت مع ذكر العدد الحقيقي بصدق؛ مشروع كامل + APK عبر GitHub Actions (يحتاج موافقة آرام)",
         JSONObject().put("app_name", s("اسم التطبيق الجديد بهويتنا")).put("feature", s("وصف التطبيق ووظيفته كاملاً كما طلبه آرام حرفياً")).put("repo_name", s("اسم المستودع حرفياً إن سمّاه آرام، وإلا فارغ")).put("search_keywords", s("كلمات إنجليزية دقيقة للبحث عن تطبيق جاهز قريب، مثل youtube downloader أو pdf reader")),
         listOf("app_name", "feature", "search_keywords")))
     .put(tool("youtube_download", "نزّل فيديو يوتيوب عاماً وارسله فيديو أو ملفاً صوتياً في المحادثة",
@@ -706,7 +710,7 @@ ${crow145PromptNote()}
 ${crow147PromptNote()}
 ${crow149PromptNote()}
 ${crow151PromptNote()}
-${crow159PromptNote()}${crow160PromptNote()}${crow161PromptNote()}
+${crow159PromptNote()}${crow160PromptNote()}${crow161PromptNote()}${crow162PromptNote()}
 قاعدة السكرين والمطابقة: إن طلب آرام سكريناً من مكان مسمّى (مستودع/موقع/تطبيق/صفحة، مثل «سكرين من مستودع فريدا في غيتهوب») افتح ذلك المكان نفسه أولاً بمتصفحك، تحقق من عنوان الصفحة ورابطها أنه المكان المطلوب فعلاً، ثم التقط screenshot target=browser وأرسله. ممنوع إرسال سكرين محادثتنا أو نتيجة سابقة بدل طلبه، وممنوع ادعاء الإغلاق/الإرسال/أي فعل قبل تنفيذه والتحقق من حالته فعلياً. عمّم: نفّذ الطلب نفسه، تحقق النتيجة مقابله قبل الإرسال، وإن اختلفت صحّح بنفسك.
 تطبيقات سطح مكتبك الآن 33 تطبيقاً فعلياً: الأساسية الخمسة عشر (Home/File Manager/Code Editor/Terminal/Web Browser/Tor Browser/VPN Client/Gmail/MCP/Phone/Trash/Telegram/Instagram/Facebook/YouTube) — لا تطبيق GitHub على سطح المكتب: استعمال GitHub وعرضه فقط من خلال متصفح كمبيوترك الحقيقي، ومراقبة البناء تظهر صفحته الحقيقية بالنافذة الحية، و12 بقائمة Applications (Code Lab وSecurity Center وProject Dashboard وDatabase Explorer وMedia Studio وNotes & Docs وTask Scheduler وNetwork Tools وPassword Vault وAutomation Studio وLearning Center وScreenshot Manager) و6 تطبيقات ذكاء 1.27 (Self Verify وSkill Lab وKnowledge Graph وAgenda وEncrypted Backup وResource Manager)، وكلها تعمل فعلياً. تثبيت تطبيق جديد على سطح مكتبك بـinstall_desktop_app بموافقة آرام وتحقق بصمة فيظهر أيقونة ويعمل. فتح الكمبيوتر يفتح على سطح المكتب نفسه دائماً.
 """.trimIndent()
@@ -718,6 +722,10 @@ class CrowAgent(private val store: CrowStore) {
     // continuous-conversation turn is redirected into the loop.
     @Volatile private var turnUserText: String = ""
     @Volatile private var turnRecentContext: String = ""
+    // 1.62: ready-app search gate state for THIS turn — manual
+    // app-project writes are blocked until build_android_app /
+    // app_build_custom has run in the same turn.
+    @Volatile private var turnBuildToolRan: Boolean = false
     private val computer = Computer(store.computer)
     private val github = GitHub { store.secrets.get("github_token") }
 
@@ -779,6 +787,7 @@ class CrowAgent(private val store: CrowStore) {
                     onProgress: (String) -> Unit = {}): String {
         lastHistory = history
         turnUserText = userText
+        turnBuildToolRan = false
         turnRecentContext = history.takeLast(8)
             .joinToString("\n") { it.text }
         // 1.41: stop latch at the agent door too (defense in depth
@@ -1719,6 +1728,41 @@ suspend fun execute(name: String, a: JSONObject,
         if (crow141StopLatched(store) &&
             !crow149MayResume(turnUserText, turnRecentContext))
             return "$name: " + crow141StoppedReply()
+        // 1.62 deterministic gate (clockmauytinaram root): a new
+        // app/repo request owes the ready-app search FIRST.
+        // Manual app-project writes/pushes/repo creation before
+        // build_android_app/app_build_custom in this same turn
+        // are blocked here — before any approval card — and
+        // redirected explicitly. Existing-app fixes and ordinary
+        // files are never blocked (crow162GateDecision).
+        val gatePaths162 = mutableListOf<String>()
+        listOf("path", "name").forEach { key ->
+            a.optString(key).takeIf { it.isNotBlank() }
+                ?.let { gatePaths162 += it } }
+        try {
+            val filesObj162 = JSONObject(
+                a.optString("files").ifBlank { "{}" })
+            filesObj162.keys().forEach { gatePaths162 += it }
+        } catch (e: Throwable) { }
+        val gate162 = crow162GateDecision(
+            turnUserText, turnRecentContext, name, gatePaths162,
+            repoName = a.optString("repo")
+                .ifBlank { a.optString("name") },
+            contentHint = listOf(
+                a.optString("content"), a.optString("command"),
+                a.optString("code"),
+                a.optString("description"),
+                a.optString("message"), a.optString("tasks"),
+                a.optString("steps"), a.optString("files"))
+                .joinToString("\n").take(12000),
+            buildToolRanThisTurn = turnBuildToolRan)
+        if (gate162.blocked) {
+            LiveWork.log("بوابة البحث الجاهز منعت كتابة يدوية",
+                "$name: ${gate162.reason} — أعيد التوجيه إلى " +
+                    "build_android_app مع search_keywords",
+                "step")
+            return gate162.redirect
+        }
         // 1.38: on an open model page, a lone type/submit during a
         // continuous-conversation turn (explicit order, short
         // go-ahead like «جرب هسه», saved session, or recent
@@ -2217,7 +2261,8 @@ suspend fun execute(name: String, a: JSONObject,
                 "app_build_custom" -> buildAndroidApp(store,
                     a.optString("feature").ifBlank { a.optString("app_name") },
                     approval, onAttachment, a.optString("app_name"),
-                    a.optString("repo_name"), a.optString("files"))
+                    a.optString("repo_name"), a.optString("files"),
+                    a.optString("search_keywords"))
                 "design_system" -> crow145DesignSystem()
                 "app_quality_gate" -> crow145AppQualityGate(
                     a.optString("feature"), a.optString("files"))
@@ -2332,6 +2377,12 @@ suspend fun execute(name: String, a: JSONObject,
                     ?: "أداة غير معروفة: $name"
                 }
             }
+            // 1.62: the ready-app search has run this turn, so
+            // later repair writes/pushes in the same turn pass
+            // the gate — unless آرام refused the approval.
+            if (name in CROW162_BUILD_TOOLS &&
+                crow162BuildResultSatisfiesGate(result))
+                turnBuildToolRan = true
             LiveWork.log("نتيجة $name", redactSecrets(result).take(1200), "result")
             if (name == "github_watch_build" &&
                 listOf("فشل", "failure", "failed").any { result.lowercase().contains(it) }) {

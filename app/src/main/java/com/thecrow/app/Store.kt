@@ -18,7 +18,10 @@ data class CrowSkill(val id: String, val name: String, val description: String,
 
 data class Msg(val role: String, val text: String, val time: Long = System.currentTimeMillis(),
                val kind: String = "text", val file: String = "", val mime: String = "",
-               val reaction: String = "")
+               val reaction: String = "",
+               // 1.62 reply quote: the exact message آرام replied to.
+               // Defaults keep every old chat.json readable unchanged.
+               val quote: String = "", val quoteRole: String = "")
 
 /** Secrets are encrypted with an AndroidKeyStore AES-GCM key; never written in code or plain prefs. */
 class SecretStore(ctx: Context) {
@@ -98,7 +101,8 @@ class CrowStore(ctx: Context) {
             val arr = JSONArray(chatFile.readText())
             MutableList(arr.length()) { i -> val o = arr.getJSONObject(i)
                 Msg(o.optString("role"), o.optString("text"), o.optLong("time"), o.optString("kind", "text"),
-                    o.optString("file"), o.optString("mime"), o.optString("reaction")) }
+                    o.optString("file"), o.optString("mime"), o.optString("reaction"),
+                    o.optString("quote"), o.optString("quoteRole")) }
         } catch (e: Exception) { mutableListOf() }
     }
     @Synchronized fun saveChat(msgs: List<Msg>) {
@@ -106,7 +110,8 @@ class CrowStore(ctx: Context) {
             val arr = JSONArray()
             // No cap: the first message and every request stay forever.
             msgs.forEach { arr.put(JSONObject().put("role", it.role).put("text", it.text).put("time", it.time).put("kind", it.kind).put("file", it.file).put("mime", it.mime)
-                    .put("reaction", it.reaction)) }
+                    .put("reaction", it.reaction)
+                    .put("quote", it.quote).put("quoteRole", it.quoteRole)) }
             val tmp = File(chatFile.parentFile, "chat.json.tmp")
             tmp.writeText(arr.toString())
             if (!tmp.renameTo(chatFile)) { chatFile.writeText(arr.toString()); tmp.delete() }
@@ -137,7 +142,9 @@ class CrowStore(ctx: Context) {
             conversationMemoryFile.appendText(fresh.joinToString("\n") { m ->
                 JSONObject().put("role", m.role)
                     .put("text", redactSecrets(m.text))
-                    .put("time", m.time).put("kind", m.kind).toString()
+                    .put("time", m.time).put("kind", m.kind)
+                    .put("quote", redactSecrets(m.quote))
+                    .put("quoteRole", m.quoteRole).toString()
             } + "\n")
         } catch (e: Throwable) { /* memory must never crash the UI */ }
     }
@@ -152,7 +159,9 @@ class CrowStore(ctx: Context) {
                         val o = JSONObject(line)
                         fromArchive += Msg(o.optString("role"),
                             o.optString("text"), o.optLong("time"),
-                            o.optString("kind", "text"))
+                            o.optString("kind", "text"),
+                            quote = o.optString("quote"),
+                            quoteRole = o.optString("quoteRole"))
                     } catch (e: Throwable) { }
                 }
         } catch (e: Throwable) { }

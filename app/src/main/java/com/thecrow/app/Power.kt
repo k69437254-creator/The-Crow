@@ -1036,20 +1036,31 @@ suspend fun buildAndroidApp(store: CrowStore, request: String,
             githubSafePath(path)?.let { customMap[it] = custom.optString(path) }
                 ?: return "مسار ملف غير آمن رُفض: $path" }
     }
-    // 1.61 (آرام): a ready open-source app first — search GitHub
-    // for a close licensed project, copy it into our repo and
-    // make it ours surgically (Arabic/name/icon/package). Only
+    // 1.61/1.62 (آرام): a ready open-source app first — ALWAYS,
+    // even when the model supplied custom files (the old
+    // customMap.isEmpty() skip was one root of the
+    // clockmauytinaram bypass). Search wide for 10+ licensed
+    // same-idea repos, adapt the best as base with our identity
+    // (Arabic/name/icon/package) and unify one ready file from
+    // each donor with its license visible. Custom files merge
+    // over that base; a base of the same stack as the custom
+    // files is chosen so the merge cannot break the build. Only
     // when no suitable licensed project exists does the proven
     // pinned template of 1.59 build it from scratch.
-    val upstream = if (customMap.isEmpty()) try {
-        crow161FindAndAdapt(store, feature, appName,
+    if (customMap.isNotEmpty())
+        LiveWork.log("بحث تطبيق جاهز مفتوح المصدر",
+            "عندي ملفات مخصصة، لكن البحث الجاهز خطوة أولى " +
+                "إلزامية ولا يُتخطى — ملفاتك تندمج فوق الأساس " +
+                "المرخّص بعد البحث", "step")
+    val upstream = try {
+        crow162FindAdaptAndUnify(store, feature, appName,
             repoNameHint.ifBlank { crow148RequestedRepoName(feature) },
-            searchKeywords)
+            searchKeywords, crow162CustomKind(customMap))
     } catch (e: Throwable) {
         LiveWork.log("بحث تطبيق جاهز مفتوح المصدر",
             "تعذّر البحث (${e.message}) — بناء من القالب المثبت", "step")
         null
-    } else null
+    }
     val isFlutter = upstream?.files?.containsKey("pubspec.yaml") == true ||
         customMap.keys.any { it.endsWith("pubspec.yaml") } ||
         customMap.keys.any { it.endsWith("lib/main.dart") }
@@ -1059,6 +1070,11 @@ suspend fun buildAndroidApp(store: CrowStore, request: String,
     // Custom app code merges over the scaffold; build-system files
     // stay template-owned and are re-pinned by preflight below.
     customMap.forEach { (path, content) -> planned[path] = content }
+    // 1.62: custom files never overwrite attribution, license
+    // copies or unified donor files — sources stay visible.
+    if (upstream != null)
+        crow162ProtectedPaths(upstream.files).forEach { path ->
+            upstream.files[path]?.let { planned[path] = it } }
     if (customMap.isNotEmpty()) planned["SPEC.md"] =
         crow150SpecMarkdown(spec150)
     // 1.59 preflight BEFORE any commit: fixed compatibility checklist,
@@ -1202,7 +1218,12 @@ suspend fun buildAndroidApp(store: CrowStore, request: String,
         val original = upstream.originalFiles.toMutableMap()
         planned[".github/workflows/crow-build.yml"]?.let {
             original[".github/workflows/crow-build.yml"] = it }
-        planned["CROW_NOTICE.md"]?.let { original["CROW_NOTICE.md"] = it }
+        // 1.62: fallback keeps its OWN base-only notice (already
+        // in originalFiles) — never the unified notice claiming
+        // donors that this fallback does not include.
+        if (!original.containsKey("CROW_NOTICE.md"))
+            planned["CROW_NOTICE.md"]?.let {
+                original["CROW_NOTICE.md"] = it }
         val obj = JSONObject()
         original.forEach { (path, content) -> obj.put(path, content) }
         val repushed = githubPushOneCommit(store, login, repo, "main",
