@@ -532,6 +532,7 @@ object CrowLinux {
             return "تعذّر تشغيل لينكس: " +
                 (e.message ?: e.javaClass.simpleName)
         }
+        Crow149Processes.register(proc)
         val deadline = System.currentTimeMillis() +
             timeoutSec.coerceIn(10, 900) * 1000L
         var finished = false
@@ -539,6 +540,13 @@ object CrowLinux {
             while (System.currentTimeMillis() < deadline) {
                 // إلغاء المهمة (زر الإيقاف) يقتل proot وtracees فوراً.
                 kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                // 1.49: latched stop kills this process even if the
+                // calling coroutine was never cancelled.
+                if (Crow141Stop.latchedAt > 0) {
+                    proc.destroyForcibly()
+                    throw kotlinx.coroutines.CancellationException(
+                        "أوقف آرام كل شيء")
+                }
                 if (proc.waitFor(300, TimeUnit.MILLISECONDS)) {
                     finished = true; break
                 }
@@ -551,9 +559,11 @@ object CrowLinux {
             }
         } catch (e: Throwable) {
             proc.destroyForcibly()
+            Crow149Processes.unregister(proc)
             outFile.delete()
             throw e
         }
+        Crow149Processes.unregister(proc)
         if (!finished) {
             proc.destroyForcibly()
             outFile.delete()

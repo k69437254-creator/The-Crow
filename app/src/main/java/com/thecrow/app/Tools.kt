@@ -212,7 +212,23 @@ class Computer(private val root: File) {
         } catch (e: Throwable) {
             return@withContext "تعذّر تشغيل التيرمنال: ${e.message ?: e.javaClass.simpleName}"
         }
-        val finished = proc.waitFor(120, TimeUnit.SECONDS)
+        Crow149Processes.register(proc)
+        var finished = false
+        try {
+            val deadline149 = System.currentTimeMillis() + 120_000L
+            while (System.currentTimeMillis() < deadline149) {
+                kotlinx.coroutines.currentCoroutineContext()
+                    .ensureActive()
+                if (Crow141Stop.latchedAt > 0) {
+                    proc.destroyForcibly()
+                    throw kotlinx.coroutines.CancellationException(
+                        "أوقف آرام كل شيء")
+                }
+                if (proc.waitFor(300, TimeUnit.MILLISECONDS)) {
+                    finished = true; break
+                }
+            }
+        } finally { Crow149Processes.unregister(proc) }
         if (!finished) { proc.destroyForcibly(); return@withContext "انتهت المهلة (120 ثانية) وأُوقف الأمر." }
         val out = try { outFile.readText(Charsets.UTF_8).take(12000) } catch (e: Throwable) { "" }
         "exit=${proc.exitValue()}\n$out"

@@ -1418,6 +1418,7 @@ object CrowTunnel {
                 "http://127.0.0.1:$port", "--no-autoupdate")
         else listOf(binary.absolutePath, "http", port.toString(), "--log=stdout")
         val p = ProcessBuilder(cmd).redirectErrorStream(true).start()
+        Crow149Processes.register(p)
         process = p; publicUrl = ""; logTail = ""
         Thread({
             try {

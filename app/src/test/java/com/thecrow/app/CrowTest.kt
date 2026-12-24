@@ -1955,5 +1955,13 @@ class CrowTest {
             listOf(crow141StoppedReply())))
         assertFalse(crow149IsDuplicateReply("تمام يا آرام، فهمتك",
             listOf(crow141StoppedReply())))
+        // Elongated stop cries are stop orders; ordinary talk after
+        // them never resumes the stopped Linux/build task.
+        assertTrue(crow141IsStopRequest("كاااافس"))
+        assertTrue(crow141IsStopRequest("بسسس"))
+        assertTrue(crow141IsStopRequest("خلاصصص"))
+        assertFalse(crow149MayResume("مليت من غبائك"))
+        assertTrue(crow149DirectAnswer("مليت من غبائك"))
+        assertEquals(0, Crow149Processes.killAll())
     }
 }

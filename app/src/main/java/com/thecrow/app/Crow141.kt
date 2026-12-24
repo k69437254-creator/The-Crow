@@ -112,6 +112,11 @@ fun crow141IsStopRequest(text: String): Boolean {
         crow141Contains(t, "محادثه", "نقاش", "مراسله", "حوار",
             "توقف", "وقف")) return true
     if (t in setOf("كافي", "خلاص", "بس", "stop", "halt")) return true
+    // 1.49: elongated stop cries («كاااافس» / «بسسس» / «خلاصصص»)
+    // are stop orders of the same class, any elongation/spelling.
+    val squashed = t.replace(Regex("(.)\\1+"), "$1")
+    if (squashed in setOf("كافس", "كافي", "خلاص", "بس", "توقف",
+            "وقف", "اوقف")) return true
     return crow141Has(t, "توقف", "وقف", "اوقف", "ايقاف", "stop")
 }
 
@@ -164,6 +169,10 @@ fun crow141LatchStop(store: CrowStore, reason: String) {
     // from the dying epoch (tool coroutines, page loads, mouse,
     // onEvent) is dropped and cannot resurrect window/header.
     Crow149Epoch.bump()
+    // 1.49: kill every real background process (Linux/proot,
+    // terminal, tunnel) — no gradle/java install survives a stop.
+    Crow149Processes.killAll()
+    try { CrowTunnel.stop() } catch (_: Throwable) { }
     Crow141Stop.latchedAt = System.currentTimeMillis()
     Crow141Stop.reason = reason
     store.stopLatchAt = Crow141Stop.latchedAt

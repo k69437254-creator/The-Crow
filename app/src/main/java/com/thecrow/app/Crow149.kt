@@ -135,3 +135,32 @@ fun crow149IsDuplicateReply(reply: String,
     return recentCrow.takeLast(3).any {
         crow142IsNearDuplicate(reply, it) }
 }
+
+/**
+ * 1.49 addition (Aram screenshot 1000258375): ordinary talk while
+ * Linux kept installing gradle/java in the terminal from a stopped
+ * task — header «ينفّذ», badge «يستعمل لينكس». Cancelling the chat
+ * job never killed the actual OS processes. Every real process
+ * Crow spawns registers here; Aram's stop kills them ALL forcibly,
+ * no background work survives, no self-resume.
+ */
+object Crow149Processes {
+    private val procs =
+        java.util.Collections.synchronizedSet(mutableSetOf<Process>())
+    fun register(p: Process) { procs.add(p) }
+    fun unregister(p: Process) { procs.remove(p) }
+    fun aliveCount(): Int = procs.count { it.isAlive }
+    fun killAll(): Int {
+        var killed = 0
+        synchronized(procs) {
+            procs.forEach {
+                if (it.isAlive) {
+                    try { it.destroyForcibly(); killed++ }
+                    catch (_: Throwable) { }
+                }
+            }
+            procs.clear()
+        }
+        return killed
+    }
+}
