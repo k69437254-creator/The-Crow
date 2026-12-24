@@ -501,12 +501,9 @@ fun Modifier.crow175Sheen(radiusDp: Int, phase: Float,
 @Composable
 fun Crow175CapsHero(busy: Boolean, subtitle: String,
                     onClose: () -> Unit) {
-    val pulse = rememberInfiniteTransition(label = "capsHero")
-    val ring by pulse.animateFloat(0f, 1f, infiniteRepeatable(
-        tween(2200, easing = LinearEasing), RepeatMode.Restart),
-        label = "ring")
-    val breathe by pulse.animateFloat(1f, 1.06f, infiniteRepeatable(
-        tween(1600), RepeatMode.Reverse), label = "breathe")
+    // 1.79: static list — one fixed frame, no pulsing/breathing.
+    val ring = CROW179_STATIC_PHASE
+    val breathe = 1f
     Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
         .background(Brush.linearGradient(listOf(
             Color(0xFF3D0714), Color(0xFF1A1A26), Color(0xFF0D0509)),
@@ -542,7 +539,7 @@ fun Crow175CapsHero(busy: Boolean, subtitle: String,
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text("قدرات الغراب وحالة النظام", fontSize = 19.sp,
+                Text(CROW179_CAPS_TITLE, fontSize = 19.sp,
                     fontWeight = FontWeight.Bold, color = Bone)
                 Spacer(Modifier.height(3.dp))
                 Text(subtitle,
@@ -577,26 +574,18 @@ fun Crow175CapSectionTitle(text: String) {
 @Composable
 private fun Crow175Entrance(index: Int,
                             content: @Composable () -> Unit) {
-    var visible by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        delay(crow175EntranceDelayMs(index)); visible = true
-    }
-    AnimatedVisibility(visible,
-        enter = fadeIn(tween(420)) +
-            slideInVertically(tween(420)) { it / 3 } +
-            scaleIn(tween(420), initialScale = 0.96f)) { content() }
+    // 1.79: static list — content appears already in place,
+    // no staggered slide/scale/fade entrance.
+    content()
 }
 
 @Composable
 fun Crow175CapRow(icon: ImageVector, title: String, detail: String,
                   on: Boolean, index: Int) {
     Crow175Entrance(index) {
-        val pulse = rememberInfiniteTransition(label = "capDot")
-        val dot by pulse.animateFloat(0.45f, 1f, infiniteRepeatable(
-            tween(1100), RepeatMode.Reverse), label = "dot")
-        val phase by pulse.animateFloat(0f, 1f, infiniteRepeatable(
-            tween(5200, easing = LinearEasing), RepeatMode.Restart),
-            label = "sheen")
+        // 1.79: static row — fixed dot halo and fixed sheen.
+        val dot = 0.8f
+        val phase = CROW179_STATIC_PHASE
         Row(Modifier.fillMaxWidth().padding(bottom = 7.dp)
             .shadow(if (on) 7.dp else 3.dp, RoundedCornerShape(16.dp),
                 ambientColor = Blood.copy(alpha = if (on) 0.4f else 0.15f),

@@ -202,10 +202,8 @@ fun Crow144StartMenu(apps: List<DesktopApp>,
                      open: (String) -> Unit,
                      close: () -> Unit) {
     val shape = RoundedCornerShape(26.dp)
-    val menuFx = rememberInfiniteTransition(label = "startMenuFx")
-    val menuSheen by menuFx.animateFloat(0f, 1f, infiniteRepeatable(
-        tween(5200, easing = LinearEasing), RepeatMode.Restart),
-        label = "sheen")
+    // 1.79: static menu — fixed sheen.
+    val menuSheen = CROW179_STATIC_PHASE
     Column(Modifier.fillMaxWidth(0.96f).fillMaxHeight(0.82f)
         .shadow(40.dp, shape, clip = false)
         .clip(shape)
@@ -301,13 +299,9 @@ fun Crow144Taskbar(windows: List<Crow144Window>,
     val focused = crow144Focused(windows)?.appId
     val shape = RoundedCornerShape(22.dp)
     // 1.76: travelling sheen + pulsing start ring, crow luxury.
-    val fx = rememberInfiniteTransition(label = "taskbarFx")
-    val sheenPhase by fx.animateFloat(0f, 1f, infiniteRepeatable(
-        tween(4600, easing = LinearEasing), RepeatMode.Restart),
-        label = "sheen")
-    val ringPulse by fx.animateFloat(0f, 1f, infiniteRepeatable(
-        tween(2000, easing = LinearEasing), RepeatMode.Restart),
-        label = "ring")
+    // 1.79: static taskbar — fixed sheen and ring.
+    val sheenPhase = CROW179_STATIC_PHASE
+    val ringPulse = CROW179_STATIC_PHASE
     // 1.72: bottom bar always visible, luxurious blood-glass.
     Row(Modifier.fillMaxWidth()
         .padding(horizontal = 8.dp, vertical = 8.dp)

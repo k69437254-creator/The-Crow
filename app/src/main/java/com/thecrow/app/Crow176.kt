@@ -49,13 +49,9 @@ fun crow176GlowAlpha(phase: Float): Float =
  */
 @Composable
 fun Crow176DesktopAmbience() {
-    val transition = rememberInfiniteTransition(label = "desktopFx")
-    val phase by transition.animateFloat(0f, 1f, infiniteRepeatable(
-        tween(24000, easing = LinearEasing), RepeatMode.Restart),
-        label = "phase")
-    val breathe by transition.animateFloat(0f, 1f, infiniteRepeatable(
-        tween(5200, easing = LinearEasing), RepeatMode.Reverse),
-        label = "breathe")
+    // 1.79: static desktop — ambience frozen in one frame.
+    val phase = CROW179_STATIC_PHASE
+    val breathe = 0.5f
     Canvas(Modifier.fillMaxSize()) {
         val w = size.width; val h = size.height
         // moon halo, high in the frame

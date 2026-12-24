@@ -84,10 +84,8 @@ fun Crow178LuxuryBar(label: String, icon: ImageVector,
         label = "barScale")
     val glow by animateFloatAsState(crow178PressGlow(pressed),
         tween(180), label = "barGlow")
-    val fx = rememberInfiniteTransition(label = "barFx")
-    val sheen by fx.animateFloat(0f, 1f, infiniteRepeatable(
-        tween(if (primary) 3400 else 4600, easing = LinearEasing),
-        RepeatMode.Restart), label = "sheen")
+    // 1.79: static bars — fixed sheen; press effect kept.
+    val sheen = CROW179_STATIC_PHASE
     val shape = RoundedCornerShape(16.dp)
     Box(modifier
         .graphicsLayer { scaleX = scale; scaleY = scale }
@@ -137,10 +135,8 @@ fun Crow178LuxuryBar(label: String, icon: ImageVector,
 @Composable
 fun Crow178AppShell(app: DesktopApp,
                     content: @Composable () -> Unit) {
-    val fx = rememberInfiniteTransition(label = "appShellFx")
-    val sheen by fx.animateFloat(0f, 1f, infiniteRepeatable(
-        tween(5400, easing = LinearEasing), RepeatMode.Restart),
-        label = "sheen")
+    // 1.79: static app shell — fixed sheen.
+    val sheen = CROW179_STATIC_PHASE
     Column(Modifier.fillMaxSize()
         .background(Brush.linearGradient(listOf(
             Color(0xFF1C0A12), Color(0xFF111118), Color(0xFF0D0509)),

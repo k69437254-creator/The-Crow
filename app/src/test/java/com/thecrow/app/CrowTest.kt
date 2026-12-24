@@ -3287,4 +3287,16 @@ class CrowTest {
             "database", "notes", "vault", "selfverify", "backup127",
             "telegram", "youtube")))
     }
+
+    @Test fun crow179StaticScreensAndCapsTitle() {
+        // title exactly as آرام named it
+        assertEquals("نظام الغراب", CROW179_CAPS_TITLE)
+        // decorative motion off, one fixed frame, no entrance delay
+        assertFalse(CROW179_DECORATIVE_MOTION)
+        assertTrue(CROW179_STATIC_PHASE in 0f..1f)
+        assertEquals(0L, crow179EntranceDelayMs(0))
+        assertEquals(0L, crow179EntranceDelayMs(12))
+        // status word itself unchanged, still without three dots
+        assertEquals("يفكّر", crow177StatusWord("الغراب يفكّر…"))
+    }
 }

@@ -482,10 +482,8 @@ fun Crow162SettingsSection(emoji: String, title: String, desc: String,
     // artwork medallion, larger title, blood accent). Same
     // sections/fields/functions; appearance only.
     val hero = crow175HeroSection(title)
-    val sheenTransition = rememberInfiniteTransition(label = "cardSheen")
-    val sheenPhase by sheenTransition.animateFloat(0f, 1f,
-        infiniteRepeatable(tween(if (hero) 3800 else 5600,
-            easing = LinearEasing), RepeatMode.Restart), label = "phase")
+    // 1.79: static settings card — fixed sheen.
+    val sheenPhase = CROW179_STATIC_PHASE
     val radius = RoundedCornerShape(CROW174_CARD_RADIUS_DP.dp)
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         Column(Modifier.fillMaxWidth().padding(bottom = 14.dp)

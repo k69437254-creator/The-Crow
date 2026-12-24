@@ -1536,15 +1536,9 @@ fun CrowApp() {
                     // 1.69 luxurious crow composer bar; 1.72 its
                     // red line travels around the frame, same
                     // transparency/contrast, professional sweep.
-                    val composerPhase172 =
-                        rememberInfiniteTransition(
-                            label = "composerBorder")
-                            .animateFloat(0f, 1f,
-                                infiniteRepeatable(
-                                    tween(2800,
-                                        easing = LinearEasing),
-                                    RepeatMode.Restart),
-                                label = "composerPhase").value
+                    // 1.79: static composer — red line fixed
+                    // around the frame, same transparency/contrast.
+                    val composerPhase172 = CROW179_STATIC_PHASE
                     Row(Modifier.fillMaxWidth().padding(8.dp)
                         .shadow(14.dp, RoundedCornerShape(28.dp),
                             clip = false)
@@ -1777,13 +1771,9 @@ fun NewMessagesButton(visible: Boolean, unseen: Int,
         exit = fadeOut(tween(220)) +
             scaleOut(targetScale = 0.55f,
                 animationSpec = tween(260))) {
-        val pulse = rememberInfiniteTransition(label = "downPulse")
-        val ring by pulse.animateFloat(0.45f, 0.95f,
-            infiniteRepeatable(tween(780), RepeatMode.Reverse),
-            label = "downRing")
-        val breathe by pulse.animateFloat(1f, 1.07f,
-            infiniteRepeatable(tween(780), RepeatMode.Reverse),
-            label = "downBreathe")
+        // 1.79: static down button — fixed ring, no breathing.
+        val ring = 0.8f
+        val breathe = 1f
         Box(contentAlignment = Alignment.TopEnd) {
             Box(Modifier.size(52.dp).scale(breathe)
                 .shadow(14.dp, CircleShape,
@@ -2312,17 +2302,15 @@ fun RichText(raw: String, onOpenLink: (String) -> Unit = {},
 
 @Composable
 fun TypingBubble(statusText: String = "يكتب") {
-    val transition = rememberInfiniteTransition(label = "typing")
+    // 1.79: static typing bubble — drops rest in place.
     Row(verticalAlignment = Alignment.CenterVertically) {
         CrowAvatar(28); Spacer(Modifier.width(4.dp))
         Column(Modifier.clip(RoundedCornerShape(14.dp)).background(CrowBubble)
             .border(1.dp, Blood.copy(alpha = 0.5f), RoundedCornerShape(14.dp)).padding(12.dp)) {
             Row(verticalAlignment = Alignment.Top) {
                 repeat(3) { i ->
-                    val drop by transition.animateFloat(0f, 14f,
-                        infiniteRepeatable(tween(650, delayMillis = i * 180), RepeatMode.Restart), label = "drop$i")
-                    val alpha by transition.animateFloat(1f, 0.15f,
-                        infiniteRepeatable(tween(650, delayMillis = i * 180), RepeatMode.Restart), label = "fade$i")
+                    val drop = 6f
+                    val alpha = 0.9f
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Box(Modifier.size(8.dp).clip(CircleShape).background(Color(0xFFE01B3C).copy(alpha = alpha)))
                         Spacer(Modifier.height(drop.dp))

@@ -65,13 +65,9 @@ fun crow177ShimmerOffset(phase: Float, widthPx: Float): Float =
 @Composable
 fun Crow177StatusWord(text: String, fontSizeSp: Int = 12) {
     val word = crow177StatusWord(text)
-    val transition = rememberInfiniteTransition(label = "statusFx")
-    val phase by transition.animateFloat(0f, 1f, infiniteRepeatable(
-        tween(1900, easing = LinearEasing), RepeatMode.Restart),
-        label = "shimmer")
-    val breathe by transition.animateFloat(1f, 1.045f,
-        infiniteRepeatable(tween(1200), RepeatMode.Reverse),
-        label = "breathe")
+    // 1.79: static status word — fixed shimmer, no breathing.
+    val phase = 0.5f
+    val breathe = 1f
     val travel = crow177ShimmerOffset(phase, 220f)
     Text(word, maxLines = 1,
         modifier = Modifier.graphicsLayer(
@@ -95,13 +91,9 @@ fun Crow177StatusWord(text: String, fontSizeSp: Int = 12) {
  */
 @Composable
 fun Crow177CapsButton(onClick: () -> Unit) {
-    val transition = rememberInfiniteTransition(label = "capsBtn")
-    val ring by transition.animateFloat(0f, 1f, infiniteRepeatable(
-        tween(2200, easing = LinearEasing), RepeatMode.Restart),
-        label = "ring")
-    val needle by transition.animateFloat(-0.55f, 0.75f,
-        infiniteRepeatable(tween(2600), RepeatMode.Reverse),
-        label = "needle")
+    // 1.79: static emblem — fixed ring, needle at rest.
+    val ring = CROW179_STATIC_PHASE
+    val needle = 0.1f
     Box(contentAlignment = Alignment.Center) {
         Box(Modifier.size((42 + ring * 12).dp).clip(CircleShape)
             .border(1.5.dp, Blood.copy(alpha = (1f - ring) * 0.7f),
