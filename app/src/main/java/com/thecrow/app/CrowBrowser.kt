@@ -536,6 +536,30 @@ object CrowBrowser {
         } catch (e: Throwable) { }
     }
 
+    /** 1.58: show a real page in the live window NOW without
+     *  blocking the caller on page load — the page loads live in
+     *  the window while work (e.g. a build-status API poll)
+     *  continues. Same address + reload = real refresh so the
+     *  visible status updates; same address without reload is
+     *  left alone (no flicker). */
+    suspend fun showLive(ctx: Context, target: String,
+                         reload: Boolean = false,
+                         label: String = "") =
+        withContext(Dispatchers.Main) {
+            val wv = obtain(ctx)
+            userControl.value = false
+            if (label.isNotBlank()) moveMouse(0.5f, 0.08f, label)
+            when {
+                wv.url == target && reload -> wv.reload()
+                wv.url != target -> {
+                    url.value = target
+                    LiveWork.browser(target)
+                    wv.loadUrl(target)
+                }
+                else -> LiveWork.browser(target)
+            }
+        }
+
     suspend fun open(ctx: Context, target: String): Boolean = withContext(Dispatchers.Main) {
         val wv = obtain(ctx)
         userControl.value = false // Crow drives when he opens a page himself

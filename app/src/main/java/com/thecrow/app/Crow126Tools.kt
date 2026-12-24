@@ -1456,7 +1456,7 @@ private suspend fun c126Ocr(store: CrowStore, a: JSONObject): String {
 private val C126_KNOWN_DESKTOP = mapOf(
     "home" to "Home", "files" to "File Manager", "browser" to "Web Browser",
     "tor" to "Tor Browser", "vpn" to "VPN Client", "gmail" to "Gmail",
-    "github" to "GitHub", "mcp" to "MCP", "phone" to "Phone",
+    "mcp" to "MCP", "phone" to "Phone",
     "trash" to "Trash", "terminal" to "Terminal", "apps" to "Applications",
     // تطبيقات دفعة 1.26 الجديدة (Crow126Apps.kt)
     "codelab" to "Code Lab", "security" to "Security Center",
@@ -1634,7 +1634,6 @@ private fun c126DesktopApps(store: CrowStore): String {
     DESKTOP_APPS.forEach { app ->
         val extra = when (app.id) {
             "gmail" -> if (store.secrets.has("agent_email")) "مضبوط" else "غير مضبوط بعد"
-            "github" -> if (store.secrets.has("github_token")) "متصل" else "غير متصل بعد"
             else -> "جاهز"
         }
         sb.append("- ${app.label} (${app.id}) — $extra" +

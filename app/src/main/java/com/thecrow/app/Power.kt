@@ -1254,6 +1254,11 @@ suspend fun githubWatchBuild(store: CrowStore, owner: String, repo: String,
     val github = GitHub { store.secrets.get("github_token") }
     val deadline = System.currentTimeMillis() + maxMinutes.coerceIn(1, 30) * 60_000L
     var last = ""
+    // 1.58: the live window switches from Linux to the computer
+    // browser on the real GitHub Actions page the moment build
+    // watching starts — never stays on the previous surface.
+    crow158ShowGithubBuildPage(store, owner, repo)
+    var pollsSinceReload = 0
     while (System.currentTimeMillis() < deadline) {
         val (c, b) = github.apiRaw("GET", "/repos/$owner/$repo/actions/runs?per_page=1")
         if (c == 200) {
@@ -1262,6 +1267,16 @@ suspend fun githubWatchBuild(store: CrowStore, owner: String, repo: String,
                 val status = run.optString("status"); val conclusion = run.optString("conclusion")
                 val id = run.optLong("id")
                 val line = "بناء #$id: $status $conclusion"
+                // 1.58: real run page in the browser, status label
+                // updated every poll; page reloads on status change
+                // and at least every ~60s so the visible build
+                // status is current, not a frozen previous screen.
+                pollsSinceReload++
+                crow158ShowGithubBuildPage(store, owner, repo, id,
+                    status, conclusion,
+                    reload = line != last || pollsSinceReload >= 3)
+                if (line != last || pollsSinceReload >= 3)
+                    pollsSinceReload = 0
                 if (line != last) { LiveWork.log("يراقب البناء على GitHub", line, "step"); last = line }
                 if (status == "completed") {
                     if (conclusion == "success")
@@ -1463,6 +1478,9 @@ suspend fun githubCleanupEmpty(store: CrowStore, owner: String, repo: String,
 suspend fun githubActionsLog(store: CrowStore, owner: String, repo: String,
                              runId: Long = 0L): String {
     val github = GitHub { store.secrets.get("github_token") }
+    // 1.58: reading the Actions log shows the real GitHub page
+    // in the computer browser, switching from Linux at once.
+    crow158ShowGithubBuildPage(store, owner, repo, runId)
     var id = runId
     var runObj: JSONObject? = null
     if (id <= 0) {
@@ -1475,6 +1493,9 @@ suspend fun githubActionsLog(store: CrowStore, owner: String, repo: String,
         val (c, b) = github.apiRaw("GET", "/repos/$owner/$repo/actions/runs/$id")
         if (c == 200) runObj = JSONObject(b)
     }
+    crow158ShowGithubBuildPage(store, owner, repo, id,
+        runObj?.optString("status") ?: "",
+        runObj?.optString("conclusion") ?: "", reload = true)
     val out = StringBuilder()
     out.append("Actions run #$id في $owner/$repo: ")
         .append(runObj?.optString("name") ?: "").append(" — ")

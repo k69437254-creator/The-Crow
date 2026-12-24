@@ -299,14 +299,16 @@ class CrowTest {
         assertFalse(isMemoryQuestion("ابنِ لي تطبيقاً"))
     }
     @Test fun desktopAppsAndGmailExtract() {
+        // 1.58: no GitHub desktop app — GitHub only through the
+        // agent computer's real browser.
         assertEquals(listOf("home", "files", "editor", "terminal",
-            "browser", "tor", "vpn", "gmail", "github", "mcp",
+            "browser", "tor", "vpn", "gmail", "mcp",
             "phone", "trash", "telegram", "instagram", "facebook",
             "youtube"),
             DESKTOP_APPS.map { it.id })
         assertEquals(listOf("Home", "File Manager", "Code Editor",
             "Terminal", "Web Browser", "Tor Browser", "VPN Client",
-            "Gmail", "GitHub", "MCP", "Phone", "Trash", "Telegram",
+            "Gmail", "MCP", "Phone", "Trash", "Telegram",
             "Instagram", "Facebook", "YouTube"),
             DESKTOP_APPS.map { it.label })
         val mail = "Your verification code is 482913. Confirm here: " +
@@ -747,9 +749,9 @@ class CrowTest {
         val appIds = DESKTOP_APPS.map { it.id } +
             CROW126_DESKTOP_APPS.map { it.id } + CROW127_DESKTOP_APPS.map { it.id }
         assertEquals(appIds.size, appIds.distinct().size)
-        assertEquals(16, DESKTOP_APPS.size)
+        assertEquals(15, DESKTOP_APPS.size)
         val prompt = systemPrompt("", false)
-        assertTrue(prompt.contains("34 تطبيقاً"))
+        assertTrue(prompt.contains("33 تطبيقاً"))
         assertTrue(prompt.contains("self_verify"))
         assertTrue(prompt.contains("deep_research_verified"))
         // Pure intelligence helpers.
@@ -1498,7 +1500,7 @@ class CrowTest {
         assertTrue(crow144IsNativeApp("notes"))
         assertTrue(crow144IsNativeApp("media"))
         assertTrue(crow144IsNativeApp("gmail"))
-        assertTrue(crow144IsNativeApp("github"))
+        assertFalse(crow144IsNativeApp("github"))
         assertFalse(crow144IsNativeApp("browser"))
         assertFalse(crow144IsNativeApp("telegram"))
         assertFalse(crow144IsNativeApp("web:example"))
@@ -2318,4 +2320,58 @@ class CrowTest {
         assertTrue(crow157Isolate("ينزّل Flutter بلينكس")
             .contains("\u2066Flutter\u2069"))
     }
+    @Test fun crow158GithubBuildPageSwitching() {
+        // Aram: «مو المفروض يظل يبدل بالشاشات بين لينكس
+        // والكمبيوتر يظهر حالة البناء بغيتهوب» — pushed on the
+        // terminal, then watching the build must switch the live
+        // window to the real GitHub page, never stay on Linux.
+        assertEquals("terminal",
+            crow143AppForTool("github_push_one_commit"))
+        assertEquals("terminal", crow143AppForTool("linux_shell"))
+        assertEquals("browser",
+            crow143AppForTool("github_watch_build"))
+        assertEquals("browser",
+            crow143AppForTool("github_actions_log"))
+        assertEquals("browser",
+            crow143AppForTool("github_build_repair"))
+        // Other GitHub-API work stays on the terminal feed.
+        assertEquals("terminal", crow143AppForTool("github_me"))
+        assertEquals("terminal",
+            crow143AppForTool("github_get_file"))
+        assertTrue(crow158IsGithubBuildPageTool("github_watch_build"))
+        assertFalse(crow158IsGithubBuildPageTool("github_me"))
+        // Real page URLs: Actions page, then the exact run page.
+        assertEquals(
+            "https://github.com/crow1999max-afk/Fubamixxxo/actions",
+            crow158GithubBuildUrl("crow1999max-afk", "Fubamixxxo"))
+        assertEquals(
+            "https://github.com/crow1999max-afk/Fubamixxxo" +
+                "/actions/runs/51498379737",
+            crow158GithubBuildUrl("crow1999max-afk", "Fubamixxxo",
+                51498379737L))
+        assertEquals(
+            "https://github.com/o/r/actions/runs/42",
+            crow158GithubBuildUrlFromArgs(org.json.JSONObject()
+                .put("owner", "o").put("repo", "r")
+                .put("run_id", "42")))
+        // Unsafe segments never become a guessed page.
+        assertEquals(null, crow158GithubBuildUrl("", "r"))
+        assertEquals(null, crow158GithubBuildUrl("o", "../x"))
+        assertEquals(null, crow158GithubBuildUrl("o o", "r"))
+        // Status label follows the real API state every poll.
+        assertTrue(crow158BuildStatusLabel("queued", "")
+            .contains("بالانتظار"))
+        assertTrue(crow158BuildStatusLabel("in_progress", "")
+            .contains("شغال"))
+        assertTrue(crow158BuildStatusLabel("completed", "success")
+            .contains("نجح"))
+        assertTrue(crow158BuildStatusLabel("completed", "failure")
+            .contains("فشل"))
+        assertTrue(crow158BuildLiveLabel("Fubamixxxo",
+            "in_progress", "").contains("Fubamixxxo"))
+        // No GitHub desktop app anywhere in the catalog.
+        assertFalse(DESKTOP_APPS.any { it.id == "github" })
+        assertFalse(crow144IsNativeApp("github"))
+    }
+
 }

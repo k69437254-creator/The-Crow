@@ -42,16 +42,21 @@ fun crow143AppForTool(name: String): String? {
             "run_js_v8", "js_engine", "js_selftest", "lang_selftest",
             "download_and_run", "web_server", "database_local",
             "find_install_tool", "build_android_app",
-            "build_from_archive", "github_build_repair",
+            "build_from_archive",
             "github_push_one_commit", "github_create_or_update_file",
             "apk_analyze", "analyze_code", "create_file",
             "computer_write", "computer_edit") -> "terminal"
-        // 1.53: GitHub-API work happens over the API, not in the
-        // browser — switching to the browser showed whatever stale
-        // or empty page was there (Aram's empty DuckDuckGo). It
-        // shows on the live terminal feed; a real browser
-        // navigation still switches surfaces by itself when an
-        // actual page starts loading. Never the desktop GitHub app.
+        // 1.58: watching a build / reading the Actions log /
+        // build repair IS browser work on the real GitHub page —
+        // the window switches from Linux to the computer browser
+        // showing the build status, updated every poll (Aram:
+        // «يظل يبدل بالشاشات بين لينكس والكمبيوتر يظهر حالة
+        // البناء بغيتهوب»). GitHub has NO desktop app any more
+        // (deleted by his order): GitHub is used and shown only
+        // through the agent computer's real browser.
+        crow158IsGithubBuildPageTool(n) -> "browser"
+        // Other GitHub-API work (writing/pushing/reading files)
+        // happens over the API: terminal feed, never a stale page.
         n.startsWith("github_") || n == "github" -> "terminal"
         // Live browser work: the real page he is in.
         n.startsWith("browser_") || n.startsWith("real_") ||
