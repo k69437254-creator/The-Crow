@@ -3362,4 +3362,35 @@ class CrowTest {
         assertEquals("My Computer", CROW182_COMPUTER_BAR)
         assertEquals("Settings", CROW182_SETTINGS_BAR)
     }
+
+    @Test fun crow183TaskbarLineAndRisingDots() {
+        // taskbar line: same moving effect as the composer bar
+        assertTrue(CROW183_TASKBAR_MOTION)
+        assertEquals(CROW182_COMPOSER_SWEEP_MS,
+            CROW183_TASKBAR_SWEEP_MS)
+        // dots are born on the taskbar line and end at the top
+        assertEquals(CROW183_DOT_ORIGIN_Y, crow183DotY(0f), 0.001f)
+        assertEquals(CROW183_DOT_TOP_Y, crow183DotY(1f), 0.001f)
+        assertTrue(crow183DotY(0.5f) < crow183DotY(0.1f))
+        assertTrue(CROW183_DOT_ORIGIN_Y > 0.85f)
+        assertTrue(CROW183_DOT_TOP_Y < 0.1f)
+        // graded transparency from start to end: fades in off
+        // the line, then decreases continuously to fully faded
+        assertEquals(0f, crow183DotAlpha(0f), 0.001f)
+        assertTrue(crow183DotAlpha(0.1f) > crow183DotAlpha(0.5f))
+        assertTrue(crow183DotAlpha(0.5f) > crow183DotAlpha(0.9f))
+        assertEquals(0f, crow183DotAlpha(1f), 0.001f)
+        var prev = crow183DotAlpha(0.08f)
+        for (step in 1..20) {
+            val a = crow183DotAlpha(0.08f + step * 0.046f)
+            assertTrue(a <= prev + 0.0001f); prev = a
+        }
+        // birthplaces spread along the line; progress wraps
+        for (i in 0 until CROW183_DOT_COUNT) {
+            assertTrue(crow183DotX(i) in 0f..1f)
+            assertTrue(crow183DotProgress(0.37f, i) in 0f..1f)
+        }
+        assertTrue(crow183DotRadiusScale(1f) <
+            crow183DotRadiusScale(0f))
+    }
 }

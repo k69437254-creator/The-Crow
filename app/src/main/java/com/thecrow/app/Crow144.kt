@@ -26,9 +26,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -298,10 +303,20 @@ fun Crow144Taskbar(windows: List<Crow144Window>,
                    onSettings: () -> Unit) {
     val focused = crow144Focused(windows)?.appId
     val shape = RoundedCornerShape(22.dp)
-    // 1.76: travelling sheen + pulsing start ring, crow luxury.
-    // 1.79: static taskbar — fixed sheen and ring.
-    val sheenPhase = CROW179_STATIC_PHASE
+    // 1.79: static taskbar ring.
     val ringPulse = CROW179_STATIC_PHASE
+    // 1.83 (آرام): this line moves with the exact same effect
+    // as the chat composer bar — the red line travels around
+    // the frame, same stops, transparency, contrast and time.
+    val taskbarTransition183 = rememberInfiniteTransition(
+        label = "taskbarSweep183")
+    val taskbarPhase183 by taskbarTransition183.animateFloat(
+        initialValue = 0f, targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            tween(CROW183_TASKBAR_SWEEP_MS,
+                easing = LinearEasing),
+            RepeatMode.Restart),
+        label = "taskbarPhase183")
     // 1.72: bottom bar always visible, luxurious blood-glass.
     Row(Modifier.fillMaxWidth()
         .padding(horizontal = 8.dp, vertical = 8.dp)
@@ -311,11 +326,31 @@ fun Crow144Taskbar(windows: List<Crow144Window>,
             Color(0xFF2A0712).copy(alpha = 0.92f),
             Color(0xFF14141F).copy(alpha = 0.94f),
             Color.Black.copy(alpha = 0.92f))))
-        .border(1.dp, Brush.linearGradient(listOf(
-            Blood.copy(alpha = 0.75f),
-            Color.White.copy(alpha = 0.22f),
-            Blood.copy(alpha = 0.35f))), shape)
-        .crow175Sheen(22, sheenPhase, true)
+        .drawWithContent {
+            drawContent()
+            val stops = listOf(
+                0f to Blood.copy(alpha = 0.30f),
+                0.18f to Color(0xFFFF1F3D).copy(alpha = 0.95f),
+                0.32f to Color.White.copy(alpha = 0.20f),
+                0.50f to Blood.copy(alpha = 0.35f),
+                0.68f to Color(0xFFFF5C7A).copy(alpha = 0.85f),
+                0.82f to Blood.copy(alpha = 0.30f),
+                1f to Blood.copy(alpha = 0.30f))
+            val shifted = stops.map { (pos, c) ->
+                ((pos + taskbarPhase183) % 1f) to c
+            }.sortedBy { it.first }
+            val inset = 0.8.dp.toPx()
+            drawRoundRect(
+                brush = Brush.sweepGradient(
+                    colorStops = shifted.toTypedArray(),
+                    center = center),
+                topLeft = Offset(inset, inset),
+                size = Size(size.width - inset * 2,
+                    size.height - inset * 2),
+                cornerRadius = CornerRadius(
+                    22.dp.toPx(), 22.dp.toPx()),
+                style = Stroke(width = 1.6.dp.toPx()))
+        }
         .padding(horizontal = 10.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {

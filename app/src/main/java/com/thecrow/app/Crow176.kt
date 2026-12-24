@@ -49,9 +49,20 @@ fun crow176GlowAlpha(phase: Float): Float =
  */
 @Composable
 fun Crow176DesktopAmbience() {
-    // 1.79: static desktop — ambience frozen in one frame.
+    // 1.79: static desktop — fog, glow and feather stay frozen.
     val phase = CROW179_STATIC_PHASE
     val breathe = 0.5f
+    // 1.83 (آرام): only the red dots move — they emerge fading
+    // from the taskbar line, rise, and fade at the top with
+    // transparency graded from start to end.
+    val dotTransition = rememberInfiniteTransition(
+        label = "taskbarDots183")
+    val dotPhase by dotTransition.animateFloat(
+        initialValue = 0f, targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            tween(CROW183_DOT_RISE_MS, easing = LinearEasing),
+            RepeatMode.Restart),
+        label = "dotPhase183")
     Canvas(Modifier.fillMaxSize()) {
         val w = size.width; val h = size.height
         // moon halo, high in the frame
@@ -84,16 +95,19 @@ fun Crow176DesktopAmbience() {
                 topLeft = Offset(-w * 0.2f + drift, yBase),
                 size = Size(w * 1.4f, h * 0.16f))
         }
-        // rising blood embers with a soft halo each
-        for (i in 0..27) {
-            val speed = crow176EmberSpeed(i)
-            val rise = (phase * speed * 22f + i * 0.173f) % 1f
-            val sway = sin((phase * (2f + i % 3) + i * 0.61f) *
-                2f * PI.toFloat()) * w * 0.018f
-            val x = w * ((i * 0.379f) % 1f) + sway
-            val y = h * (1.04f - rise * 1.10f)
-            val rad = w * (0.0035f + (i % 4) * 0.0022f)
-            val fade = sin(rise * PI.toFloat()).coerceIn(0f, 1f)
+        // 1.83: red dots born on the taskbar line itself,
+        // rising and fading with graded transparency from
+        // the start of the journey to its end at the top.
+        for (i in 0 until CROW183_DOT_COUNT) {
+            val progress = crow183DotProgress(dotPhase, i)
+            val sway = sin((progress * (2f + i % 3) + i * 0.61f) *
+                2f * PI.toFloat()) * w * 0.018f *
+                crow183DotAlpha(progress)
+            val x = w * crow183DotX(i) + sway
+            val y = h * crow183DotY(progress)
+            val rad = w * (0.0035f + (i % 4) * 0.0022f) *
+                crow183DotRadiusScale(progress)
+            val fade = crow183DotAlpha(progress)
             drawCircle(Blood.copy(alpha = 0.16f * fade),
                 radius = rad * 3.2f, center = Offset(x, y))
             drawCircle(
