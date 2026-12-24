@@ -1023,16 +1023,37 @@ suspend fun buildAndroidApp(store: CrowStore, request: String,
     // before writing/pushing anything. Custom model-written files
     // merge over the scaffold and pass the SAME gate/build/repair.
     val spec150 = crow150SpecFromRequest(appName, feature)
-    val planned = androidProjectFiles(appName, feature).toMutableMap()
+    // 1.59: one proven pinned template per app type. Model-written
+    // Flutter files start from the pinned Flutter scaffold (locked
+    // Flutter/Dart/Gradle/AGP/Kotlin/Java), never invented versions;
+    // the model supplies app code, the template owns the build system.
+    val customMap = linkedMapOf<String, String>()
     if (customFilesJson.isNotBlank()) {
         val custom = try { JSONObject(customFilesJson) } catch (e: Throwable) {
             return "ملفات التطبيق المخصص ليست JSON صالحة: ${e.message}" }
         custom.keys().forEach { path ->
-            githubSafePath(path)?.let { planned[it] = custom.optString(path) }
+            githubSafePath(path)?.let { customMap[it] = custom.optString(path) }
                 ?: return "مسار ملف غير آمن رُفض: $path" }
-        planned["SPEC.md"] = crow150SpecMarkdown(spec150)
     }
-    val problems = verifyProjectCompleteness(planned)
+    val isFlutter = customMap.keys.any { it.endsWith("pubspec.yaml") } ||
+        customMap.keys.any { it.endsWith("lib/main.dart") }
+    val planned = (if (isFlutter) crow159FlutterScaffold(appName, feature)
+        else androidProjectFiles(appName, feature)).toMutableMap()
+    // Custom app code merges over the scaffold; build-system files
+    // stay template-owned and are re-pinned by preflight below.
+    customMap.forEach { (path, content) -> planned[path] = content }
+    if (customMap.isNotEmpty()) planned["SPEC.md"] =
+        crow150SpecMarkdown(spec150)
+    // 1.59 preflight BEFORE any commit: fixed compatibility checklist,
+    // every known incompatibility auto-fixed and gathered into this
+    // same single push; unfixable problems refuse listing ALL at once.
+    val preflight = crow159Preflight(planned)
+    planned.clear(); planned.putAll(preflight.files)
+    if (preflight.fixes.isNotEmpty())
+        LiveWork.log("فحص توافق قبل الرفع",
+            preflight.fixes.joinToString("؛ "), "step")
+    val problems = (if (isFlutter) emptyList()
+        else verifyProjectCompleteness(planned)) + preflight.problems
     if (problems.isNotEmpty())
         return "رفضت تسليم قالب فارغ قبل أي كوميت: (${problems.joinToString("؛ ")}).\n" +
             crow150SpecMarkdown(spec150) +
@@ -1042,7 +1063,24 @@ suspend fun buildAndroidApp(store: CrowStore, request: String,
             "repo_name إن سمّاه آرام + files JSON) لتمر بنفس بوابة القبول " +
             "والبناء والإصلاح الذاتي حتى APK أخضر. لا شاشة وصف وخانة وحفظ، " +
             "ولا سؤال آرام «أستمر؟».]"
-    val (_, zip) = writeAndroidProject(store, appName, feature)
+    val zip = if (isFlutter) {
+        val stamp = System.currentTimeMillis()
+        val dir = File(store.computer,
+            "workspace/projects/crow-flutter-$stamp").apply { mkdirs() }
+        planned.forEach { (path, content) ->
+            val f = File(dir, path); f.parentFile?.mkdirs()
+            f.writeText(content, Charsets.UTF_8) }
+        val z = File(store.computer,
+            "workspace/output/crow_flutter_project_$stamp.zip")
+        z.parentFile?.mkdirs()
+        ZipOutputStream(z.outputStream().buffered()).use { out ->
+            dir.walkTopDown().filter { it.isFile }.forEach { f ->
+                out.putNextEntry(ZipEntry(
+                    f.relativeTo(dir).path.replace('\\', '/')))
+                f.inputStream().buffered().use { it.copyTo(out) }
+                out.closeEntry() } }
+        z
+    } else writeAndroidProject(store, appName, feature).second
     onAttachment(CreatedMedia(zip, "file", ""))
     val github = GitHub { store.secrets.get("github_token") }
     val login = github.login()
@@ -1114,7 +1152,8 @@ suspend fun buildAndroidApp(store: CrowStore, request: String,
                 "$runId $conclusion attempt $attempt\n" +
                 log.take(2000) + "\n", Charsets.UTF_8)
         } catch (e: Throwable) { }
-        val patch = crow148RepairPatch(log, planned)
+        // 1.59: full log -> ALL causes patched in this one commit.
+        val patch = crow159RepairPatch(log, planned)
         if (patch.isEmpty() || attempt >= 5) break
         planned.putAll(patch)
         val patchObj = JSONObject()
@@ -1350,10 +1389,29 @@ suspend fun githubPushOneCommit(store: CrowStore, owner: String, repo: String,
             ?.let { deletes += it }
     } catch (e: Throwable) { return "deletes يجب أن يكون JSON array من المسارات." }
     files.keys().forEach { path -> if (githubIsDeleteValue(files, path)) deletes += path }
-    val writes = files.keys().asSequence().filter { it !in deletes }.toList()
+    var writes = files.keys().asSequence().filter { it !in deletes }.toList()
     if (writes.isEmpty() && deletes.isEmpty()) return "لا ملفات للرفع أو الحذف."
     (writes + deletes).forEach { path ->
         if (githubSafePath(path) == null) return "مسار غير آمن رُفض: $path" }
+    // 1.59 preflight BEFORE the commit (آرام: تحقق قبل الرفع لا بعده):
+    // fixed compatibility checklist on every project push; every known
+    // incompatibility is pinned and gathered into THIS same commit,
+    // unfixable problems refuse the push listing ALL of them at once.
+    val writeMap = linkedMapOf<String, String>()
+    writes.forEach { writeMap[it] = files.optString(it) }
+    val preflight159 = crow159Preflight(writeMap)
+    if (preflight159.problems.isNotEmpty())
+        return "رفضت الرفع قبل أي كوميت — فحص التوافق وجد " +
+            "${preflight159.problems.size} مشكلة لا تُصلح تلقائياً: " +
+            preflight159.problems.joinToString("؛ ") +
+            ". أصلحها كلها دفعة واحدة وارفع من جديد بكوميت واحد."
+    if (preflight159.fixes.isNotEmpty()) {
+        preflight159.files.forEach { (path, content) ->
+            files.put(path, content) }
+        writes = files.keys().asSequence().filter { it !in deletes }.toList()
+        LiveWork.log("فحص توافق قبل الرفع",
+            preflight159.fixes.joinToString("؛ "), "step")
+    }
     val ref = branch.ifBlank { "main" }
     val (rc, rb) = github.apiRaw("GET", "/repos/$owner/$repo/git/ref/heads/$ref")
     if (rc != 200) return "تعذّرت قراءة فرع $ref (HTTP $rc): ${redactSecrets(rb).take(250)}"
@@ -1522,7 +1580,7 @@ suspend fun githubActionsLog(store: CrowStore, owner: String, repo: String,
                 "/repos/$owner/$repo/check-runs/${job.optLong("id")}/annotations")
             if (ac == 200) try {
                 val ann = org.json.JSONArray(ab)
-                for (k in 0 until minOf(ann.length(), 20)) {
+                for (k in 0 until minOf(ann.length(), 50)) {
                     val a = ann.getJSONObject(k)
                     out.append("  [").append(a.optString("annotation_level")).append("] ")
                         .append(a.optString("path")).append(":")
@@ -1544,14 +1602,14 @@ suspend fun githubActionsLog(store: CrowStore, owner: String, repo: String,
             val errorLines = mutableListOf<String>()
             java.util.zip.ZipInputStream(java.io.ByteArrayInputStream(bytes)).use { zin ->
                 var entry = zin.nextEntry
-                while (entry != null && errorLines.size < 60) {
+                while (entry != null && errorLines.size < 200) {
                     val text = zin.readBytes().toString(Charsets.UTF_8)
                     text.lineSequence().forEach { line ->
                         val l = line.lowercase()
                         if (listOf("error:", "error ", "failed", "failure",
                                 "exception", "unresolved", "missing return",
                                 "::error").any { l.contains(it) } &&
-                            errorLines.size < 60)
+                            errorLines.size < 200)
                             errorLines += redactSecrets(line.trim()).take(300)
                     }
                     zin.closeEntry(); entry = zin.nextEntry
@@ -1559,7 +1617,7 @@ suspend fun githubActionsLog(store: CrowStore, owner: String, repo: String,
             }
             if (errorLines.isNotEmpty()) {
                 out.append("سطور الخطأ من سجل logs الحقيقي:\n")
-                errorLines.distinct().take(40).forEach { out.append("- ").append(it).append("\n") }
+                errorLines.distinct().take(120).forEach { out.append("- ").append(it).append("\n") }
             } else out.append("سجل logs قُرئ (${bytes.size} بايت) ولا سطور خطأ ظاهرة فيه.\n")
         } else out.append("سجل logs غير متاح الآن (HTTP $lc)؛ annotations أعلاه هي الدليل.\n")
     } catch (e: Throwable) {
@@ -1572,8 +1630,8 @@ suspend fun githubActionsLog(store: CrowStore, owner: String, repo: String,
         mem.appendText("\n## ${java.util.Date()} $owner/$repo run $id (actions_log)\n" +
             redactSecrets(out.toString()).take(2500) + "\n", Charsets.UTF_8)
     } catch (e: Throwable) { }
-    return redactSecrets(out.toString()).take(12000) +
-        "\n[حلقة الإصلاح: شخّص السبب الجذري من هذا السجل، أصلح، احذف المتعارض حذفاً حقيقياً إن لزم، ارفع كوميتاً واحداً، راقب بـgithub_watch_build، وكرر حتى يخضرّ — لا استسلام ولا DSML خام.]"
+    return redactSecrets(out.toString()).take(20000) +
+        "\n[حلقة الإصلاح: اقرأ هذا السجل كاملاً وأصلح كل أسبابه دفعة واحدة بكوميت واحد (ممنوع إصلاح خطأ واحد كل بناء)، احذف المتعارض حذفاً حقيقياً إن لزم، راقب بـgithub_watch_build، وكرر حتى يخضرّ — لا استسلام ولا DSML خام.]"
 }
 
 

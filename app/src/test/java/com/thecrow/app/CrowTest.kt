@@ -2374,4 +2374,96 @@ class CrowTest {
         assertFalse(crow144IsNativeApp("github"))
     }
 
+    @Test fun crow159PreflightPinnedTemplatesAllAtOnce() {
+        // Aram acceptance: Fubamixxxxo took six builds, one fix each
+        // (emoji pubspec, flutter_lints, package versions, Gradle/AGP,
+        // Java generation). Preflight must fix ALL of them in one pass
+        // before any commit, from the one pinned template generation.
+        val broken = mapOf(
+            "pubspec.yaml" to "name: Fubamixxxxo\n" +
+                "description: \"wheel app \uD83C\uDFA1\"\n" +
+                "environment:\n  sdk: '>=3.0.0 <4.0.0'\n" +
+                "dependencies:\n  flutter:\n    sdk: flutter\n" +
+                "  cupertino_icons: ^1.0.2\n" +
+                "dev_dependencies:\n  flutter_lints: ^2.0.0\n",
+            "android/settings.gradle" to "plugins {\n" +
+                "  id \"com.android.application\" version \"8.7.0\" apply false\n" +
+                "  id \"org.jetbrains.kotlin.android\" version \"2.0.0\" apply false\n}\n",
+            "android/gradle/wrapper/gradle-wrapper.properties" to
+                "distributionUrl=https\\://services.gradle.org/distributions/gradle-8.10-all.zip\n",
+            ".github/workflows/android.yml" to "name: Build APK\n" +
+                "jobs:\n  build:\n    steps:\n" +
+                "      - uses: actions/setup-java@v4\n" +
+                "        with: {distribution: temurin, java-version: '25'}\n" +
+                "      - uses: subosito/flutter-action@v2\n" +
+                "        with: {flutter-version: '3.27.4', channel: 'stable'}\n" +
+                "      - run: flutter build apk --debug\n",
+            "lib/main.dart" to "import 'package:flutter/material.dart';\n" +
+                "void main() => runApp(const MaterialApp(home: Scaffold()));\n",
+            "android/app/build.gradle" to "plugins { id \"com.android.application\" }\n")
+        val r = crow159Preflight(broken)
+        assertTrue(r.problems.toString(), r.problems.isEmpty())
+        assertTrue("fixes gathered at once: " + r.fixes, r.fixes.size >= 6)
+        val pub = r.files["pubspec.yaml"]!!
+        assertFalse(pub.contains("\uD83C"))
+        assertTrue(pub.contains("name: fubamixxxxo"))
+        assertTrue(pub.contains("sdk: '^3.5.0'"))
+        assertTrue(pub.contains("flutter_lints: ^4.0.0"))
+        assertTrue(pub.contains("cupertino_icons: ^1.0.8"))
+        assertTrue(r.files["android/settings.gradle"]!!
+            .contains("version \"8.1.1\""))
+        assertTrue(r.files["android/settings.gradle"]!!
+            .contains("version \"1.8.22\""))
+        assertTrue(r.files["android/gradle/wrapper/gradle-wrapper.properties"]!!
+            .contains("gradle-8.3-all.zip"))
+        val wf = r.files[".github/workflows/android.yml"]!!
+        assertTrue(wf.contains("java-version: '17'"))
+        assertTrue(wf.contains("flutter-version: '3.24.5'"))
+        // Pinned Flutter template is complete and passes preflight clean.
+        val scaffold = crow159FlutterScaffold("دوّر", "عجلة حظ")
+        val clean = crow159Preflight(scaffold)
+        assertTrue(clean.problems.toString(), clean.problems.isEmpty())
+        assertTrue(scaffold["lib/main.dart"]!!.contains("MaterialApp"))
+        assertTrue(scaffold.keys.any { it.endsWith("_test.dart") })
+        // Kotlin template pins: invented versions are locked back.
+        val kotlinBroken = mapOf(
+            "settings.gradle.kts" to "include(\":app\")\n",
+            "build.gradle.kts" to "plugins { id(\"com.android.application\") " +
+                "version \"8.9.0\" apply false; " +
+                "id(\"org.jetbrains.kotlin.android\") version \"2.2.0\" apply false }\n",
+            "app/build.gradle.kts" to "android { namespace = \"com.crowbuilt.app\"\n" +
+                "compileSdk = 36 }\ndependencies { " +
+                "implementation(\"androidx.core:core-ktx:1.16.0\") }\n",
+            "gradle/wrapper/gradle-wrapper.properties" to
+                "distributionUrl=https\\://services.gradle.org/distributions/gradle-8.14-bin.zip\n")
+        val kr = crow159Preflight(kotlinBroken)
+        assertTrue(kr.files["build.gradle.kts"]!!.contains("8.7.3"))
+        assertTrue(kr.files["build.gradle.kts"]!!.contains("2.0.21"))
+        assertTrue(kr.files["app/build.gradle.kts"]!!.contains("compileSdk = 35"))
+        assertTrue(kr.files["gradle/wrapper/gradle-wrapper.properties"]!!
+            .contains("gradle-8.9-bin.zip"))
+        // Unfixable problems refuse ALL at once, never one per build.
+        val unfixable = crow159Preflight(mapOf(
+            "pubspec.yaml" to "name: x\nenvironment:\n  sdk: '^3.5.0'\n" +
+                "dependencies:\n  http: any\n  foo:\n    git: https://example.com/foo.git\n",
+            "lib/main.dart" to "void main() { throw UnimplementedError(); }\n",
+            "android/app/build.gradle" to "plugins {}\n"))
+        assertTrue(unfixable.problems.size >= 3)
+        // Full-log repair patches every cause in one patch.
+        val log = "Error: pubspec.yaml emoji parse failed\n" +
+            "flutter_lints version solving failed\n" +
+            "class file version 69.0, this version only recognizes up to 61.0\n" +
+            "AGP 8.7 incompatible with Gradle 8.10\nBUILD FAILED"
+        val patch = crow159RepairPatch(log, broken)
+        assertTrue(patch.keys.containsAll(listOf("pubspec.yaml",
+            ".github/workflows/android.yml")))
+        assertTrue(patch["pubspec.yaml"]!!.contains("flutter_lints: ^4.0.0"))
+        assertTrue(patch[".github/workflows/android.yml"]!!
+            .contains("java-version: '17'"))
+        // The Crow's own complex project is never rewritten.
+        val crowOwn = mapOf("build.gradle.kts" to
+            "plugins { id(\"com.chaquo.python\") version \"17.2.0\" }\n")
+        assertEquals(crowOwn, crow159Preflight(crowOwn).files)
+    }
+
 }
