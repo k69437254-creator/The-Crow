@@ -448,7 +448,7 @@ private fun crowToolsPart4(all: JSONArray) {
     .put(tool("react_to_message", "ضع تفاعل إيموجي على رسالة آرام الأخيرة عند الضرورة وبمعنى حقيقي فقط (حب/ضحك/حزن/إنجاز)، لا على كل رسالة",
         JSONObject().put("emoji", s("إيموجي واحد")), listOf("emoji")))
     .put(tool("build_android_app", "نظام أندرويد ستوديو في عقلك: ابنِ تطبيق أندرويد حقيقياً (مشروع كامل + APK عبر GitHub Actions إن كان حساب آرام مربوطاً، وإلا مشروع ZIP جاهز للبناء) (يحتاج موافقة آرام)",
-        JSONObject().put("app_name", s("اسم التطبيق")).put("feature", s("وصف التطبيق ووظيفته")),
+        JSONObject().put("app_name", s("اسم التطبيق")).put("feature", s("وصف التطبيق ووظيفته كاملاً كما طلبه آرام حرفياً")).put("repo_name", s("اسم المستودع حرفياً إن سمّاه آرام، وإلا فارغ")),
         listOf("app_name", "feature")))
     .put(tool("youtube_download", "نزّل فيديو يوتيوب عاماً وارسله فيديو أو ملفاً صوتياً في المحادثة",
         JSONObject().put("url", s("رابط يوتيوب")).put("audio_only", b("صوت فقط؟")), listOf("url")))
@@ -1290,6 +1290,9 @@ class CrowAgent(private val store: CrowStore) {
                         .map { it.text }, toolEvidence)
                 val reviewIssues = crow142Review(contract142, text,
                     toolEvidence) + invented + listOfNotNull(
+                    crow148AskContinueIssue(text, userText, toolEvidence),
+                    crow148StopNarrationIssue(text, userText)) +
+                    listOfNotNull(
                     if (explicitExecute && toolEvidence.isEmpty() &&
                         listOf("أبدأ", "ابدا", "تريدني", "هل أكمل",
                             "هل اكمل", "أكمل؟", "اكمل؟", "أرفعه؟",
@@ -1868,7 +1871,8 @@ suspend fun execute(name: String, a: JSONObject,
                 }
                 "build_android_app" -> buildAndroidApp(store,
                     a.optString("feature").ifBlank { a.optString("app_name") },
-                    approval, onAttachment, a.optString("app_name"))
+                    approval, onAttachment, a.optString("app_name"),
+                    a.optString("repo_name"))
                 "youtube_download" -> youtubeDownload(store, a.optString("url"),
                     a.optBoolean("audio_only", false)).also(onAttachment).note
                 "youtube_play" -> youtubePlayInPopup(store,

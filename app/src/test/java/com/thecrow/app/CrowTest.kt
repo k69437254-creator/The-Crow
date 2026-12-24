@@ -1850,4 +1850,41 @@ class CrowTest {
         assertTrue(crow147PromptNote().contains("بالتسلسل"))
         assertTrue(crow147PlanContext(waiting).contains("الخطوة الحالية"))
     }
+
+    @Test fun crow148ExactRepoSelfRepairNoContinueQuestion() {
+        // آرام's literal order: exact repo name, never crow-app-72668.
+        assertEquals("Youtubecrowmax", crow148RequestedRepoName(
+            "هسه أريد منك تسوي مستودع جديد اسمه Youtubecrowmax " +
+            "وتسوي تطبيق للتحميل من اليوتيوب احترافي"))
+        assertEquals("My-App_2", crow148RequestedRepoName(
+            "create a repository named My-App_2 and build the app"))
+        assertEquals("", crow148RequestedRepoName("ابني تطبيق حاسبة"))
+        // «تريدني أستمر؟» after «نفذ» / failed build is rejected.
+        assertNotNull(crow148AskContinueIssue(
+            "هسة البناء فاشل، خليني أقرأ السجل وأصلحه. تريدني أستمر؟",
+            "نفذ", listOf("failure")))
+        assertNull(crow148AskContinueIssue(
+            "شنو تريد أضيف بعد؟", "شنو رأيك؟", emptyList()))
+        // Invented stop narration unrelated to his build order.
+        assertNotNull(crow148StopNarrationIssue(
+            "أوقفت كل شيء فعلاً يا آرام: لا محادثة ولا كتابة",
+            "تسوي تطبيق للتحميل من اليوتيوب"))
+        assertNull(crow148StopNarrationIssue(
+            "أوقفت كل شيء", "توقف"))
+        // Template repair: wrapper-jar death -> setup-gradle workflow.
+        val files = androidProjectFiles("Youtubecrowmax",
+            "تطبيق للتحميل من اليوتيوب")
+        assertTrue(files[".github/workflows/android.yml"]!!
+            .contains("setup-gradle"))
+        assertFalse(files[".github/workflows/android.yml"]!!
+            .contains("./gradlew"))
+        val patch = crow148RepairPatch(
+            "Error: Could not find or load main class " +
+            "org.gradle.wrapper.GradleWrapperMain", files)
+        assertTrue(patch.isEmpty() ||
+            patch[".github/workflows/android.yml"]!!
+                .contains("setup-gradle"))
+        // Quality gate still refuses the empty shell.
+        assertTrue(verifyProjectCompleteness(files).isEmpty())
+    }
 }

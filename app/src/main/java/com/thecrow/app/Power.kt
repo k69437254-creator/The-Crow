@@ -516,28 +516,7 @@ fun androidProjectFiles(appName: String, feature: String): Map<String, String> {
         """.trimIndent() + "\n",
         "app/src/main/java/com/crowbuilt/app/MainActivity.kt" to main,
         "app/src/main/java/com/crowbuilt/app/CrowDesign.kt" to crow145DesignTokensKt(),
-        ".github/workflows/android.yml" to """
-            name: Android
-            on:
-              push:
-                branches: [main]
-              workflow_dispatch:
-            jobs:
-              build:
-                runs-on: ubuntu-latest
-                steps:
-                  - uses: actions/checkout@v4
-                  - uses: actions/setup-java@v4
-                    with:
-                      distribution: temurin
-                      java-version: '17'
-                  - name: Build debug APK
-                    run: ./gradlew :app:assembleDebug --stacktrace
-                  - uses: actions/upload-artifact@v4
-                    with:
-                      name: crow-built-apk
-                      path: app/build/outputs/apk/debug/app-debug.apk
-        """.trimIndent() + "\n",
+        ".github/workflows/android.yml" to crow148WorkflowYaml(),
         "gradle/wrapper/gradle-wrapper.properties" to GRADLE_WRAPPER_PROPERTIES,
         "gradlew" to GRADLEW_SCRIPT,
         "README.md" to "# $safeName\n\nBuilt by الغراب (The Crow) for آرام أويال.\nFeature: $feature\n"
@@ -1019,7 +998,7 @@ fun writeAndroidProject(store: CrowStore, appName: String, feature: String): Pai
 suspend fun buildAndroidApp(store: CrowStore, request: String,
                             approval: suspend (String, String) -> Boolean,
                             onAttachment: (CreatedMedia) -> Unit,
-                            appNameHint: String = ""): String {
+                            appNameHint: String = "", repoNameHint: String = ""): String {
     val feature = request.trim()
     val appName = appNameHint.ifBlank {
         when {
@@ -1044,13 +1023,25 @@ suspend fun buildAndroidApp(store: CrowStore, request: String,
         ?: return "صنعت مشروع تطبيق «$appName» كاملاً متحققاً من اكتماله وأرسلته ZIP (${zip.length() / 1024}KB). " +
             "لبناء APK فعلياً اربط GitHub من الإعدادات واطلب البناء من جديد. " +
             "داخل الهاتف وحده لا يوجد Android SDK/Gradle فلا أدّعي بناءً محلياً وهمياً."
-    val repo = "crow-app-" + System.currentTimeMillis().toString().takeLast(8)
-    val (createCode, createBody) = github.apiRaw("POST", "/user/repos",
-        JSONObject().put("name", repo).put("description", "$appName — built by الغراب")
-            .put("private", false).put("auto_init", true))
-    if (createCode != 201)
-        return "صنعت مشروع «$appName» وأرسلته ZIP، لكن إنشاء مستودع البناء فشل (HTTP $createCode): " +
-            createBody.take(250)
+    // 1.48: آرام's exact requested repo name, never a random substitute
+    // (he asked Youtubecrowmax, got crow-app-72668). Random only unnamed.
+    val requestedRepo = repoNameHint.ifBlank {
+        crow148RequestedRepoName(feature) }
+    val repo = requestedRepo.ifBlank {
+        "crow-app-" + System.currentTimeMillis().toString().takeLast(8) }
+    val (existCode, _) = github.apiRaw("GET", "/repos/$login/$repo")
+    if (existCode != 200) {
+        val (createCode, createBody) = github.apiRaw("POST", "/user/repos",
+            JSONObject().put("name", repo)
+                .put("description", "$appName — built by الغراب")
+                .put("private", false).put("auto_init", true))
+        if (createCode != 201)
+            return "صنعت مشروع «$appName» وأرسلته ZIP، لكن إنشاء مستودع " +
+                "«$repo» بالاسم الذي طلبه آرام فشل (HTTP $createCode): " +
+                createBody.take(250) +
+                " [تعليمات: لا تنشئ اسماً بديلاً عشوائياً؛ عالج سبب " +
+                "الفشل وكرر بنفس الاسم المطلوب حرفياً.]"
+    }
     val (jarCode, jarBytes) = Http.bytes(
         "https://raw.githubusercontent.com/gradle/gradle/v8.9.0/gradle/wrapper/gradle-wrapper.jar")
     if (jarCode in 200..299 && jarBytes.size > 10_000)
@@ -1063,27 +1054,62 @@ suspend fun buildAndroidApp(store: CrowStore, request: String,
     if (!pushed.contains("كوميتاً واحداً"))
         return "المشروع مكتمل ومتحقق منه لكن الرفع تعثّر: $pushed " +
             "إن كان الرفض بصلاحية workflow فأعد ربط GitHub من الإعدادات."
-    // Wait for the Actions build, then fetch the APK artifact.
+    // 1.48 self-repair loop: watch, read the real log on failure,
+    // patch the template root cause, push one commit, watch again —
+    // until green or attempts exhausted. Never ask آرام «أستمر؟».
     val token = store.secrets.get("github_token")
-    val deadline = System.currentTimeMillis() + 12 * 60 * 1000
     var runId = 0L; var conclusion = ""
-    while (System.currentTimeMillis() < deadline) {
-        kotlinx.coroutines.delay(20000)
-        val (c, b) = github.apiRaw("GET", "/repos/$login/$repo/actions/runs?per_page=3")
-        if (c != 200) continue
-        val runs = JSONObject(b).optJSONArray("workflow_runs") ?: continue
-        if (runs.length() == 0) continue
-        val run = runs.getJSONObject(0)
-        runId = run.optLong("id")
-        if (run.optString("status") == "completed") {
-            conclusion = run.optString("conclusion"); break
+    var attempt = 0
+    while (attempt < 5) {
+        attempt++
+        val deadline = System.currentTimeMillis() + 12 * 60 * 1000
+        conclusion = ""
+        while (System.currentTimeMillis() < deadline) {
+            kotlinx.coroutines.delay(20000)
+            val (c, b) = github.apiRaw("GET",
+                "/repos/$login/$repo/actions/runs?per_page=3")
+            if (c != 200) continue
+            val runs = JSONObject(b).optJSONArray("workflow_runs") ?: continue
+            if (runs.length() == 0) continue
+            val run = runs.getJSONObject(0)
+            runId = run.optLong("id")
+            if (run.optString("status") == "completed") {
+                conclusion = run.optString("conclusion"); break
+            }
         }
+        if (conclusion == "success") break
+        if (conclusion.isBlank()) break
+        val log = try { githubActionsLog(store, login, repo, runId) }
+            catch (e: Throwable) { "" }
+        try {
+            val mem = File(store.computer, "memory/build-errors.md")
+            mem.parentFile?.mkdirs()
+            mem.appendText("\n## 1.48 self-repair $login/$repo run " +
+                "$runId $conclusion attempt $attempt\n" +
+                log.take(2000) + "\n", Charsets.UTF_8)
+        } catch (e: Throwable) { }
+        val patch = crow148RepairPatch(log, planned)
+        if (patch.isEmpty() || attempt >= 5) break
+        planned.putAll(patch)
+        val patchObj = JSONObject()
+        patch.forEach { (path, content) -> patchObj.put(path, content) }
+        val repushed = githubPushOneCommit(store, login, repo, "main",
+            "Crow self-repair build failure (attempt $attempt)",
+            patchObj.toString())
+        if (!repushed.contains("كوميتاً واحداً")) break
+        LiveWork.log("يصلح فشل البناء بنفسه",
+            "محاولة $attempt على $login/$repo من سجل CI الحقيقي", "step")
     }
     if (conclusion != "success")
         return "المشروع مرفوع إلى https://github.com/$login/$repo والبناء " +
-            (if (conclusion.isBlank()) "ما زال يعمل بعد 12 دقيقة" else "انتهى بـ$conclusion") +
+            (if (conclusion.isBlank()) "ما زال يعمل بعد 12 دقيقة"
+             else "انتهى بـ$conclusion بعد $attempt محاولة إصلاح ذاتي") +
             ". تابع من https://github.com/$login/$repo/actions" +
-            (if (runId > 0) "/runs/$runId" else "") + " — لم أدّعِ APK لم يصل."
+            (if (runId > 0) "/runs/$runId" else "") +
+            " — لم أدّعِ APK لم يصل. [تعليمات للغراب: أكمل الإصلاح " +
+            "بنفسك الآن من github_actions_log وgithub_build_repair " +
+            "وارفع وكرر حتى يخضرّ ويسلّم APK فعلياً؛ ممنوع سؤال " +
+            "آرام «أستمر؟» وهو أمرك بالتنفيذ.]"
     val (ac, ab) = github.apiRaw("GET", "/repos/$login/$repo/actions/runs/$runId/artifacts")
     val artifacts = if (ac == 200) JSONObject(ab).optJSONArray("artifacts") else null
     if (artifacts == null || artifacts.length() == 0)
