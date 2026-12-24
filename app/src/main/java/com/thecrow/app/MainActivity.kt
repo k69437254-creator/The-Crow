@@ -1046,8 +1046,24 @@ fun CrowApp() {
     }
     BackHandler(enabled = loginReq == null && screen != "chat") { screen = "chat" }
 
+    // 1.74: full crow color scheme + rounded shapes so settings
+    // fields/buttons/switches match the luxury blood-glass cards
+    // (white text on blood buttons, blood focus rings, soft fields).
     MaterialTheme(colorScheme = darkColorScheme(
-        primary = Blood, background = Bg, surface = Panel, onBackground = Bone, onSurface = Bone)) {
+        primary = Blood, onPrimary = Color.White,
+        primaryContainer = Color(0xFF2A0E18),
+        onPrimaryContainer = Bone,
+        secondary = Color(0xFFE8A0B0), onSecondary = Color(0xFF2A0E18),
+        background = Bg, surface = Panel,
+        surfaceVariant = Panel2, onSurfaceVariant = Dim,
+        onBackground = Bone, onSurface = Bone,
+        outline = Color(0xFF5E2436), outlineVariant = Color(0xFF3A1220)),
+        shapes = Shapes(
+            extraSmall = RoundedCornerShape(10.dp),
+            small = RoundedCornerShape(12.dp),
+            medium = RoundedCornerShape(16.dp),
+            large = RoundedCornerShape(20.dp),
+            extraLarge = RoundedCornerShape(24.dp))) {
         Surface(Modifier.fillMaxSize(), color = Bg) {
           // 1.51: Aram's keyboard stays fixed — track its real
           // visibility so agent work never hides/moves/steals it.
@@ -2451,12 +2467,8 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
     val crash = remember { readCrashLog(store.appContext) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
         .padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 48.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = back) { Icon(Icons.Filled.ArrowBack, "رجوع", tint = Bone) }
-            Text("إعدادات الغراب", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Bone)
-        }
-        Text("اضغط أي قسم لفتحه وطيّه. كل شيء يُحفظ مشفراً على جهازك فقط.",
-            color = Dim, fontSize = 13.sp)
+        // 1.74: luxury crow hero header (avatar, title, lock line).
+        Crow174SettingsHero(back)
         Spacer(Modifier.height(16.dp))
         Crow162SettingsSection("👤", "اسمك",
             "الاسم الذي يناديك به الغراب دائماً", initiallyExpanded = true) {
@@ -2736,7 +2748,7 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
         }, colors = ButtonDefaults.buttonColors(containerColor = Blood),
             modifier = Modifier.padding(top = 8.dp)) { Text("حفظ مفتاح الوسائط") }
         }
-        if (note.isNotBlank()) Text(note, color = Dim, modifier = Modifier.padding(top = 10.dp))
+        Crow174NoteBanner(note)
         if (crash.isNotBlank()) {
             Crow162SettingsSection("🐛", "سجل خطأ محلي",
                 "آخر خطأ محفوظ على الجهاز لتشخيصه") {

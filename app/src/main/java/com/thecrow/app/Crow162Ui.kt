@@ -31,6 +31,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -468,42 +469,72 @@ fun Crow162SettingsSection(emoji: String, title: String, desc: String,
                            initiallyExpanded: Boolean = false,
                            content: @Composable ColumnScope.() -> Unit) {
     var expanded by remember(title) { mutableStateOf(initiallyExpanded) }
+    // 1.74: luxury blood-glass card — gradient body, glowing border
+    // (brighter while open), medallion icon, chevron pill. Same
+    // sections/fields/functions; appearance only.
+    val radius = RoundedCornerShape(CROW174_CARD_RADIUS_DP.dp)
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-        Column(Modifier.fillMaxWidth().padding(bottom = 12.dp)
+        Column(Modifier.fillMaxWidth().padding(bottom = 14.dp)
             .animateContentSize()
-            .clip(RoundedCornerShape(20.dp))
-            .background(Panel)
-            .border(1.dp, Color(0xFF3A1220), RoundedCornerShape(20.dp))) {
+            .shadow(if (expanded) 12.dp else 6.dp, radius,
+                ambientColor = Blood.copy(alpha = 0.40f),
+                spotColor = Blood.copy(alpha = 0.40f))
+            .clip(radius)
+            .background(crow174CardBrush(expanded))
+            .border(1.dp, Blood.copy(alpha = crow174BorderAlpha(expanded)),
+                radius)) {
             Row(Modifier.fillMaxWidth()
                 .clickable { expanded = !expanded }
-                .padding(horizontal = 14.dp, vertical = 13.dp),
+                .padding(horizontal = 16.dp, vertical = 15.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(44.dp).clip(CircleShape)
-                    .background(Color(0xFF2A0E18))
-                    .border(1.dp, Blood.copy(alpha = 0.5f), CircleShape),
+                Box(Modifier.size(50.dp)
+                    .shadow(8.dp, CircleShape,
+                        ambientColor = Blood.copy(alpha = 0.55f),
+                        spotColor = Blood.copy(alpha = 0.55f))
+                    .clip(CircleShape)
+                    .background(crow174MedallionBrush())
+                    .border(1.5.dp,
+                        Blood.copy(alpha = crow174RingAlpha(expanded)),
+                        CircleShape),
                     contentAlignment = Alignment.Center) {
-                    CrowEmojiText(emoji, 21)
+                    CrowEmojiText(emoji, 23)
                 }
-                Spacer(Modifier.width(12.dp))
+                Spacer(Modifier.width(13.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(title, color = Bone, fontSize = 16.sp,
+                    Text(title, color = Bone, fontSize = 16.5.sp,
                         fontWeight = FontWeight.Bold)
-                    if (desc.isNotBlank()) Text(desc, color = Dim,
-                        fontSize = 12.sp, lineHeight = 16.sp,
-                        maxLines = if (expanded) 3 else 2,
-                        overflow = TextOverflow.Ellipsis)
+                    if (desc.isNotBlank()) {
+                        Spacer(Modifier.height(2.dp))
+                        Text(desc, color = Dim,
+                            fontSize = 12.sp, lineHeight = 16.sp,
+                            maxLines = if (expanded) 3 else 2,
+                            overflow = TextOverflow.Ellipsis)
+                    }
                 }
-                Icon(Icons.Filled.KeyboardArrowDown,
-                    if (expanded) "طي القسم" else "فتح القسم", tint = Dim,
-                    modifier = Modifier.size(24.dp)
-                        .rotate(if (expanded) 180f else 0f))
+                Spacer(Modifier.width(8.dp))
+                Box(Modifier.size(34.dp).clip(CircleShape)
+                    .background(if (expanded) Blood.copy(alpha = 0.28f)
+                        else Color(0xFF12060D).copy(alpha = 0.7f))
+                    .border(1.dp, Blood.copy(alpha =
+                        crow174RingAlpha(expanded)), CircleShape),
+                    contentAlignment = Alignment.Center) {
+                    Icon(Icons.Filled.KeyboardArrowDown,
+                        if (expanded) "طي القسم" else "فتح القسم",
+                        tint = if (expanded) Color(0xFFE8A0B0) else Dim,
+                        modifier = Modifier.size(21.dp)
+                            .rotate(if (expanded) 180f else 0f))
+                }
             }
             Box(if (expanded) Modifier.fillMaxWidth()
                 else Modifier.fillMaxWidth().height(0.dp)
                     .clipToBounds().alpha(0f)) {
                 Column(Modifier.fillMaxWidth()
-                    .padding(start = 14.dp, end = 14.dp, bottom = 16.dp),
-                    content = content)
+                    .padding(start = 14.dp, end = 14.dp, bottom = 16.dp)) {
+                    HorizontalDivider(
+                        color = Blood.copy(alpha = 0.35f),
+                        modifier = Modifier.padding(bottom = 14.dp))
+                    content()
+                }
             }
         }
     }

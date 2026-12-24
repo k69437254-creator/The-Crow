@@ -3215,4 +3215,12 @@ class CrowTest {
                 "assembleDebug testDebugUnitTest"))
         assertTrue(problems.none { it.contains("regexp") })
     }
+
+    @Test fun crow174LuxurySettingsCards() {
+        // luxury settings: open card glows brighter than folded,
+        // one shared radius, appearance only (no section removed)
+        assertTrue(crow174BorderAlpha(true) > crow174BorderAlpha(false))
+        assertTrue(crow174RingAlpha(true) > crow174RingAlpha(false))
+        assertEquals(24, CROW174_CARD_RADIUS_DP)
+    }
 }
