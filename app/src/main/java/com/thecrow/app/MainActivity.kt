@@ -1385,7 +1385,22 @@ fun CrowApp() {
                     replyTo?.let { rt ->
                         Crow162QuoteBar(rt) { replyTo = null }
                     }
-                    Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    // 1.69: luxurious crow composer bar — blood-glass
+                    // gradient, lit blood edge, deep shadow.
+                    Row(Modifier.fillMaxWidth().padding(8.dp)
+                        .shadow(14.dp, RoundedCornerShape(28.dp),
+                            clip = false)
+                        .clip(RoundedCornerShape(28.dp))
+                        .background(Brush.linearGradient(listOf(
+                            Color(0xFF2A0712), Color(0xFF14060C),
+                            Color(0xFF0D0D16))))
+                        .border(1.dp, Brush.linearGradient(listOf(
+                            Blood.copy(alpha = 0.85f),
+                            Color.White.copy(alpha = 0.14f),
+                            Blood.copy(alpha = 0.35f))),
+                            RoundedCornerShape(28.dp))
+                        .padding(6.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
                         // The old attach button is gone: a + inside the
                         // message pill (like آرام's picture) opens the
                         // camera / photos / videos / files menu, and each
@@ -1453,11 +1468,15 @@ fun CrowApp() {
                             },
                             shape = RoundedCornerShape(24.dp),
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedContainerColor = Panel, unfocusedContainerColor = Panel,
-                                focusedBorderColor = Blood, unfocusedBorderColor = Panel2,
-                                focusedTextColor = Bone, unfocusedTextColor = Bone),
+                                focusedContainerColor = Color(0xFF0B0509),
+                                unfocusedContainerColor = Color(0xFF0B0509),
+                                focusedBorderColor = Blood,
+                                unfocusedBorderColor =
+                                    Blood.copy(alpha = 0.30f),
+                                focusedTextColor = Bone,
+                                unfocusedTextColor = Bone,
+                                cursorColor = Color(0xFFFF5C7A)),
                             maxLines = 5)
-                        Spacer(Modifier.width(6.dp))
                         // 1.68: the send button is STATIC — Aram
                         // disliked its pulsing motion, so no scale
                         // animation at all, busy or idle.
@@ -1466,6 +1485,14 @@ fun CrowApp() {
                         // becomes send again — he can message Crow
                         // mid-work without stopping the task.
                         val sideSend = busy && input.isNotBlank()
+                        // 1.69: send is HIDDEN until Aram writes a
+                        // message (or attaches a file); while busy
+                        // with empty input it stays as the stop
+                        // button so he can always stop the work.
+                        val showSend = input.isNotBlank() ||
+                            pendingFile != null || busy
+                        if (showSend) {
+                        Spacer(Modifier.width(6.dp))
                         FloatingActionButton(
                             onClick = { if (busy && !sideSend)
                                 stopWork() else send() },
@@ -1481,6 +1508,7 @@ fun CrowApp() {
                             else Icon(Icons.AutoMirrored.Filled.Send,
                                 if (sideSend) "راسله أثناء العمل"
                                 else "إرسال", tint = Color.White)
+                        }
                         }
                     }
                     if (showVpn) VpnCard(store, onConnect = { ar, en -> showVpn = false; connectVpn(ar, en) }) { showVpn = false }

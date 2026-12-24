@@ -3113,5 +3113,11 @@ class CrowTest {
         assertTrue(CROW168_DESKTOP_GRID_TILE_DP < 54)
         assertEquals(184, CROW168_IMAGE_THUMB_MAX_DP)
         assertTrue(CROW166_IMAGE_BUBBLE_MAX_DP < 232)
+        // send hidden until he writes (stop stays while busy)
+        assertFalse(crow169ShowSend("", false, false))
+        assertFalse(crow169ShowSend("   ", false, false))
+        assertTrue(crow169ShowSend("سلام", false, false))
+        assertTrue(crow169ShowSend("", true, false))
+        assertTrue(crow169ShowSend("", false, true))
     }
 }

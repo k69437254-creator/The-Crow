@@ -20,3 +20,8 @@ const val CROW168_SEND_BUTTON_ANIMATED = false
 const val CROW168_DESKTOP_TILE_DP = 40
 const val CROW168_DESKTOP_GRID_TILE_DP = 46
 const val CROW168_IMAGE_THUMB_MAX_DP = 184
+
+/** 1.69 additions: send hidden until typing; luxury composer. */
+fun crow169ShowSend(input: String, hasAttachment: Boolean,
+                   busy: Boolean): Boolean =
+    input.isNotBlank() || hasAttachment || busy
