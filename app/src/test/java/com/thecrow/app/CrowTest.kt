@@ -3183,8 +3183,8 @@ class CrowTest {
         assertEquals("Offline",
             crow173HeaderLine("متصل", busy = false, online = false))
         // indicator: state only, never the name
-        assertEquals("يفكّر…", crow173StatusOnly("الغراب يفكّر…"))
-        assertEquals("ينفّذ…",
+        assertEquals("يفكّر", crow173StatusOnly("الغراب يفكّر…"))
+        assertEquals("ينفّذ",
             crow173HeaderLine("الغراب ينفّذ…", busy = true,
                 online = true))
         assertEquals("يفحص…", headerForPhase(CrowPhase.CHECKING))
@@ -3259,5 +3259,17 @@ class CrowTest {
         assertTrue(crow176EmberSpeed(4) > crow176EmberSpeed(0))
         assertTrue(crow176GlowAlpha(0.25f) in 0.16f..0.26f)
         assertTrue(crow176GlowAlpha(0.75f) in 0.16f..0.26f)
+    }
+
+    @Test fun crow177StatusWordNoDotsAndCapsEmblem() {
+        // three dots deleted from every state word
+        assertEquals("يفكّر", crow177StatusWord("الغراب يفكّر…"))
+        assertEquals("ينفّذ", crow177StatusWord("ينفّذ..."))
+        assertEquals("يفحص", crow177StatusWord("يفحص…"))
+        assertEquals("يكتب", crow177StatusWord(""))
+        assertFalse(crow177StatusWord("يبحث…").contains("…"))
+        // shimmer travels across the word
+        assertTrue(crow177ShimmerOffset(1f, 200f) >
+            crow177ShimmerOffset(0f, 200f))
     }
 }

@@ -20,7 +20,10 @@ fun crow173StatusOnly(text: String): String {
     var t = text.trim()
     for (prefix in listOf("الغراب ", "الغراب…", "Crow Agent ", "Crow "))
         if (t.startsWith(prefix)) { t = t.removePrefix(prefix).trim(); break }
-    return t.ifBlank { "يكتب…" }
+    // 1.77: no three dots on the status word, any state (آرام).
+    while (t.endsWith("…") || t.endsWith("..."))
+        t = t.removeSuffix("…").removeSuffix("...").trim()
+    return t.ifBlank { "يكتب" }
 }
 
 /** What the header line shows: while working, the state alone;

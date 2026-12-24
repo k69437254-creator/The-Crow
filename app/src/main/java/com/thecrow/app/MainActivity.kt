@@ -1109,21 +1109,25 @@ fun CrowApp() {
                                                 else Color(0xFFE01B3C)))
                                         Spacer(Modifier.width(5.dp))
                                     }
-                                    Text(headerLine173, fontSize = 12.sp,
+                                    // 1.77: busy state word with no
+                                    // three dots, in luxury crow
+                                    // shimmer; idle stays Online/
+                                    // Offline exactly as before.
+                                    if (busy) Crow177StatusWord(
+                                        headerLine173, 12)
+                                    else Text(headerLine173,
+                                        fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = when {
-                                            busy -> Blood
-                                            online173 ->
-                                                Color(0xFF2ECC71)
-                                            else -> Color(0xFFE01B3C)
-                                        }, maxLines = 1)
+                                        color = if (online173)
+                                            Color(0xFF2ECC71)
+                                        else Color(0xFFE01B3C),
+                                        maxLines = 1)
                                 }
                             }
-                            IconButton(onClick = { showCaps = true },
-                                modifier = Modifier.size(34.dp).clip(CircleShape).background(Panel2)) {
-                                Icon(Icons.Filled.AutoAwesome, "قدرات الغراب وحالة النظام",
-                                    tint = Color(0xFFE8A0B0), modifier = Modifier.size(18.dp))
-                            }
+                            // 1.77: professional capabilities /
+                            // system-status emblem (live gauge),
+                            // fitting its function, crow style.
+                            Crow177CapsButton { showCaps = true }
                         }
                         // Explicit top banner: «الوكيل يستخدم Tor/VPN» only
                         // on verified connection; «يفعّل…» while trying.
@@ -2314,7 +2318,7 @@ fun RichText(raw: String, onOpenLink: (String) -> Unit = {},
 }
 
 @Composable
-fun TypingBubble(statusText: String = "يكتب…") {
+fun TypingBubble(statusText: String = "يكتب") {
     val transition = rememberInfiniteTransition(label = "typing")
     Row(verticalAlignment = Alignment.CenterVertically) {
         CrowAvatar(28); Spacer(Modifier.width(4.dp))
@@ -2333,7 +2337,7 @@ fun TypingBubble(statusText: String = "يكتب…") {
                     }
                     Spacer(Modifier.width(6.dp))
                 }
-                Text(crow173StatusOnly(statusText), color = Color(0xFFE8A0B0), fontSize = 13.sp)
+                Crow177StatusWord(statusText, 13)
             }
         }
     }
