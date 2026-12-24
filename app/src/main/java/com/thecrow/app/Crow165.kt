@@ -19,7 +19,7 @@ package com.thecrow.app
  */
 
 /** Long-press duration before message options open (آرام: 1.85s). */
-const val CROW165_LONG_PRESS_MS = 1850L
+const val CROW165_LONG_PRESS_MS = 1000L
 
 /** Title marker: a gate card always shows, even with auto-approval. */
 const val CROW165_GATE_TITLE_PREFIX = "بوابة الغراب: "

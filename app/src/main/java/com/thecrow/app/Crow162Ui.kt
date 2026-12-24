@@ -267,9 +267,17 @@ fun Crow162ImageViewer(file: File, onDismiss: () -> Unit,
                 BitmapFactory.decodeFile(file.absolutePath, opts)
             } catch (e: Throwable) { null }
         }
+        // 1.68: full-screen media stage like Aram's reference —
+        // pure black, the image centred with rounded corners,
+        // floating circular controls; our own save/share/close
+        // functions kept, in crow blood-glass style.
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             if (bmp != null) Image(bmp.asImageBitmap(), file.name,
                 Modifier.fillMaxSize()
+                    .padding(horizontal = 14.dp, vertical = 84.dp)
+                    .clip(RoundedCornerShape(26.dp))
+                    .border(1.dp, Blood.copy(alpha = 0.35f),
+                        RoundedCornerShape(26.dp))
                     .pointerInput(file.absolutePath) {
                         detectTapGestures(onDoubleTap = {
                             if (scale > 1.01f) {
@@ -283,30 +291,18 @@ fun Crow162ImageViewer(file: File, onDismiss: () -> Unit,
                 contentScale = ContentScale.Fit)
             else Text("تعذّر فتح الصورة", color = Bone,
                 modifier = Modifier.align(Alignment.Center))
-            Row(Modifier.fillMaxWidth().align(Alignment.TopCenter)
-                .background(Color.Black.copy(alpha = 0.45f))
-                .padding(horizontal = 6.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onDismiss) {
-                    Icon(Icons.Filled.Close, "إغلاق الصورة", tint = Color.White)
-                }
-                Text(file.name, color = Color.White.copy(alpha = 0.85f),
-                    fontSize = 12.sp, maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f))
-                IconButton(onClick = onSave) {
-                    Icon(Icons.Filled.Download, "حفظ بالمعرض",
-                        tint = Color.White)
-                }
-                IconButton(onClick = onShare) {
-                    Icon(Icons.Filled.Share, "مشاركة الصورة",
-                        tint = Color.White)
-                }
+            Crow168ViewerTopBar(file.name, onDismiss, onSave, onShare)
+            if (scale <= 1.01f) Box(
+                Modifier.align(Alignment.BottomCenter)
+                    .padding(bottom = 22.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(Color(0xFF17171F).copy(alpha = 0.85f))
+                    .border(1.dp, Blood.copy(alpha = 0.40f),
+                        RoundedCornerShape(999.dp))
+                    .padding(horizontal = 16.dp, vertical = 9.dp)) {
+                Text("قرّب بإصبعين أو انقر مرتين للتكبير",
+                    color = Bone.copy(alpha = 0.85f), fontSize = 11.5.sp)
             }
-            if (scale <= 1.01f) Text("قرّب بإصبعين أو انقر مرتين للتكبير",
-                color = Color.White.copy(alpha = 0.55f), fontSize = 11.sp,
-                modifier = Modifier.align(Alignment.BottomCenter)
-                    .padding(bottom = 18.dp))
         }
     }
 }

@@ -3005,7 +3005,7 @@ class CrowTest {
 
     @Test fun crow164LongPressSwipeMenuAndNoFalseCompletion() {
         // 1) long-press options after 1.85 seconds (1.65)
-        assertEquals(1850L, CROW164_LONG_PRESS_MS)
+        assertEquals(1000L, CROW164_LONG_PRESS_MS)
         // 2) reply = swipe left only; right swipe never moves it
         assertEquals(0f, crow164SwipeOffsetDp(40f))
         assertEquals(-96f, crow164SwipeOffsetDp(-200f))
@@ -3053,7 +3053,7 @@ class CrowTest {
 
     @Test fun crow165LongPressGateCardAndNameCard() {
         // 1) 1.85s exactly, both constants agree
-        assertEquals(1850L, CROW165_LONG_PRESS_MS)
+        assertEquals(1000L, CROW165_LONG_PRESS_MS)
         assertEquals(CROW165_LONG_PRESS_MS, CROW164_LONG_PRESS_MS)
         // 2) ready-search gate card (clockmauytinaram scenario):
         // Crow's question above, allow/deny each send a real chat
@@ -3091,7 +3091,7 @@ class CrowTest {
 
     @Test fun crow166SmallImageAndEmptyAttachment() {
         // small in chat, natural when opened (fit viewer)
-        assertEquals(220, CROW166_IMAGE_THUMB_MAX_DP)
+        assertEquals(184, CROW166_IMAGE_THUMB_MAX_DP)
         assertTrue(CROW166_IMAGE_BUBBLE_MAX_DP < 300)
         assertEquals(0.55f, crow166ThumbAspect(100, 2000))
         assertEquals(1.9f, crow166ThumbAspect(2000, 100))
@@ -3102,5 +3102,16 @@ class CrowTest {
         assertEquals("شنو هذا؟", crow166AttachmentCaption(" شنو هذا؟ "))
         assertFalse(crow166AttachmentCaption("")
             .contains("حلّل"))
+    }
+
+    @Test fun crow168StaticSendDesktopNameIconViewer() {
+        assertFalse(CROW168_SEND_BUTTON_ANIMATED)
+        assertEquals("Crow Agent", CROW168_APP_NAME)
+        assertEquals(1000L, CROW168_LONG_PRESS_MS)
+        assertEquals(1000L, CROW164_LONG_PRESS_MS)
+        assertTrue(CROW168_DESKTOP_TILE_DP < 50)
+        assertTrue(CROW168_DESKTOP_GRID_TILE_DP < 54)
+        assertEquals(184, CROW168_IMAGE_THUMB_MAX_DP)
+        assertTrue(CROW166_IMAGE_BUBBLE_MAX_DP < 232)
     }
 }

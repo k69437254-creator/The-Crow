@@ -1458,9 +1458,9 @@ fun CrowApp() {
                                 focusedTextColor = Bone, unfocusedTextColor = Bone),
                             maxLines = 5)
                         Spacer(Modifier.width(6.dp))
-                        val pulse = rememberInfiniteTransition(label = "sendPulse")
-                        val sendScale by pulse.animateFloat(1f, if (busy) 1.14f else 1.04f,
-                            infiniteRepeatable(tween(420), RepeatMode.Reverse), label = "sendScale")
+                        // 1.68: the send button is STATIC — Aram
+                        // disliked its pulsing motion, so no scale
+                        // animation at all, busy or idle.
                         // 1.54: while busy with an empty input the
                         // button is stop; the moment Aram types, it
                         // becomes send again — he can message Crow
@@ -1472,7 +1472,7 @@ fun CrowApp() {
                             containerColor = if (busy && !sideSend)
                                 Color(0xFF2A0E18) else Blood,
                             shape = CircleShape,
-                            modifier = Modifier.size(52.dp).scale(sendScale)
+                            modifier = Modifier.size(52.dp)
                                 .border(1.dp, Blood, CircleShape)) {
                             if (busy && !sideSend)
                                 Icon(Icons.Filled.Stop, "إيقاف المهمة",
@@ -3001,6 +3001,7 @@ fun AttachmentView(m: Msg, onLongPress: () -> Unit = {}) {
                     onShare = { shareMsg(ctx, m) })
             }
             m.mime.startsWith("video/") -> {
+                var fullVideo by remember { mutableStateOf(false) }
                 var player by remember { mutableStateOf<VideoView?>(null) }
                 var playingNow by remember { mutableStateOf(false) }
                 LaunchedEffect(CrowPlayback.stopNonce.value) {
@@ -3043,11 +3044,22 @@ fun AttachmentView(m: Msg, onLongPress: () -> Unit = {}) {
                         }
                     }, modifier = Modifier.fillMaxWidth().height(300.dp)
                         .clip(RoundedCornerShape(12.dp)))
+                    if (fullVideo) Crow168VideoViewer(f,
+                        onDismiss = { fullVideo = false },
+                        onSave = { crow168SaveVideo(ctx, f) },
+                        onShare = { shareMsg(ctx, m) })
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(if (playingNow) "▶ يشتغل الآن بصوته — اضغط عليه للإيقاف، أو قل «أوقف الأغنية»"
                         else "⏸ متوقف — اضغط عليه للتشغيل",
                         color = if (playingNow) Color(0xFF9BE7C4) else Dim,
                         fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(top = 4.dp))
+                        modifier = Modifier.padding(top = 4.dp)
+                            .weight(1f))
+                    IconButton(onClick = { fullVideo = true }) {
+                        Icon(Icons.Filled.Fullscreen,
+                            "عرض الفيديو ملء الشاشة", tint = Blood)
+                    }
+                    }
                 }
             }
             m.mime.startsWith("audio/") -> {

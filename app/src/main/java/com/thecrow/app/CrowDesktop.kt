@@ -406,11 +406,22 @@ fun CrowDesktopScreen(store: CrowStore, back: () -> Unit,
                 // Desktop icons, left column like the picture.
                 // 1.29: scrollable column with dock clearance — no app
                 // hides behind another icon or behind the dock any more.
+                // 1.68: smaller icons in a frosted blood-glass
+                // sidebar — professional, luxurious, crow-styled.
                 Column(Modifier.align(Alignment.TopStart)
                     .fillMaxHeight()
+                    .padding(start = 8.dp, top = 10.dp, bottom = 10.dp)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(Brush.verticalGradient(listOf(
+                        Color(0xFF1C0A12).copy(alpha = 0.72f),
+                        Color.Black.copy(alpha = 0.55f))))
+                    .border(1.dp, Brush.verticalGradient(listOf(
+                        Blood.copy(alpha = 0.55f),
+                        Color.White.copy(alpha = 0.12f),
+                        Color.Transparent)), RoundedCornerShape(22.dp))
                     .verticalScroll(rememberScrollState())
-                    .padding(start = 10.dp, top = 14.dp, bottom = 18.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    .padding(horizontal = 5.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     DESKTOP_APPS.forEach { d ->
                         DesktopIcon(d, app == d.id) { open(d.id) }
                     }
@@ -551,7 +562,7 @@ private fun DesktopIcon(d: DesktopApp, active: Boolean, onClick: () -> Unit) {
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) 0.90f else 1f,
         tween(140), label = "desktopIconPress")
-    Column(Modifier.width(70.dp)
+    Column(Modifier.width(58.dp)
         .graphicsLayer { scaleX = scale; scaleY = scale }
         .clip(RoundedCornerShape(16.dp))
         .background(if (active) Brush.verticalGradient(listOf(
@@ -565,7 +576,7 @@ private fun DesktopIcon(d: DesktopApp, active: Boolean, onClick: () -> Unit) {
             onClick() }
         .padding(vertical = 6.dp, horizontal = 3.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
-        AppTile(d, 50.dp, 27.dp)
+        AppTile(d, 40.dp, 22.dp)
         Spacer(Modifier.height(5.dp))
         // Label on a dark glass chip so it stays legible over any
         // part of the wallpaper; two lines before it ellipsises.
@@ -574,7 +585,7 @@ private fun DesktopIcon(d: DesktopApp, active: Boolean, onClick: () -> Unit) {
             .border(0.5.dp, Color.White.copy(alpha = 0.14f),
                 RoundedCornerShape(7.dp))
             .padding(horizontal = 5.dp, vertical = 2.dp)) {
-            Text(d.label, color = Color.White, fontSize = 10.sp,
+            Text(d.label, color = Color.White, fontSize = 9.sp,
                 fontWeight = FontWeight.Medium, maxLines = 2,
                 textAlign = TextAlign.Center,
                 overflow = TextOverflow.Ellipsis)
@@ -684,7 +695,7 @@ private fun DesktopAppsGrid(toolApps: List<String>,
             Icons.Filled.Language, Color(0xFF7FC8E8)) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
         .padding(horizontal = 4.dp, vertical = 6.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
         all.chunked(4).forEach { rowApps ->
             Row(Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -694,7 +705,7 @@ private fun DesktopAppsGrid(toolApps: List<String>,
                         .clickable { open(d.id) }
                         .padding(vertical = 6.dp),
                         horizontalAlignment = Alignment.CenterHorizontally) {
-                        AppTile(d, 54.dp, 29.dp)
+                        AppTile(d, 46.dp, 25.dp)
                         Spacer(Modifier.height(6.dp))
                         Text(d.label, color = Bone, fontSize = 10.5.sp,
                             fontWeight = FontWeight.Medium, maxLines = 2,

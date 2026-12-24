@@ -13,10 +13,10 @@ package com.thecrow.app
  */
 
 /** In-chat image thumbnail width cap (dp): small, WhatsApp-like. */
-const val CROW166_IMAGE_THUMB_MAX_DP = 220
+const val CROW166_IMAGE_THUMB_MAX_DP = 184
 
 /** Bubble width cap for an image message (thumb + padding). */
-const val CROW166_IMAGE_BUBBLE_MAX_DP = 232
+const val CROW166_IMAGE_BUBBLE_MAX_DP = 196
 
 /** Thumbnail aspect kept readable for very tall/wide images. */
 fun crow166ThumbAspect(width: Int, height: Int): Float =
