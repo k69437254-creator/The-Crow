@@ -3272,4 +3272,19 @@ class CrowTest {
         assertTrue(crow177ShimmerOffset(1f, 200f) >
             crow177ShimmerOffset(0f, 200f))
     }
+
+    @Test fun crow178LuxuryBarsAndAppShell() {
+        // press effects: shrink + brighter glow while pressed
+        assertTrue(crow178PressScale(true) < crow178PressScale(false))
+        assertTrue(crow178PressGlow(true) > crow178PressGlow(false))
+        assertEquals(18, CROW178_SHELL_RADIUS_DP)
+        // every computer app is a real catalog entry, none removed
+        val ids = (DESKTOP_APPS + CROW126_DESKTOP_APPS +
+            CROW127_DESKTOP_APPS).map { it.id }
+        assertEquals(ids.size, ids.distinct().size)
+        assertTrue(ids.containsAll(listOf("files", "terminal",
+            "browser", "gmail", "editor", "codelab", "security",
+            "database", "notes", "vault", "selfverify", "backup127",
+            "telegram", "youtube")))
+    }
 }

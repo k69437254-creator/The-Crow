@@ -67,16 +67,8 @@ val CROW127_DESKTOP_APPS: List<DesktopApp> = listOf(
 @Composable
 fun Crow127DesktopApp(store: CrowStore, appId: String, open: (String) -> Unit): Boolean {
     val app = CROW127_DESKTOP_APPS.firstOrNull { it.id == appId } ?: return false
-    Column(Modifier.fillMaxSize().background(Panel)) {
-        Row(Modifier.fillMaxWidth().background(Panel2)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            Icon(app.icon, null, tint = app.tint, modifier = Modifier.size(22.dp))
-            Spacer(Modifier.width(10.dp))
-            Text(app.label, color = Bone, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.width(10.dp))
-        }
-        Box(Modifier.fillMaxSize()) {
+    // 1.78: ordered luxurious crow shell, real functions inside.
+    Crow178AppShell(app) {
             key(appId) {
                 when (appId) {
                     "selfverify" -> C127SelfVerifyApp(store)
@@ -87,7 +79,6 @@ fun Crow127DesktopApp(store: CrowStore, appId: String, open: (String) -> Unit): 
                     "resources127" -> C127ResourcesApp(store)
                 }
             }
-        }
     }
     return true
 }

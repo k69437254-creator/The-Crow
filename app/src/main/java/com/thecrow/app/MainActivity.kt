@@ -1166,25 +1166,18 @@ fun CrowApp() {
                         Spacer(Modifier.height(8.dp))
                         Row(Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(onClick = { screen = "settings" },
-                                modifier = Modifier.weight(1f),
-                                colors = ButtonDefaults.buttonColors(containerColor = Blood),
-                                shape = RoundedCornerShape(16.dp),
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)) {
-                                Icon(Icons.Filled.Settings, "الإعدادات", tint = Color.White, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("الإعدادات ⚙", color = Color.White, fontSize = 14.sp,
-                                    fontWeight = FontWeight.Bold, maxLines = 1)
-                            }
-                            Button(onClick = { CrowDesktopState.show(""); CrowBrowser.userControl.value = true; screen = "computer" },
-                                modifier = Modifier.weight(1f),
-                                colors = ButtonDefaults.buttonColors(containerColor = Panel2),
-                                shape = RoundedCornerShape(16.dp),
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)) {
-                                Icon(Icons.Filled.Computer, "حاسوب الغراب", tint = Bone, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("حاسوبي", color = Bone, fontSize = 14.sp, maxLines = 1)
-                            }
+                            // 1.78: luxurious crow bars with rich
+                            // press effects (spring, glow, sheen).
+                            Crow178LuxuryBar("الإعدادات",
+                                Icons.Filled.Settings, primary = true,
+                                modifier = Modifier.weight(1f)) {
+                                screen = "settings" }
+                            Crow178LuxuryBar("حاسوبي",
+                                Icons.Filled.Computer, primary = false,
+                                modifier = Modifier.weight(1f)) {
+                                CrowDesktopState.show("")
+                                CrowBrowser.userControl.value = true
+                                screen = "computer" }
                         }
                     }
                     if (crashLog.isNotBlank()) {
