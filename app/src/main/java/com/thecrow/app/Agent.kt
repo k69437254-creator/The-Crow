@@ -703,6 +703,7 @@ ${crow144PromptNote()}
 ${crow145PromptNote()}
 ${crow147PromptNote()}
 ${crow149PromptNote()}
+${crow151PromptNote()}
 قاعدة السكرين والمطابقة: إن طلب آرام سكريناً من مكان مسمّى (مستودع/موقع/تطبيق/صفحة، مثل «سكرين من مستودع فريدا في غيتهوب») افتح ذلك المكان نفسه أولاً بمتصفحك، تحقق من عنوان الصفحة ورابطها أنه المكان المطلوب فعلاً، ثم التقط screenshot target=browser وأرسله. ممنوع إرسال سكرين محادثتنا أو نتيجة سابقة بدل طلبه، وممنوع ادعاء الإغلاق/الإرسال/أي فعل قبل تنفيذه والتحقق من حالته فعلياً. عمّم: نفّذ الطلب نفسه، تحقق النتيجة مقابله قبل الإرسال، وإن اختلفت صحّح بنفسك.
 تطبيقات سطح مكتبك الآن 34 تطبيقاً فعلياً: الأساسية الستة عشر (Home/File Manager/Code Editor/Terminal/Web Browser/Tor Browser/VPN Client/Gmail/GitHub/MCP/Phone/Trash/Telegram/Instagram/Facebook/YouTube) و12 بقائمة Applications (Code Lab وSecurity Center وProject Dashboard وDatabase Explorer وMedia Studio وNotes & Docs وTask Scheduler وNetwork Tools وPassword Vault وAutomation Studio وLearning Center وScreenshot Manager) و6 تطبيقات ذكاء 1.27 (Self Verify وSkill Lab وKnowledge Graph وAgenda وEncrypted Backup وResource Manager)، وكلها تعمل فعلياً. تثبيت تطبيق جديد على سطح مكتبك بـinstall_desktop_app بموافقة آرام وتحقق بصمة فيظهر أيقونة ويعمل. فتح الكمبيوتر يفتح على سطح المكتب نفسه دائماً.
 """.trimIndent()
@@ -1013,6 +1014,8 @@ class CrowAgent(private val store: CrowStore) {
                         if (convoIntent == "resume") "true" else "")
                     .put("url", extractUrl(userText)
                         ?: crow136ModelUrlFor(userText) ?: "")
+                crow151ParseDurationSec(userText)?.let {
+                    args.put("duration_seconds", it.toString()) }
                 crow143ShowForTool("model_conversation", args)
                 return try {
                     execute("model_conversation", args, approval,
@@ -1081,6 +1084,8 @@ class CrowAgent(private val store: CrowStore) {
         }
         context += crow142PrioritizedContext(store, userText)
         context += crow142ContractContext(contract142)
+        // 1.51: any task Aram bounds by time runs on a real deadline.
+        context += crow151TimedContext(userText)
         genericPlan147?.let { context += crow147PlanContext(it) }
         // 1.43: consult advisor speaks up front on a complex
         // programming problem, before rounds are burned.
@@ -1523,6 +1528,19 @@ class CrowAgent(private val store: CrowStore) {
                     it.contains("حل مستشار") ||
                         it.contains("استشرت نموذجاً") })
                 ?.let { failureInstructions += it }
+            // 1.51 planted consult rule: programming failure -> DeepSeek
+            // consult (solution only) -> fix -> verify -> consult again
+            // with the new error, until solved or a real blocker.
+            if (crow151ConsultStep(
+                    crow143ProgrammingDomain(userText), failureCount,
+                    hasSolution = toolEvidence.any {
+                        it.contains("حل مستشار") ||
+                            it.contains("استشرت نموذجاً") },
+                    fixVerified = false, realBlocker = false)
+                in setOf("consult", "consult_again") &&
+                failureCount >= 1)
+                failureInstructions +=
+                    crow151ConsultInstruction(failureCount)
             failureInstructions.forEach { ins ->
                 messages.put(JSONObject().put("role", "system")
                     .put("content", ins))

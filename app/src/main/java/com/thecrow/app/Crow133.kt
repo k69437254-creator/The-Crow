@@ -604,6 +604,9 @@ private class Crow133ImeGuard(
     private val prevFocusableInTouchMode: Boolean
 ) {
     fun hideNow() {
+        // 1.51: Aram's keyboard stays fixed while Crow talks/works:
+        // if his IME is up, never hide/move/shake it, in any state.
+        if (!Crow151Keyboard.agentMayHideKeyboard()) return
         runCatching {
             val imm = wv.context.getSystemService(
                 Context.INPUT_METHOD_SERVICE) as? InputMethodManager
@@ -632,7 +635,11 @@ private class Crow133ImeGuard(
         withContext(Dispatchers.Main) {
             wv.isFocusable = true
             wv.isFocusableInTouchMode = true
-            if (!wv.hasFocus()) wv.requestFocus()
+            // 1.51: never steal focus from Aram's open keyboard;
+            // JS typing paths still work without Android focus.
+            if (!wv.hasFocus() &&
+                Crow151Keyboard.agentMayHideKeyboard())
+                wv.requestFocus()
             hideNow()
         }
     }
@@ -647,7 +654,8 @@ private suspend fun crow133BeginAgentKeyboard(
     // keyboard stays away via inputmode=none + forced hides.
     wv.isFocusable = true
     wv.isFocusableInTouchMode = true
-    if (!wv.hasFocus()) wv.requestFocus()
+    if (!wv.hasFocus() && Crow151Keyboard.agentMayHideKeyboard())
+        wv.requestFocus()
     guard.hideNow()
     guard
 }

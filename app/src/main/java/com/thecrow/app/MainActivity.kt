@@ -49,6 +49,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.clipToBounds
@@ -790,6 +791,12 @@ fun CrowApp() {
     MaterialTheme(colorScheme = darkColorScheme(
         primary = Blood, background = Bg, surface = Panel, onBackground = Bone, onSurface = Bone)) {
         Surface(Modifier.fillMaxSize(), color = Bg) {
+          // 1.51: Aram's keyboard stays fixed — track its real
+          // visibility so agent work never hides/moves/steals it.
+          val imeBottom151 = WindowInsets.ime
+              .getBottom(LocalDensity.current)
+          SideEffect {
+              Crow151Keyboard.userKeyboardVisible = imeBottom151 > 0 }
           Box(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
             when {
                 loginReq != null -> LoginScreen(store, loginReq!!.first, loginReq!!.second) { done ->

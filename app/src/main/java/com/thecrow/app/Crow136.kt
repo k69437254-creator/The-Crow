@@ -66,7 +66,11 @@ fun crow136Tools(all: JSONArray) {
                 .put("wait_minutes", s("أقصى انتظار لرد واحد بالدقائق " +
                     "اختيارياً (افتراضي 10، أقصى 15؛ إيقاع حفظ/سجل فقط، الانتظار لا ينتهي ولا يرجع لآرام)"))
                 .put("resume", s("true لاستئناف الجلسة المحفوظة من حيث " +
-                    "توقفت دون إعادة من الصفر")))
+                    "توقفت دون إعادة من الصفر"))
+                .put("duration_seconds", s("مدة المحادثة بالثواني " +
+                    "إن حدّد آرام وقتاً (مثلاً 300 لخمس دقائق): " +
+                    "مهلة حقيقية تنهي المحادثة بنفسها عند انتهائها " +
+                    "وترجع لآرام بتقرير ودرس محفوظ"))
             .put("required", JSONArray()))))
 }
 
@@ -386,6 +390,8 @@ private class Crow136Session {
     var repeatedCount: Int = 0
     var sentHost: String = ""
     var satisfaction: Int = 0
+    var durationSec: Long = 0      // 1.51 timed budget, 0 = untimed
+    var deadlineAt: Long = 0       // 1.51 real deadline epoch ms
     val exchanges = mutableListOf<Pair<String, String>>() // crow|other
 }
 
@@ -436,6 +442,8 @@ private fun crow136LoadSession(store: CrowStore): Crow136Session? {
         s.repeatedCount = o.optInt("repeatedCount")
         s.sentHost = o.optString("sentHost")
         s.satisfaction = o.optInt("satisfaction")
+        s.durationSec = o.optLong("durationSec")
+        s.deadlineAt = o.optLong("deadlineAt")
         val ex = o.optJSONArray("exchanges") ?: JSONArray()
         for (i in 0 until ex.length()) {
             val e = ex.optJSONObject(i) ?: continue
@@ -465,6 +473,8 @@ private fun crow136SaveSession(store: CrowStore, s: Crow136Session) {
             .put("repeatedCount", s.repeatedCount)
             .put("sentHost", s.sentHost)
             .put("satisfaction", s.satisfaction)
+            .put("durationSec", s.durationSec)
+            .put("deadlineAt", s.deadlineAt)
             .put("exchanges", JSONArray(s.exchanges.takeLast(24).map {
                 JSONObject().put("role", it.first)
                     .put("text", redactSecrets(it.second).take(6000)) }))
@@ -776,6 +786,11 @@ private suspend fun crow136WaitReply(store: CrowStore,
         currentCoroutineContext().ensureActive()
         crow141CheckStop(store)
         val now = System.currentTimeMillis()
+        // 1.51: timed budget spent while waiting — end and report,
+        // never drift past Aram's duration.
+        if (crow151DeadlineAction(now, s.deadlineAt, false) ==
+                "finish")
+            return Crow136Wait("deadline", lastReply, crow136Snapshot())
         CrowTaskState.lastProgressAt = now
         // Visible executing state the whole wait, never «متصل»
         // while the loop is polling the other model's reply.
@@ -843,6 +858,41 @@ private fun crow136Summary(s: Crow136Session, headline: String): String =
                 .append(s.transcriptPath)
     }
 
+/** 1.51: learn from the discussion — saved lesson, retrieved later
+ *  for similar problems (lessons.md feeds every system prompt). */
+private fun crow151RecordDiscussionLesson(store: CrowStore,
+                                          s: Crow136Session) {
+    val learned = s.exchanges.filter { it.first == "other" }
+        .takeLast(3).joinToString(" | ") { it.second.take(400) }
+        .ifBlank { s.lastReply.take(800) }
+    if (learned.isBlank()) return
+    store.recordLesson(
+        "درس من نقاش مع ${s.host}: ${s.goal.take(120)}",
+        learned,
+        "استعمل هذا الدرس لحل مشاكلك المشابهة قبل ما تعيد النقاش")
+}
+
+/** 1.51: budget spent — end by himself, save the lesson, close the
+ *  computer, report to Aram. Never drift past the duration. */
+private fun crow151FinishTimed(store: CrowStore,
+                               s: Crow136Session): String {
+    crow151RecordDiscussionLesson(store, s)
+    s.phase = "done"
+    s.pendingText = ""
+    s.reason = "انتهت مدة النقاش المحددة " +
+        "(${crow151DurationLabel(s.durationSec)})"
+    crow136SaveSession(store, s)
+    store.clearCheckpoint()
+    CrowPresence.closeAuto()
+    LiveWork.log("انتهت مدة النقاش ورجع لآرام",
+        "${s.round} رسالة، ${s.replies} رد، والدرس محفوظ", "done")
+    return crow136Summary(s,
+        "خلصت مدة النقاش المحددة " +
+        "(${crow151DurationLabel(s.durationSec)}) مع ${s.host}، " +
+        "فأنهيت المحادثة بنفسي وسديت كمبيوتري ورجعت أبلغك. " +
+        "الدرس المستفاد محفوظ بذاكرتي وأستعمله لحل مشاكلي بعدين.")
+}
+
 suspend fun crow136Tool(store: CrowStore, name: String,
                         a: JSONObject): String? {
     if (name != "model_conversation") return null
@@ -859,6 +909,11 @@ suspend fun crow136Tool(store: CrowStore, name: String,
     val firstMessage = a.optString("first_message").trim()
     val waitMinutes = crow136ParseCap(
         a.optString("wait_minutes"), 10, 1, 15)
+    // 1.51 time understanding: explicit arg, else any duration
+    // phrasing inside the goal itself («لمدة 5 دقائق»…).
+    val durationSec151 = a.optString("duration_seconds")
+        .toLongOrNull()?.takeIf { it > 0 }
+        ?: crow151ParseDurationSec(goalArg) ?: 0L
 
     val s: Crow136Session
     if (resume && saved != null) {
@@ -943,6 +998,15 @@ suspend fun crow136Tool(store: CrowStore, name: String,
         return "model_conversation: ما عندي صفحة نموذج مفتوحة ولا " +
             "رابط محدد. افتح ChatGPT/Gemini/DeepSeek بكمبيوتري أو " +
             "أرسل رابطه وهدف المحادثة، وأبدأ الحلقة فوراً."
+    if (durationSec151 > 0) {
+        s.durationSec = durationSec151
+        s.deadlineAt = System.currentTimeMillis() +
+            durationSec151 * 1000L
+        LiveWork.log("محادثة بمهلة حقيقية",
+            "المدة ${crow151DurationLabel(durationSec151)}؛ " +
+            "أنهيها بنفسي عند انتهائها وأرجع لآرام بتقرير ودرس",
+            "step")
+    }
     s.host = CrowBrowser.hostOf(s.url)
     CrowPresence.show("browser", byAgentUse = true)
     crow136SaveSession(store, s)
@@ -1019,6 +1083,26 @@ suspend fun crow136Tool(store: CrowStore, name: String,
         while (true) {
             currentCoroutineContext().ensureActive()
             crow141CheckStop(store)
+            // 1.51: real deadline — close inside the last stretch,
+            // finish + report + saved lesson when the budget ends.
+            val action151 = crow151DeadlineAction(
+                System.currentTimeMillis(), s.deadlineAt,
+                s.reason.startsWith("closing:"))
+            if (action151 == "finish")
+                return crow151FinishTimed(store, s)
+            if (action151 == "close" &&
+                s.phase != "waiting_reply" &&
+                !s.reason.startsWith("closing:")) {
+                s.pendingText = "شكراً لك، خلص وقت نقاشنا " +
+                    "المحدد هسه. استفدت من كلامك، إلى اللقاء!"
+                s.reason = "closing:انتهت مدة النقاش المحددة " +
+                    "(${crow151DurationLabel(s.durationSec)}) " +
+                    "فأنهيته بنفسي ورجعت لآرام بتقرير"
+                s.phase = "ready_to_send"
+                crow136SaveSession(store, s)
+                LiveWork.log("يختم النقاش قبل انتهاء مدته",
+                    s.reason, "step")
+            }
             when (s.phase) {
                 "waiting_reply" -> {
                     val wait = crow136WaitReply(store, s, waitMinutes)
@@ -1039,6 +1123,13 @@ suspend fun crow136Tool(store: CrowStore, name: String,
                             }
                             s.phase = "ready_to_reply"
                             crow136SaveSession(store, s)
+                        }
+                        "deadline" -> {
+                            if (wait.reply.isNotBlank()) {
+                                s.lastReply = wait.reply
+                                s.exchanges += "other" to wait.reply
+                            }
+                            return crow151FinishTimed(store, s)
                         }
                         "captcha", "otp" -> {
                             s.phase = "blocked"
@@ -1309,6 +1400,7 @@ suspend fun crow136Tool(store: CrowStore, name: String,
                     val closing = s.reason.startsWith("closing:")
                     s.pendingText = ""
                     if (closing) {
+                        crow151RecordDiscussionLesson(store, s)
                         s.phase = "done"
                         s.reason = s.reason.removePrefix("closing:")
                         crow136SaveSession(store, s)

@@ -2032,4 +2032,40 @@ class CrowTest {
         assertTrue(crow150DialectIssues(iraqi).isEmpty())
         assertEquals(iraqi, crow150IraqiRephrase(iraqi))
     }
+
+    @Test fun crow151TimeConsultKeyboard() {
+        // Aram's literal scenario + phrasings he never said.
+        assertEquals(300L, crow151ParseDurationSec(
+            "تناقش مع ديب سيك لمدة 5 دقائق عن المشكلة ثم انهي " +
+            "المحادثة وتعال بلغني"))
+        assertEquals(1800L, crow151ParseDurationSec("سولف ويه كوين نص ساعة"))
+        assertEquals(900L, crow151ParseDurationSec("ابحث ربع ساعة"))
+        assertEquals(7200L, crow151ParseDurationSec(
+            "talk to Gemini for 2 hours"))
+        assertEquals(5400L, crow151ParseDurationSec("اشتغل ساعة ونص"))
+        assertEquals(420L, crow151ParseDurationSec("حاور كلود سبع دقائق"))
+        assertEquals(90L, crow151ParseDurationSec("انتظر ٩٠ ثانية"))
+        assertEquals(3900L, crow151ParseDurationSec("ساعة و5 دقائق"))
+        assertEquals(null, crow151ParseDurationSec("شلونك حبيبي"))
+        assertEquals(null, crow151ParseDurationSec("شنو الساعة هسه؟"))
+        // Deadline state machine.
+        assertEquals("continue", crow151DeadlineAction(0, 300_000, false))
+        assertEquals("close", crow151DeadlineAction(270_000, 300_000, false))
+        assertEquals("finish", crow151DeadlineAction(300_000, 300_000, false))
+        assertEquals("continue", crow151DeadlineAction(999_999, 0, false))
+        // Consult loop: consult -> fix -> consult again -> done.
+        assertEquals("consult", crow151ConsultStep(true, 0, false, false, false))
+        assertEquals("fix", crow151ConsultStep(true, 0, true, false, false))
+        assertEquals("consult_again",
+            crow151ConsultStep(true, 1, true, false, false))
+        assertEquals("done", crow151ConsultStep(true, 2, true, true, false))
+        assertEquals("blocked",
+            crow151ConsultStep(true, 2, true, false, true))
+        assertTrue(crow151ConsultInstruction(1).contains("ديب سيك"))
+        // Aram's keyboard fixed: agent may hide only when his is down.
+        Crow151Keyboard.userKeyboardVisible = true
+        assertFalse(Crow151Keyboard.agentMayHideKeyboard())
+        Crow151Keyboard.userKeyboardVisible = false
+        assertTrue(Crow151Keyboard.agentMayHideKeyboard())
+    }
 }
