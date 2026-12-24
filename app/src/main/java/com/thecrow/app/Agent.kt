@@ -466,9 +466,9 @@ private fun crowToolsPart4(all: JSONArray) {
         JSONObject().put("path", s("مسار الملف")), listOf("path")))
     .put(tool("react_to_message", "ضع تفاعل إيموجي على رسالة آرام الأخيرة عند الضرورة وبمعنى حقيقي فقط (حب/ضحك/حزن/إنجاز)، لا على كل رسالة",
         JSONObject().put("emoji", s("إيموجي واحد")), listOf("emoji")))
-    .put(tool("build_android_app", "نظام أندرويد ستوديو في عقلك: ابنِ تطبيق أندرويد حقيقياً (مشروع كامل + APK عبر GitHub Actions إن كان حساب آرام مربوطاً، وإلا مشروع ZIP جاهز للبناء) (يحتاج موافقة آرام)",
-        JSONObject().put("app_name", s("اسم التطبيق")).put("feature", s("وصف التطبيق ووظيفته كاملاً كما طلبه آرام حرفياً")).put("repo_name", s("اسم المستودع حرفياً إن سمّاه آرام، وإلا فارغ")),
-        listOf("app_name", "feature")))
+    .put(tool("build_android_app", "ابنِ تطبيق أندرويد حقيقياً: يبحث أولاً عن تطبيق جاهز قريب مفتوح المصدر برخصة تسمح في GitHub، ينسخ ملفاته لمستودعنا ويكيّفه بهويتنا جراحياً (عربي/اسم/أيقونة/حزمة جديدة) دون تخريب وظائفه وبقاء مصدره ورخصته ظاهرين، وإن لم يوجد مناسب يبني من القالب المثبت؛ مشروع كامل + APK عبر GitHub Actions (يحتاج موافقة آرام)",
+        JSONObject().put("app_name", s("اسم التطبيق الجديد بهويتنا")).put("feature", s("وصف التطبيق ووظيفته كاملاً كما طلبه آرام حرفياً")).put("repo_name", s("اسم المستودع حرفياً إن سمّاه آرام، وإلا فارغ")).put("search_keywords", s("كلمات إنجليزية دقيقة للبحث عن تطبيق جاهز قريب، مثل youtube downloader أو pdf reader")),
+        listOf("app_name", "feature", "search_keywords")))
     .put(tool("youtube_download", "نزّل فيديو يوتيوب عاماً وارسله فيديو أو ملفاً صوتياً في المحادثة",
         JSONObject().put("url", s("رابط يوتيوب")).put("audio_only", b("صوت فقط؟")), listOf("url")))
     .put(tool("youtube_play", "شغّل أغنية/فيديو يوتيوب فعلياً داخل المحادثة بصوته ويبقى مشتغلاً ويعيد نفسه حتى يوقفه آرام؛ برابط أو اسم أغنية. لا تفتح صفحة متصفح ولا تغادر المقطع ولا تدّعِ تشغيلاً قبل نتيجة هذه الأداة",
@@ -706,7 +706,7 @@ ${crow145PromptNote()}
 ${crow147PromptNote()}
 ${crow149PromptNote()}
 ${crow151PromptNote()}
-${crow159PromptNote()}${crow160PromptNote()}
+${crow159PromptNote()}${crow160PromptNote()}${crow161PromptNote()}
 قاعدة السكرين والمطابقة: إن طلب آرام سكريناً من مكان مسمّى (مستودع/موقع/تطبيق/صفحة، مثل «سكرين من مستودع فريدا في غيتهوب») افتح ذلك المكان نفسه أولاً بمتصفحك، تحقق من عنوان الصفحة ورابطها أنه المكان المطلوب فعلاً، ثم التقط screenshot target=browser وأرسله. ممنوع إرسال سكرين محادثتنا أو نتيجة سابقة بدل طلبه، وممنوع ادعاء الإغلاق/الإرسال/أي فعل قبل تنفيذه والتحقق من حالته فعلياً. عمّم: نفّذ الطلب نفسه، تحقق النتيجة مقابله قبل الإرسال، وإن اختلفت صحّح بنفسك.
 تطبيقات سطح مكتبك الآن 33 تطبيقاً فعلياً: الأساسية الخمسة عشر (Home/File Manager/Code Editor/Terminal/Web Browser/Tor Browser/VPN Client/Gmail/MCP/Phone/Trash/Telegram/Instagram/Facebook/YouTube) — لا تطبيق GitHub على سطح المكتب: استعمال GitHub وعرضه فقط من خلال متصفح كمبيوترك الحقيقي، ومراقبة البناء تظهر صفحته الحقيقية بالنافذة الحية، و12 بقائمة Applications (Code Lab وSecurity Center وProject Dashboard وDatabase Explorer وMedia Studio وNotes & Docs وTask Scheduler وNetwork Tools وPassword Vault وAutomation Studio وLearning Center وScreenshot Manager) و6 تطبيقات ذكاء 1.27 (Self Verify وSkill Lab وKnowledge Graph وAgenda وEncrypted Backup وResource Manager)، وكلها تعمل فعلياً. تثبيت تطبيق جديد على سطح مكتبك بـinstall_desktop_app بموافقة آرام وتحقق بصمة فيظهر أيقونة ويعمل. فتح الكمبيوتر يفتح على سطح المكتب نفسه دائماً.
 """.trimIndent()
@@ -2119,7 +2119,8 @@ suspend fun execute(name: String, a: JSONObject,
                 "build_android_app" -> buildAndroidApp(store,
                     a.optString("feature").ifBlank { a.optString("app_name") },
                     approval, onAttachment, a.optString("app_name"),
-                    a.optString("repo_name"))
+                    a.optString("repo_name"), "",
+                    a.optString("search_keywords"))
                 "youtube_download" -> youtubeDownload(store, a.optString("url"),
                     a.optBoolean("audio_only", false)).also(onAttachment).note
                 "youtube_play" -> youtubePlayInPopup(store,

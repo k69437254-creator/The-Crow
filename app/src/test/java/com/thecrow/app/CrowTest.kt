@@ -2525,4 +2525,87 @@ class CrowTest {
         assertTrue(patch.keys.any { it.contains("ic_launcher") })
     }
 
+    @Test fun crow161OpenSourceAppAdaptedWithOurIdentity() {
+        // Aram: ready app from repos, ours in identity, not broken.
+        fun cand(name: String, desc: String, lic: String,
+                 stars: Int, pushed: String, lang: String = "Kotlin") =
+            Crow161Candidate(name, desc, lang, stars, 10, pushed, lic,
+                false, false, 5000, "main",
+                "https://github.com/$name", listOf("android"))
+        val good = cand("dev/yt-dl", "YouTube downloader for Android",
+            "GPL-3.0", 4000, "2026-11-01")
+        val closed = cand("dev/yt-pro", "YouTube downloader Android",
+            "", 90000, "2026-12-01")
+        val noAssert = cand("dev/yt-x", "YouTube downloader Android",
+            "NOASSERTION", 80000, "2026-12-01")
+        val irrelevant = cand("dev/chat", "Chat messenger Android",
+            "MIT", 70000, "2026-12-01")
+        val stale = cand("dev/yt-old", "YouTube downloader Android",
+            "MIT", 9000, "2019-01-01")
+        assertEquals(good, crow161PickBest(
+            listOf(closed, noAssert, irrelevant, stale, good),
+            "youtube downloader"))
+        assertTrue(!crow161LicenseAllowed(""))
+        assertTrue(!crow161LicenseAllowed("NOASSERTION"))
+        assertTrue(crow161LicenseAllowed("Apache-2.0"))
+        // Neighbour class: any app request, e.g. PDF reader.
+        val pdf = cand("dev/pdf", "PDF reader for Android",
+            "Apache-2.0", 2000, "2026-10-01")
+        assertEquals(pdf, crow161PickBest(listOf(good, pdf),
+            "pdf reader"))
+        val files = mapOf(
+            "LICENSE" to "GNU GPL v3 original text",
+            "settings.gradle.kts" to "rootProject.name = \"yt\"",
+            "app/build.gradle.kts" to
+                "android { namespace = \"dev.yt\"\n" +
+                "defaultConfig { applicationId = \"dev.yt\" } }",
+            "app/src/main/AndroidManifest.xml" to
+                "<manifest><application android:label=\"YT DL\" " +
+                "android:icon=\"@mipmap/old\"/></manifest>",
+            "app/src/main/res/values/strings.xml" to
+                "<resources><string name=\"app_name\">YT DL</string></resources>",
+            "app/src/main/java/dev/yt/Main.kt" to
+                "package dev.yt\nclass Main { fun dl() = TODO() }",
+            "keystore.jks" to "secret")
+        val adapted = crow161Adapt(good, files,
+            "محمّل الغراب", "CrowDownloader")!!
+        // Identity ours, surgically:
+        assertTrue(adapted.files["app/build.gradle.kts"]!!
+            .contains("com.crowbuilt.crowdownloader"))
+        // Namespace/code package untouched (not broken):
+        assertTrue(adapted.files["app/build.gradle.kts"]!!
+            .contains("namespace = \"dev.yt\""))
+        assertTrue(adapted.files[
+            "app/src/main/java/dev/yt/Main.kt"]!!.contains("package dev.yt"))
+        assertTrue(adapted.files[
+            "app/src/main/res/values-ar/strings.xml"]!!
+            .contains("محمّل الغراب"))
+        assertTrue(adapted.files.keys.any {
+            it.endsWith("mipmap-anydpi-v26/ic_launcher.xml") })
+        assertTrue(adapted.files[
+            "app/src/main/AndroidManifest.xml"]!!
+            .contains("supportsRtl"))
+        // License/source visible, license file untouched:
+        assertEquals("GNU GPL v3 original text",
+            adapted.files["LICENSE"])
+        assertTrue(adapted.files["CROW_NOTICE.md"]!!
+            .contains("https://github.com/dev/yt-dl"))
+        assertTrue(adapted.files["CROW_NOTICE.md"]!!
+            .contains("GPL-3.0"))
+        // Original preserved for fallback:
+        assertEquals(files["app/build.gradle.kts"],
+            adapted.originalFiles["app/build.gradle.kts"])
+        // No LICENSE file in tree -> rejected even if SPDX says ok.
+        assertTrue(crow161Adapt(good,
+            files - "LICENSE", "x", "y") == null)
+        // Secrets never copied.
+        assertTrue(crow161ForbiddenPath("app/keystore.jks"))
+        assertTrue(crow161ForbiddenPath("google-services.json"))
+        // Preflight does not re-pin/break the upstream build system
+        // and does not refuse it for a pre-existing TODO().
+        val pre = crow159Preflight(adapted.files)
+        assertTrue(pre.problems.isEmpty())
+        assertEquals(adapted.files["app/build.gradle.kts"],
+            pre.files["app/build.gradle.kts"])
+    }
 }

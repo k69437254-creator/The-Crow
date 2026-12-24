@@ -254,8 +254,12 @@ fun crow159Preflight(files: Map<String, String>): Crow159Result {
     val flutter = kind == "flutter"
     val fixes = mutableListOf<String>()
     val problems = mutableListOf<String>()
-    // Never rewrite a complex existing project (The Crow itself).
-    val complex = files.values.any {
+    // Never rewrite a complex existing project (The Crow itself),
+    // nor a ready open-source app copied in 1.61: its own build
+    // system is proven working; re-pinning it to our template is
+    // exactly how a working app gets broken («خاف يخرب التطبيق»).
+    val upstream161 = files.containsKey("CROW_NOTICE.md")
+    val complex = upstream161 || files.values.any {
         it.contains("com.chaquo") || it.contains("kotlin.plugin.compose") }
     val out = LinkedHashMap<String, String>()
     files.forEach { (path, content) ->
@@ -288,7 +292,8 @@ fun crow159Preflight(files: Map<String, String>): Crow159Result {
                 !content.contains("ref:"))
                 problems += "pubspec: اعتماد git بلا ref مقفل"
         }
-        if ((path.endsWith(".kt") || path.endsWith(".dart")) &&
+        if (!upstream161 &&
+            (path.endsWith(".kt") || path.endsWith(".dart")) &&
             (content.contains("TODO()") ||
                 content.contains("NotImplementedError") ||
                 content.contains("throw UnimplementedError")))
@@ -600,6 +605,21 @@ fun crow159RepairPatch(log: String,
         "version solving", "could not resolve", "exit code")
         .any { l.contains(it) }
     if (!buildFailure) return out
+    // 1.61 upstream original: never normalize/replace its proven
+    // build system; only the safe crow148/icon fixes above/below.
+    if (files.containsKey("CROW_NOTICE.md")) {
+        if (l.contains("ic_launcher")) {
+            val manifestPath = files.keys.firstOrNull {
+                it.endsWith("AndroidManifest.xml") }
+            if (manifestPath != null) {
+                val resPrefix = manifestPath
+                    .substringBeforeLast("AndroidManifest.xml") + "res"
+                crow159IconFiles(resPrefix).forEach { (k, v) ->
+                    if (files[k] != v) out[k] = v }
+            }
+        }
+        return out.filter { (k, v) -> files[k] != v }
+    }
     // Normalize the whole known build system at once: whatever single
     // error CI surfaced first, every other latent incompatibility in
     // the same files is pinned in the same commit too.
