@@ -1168,11 +1168,11 @@ fun CrowApp() {
                             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             // 1.78: luxurious crow bars with rich
                             // press effects (spring, glow, sheen).
-                            Crow178LuxuryBar("الإعدادات",
+                            Crow178LuxuryBar(CROW182_SETTINGS_BAR,
                                 Icons.Filled.Settings, primary = true,
                                 modifier = Modifier.weight(1f)) {
                                 screen = "settings" }
-                            Crow178LuxuryBar("حاسوبي",
+                            Crow178LuxuryBar(CROW182_COMPUTER_BAR,
                                 Icons.Filled.Computer, primary = false,
                                 modifier = Modifier.weight(1f)) {
                                 CrowDesktopState.show("")
@@ -1536,9 +1536,22 @@ fun CrowApp() {
                     // 1.69 luxurious crow composer bar; 1.72 its
                     // red line travels around the frame, same
                     // transparency/contrast, professional sweep.
-                    // 1.79: static composer — red line fixed
-                    // around the frame, same transparency/contrast.
-                    val composerPhase172 = CROW179_STATIC_PHASE
+                    // 1.82: Aram asked for the composer's old
+                    // moving effect back — the red line travels
+                    // around the frame again, same transparency/
+                    // contrast. This bar alone moves; every other
+                    // screen stays static as in 1.79.
+                    val composerTransition182 =
+                        rememberInfiniteTransition(
+                            label = "composerSweep182")
+                    val composerPhase172 by
+                        composerTransition182.animateFloat(
+                            initialValue = 0f, targetValue = 1f,
+                            animationSpec = infiniteRepeatable(
+                                tween(CROW182_COMPOSER_SWEEP_MS,
+                                    easing = LinearEasing),
+                                RepeatMode.Restart),
+                            label = "composerPhase182")
                     Row(Modifier.fillMaxWidth().padding(8.dp)
                         .shadow(14.dp, RoundedCornerShape(28.dp),
                             clip = false)

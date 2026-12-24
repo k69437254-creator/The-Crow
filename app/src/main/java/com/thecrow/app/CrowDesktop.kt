@@ -311,13 +311,13 @@ fun CrowDesktopScreen(store: CrowStore, back: () -> Unit,
     // window frame behind/around it. «حاسوبي» keeps the full desktop.
     if (popupOnly) {
         val currentApp = popupCurrentApp(app, CrowDesktopState.openApp.value)
-        val fullBleed = currentApp in listOf("browser", "youtube", "tor") ||
-            currentApp in SOCIAL_DESKTOP_URLS ||
-            currentApp.startsWith("web:")
+        // 1.82 (Aram screenshot): the live screen is complete in
+        // its rectangle — every live surface fills it edge to
+        // edge, with no padding ring around it.
         Box(Modifier.fillMaxSize().clipToBounds()
             .background(Brush.verticalGradient(listOf(
                 Color(0xFF191924), Color(0xFF0D0D14))))
-            .padding(if (fullBleed) 0.dp else 10.dp)) {
+            .padding(crow182LiveSurfacePaddingDp(currentApp).dp)) {
             DesktopAppContent(store, currentApp, toolApps, webApps,
                 popupOnly = true) { open(it) }
         }
@@ -491,7 +491,10 @@ private fun DesktopAppContent(store: CrowStore, app: String,
                               open: (String) -> Unit) {
     // 1.80: every computer app, professional luxurious
     // crow-style surface; real functions untouched inside.
-    Crow180AppFrame(app) {
+    // 1.82: in the live popup there is no app frame at all —
+    // the surface itself fills the rectangle, never nested
+    // rings inside rings. The full desktop keeps its frame.
+    val content: @Composable () -> Unit = {
     when {
         app == "home" -> DesktopHome(store) { open(it) }
         app == "files" -> DesktopFiles(store)
@@ -503,7 +506,7 @@ private fun DesktopAppContent(store: CrowStore, app: String,
         app == "phone" -> DesktopPhone(store)
         app == "trash" -> DesktopTrash(store)
         app == "terminal" -> DesktopTerminal(store,
-            showManualInput = !popupOnly)
+            showManualInput = !popupOnly, popupOnly = popupOnly)
         app == "editor" -> Crow144CodeEditor(store)
         app == "apps" -> DesktopAppsGrid(toolApps, webApps) { open(it) }
         app == "youtube" -> DesktopSocialApp(store,
@@ -518,6 +521,7 @@ private fun DesktopAppContent(store: CrowStore, app: String,
             Crow126DesktopApp(store, app) { open(it) }
     }
     }
+    if (popupOnly) content() else Crow180AppFrame(app) { content() }
 }
 
 @Composable
@@ -1438,7 +1442,8 @@ private fun DesktopTrash(store: CrowStore) {
 
 @Composable
 private fun DesktopTerminal(store: CrowStore,
-                            showManualInput: Boolean = true) {
+                            showManualInput: Boolean = true,
+                            popupOnly: Boolean = false) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var command by remember { mutableStateOf("") }
@@ -1457,14 +1462,20 @@ private fun DesktopTerminal(store: CrowStore,
     }
     val termScroll = rememberScrollState()
     LaunchedEffect(output) { termScroll.scrollTo(termScroll.maxValue) }
+    // 1.82: live Linux screen complete in its rectangle — no
+    // clipped card, no luxury double frame, no inner output box
+    // nested inside it. The full desktop terminal keeps the
+    // framed luxurious look from 1.80.
     Column(Modifier.fillMaxSize()
-        .clip(RoundedCornerShape(20.dp))
         .background(Brush.linearGradient(listOf(
             Color(0xFF1C0A12), Color(0xFF0A120A),
             Color(0xFF030503)),
             start = Offset(0f, 0f), end = Offset(700f, 1000f)))
-        .crow180LuxuryFrame(20)
-        .padding(14.dp)) {
+        .then(if (popupOnly) Modifier
+            .padding(horizontal = 12.dp, vertical = 10.dp)
+        else Modifier.clip(RoundedCornerShape(20.dp))
+            .crow180LuxuryFrame(20)
+            .padding(14.dp))) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             listOf(Color(0xFFE01B3C), Color(0xFFFFC94D),
                 Color(0xFF2ECC71)).forEach { c ->
@@ -1484,12 +1495,13 @@ private fun DesktopTerminal(store: CrowStore,
                 color = Color(0xFF9BE29B), fontSize = 12.sp,
                 fontFamily = FontFamily.Monospace, lineHeight = 17.sp,
                 modifier = Modifier.weight(1f).fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(Brush.verticalGradient(listOf(
-                        Color(0xFF0A120A), Color(0xFF030503))))
-                    .border(1.dp, Blood.copy(alpha = 0.55f),
-                        RoundedCornerShape(14.dp))
-                    .padding(12.dp)
+                    .then(if (popupOnly) Modifier.padding(top = 8.dp)
+                    else Modifier.clip(RoundedCornerShape(14.dp))
+                        .background(Brush.verticalGradient(listOf(
+                            Color(0xFF0A120A), Color(0xFF030503))))
+                        .border(1.dp, Blood.copy(alpha = 0.55f),
+                            RoundedCornerShape(14.dp))
+                        .padding(12.dp))
                     .verticalScroll(termScroll))
         }
         // 1.57 (Aram's arrow): the white transparent manual-command

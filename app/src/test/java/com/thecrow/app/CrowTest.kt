@@ -3344,4 +3344,22 @@ class CrowTest {
         assertEquals("github", crow175ArtKind("🐙"))
         assertTrue(crow180SettingsArtIsPicture("🐙"))
     }
+
+    @Test fun crow182LiveScreenFillsRectangleAndComposerMotion() {
+        // every live surface fills the rectangle, no nested rings
+        listOf("terminal", "browser", "files", "phone", "youtube",
+            "gmail", "editor", "apps").forEach { app ->
+            assertEquals(0, crow182LiveSurfacePaddingDp(app))
+            assertFalse(crow182LiveSurfaceUsesAppFrame(app))
+        }
+        assertEquals(0, CROW182_TERMINAL_NESTED_FRAMES)
+        // composer red line travels again; the rest stays static
+        assertTrue(CROW182_COMPOSER_MOTION)
+        assertTrue(CROW182_COMPOSER_SWEEP_MS in 2000..6000)
+        assertFalse(CROW182_OTHER_DECORATIVE_MOTION)
+        assertFalse(CROW179_DECORATIVE_MOTION)
+        // header bars in English
+        assertEquals("My Computer", CROW182_COMPUTER_BAR)
+        assertEquals("Settings", CROW182_SETTINGS_BAR)
+    }
 }
