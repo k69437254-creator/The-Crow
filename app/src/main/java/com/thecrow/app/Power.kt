@@ -1052,15 +1052,34 @@ suspend fun buildAndroidApp(store: CrowStore, request: String,
             "عندي ملفات مخصصة، لكن البحث الجاهز خطوة أولى " +
                 "إلزامية ولا يُتخطى — ملفاتك تندمج فوق الأساس " +
                 "المرخّص بعد البحث", "step")
-    val upstream = try {
-        crow162FindAdaptAndUnify(store, feature, appName,
-            repoNameHint.ifBlank { crow148RequestedRepoName(feature) },
-            searchKeywords, crow162CustomKind(customMap))
-    } catch (e: Throwable) {
+    // 1.86: forced fetch with a keyword ladder — an empty first
+    // search widens deterministically and searches again inside
+    // this same build instead of falling straight to a
+    // hand-written template or stalling the task.
+    var upstream: Crow161Adapted? = null
+    for (kw186 in crow186KeywordLadder(searchKeywords, feature)) {
+        upstream = try {
+            crow162FindAdaptAndUnify(store, feature, appName,
+                repoNameHint.ifBlank {
+                    crow148RequestedRepoName(feature) },
+                kw186, crow162CustomKind(customMap))
+        } catch (e: Throwable) {
+            LiveWork.log("بحث تطبيق جاهز مفتوح المصدر",
+                "تعذّر البحث بـ«$kw186» (${e.message}) — " +
+                    "أوسّع البحث وأعيد المحاولة بنفس البناء",
+                "step")
+            null
+        }
+        if (upstream != null) break
         LiveWork.log("بحث تطبيق جاهز مفتوح المصدر",
-            "تعذّر البحث (${e.message}) — بناء من القالب المثبت", "step")
-        null
+            "لا أساس مرخّص مناسب بـ«$kw186» — أوسّع كلمات " +
+                "البحث وأجلب من جديد دون تعطّل", "step")
     }
+    if (upstream == null)
+        LiveWork.log("بحث تطبيق جاهز مفتوح المصدر",
+            "استنفدت سلّم توسيع البحث كله بلا أساس مرخّص " +
+                "مناسب — العدد الحقيقي 0، بناء من القالب " +
+                "المثبت بلا اختلاق مصادر", "step")
     val isFlutter = upstream?.files?.containsKey("pubspec.yaml") == true ||
         customMap.keys.any { it.endsWith("pubspec.yaml") } ||
         customMap.keys.any { it.endsWith("lib/main.dart") }

@@ -1170,7 +1170,7 @@ suspend fun crow162FindAdaptAndUnify(store: CrowStore,
     val donorSources = mutableListOf<Crow162DonorSource>()
     var attempts = 0
     for (candidate in ranked) {
-        if (donorSources.size >= 10 || attempts >= 28) break
+        if (donorSources.size >= 10 || attempts >= CROW186_DONOR_ATTEMPTS) break
         if (candidate.fullName == chosenBase.candidate.fullName)
             continue
         if (candidate.sizeKb > 60_000) continue

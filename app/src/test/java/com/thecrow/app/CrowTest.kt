@@ -3460,4 +3460,45 @@ class CrowTest {
             crow185TrailRadiusDp(1f))
         assertTrue(CROW185_TRAIL_DROPS >= 10)
     }
+
+    @Test fun crow186ForcedReadyFetchWithoutStall() {
+        assertTrue(CROW186_FORCED_FETCH)
+        assertEquals(10, CROW186_DONOR_TARGET)
+        assertTrue(CROW186_DONOR_ATTEMPTS >= 28)
+        // Iraq-maps acceptance: manual write blocked -> build
+        // args derived from Aram's words alone, no model needed
+        val args = crow186BuildArgs(
+            "اصنع تطبيق خرائط العراق اسمه iraq-maps-app",
+            "", "computer_write")
+        assertEquals("iraq-maps-app", args.repoName)
+        assertTrue(args.searchKeywords.contains("maps"))
+        assertTrue(args.feature.contains("خرائط"))
+        // generic go-ahead refers back to the app request
+        val go = crow186BuildArgs("يلا نفذ",
+            "اصنع تطبيق ساعة ذكية اسمه clockmauytinaram",
+            "github_create_repo", argName = "clockmauytinaram")
+        assertEquals("clockmauytinaram", go.repoName)
+        assertTrue(go.searchKeywords.contains("clock"))
+        // keyword ladder widens, bounded, never empty-loops
+        val ladder = crow186KeywordLadder(
+            "iraq maps navigation offline", "خرائط العراق")
+        assertEquals("iraq maps navigation offline", ladder[0])
+        assertTrue(ladder.size in 2..3)
+        assertTrue(ladder.contains("iraq"))
+        assertEquals(ladder.distinct(), ladder)
+        // gate still blocks the manual path it redirects from
+        val gate = crow162GateDecision(
+            "اصنع تطبيق خرائط العراق", "", "computer_write",
+            listOf("workspace/projects/iraq/app/src/main/java/" +
+                "MainActivity.kt"),
+            contentHint = "class MainActivity : " +
+                "ComponentActivity()")
+        assertTrue(gate.blocked)
+        // existing-app fixes are never forced into a new build
+        assertFalse(crow162GateDecision(
+            "اصلح خطأ البناء في تطبيقي الحالي", "",
+            "computer_write",
+            listOf("app/src/main/java/MainActivity.kt"),
+            contentHint = "class MainActivity").blocked)
+    }
 }

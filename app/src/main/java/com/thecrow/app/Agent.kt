@@ -710,7 +710,7 @@ ${crow145PromptNote()}
 ${crow147PromptNote()}
 ${crow149PromptNote()}
 ${crow151PromptNote()}
-${crow159PromptNote()}${crow160PromptNote()}${crow161PromptNote()}${crow162PromptNote()}${crow163PromptNote()}
+${crow159PromptNote()}${crow160PromptNote()}${crow161PromptNote()}${crow162PromptNote()}${crow186PromptNote()}${crow163PromptNote()}
 قاعدة السكرين والمطابقة: إن طلب آرام سكريناً من مكان مسمّى (مستودع/موقع/تطبيق/صفحة، مثل «سكرين من مستودع فريدا في غيتهوب») افتح ذلك المكان نفسه أولاً بمتصفحك، تحقق من عنوان الصفحة ورابطها أنه المكان المطلوب فعلاً، ثم التقط screenshot target=browser وأرسله. ممنوع إرسال سكرين محادثتنا أو نتيجة سابقة بدل طلبه، وممنوع ادعاء الإغلاق/الإرسال/أي فعل قبل تنفيذه والتحقق من حالته فعلياً. عمّم: نفّذ الطلب نفسه، تحقق النتيجة مقابله قبل الإرسال، وإن اختلفت صحّح بنفسك.
 تطبيقات سطح مكتبك الآن 33 تطبيقاً فعلياً: الأساسية الخمسة عشر (Home/File Manager/Code Editor/Terminal/Web Browser/Tor Browser/VPN Client/Gmail/MCP/Phone/Trash/Telegram/Instagram/Facebook/YouTube) — لا تطبيق GitHub على سطح المكتب: استعمال GitHub وعرضه فقط من خلال متصفح كمبيوترك الحقيقي، ومراقبة البناء تظهر صفحته الحقيقية بالنافذة الحية، و12 بقائمة Applications (Code Lab وSecurity Center وProject Dashboard وDatabase Explorer وMedia Studio وNotes & Docs وTask Scheduler وNetwork Tools وPassword Vault وAutomation Studio وLearning Center وScreenshot Manager) و6 تطبيقات ذكاء 1.27 (Self Verify وSkill Lab وKnowledge Graph وAgenda وEncrypted Backup وResource Manager)، وكلها تعمل فعلياً. تثبيت تطبيق جديد على سطح مكتبك بـinstall_desktop_app بموافقة آرام وتحقق بصمة فيظهر أيقونة ويعمل. فتح الكمبيوتر يفتح على سطح المكتب نفسه دائماً.
 """.trimIndent()
@@ -730,6 +730,8 @@ class CrowAgent(private val store: CrowStore) {
     @Volatile private var turnLockedTarget: String = ""
     // 1.65: آرام allowed a gate bypass on its card this turn.
     @Volatile private var turnGateOverride165: Boolean = false
+    // 1.86: forced ready-fetch already auto-ran this turn.
+    @Volatile private var turnAutoBuild186: Boolean = false
     private val computer = Computer(store.computer)
     private val github = GitHub { store.secrets.get("github_token") }
 
@@ -795,6 +797,7 @@ class CrowAgent(private val store: CrowStore) {
         turnUserText = userText
         turnBuildToolRan = false
         turnGateOverride165 = false
+        turnAutoBuild186 = false
         turnLockedTarget = crow163RepoTarget(userText)
             .ifBlank { crow163RepoTarget(store.openTaskText) }
         turnRecentContext = history.takeLast(8)
@@ -1850,19 +1853,49 @@ suspend fun execute(name: String, a: JSONObject,
                 "الحالية وكملها حتى نتيجتها، لا تقفز لمستودع آخر."
         }
         if (gate162.blocked && !turnGateOverride165) {
-            val card165 = crow165GateCard(
-                crow165GateKind(gate162.reason),
-                gate162.reason, name)
-            val allowed165 = approval(card165.title, card165.detail)
-            LiveWork.log("بطاقة بوابة البحث الجاهز",
-                "$name: ${gate162.reason} قرار آرام: " +
-                    if (allowed165) "سماح بالتجاوز" else "رفض",
-                "step")
-            if (allowed165) turnGateOverride165 = true
-            else return gate162.redirect +
-                "\nرفض آرام على بطاقة البوابة: لا تتجاوزها، " +
-                "ابحث عن جاهز أولاً وكمل بأداة البناء الآن " +
-                "بنفس الدور دون سؤال أو توقف."
+            // 1.86 آرام: «لازم تجبره بدون ما يتعطل» — the gate
+            // no longer stops the task with a card + redirect
+            // text (Iraq-maps root: he stalled, wrote it himself,
+            // quality gate rejected the empty template). The
+            // system itself runs build_android_app NOW, which
+            // fetches ready open-source first (10 licensed
+            // same-idea repos, best base + one ready file per
+            // donor unified under our identity, pre-push check,
+            // build + self-repair until green). The build tool's
+            // own approval card still guards the write; آرام's
+            // refusal is honored, never bypassed manually. Once
+            // per turn, so it cannot loop or hang the task.
+            if (turnAutoBuild186) return gate162.redirect +
+                "\nأداة البناء اشتغلت فعلاً بهذا الدور وجلبت " +
+                "الجاهز؛ أكمل من نتيجتها ولا تكتب ملفات التطبيق " +
+                "يدوياً ولا تتوقف."
+            turnAutoBuild186 = true
+            val forced186 = crow186BuildArgs(
+                turnUserText, turnRecentContext, name,
+                argName = a.optString("app_name")
+                    .ifBlank { a.optString("name") },
+                argRepo = a.optString("repo_name")
+                    .ifBlank { a.optString("repo") })
+            LiveWork.log("إجبار جلب الجاهز دون تعطّل",
+                "$name محجوب (${gate162.reason}) — أشغّل " +
+                    "build_android_app بنفسي الآن: يجلب 10 " +
+                    "مستودعات مرخّصة ويوحّدها بهويتنا ثم يبني " +
+                    "ويصلح حتى يخضرّ", "step")
+            val buildArgs186 = JSONObject()
+                .put("app_name", forced186.appName)
+                .put("feature", forced186.feature)
+                .put("repo_name", forced186.repoName)
+                .put("search_keywords",
+                    forced186.searchKeywords)
+            val forcedResult186 = execute("build_android_app",
+                buildArgs186, approval, login, onAttachment,
+                onReaction)
+            return "بوابة البحث الجاهز أجبرت الجلب دون تعطّل: " +
+                "منعت $name اليدوي وشغّلت build_android_app " +
+                "بنفسي بنفس الدور.\n" + forcedResult186 +
+                "\n[تعليمات: هذه نتيجة البناء الحقيقية — أكمل " +
+                "منها ولا تكتب ملفات التطبيق بنفسك ولا تسأل " +
+                "آرام «أستمر؟».]"
         }
         // 1.38: on an open model page, a lone type/submit during a
         // continuous-conversation turn (explicit order, short
