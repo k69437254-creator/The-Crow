@@ -342,7 +342,7 @@ class CrowTest {
         val long = (1..8).joinToString("\n\n") { "فقرة رقم $it " + "كلمة ".repeat(220) }
         assertTrue(splitReply(long).size > 1)
         assertEquals("متصل", statusLine(emptyList()))
-        assertEquals("الغراب يفحص ويحلل ويُولّد…",
+        assertEquals("يفحص ويحلل ويُولّد…",
             statusLine(listOf("checking", "analyzing", "generating")))
         assertEquals("generating", activityForTool("create_video"))
         assertEquals("analyzing", activityForTool("analyze_file"))
