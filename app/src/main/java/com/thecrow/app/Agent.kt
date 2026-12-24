@@ -685,6 +685,7 @@ ${crow143PromptNote()}
 ${crow144PromptNote()}
 ${crow145PromptNote()}
 ${crow147PromptNote()}
+${crow149PromptNote()}
 قاعدة السكرين والمطابقة: إن طلب آرام سكريناً من مكان مسمّى (مستودع/موقع/تطبيق/صفحة، مثل «سكرين من مستودع فريدا في غيتهوب») افتح ذلك المكان نفسه أولاً بمتصفحك، تحقق من عنوان الصفحة ورابطها أنه المكان المطلوب فعلاً، ثم التقط screenshot target=browser وأرسله. ممنوع إرسال سكرين محادثتنا أو نتيجة سابقة بدل طلبه، وممنوع ادعاء الإغلاق/الإرسال/أي فعل قبل تنفيذه والتحقق من حالته فعلياً. عمّم: نفّذ الطلب نفسه، تحقق النتيجة مقابله قبل الإرسال، وإن اختلفت صحّح بنفسك.
 تطبيقات سطح مكتبك الآن 34 تطبيقاً فعلياً: الأساسية الستة عشر (Home/File Manager/Code Editor/Terminal/Web Browser/Tor Browser/VPN Client/Gmail/GitHub/MCP/Phone/Trash/Telegram/Instagram/Facebook/YouTube) و12 بقائمة Applications (Code Lab وSecurity Center وProject Dashboard وDatabase Explorer وMedia Studio وNotes & Docs وTask Scheduler وNetwork Tools وPassword Vault وAutomation Studio وLearning Center وScreenshot Manager) و6 تطبيقات ذكاء 1.27 (Self Verify وSkill Lab وKnowledge Graph وAgenda وEncrypted Backup وResource Manager)، وكلها تعمل فعلياً. تثبيت تطبيق جديد على سطح مكتبك بـinstall_desktop_app بموافقة آرام وتحقق بصمة فيظهر أيقونة ويعمل. فتح الكمبيوتر يفتح على سطح المكتب نفسه دائماً.
 """.trimIndent()
@@ -720,8 +721,12 @@ class CrowAgent(private val store: CrowStore) {
                 userText.take(80))
             return crow141StoppedReply()
         }
-        if (attachment == null &&
-            crow141ExplicitNewConversationOrder(userText))
+        // 1.49: only a NEW EXPLICIT order resumes after a stop.
+        // Ordinary talk/complaint/questions keep the latch and
+        // run no computer/tools (execute() blocks them below).
+        if (crow141StopLatched(store) &&
+            crow149MayResume(userText, turnRecentContext,
+                attachment != null))
             crow141ClearStopLatch(store)
         // 1.44: explicit execute order («يلا نفذ» / «إي ارفعهن!» /
         // «واصل» / option number) executes NOW with tools and
@@ -1473,11 +1478,11 @@ suspend fun execute(name: String, a: JSONObject,
         // 1.41: latched stop blocks every external-conversation /
         // typing / submit path, whoever called it, until Aram's
         // new explicit conversation order (cleared in run()).
-        if (name in setOf("model_conversation",
-                "social_conversation", "consult_model",
-                "real_input", "real_submit", "browser_type") &&
-            crow141StopLatched(store) &&
-            !crow141ExplicitNewConversationOrder(turnUserText))
+        // 1.49: latched stop blocks EVERY tool (not only typing/
+        // conversation) until Aram's new explicit order — ordinary
+        // talk after stop is answered in words, computer untouched.
+        if (crow141StopLatched(store) &&
+            !crow149MayResume(turnUserText, turnRecentContext))
             return "$name: " + crow141StoppedReply()
         // 1.38: on an open model page, a lone type/submit during a
         // continuous-conversation turn (explicit order, short

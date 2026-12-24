@@ -304,18 +304,34 @@ fun CrowApp() {
         // never auto-resumes behind آرام's back.
         crow147LoadPlan(store)?.let {
             it.status = "stopped"; crow147SavePlan(store, it) }
-        workJob?.cancel()
+        workJob?.cancel(); workJob = null
         approvalDeferred?.complete(false); approval = null
         loginDeferred?.complete(false); loginReq = null
         LiveWork.stop()
         CrowBrowser.userControl.value = false
+        CrowBrowser.mouseLabel.value = ""
         closePopup()
         busy = false; activities.clear(); status = "متصل"
         CrowTaskState.fail(store, "أوقف آرام المهمة بنفسه")
         CrowTaskState.idle()
         store.pendingTask = ""; store.clearCheckpoint()
         CrowWorkService.stop(ctx)
-        messages.add(Msg("crow", crow141StoppedReply()))
+        // 1.49: claim stopped ONLY after verifying the real UI
+        // state (Aram screenshot: claim sent, window/header/mouse
+        // still running). Force once more, then honest either way.
+        if (!crow149StopVerified(busy, CrowPresence.popupOpen.value,
+                splitOpen, CrowTaskState.header.value,
+                crow141StopLatched(store))) {
+            closePopup(); busy = false; activities.clear()
+            CrowTaskState.idle(); status = "متصل"
+            CrowBrowser.mouseLabel.value = ""
+        }
+        val verified = crow149StopVerified(busy,
+            CrowPresence.popupOpen.value, splitOpen,
+            CrowTaskState.header.value, crow141StopLatched(store))
+        messages.add(Msg("crow", if (verified) crow141StoppedReply()
+            else "حاولت أوقف كل شيء يا آرام وبعد أكو شي ظاهر؛ " +
+                "أغلق النافذة بـ✕ وأصلحها، ما أدّعي إيقاف ما تحقق."))
         persist()
     }
     // No programmatic card opening: VPN/Tor interfaces open ONLY on
@@ -455,7 +471,17 @@ fun CrowApp() {
             return
         }
         if ((text.isEmpty() && att == null) || busy) return
-        CrowPresence.allowAgentShow()
+        // 1.49: a new message does NOT by itself reopen the
+        // computer after a stop. Only Aram's new explicit order
+        // clears the latch + window suppression; ordinary talk
+        // after «توقف» is answered in words, window stays shut.
+        if (crow141StopLatched(store)) {
+            if (crow149MayResume(text, messages.takeLast(8)
+                    .joinToString("\n") { it.text }, att != null)) {
+                crow141ClearStopLatch(store)
+                CrowPresence.allowAgentShow()
+            }
+        } else CrowPresence.allowAgentShow()
         input = ""; pendingFile = null; pendingMime = ""
         // 1.29: screenshot gate resets every turn; only an explicit
         // request in THIS message may send one.
@@ -472,9 +498,11 @@ fun CrowApp() {
         }
         // Explicit open («افتح كمبيوترك/يوتيوب/جيميل») shows the popup
         // at once; a play request shows YouTube while it resolves.
-        if (att == null && isYoutubePlayRequest(text))
-            CrowPresence.show("youtube", byAgentUse = true)
-        else if (att == null && explicitComputerRequest(text)) {
+        if (att == null && isYoutubePlayRequest(text)) {
+            crow141ClearStopLatch(store)
+            CrowPresence.show("youtube", byAgentUse = false)
+        } else if (att == null && explicitComputerRequest(text)) {
+            crow141ClearStopLatch(store)
             val app = computerAppForRequest(text) ?: ""
             CrowPresence.show(app, byAgentUse = false)
             val onlyOpen = text.length <= 45 && listOf("شغل", "شغّل",
@@ -593,6 +621,7 @@ fun CrowApp() {
         store.pendingTask = text; store.saveCheckpoint(text, 0)
         store.recentRequests = (text + "\n" + store.recentRequests).take(2000); scheduleProactive(ctx)
         CrowWorkService.start(ctx)
+        val turnEpoch149 = Crow149Epoch.current
         workJob = scope.launch {
             var reply = "تعثّرت لحظة. أعد الإرسال يا سيدي."
             val codeFiles = mutableListOf<CreatedMedia>()
@@ -612,7 +641,12 @@ fun CrowApp() {
                             setActivity("waiting-login")
                             val d = CompletableDeferred<Boolean>(); loginDeferred = d
                             loginReq = url to reason; d.await() } },
-                        onEvent = { ev -> scope.launch(Dispatchers.Main) { setActivity(ev) } },
+                        onEvent = { ev -> scope.launch(Dispatchers.Main) {
+                            // 1.49: dead-epoch events never resurrect
+                            // the busy header after Aram's stop.
+                            if (Crow149Epoch.isCurrent(turnEpoch149) &&
+                                !crow141StopLatched(store))
+                                setActivity(ev) } },
                         attachment = att, attachmentMime = attMime,
                         onReaction = { emoji -> scope.launch(Dispatchers.Main) {
                             val i = messages.indexOfLast { it.role == "user" }
@@ -644,7 +678,8 @@ fun CrowApp() {
             } catch (e: Throwable) {
                 reply = "تعثّرت: ${e.message ?: e.javaClass.simpleName}. أعد الإرسال يا سيدي."
             } finally {
-                if (!LiveWork.stopped.value) {
+                if (!LiveWork.stopped.value &&
+                    Crow149Epoch.isCurrent(turnEpoch149)) {
                 // Long replies arrive as several messages; media-only replies
                 // (blank) add no text bubble at all.
                 splitReply(reply).forEach { part -> messages.add(Msg("crow", part)) }
@@ -973,12 +1008,10 @@ fun CrowApp() {
                                     listState.scrollToItem(total - 1)
                             }
                         }
-                        // 1.33 popup computer (Aram's screenshot):
-                        // NO top bar above the window, slightly
-                        // bigger (~45%), and zoom/control are tiny
-                        // icons BELOW the computer screen, outside
-                        // it — never inside. Drag the icon row to
-                        // resize; ✕ or «اغلقه» closes.
+                        // Popup computer ~45%; 1.49: zoom/control/
+                        // close tiny icons ABOVE the window (Aram
+                        // red circle), outside it — never below.
+                        // Drag the icon row to resize; ✕ closes.
                         if (splitOpen) BoxWithConstraints(
                             Modifier.align(Alignment.TopCenter)
                                 .fillMaxWidth().padding(horizontal = 8.dp)
@@ -993,41 +1026,11 @@ fun CrowApp() {
                                 maxHeight * 0.96f
                             else maxHeight * splitFraction
                             Column(Modifier.fillMaxWidth()) {
-                                Box(Modifier.fillMaxWidth()
-                                    .height(popupHeight)
-                                    .shadow(18.dp, RoundedCornerShape(20.dp))
-                                    .clip(RoundedCornerShape(20.dp))
-                                    .background(Color(0xFF0D0D14))
-                                    .border(1.dp, Blood.copy(alpha = 0.75f),
-                                        RoundedCornerShape(20.dp))
-                                    .clipToBounds()) {
-                                    // Only the currently open computer
-                                    // screen, never the desktop.
-                                    ComputerScreen(store, { closePopup() },
-                                        popupOnly = true) {
-                                        screen = "settings" }
-                                }
-                                // 1.43 live label below/outside the
-                                // screen: where Crow is right now and
-                                // what he is writing, switching with
-                                // his actual work.
-                                if (CrowPresence.liveLabel.value
-                                        .isNotBlank())
-                                    Text(CrowPresence.liveLabel.value,
-                                        color = Color(0xFFE8A0B0),
-                                        fontSize = 11.sp,
-                                        maxLines = 1,
-                                        modifier = Modifier
-                                            .padding(top = 3.dp,
-                                                start = 6.dp, end = 6.dp)
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .background(Color(0xFF1A0D12)
-                                                .copy(alpha = 0.85f))
-                                            .padding(horizontal = 8.dp,
-                                                vertical = 3.dp))
-                                // Tiny icons below/outside the screen.
+                                // 1.49 (Aram red circle): zoom/control/
+                                // close icons ABOVE the live window,
+                                // never below it where the arrows were.
                                 Row(Modifier.align(Alignment.End)
-                                    .padding(top = 3.dp, end = 4.dp)
+                                    .padding(bottom = 3.dp, end = 4.dp)
                                     .pointerInput(Unit) {
                                         detectVerticalDragGestures { change, drag ->
                                             change.consume()
@@ -1066,6 +1069,38 @@ fun CrowApp() {
                                             tint = Color(0xFFE8A0B0),
                                             modifier = Modifier.size(14.dp)) }
                                 }
+                                Box(Modifier.fillMaxWidth()
+                                    .height(popupHeight)
+                                    .shadow(18.dp, RoundedCornerShape(20.dp))
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .background(Color(0xFF0D0D14))
+                                    .border(1.dp, Blood.copy(alpha = 0.75f),
+                                        RoundedCornerShape(20.dp))
+                                    .clipToBounds()) {
+                                    // Only the currently open computer
+                                    // screen, never the desktop.
+                                    ComputerScreen(store, { closePopup() },
+                                        popupOnly = true) {
+                                        screen = "settings" }
+                                }
+                                // 1.43 live label below/outside the
+                                // screen: where Crow is right now and
+                                // what he is writing, switching with
+                                // his actual work.
+                                if (CrowPresence.liveLabel.value
+                                        .isNotBlank())
+                                    Text(CrowPresence.liveLabel.value,
+                                        color = Color(0xFFE8A0B0),
+                                        fontSize = 11.sp,
+                                        maxLines = 1,
+                                        modifier = Modifier
+                                            .padding(top = 3.dp,
+                                                start = 6.dp, end = 6.dp)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(Color(0xFF1A0D12)
+                                                .copy(alpha = 0.85f))
+                                            .padding(horizontal = 8.dp,
+                                                vertical = 3.dp))
                             }
                         }
                     }

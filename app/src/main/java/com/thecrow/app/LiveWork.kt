@@ -34,6 +34,10 @@ object LiveWork {
         log("بدأ المهمة", task.take(300), "task")
     }
     fun log(title: String, detail: String = "", kind: String = "step") {
+        // 1.49: after Aram's stop, late tool logs from the dead
+        // epoch must not resurrect activity/header. The stop's
+        // own "done" log is the only one allowed through.
+        if (stopped.value && kind != "done") return
         steps.add(LiveStep(System.currentTimeMillis(), title, detail.take(4000), kind))
         if (steps.size > 200) steps.removeAt(0)
         currentTitle.value = title
@@ -62,11 +66,12 @@ object LiveWork {
     }
     /** مخرجات لينكس حية أثناء تنفيذ الأمر (تُبث من ملف المخرجات). */
     fun streamOutput(text: String) {
-        if (text.isBlank()) return
+        if (stopped.value || text.isBlank()) return
         activeSurface.value = "terminal"
         terminal.value = (termBase + "\n" + text.trim()).takeLast(20000)
     }
     fun browser(url: String, via: String = "") {
+        if (stopped.value) return
         activeSurface.value = "browser"
         // onPageStarted + onPageFinished fire for the same URL: update the
         // live address every time, but log the step only once per address.
@@ -77,6 +82,7 @@ object LiveWork {
     }
     fun stop() {
         stopped.value = true; working.value = false; linuxActive.value = false
+        activeSurface.value = ""; currentTitle.value = ""
         log("أوقف آرام المهمة", "أُلغي العمل الجاري فوراً بأمان", "done")
     }
     fun done(summary: String) {

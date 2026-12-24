@@ -160,6 +160,10 @@ fun crow141StopLatched(store: CrowStore): Boolean =
  * the dying loop can never resurrect a resume checkpoint.
  */
 fun crow141LatchStop(store: CrowStore, reason: String) {
+    // 1.49: kill the work generation first — every late callback
+    // from the dying epoch (tool coroutines, page loads, mouse,
+    // onEvent) is dropped and cannot resurrect window/header.
+    Crow149Epoch.bump()
     Crow141Stop.latchedAt = System.currentTimeMillis()
     Crow141Stop.reason = reason
     store.stopLatchAt = Crow141Stop.latchedAt

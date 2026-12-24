@@ -1907,4 +1907,39 @@ class CrowTest {
             "أداة للعمليات الحسابية اليومية"))
         assertEquals("notes", crow145AppKind("مذكرة يومية بسيطة"))
     }
+
+    @Test fun crow149VerifiedStopNoResumeOnOrdinaryTalk() {
+        // Aram literal: «توقف» then complaint — no resume, no window.
+        assertFalse(crow149MayResume("والله العظيم مليت منك ومن غبائك"))
+        assertFalse(crow149MayResume("توقف"))
+        assertFalse(crow149MayResume("ليش توقفت؟"))
+        assertFalse(crow149MayResume("شنو هذا؟"))
+        assertFalse(crow149MayResume("اين وصلت بعملك"))
+        assertFalse(crow149MayResume("حبيبي شلونك"))
+        // Explicit new orders, any phrasing, resume.
+        assertTrue(crow149MayResume("يلا نفذ"))
+        assertTrue(crow149MayResume("ابحث لي عن آخر الأخبار"))
+        assertTrue(crow149MayResume("أريد تطبيق مذكرة يومية"))
+        assertTrue(crow149MayResume("راسل ديب سيك وكمل النقاش"))
+        assertTrue(crow149MayResume("افتح كمبيوترك"))
+        assertTrue(crow149MayResume("", hasAttachment = true))
+        // Generalisation: phrasings Aram never said.
+        assertFalse(crow149MayResume("تعبت من هالسالفة كلها"))
+        assertFalse(crow149MayResume("معقولة هيج يصير؟"))
+        assertTrue(crow149MayResume("جهزلي ملخص للملف"))
+        assertTrue(crow149MayResume("build me a calculator app"))
+        assertTrue(crow149MayResume("روح صلح البناء وارجع بالنتيجة"))
+        // Verified stop claim gate: screenshot state must NOT verify.
+        assertFalse(crow149StopVerified(busy = true, popupOpen = true,
+            splitOpen = true, header = "الغراب يتأكد…", latched = true))
+        assertFalse(crow149StopVerified(busy = false, popupOpen = true,
+            splitOpen = true, header = "متصل", latched = true))
+        assertTrue(crow149StopVerified(busy = false, popupOpen = false,
+            splitOpen = false, header = "متصل", latched = true))
+        // Epoch: dead-generation callbacks are dropped.
+        val e = Crow149Epoch.current
+        Crow149Epoch.bump()
+        assertFalse(Crow149Epoch.isCurrent(e))
+        assertTrue(Crow149Epoch.isCurrent(Crow149Epoch.current))
+    }
 }

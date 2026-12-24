@@ -477,6 +477,8 @@ object CrowBrowser {
     }
 
     fun moveMouse(x: Float, y: Float, label: String, click: Boolean = false) {
+        // 1.49: no mouse pill after Aram's stop latch.
+        if (Crow141Stop.latchedAt > 0) { mouseLabel.value = ""; return }
         mouseX.value = x.coerceIn(0.02f, 0.98f)
         mouseY.value = y.coerceIn(0.02f, 0.98f)
         // 1.46.0 (آرام's upper arrow): the red pill shows exactly

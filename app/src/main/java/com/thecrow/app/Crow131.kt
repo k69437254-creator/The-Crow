@@ -67,6 +67,11 @@ object CrowPresence {
     /** Agent actually using the computer for the requested task, or
      *  Aram explicitly asking: show the popup with that app. */
     fun show(app: String, byAgentUse: Boolean = true) {
+        // 1.49: while Aram's stop latch holds, agent use can NEVER
+        // reopen the window (his screenshot: window stayed visible
+        // on DuckDuckGo after stop + stopped claim). Only his
+        // explicit open (byAgentUse=false) shows it again.
+        if (byAgentUse && Crow141Stop.latchedAt > 0) return
         if (byAgentUse && suppressAgentShow) return
         if (!byAgentUse) suppressAgentShow = false
         if (app.isNotBlank()) {

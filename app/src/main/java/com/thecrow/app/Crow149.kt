@@ -1,0 +1,98 @@
+package com.thecrow.app
+
+/**
+ * 1.49 — Aram live (screenshot 1000258373): he said «توقف», Crow
+ * replied «أوقفت كل شيء فعلاً… ما أعيد فتحها إلا إذا أمرتني
+ * صراحة من جديد» while the DuckDuckGo window stayed visible,
+ * header «الغراب يتأكد…» and the mouse pill «يقرأ» still running.
+ * Claimed stop, no actual stop.
+ *
+ * Roots, same class:
+ *  1. send() called CrowPresence.allowAgentShow() for EVERY new
+ *     message, so his next ordinary complaint («والله مليت منك»)
+ *     silently cleared the window suppression and the new turn's
+ *     tools reopened the computer — a resume he never ordered.
+ *  2. Cancelling workJob does not stop already-running tool
+ *     coroutines / page loads / mouse updates in other scopes;
+ *     their late show()/log()/onEvent calls resurrect the window,
+ *     the live label and the busy header after the stop claim.
+ *  3. The stopped reply was sent without verifying the actual
+ *     state (busy / popup / header) first.
+ *
+ * Fix, general by Aram's principle (examples are acceptance, not
+ * boundaries): a stop is a verified state transition. Latching
+ * bumps a work epoch; every late callback from the dead epoch is
+ * dropped. The window cannot be shown by agent use while the
+ * latch holds. Ordinary talk/complaint/questions after a stop
+ * never clear the latch and never run computer/tools; only a new
+ * explicit order (any phrasing of the class: imperative task,
+ * stated desire for a task, execute/continue, named conversation,
+ * explicit computer open, attachment task) resumes work. The
+ * stopped claim is sent only after busy=false, popup closed and
+ * header «متصل» are verified in the real UI state.
+ */
+
+/** Work generation: bumped on every stop latch. Callbacks captured
+ *  under an older epoch are dead and must not touch UI/state. */
+object Crow149Epoch {
+    @Volatile var current: Long = 0L
+        private set
+    fun bump(): Long { current += 1; return current }
+    fun isCurrent(epoch: Long): Boolean = epoch == current
+}
+
+/** Verified stopped state — the claim is allowed only when true. */
+fun crow149StopVerified(busy: Boolean, popupOpen: Boolean,
+                        splitOpen: Boolean, header: String,
+                        latched: Boolean): Boolean =
+    latched && !busy && !popupOpen && !splitOpen &&
+        header == "متصل"
+
+/**
+ * True only for a NEW EXPLICIT order that may resume work after a
+ * stop, in any phrasing of the class. Ordinary talk, complaints,
+ * questions and progress questions never resume. Pure.
+ */
+fun crow149MayResume(text: String, recent: String = "",
+                     hasAttachment: Boolean = false): Boolean {
+    if (hasAttachment) return true
+    val t = crow141Normalize(text)
+    if (t.isBlank()) return false
+    if (crow141IsStopRequest(text)) return false
+    if (crow144ProgressQuestion(text)) return false
+    if (crow144ExplicitExecuteOrder(text, recent)) return true
+    if (crow141ExplicitNewConversationOrder(text)) return true
+    if (explicitComputerRequest(text)) return true
+    // Questions are talk, not orders («ليش توقفت؟» / «شنو هذا؟»).
+    val question = listOf("ليش", "لماذا", "هل", "شلون", "كيف",
+        "متى", "شنو", "ماذا", "وين", "اين", "منو", "من هو")
+        .any { t.startsWith(crow141Normalize(it)) }
+    if (question) return false
+    // Imperative task verbs, any dialect/language form of the class.
+    val imperative = listOf(
+        "افتح", "ابحث", "دور", "فتش", "سوي", "سو", "نفذ", "ابني",
+        "ابن", "اصلح", "صلح", "ارسل", "راسل", "حاور", "ناقش",
+        "شغل", "نزل", "حمل", "اكتب", "اقرا", "افحص", "تحقق",
+        "تاكد", "جيب", "اعمل", "انشئ", "صمم", "ترجم", "حلل",
+        "ارسم", "ولد", "جهز", "رتب", "احسب", "لخص", "اشرح",
+        "ادخل", "سجل", "ثبت", "ارفع", "انشر", "كمل", "واصل",
+        "استمر", "ابدا", "خلينا", "يلا",
+        "open", "search", "build", "fix", "send", "write",
+        "read", "check", "make", "create", "design", "download",
+        "install", "run", "continue", "start", "go")
+    val padded = " $t "
+    if (imperative.any { padded.contains(" ${crow141Normalize(it)} ") })
+        return true
+    // Stated desire for a task («أريد تطبيق…» / «احتاج…» / «سويلي…»).
+    val desire = listOf("اريد", "أريد", "احتاج", "ابغى", "بدي",
+        "سويلي", "سو لي", "جهزلي", "ابنيلي", "اصنعلي", "اعملي",
+        "i want", "i need", "make me", "build me")
+    if (desire.any { t.contains(crow141Normalize(it)) }) return true
+    return false
+}
+
+fun crow149PromptNote(): String = """
+قاعدة 1.49 الملزمة:
+- «توقف» بأي صياغة إيقاف فعلي متحقق منه: إلغاء كل عمل جارٍ، إغلاق النافذة، ورجوع «متصل» قبل أي ادعاء إيقاف. ممنوع ادعاء الإيقاف والنافذة ظاهرة أو المؤشر شغال.
+- بعد الإيقاف لا استئناف ولا فتح كمبيوتر ولا أدوات من كلام عادي أو شكوى أو سؤال؛ الاستئناف فقط بأمر صريح جديد من آرام بأي صياغة، والسوالف العادية تُجاب كلاماً فقط دون لمس الكمبيوتر.
+""".trimIndent()
