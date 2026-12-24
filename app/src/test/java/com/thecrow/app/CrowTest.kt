@@ -3223,4 +3223,31 @@ class CrowTest {
         assertTrue(crow174RingAlpha(true) > crow174RingAlpha(false))
         assertEquals(24, CROW174_CARD_RADIUS_DP)
     }
+
+    @Test fun crow175RealArtworkHeroAndCapsShowcase() {
+        // every settings emoji maps to real drawn artwork
+        assertEquals("person", crow175ArtKind("👤"))
+        assertEquals("brain", crow175ArtKind("🧠"))
+        assertEquals("eye", crow175ArtKind("👁️"))
+        assertEquals("octopus", crow175ArtKind("🐙"))
+        assertEquals("shield", crow175ArtKind("🛡️"))
+        assertEquals("phone", crow175ArtKind("📱"))
+        assertEquals("mail", crow175ArtKind("✉️"))
+        assertEquals("link", crow175ArtKind("🔗"))
+        assertEquals("folder", crow175ArtKind("📁"))
+        assertEquals("key", crow175ArtKind("🔑"))
+        assertEquals("palette", crow175ArtKind("🎨"))
+        assertEquals("bug", crow175ArtKind("🐛"))
+        assertEquals("blood", crow175ArtKind("🩸"))
+        // hero treatment only for the two sections آرام named
+        assertTrue(crow175HeroSection("اسمك"))
+        assertTrue(crow175HeroSection("عقل الغراب"))
+        assertFalse(crow175HeroSection("ربط GitHub"))
+        // staggered showcase entrance grows then caps
+        assertTrue(crow175EntranceDelayMs(3) >
+            crow175EntranceDelayMs(1))
+        assertEquals(crow175EntranceDelayMs(24),
+            crow175EntranceDelayMs(99))
+        assertTrue(crow175SheenAlpha(true) > crow175SheenAlpha(false))
+    }
 }

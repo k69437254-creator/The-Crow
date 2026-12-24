@@ -4111,26 +4111,28 @@ fun CapabilitiesCard(store: CrowStore, busy: Boolean, onClose: () -> Unit) {
         store.vpnCountry.isNotBlank() || vpnConnecting
     val torOn = TorState.active.value
     Dialog(onDismissRequest = onClose) {
-        Column(Modifier.fillMaxWidth().heightIn(max = 640.dp)
-            .clip(RoundedCornerShape(22.dp)).background(Panel)
-            .border(1.dp, Blood.copy(alpha = 0.7f), RoundedCornerShape(22.dp))
+        Column(Modifier.fillMaxWidth().heightIn(max = 680.dp)
+            .shadow(18.dp, RoundedCornerShape(24.dp),
+                ambientColor = Blood.copy(alpha = 0.55f),
+                spotColor = Blood.copy(alpha = 0.55f))
+            .clip(RoundedCornerShape(24.dp))
+            .background(Brush.linearGradient(listOf(
+                Color(0xFF1C0A12), Color(0xFF111118), Color(0xFF0D0509)),
+                start = Offset(0f, 0f), end = Offset(800f, 1200f)))
+            .border(1.dp, Blood.copy(alpha = 0.75f),
+                RoundedCornerShape(24.dp))
             .verticalScroll(rememberScrollState()).padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                CrowAvatar(40); Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("قدرات الغراب وحالة النظام", fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold, color = Bone)
-                    Text(if (busy) "يعمل الآن: ${LiveWork.currentTitle.value.ifBlank { "مهمة جارية" }}"
-                        else "متصل وجاهز — كل ما تحت حقيقي ومفعّل كما هو مكتوب",
-                        color = if (busy) Color(0xFFE8A0B0) else Dim, fontSize = 12.sp)
-                }
-                IconButton(onClick = onClose) { Icon(Icons.Filled.Close, "إغلاق", tint = Dim) }
-            }
-            Spacer(Modifier.height(12.dp))
-            Text("الأدوات المفعّلة الآن", color = Color(0xFFFFD9E0),
-                fontWeight = FontWeight.Bold, fontSize = 14.sp)
-            Spacer(Modifier.height(6.dp))
-            CapStatusRow(Icons.Filled.Shield, "VPN",
+            // 1.75: lavish animated showcase — hero with pulsing rings
+            // and drifting blood sparks, staggered glowing rows/tiles.
+            // Same real states/values; appearance only.
+            Crow175CapsHero(busy,
+                if (busy) "يعمل الآن: ${LiveWork.currentTitle.value.ifBlank { "مهمة جارية" }}"
+                else "متصل وجاهز — كل ما تحت حقيقي ومفعّل كما هو مكتوب",
+                onClose)
+            Spacer(Modifier.height(16.dp))
+            Crow175CapSectionTitle("الأدوات المفعّلة الآن")
+            Spacer(Modifier.height(9.dp))
+            Crow175CapRow(Icons.Filled.Shield, "VPN",
                 when {
                     VpnState.activeCountry.value.isNotBlank() ->
                         "مفعّل ومتحقق — ${VpnState.activeCountry.value}" +
@@ -4140,47 +4142,45 @@ fun CapabilitiesCard(store: CrowStore, busy: Boolean, onClose: () -> Unit) {
                     store.vpnCountry.isNotBlank() ->
                         "مفعّل — ${store.vpnCountry} (آخر تحقق محفوظ)"
                     else -> "غير مفعّل"
-                }, vpnOn)
-            CapStatusRow(Icons.Filled.Language, "Tor المدمج",
+                }, vpnOn, 0)
+            Crow175CapRow(Icons.Filled.Language, "Tor المدمج",
                 if (torOn) "متصل ومثبت" +
                     if (TorState.exitIp.value.isNotBlank()) " — خروج ${TorState.exitIp.value}" else ""
-                else "غير مفعّل", torOn)
-            CapStatusRow(Icons.Filled.Terminal, "لينكس (Alpine + proot)",
+                else "غير مفعّل", torOn, 1)
+            Crow175CapRow(Icons.Filled.Terminal, "لينكس (Alpine + proot)",
                 when {
                     LiveWork.linuxActive.value -> "يعمل الآن: $ ${LiveWork.lastCommand.value}"
                     linuxInstalled -> "مثبّت وجاهز (روت وهمي داخل الغراب فقط)"
                     else -> "يُثبّت تلقائياً عند أول أمر"
-                }, linuxInstalled || LiveWork.linuxActive.value)
-            CapStatusRow(Icons.Filled.Computer, "المتصفح الحي",
+                }, linuxInstalled || LiveWork.linuxActive.value, 2)
+            Crow175CapRow(Icons.Filled.Computer, "المتصفح الحي",
                 if (CrowBrowser.url.value.isNotBlank()) CrowBrowser.url.value
                 else "جاهز — يفتح المواقع ويضغط ويسجّل دخوله بنفسه",
-                CrowBrowser.url.value.isNotBlank())
-            CapStatusRow(Icons.Filled.Code, "GitHub",
+                CrowBrowser.url.value.isNotBlank(), 3)
+            Crow175CapRow(Icons.Filled.Code, "GitHub",
                 if (store.githubLogin.isNotBlank()) "مرتبط بحساب ${store.githubLogin}"
-                else "غير مرتبط بعد (من الإعدادات)", store.githubLogin.isNotBlank())
-            CapStatusRow(Icons.Filled.Build, "المهارات",
+                else "غير مرتبط بعد (من الإعدادات)", store.githubLogin.isNotBlank(), 4)
+            Crow175CapRow(Icons.Filled.Build, "المهارات",
                 "${skills.count { it.enabled }} مفعّلة من ${skills.size}",
-                skills.any { it.enabled })
-            Spacer(Modifier.height(12.dp))
-            Text("هوية الغراب (من إعداداتك)", color = Color(0xFFFFD9E0),
-                fontWeight = FontWeight.Bold, fontSize = 14.sp)
-            Spacer(Modifier.height(6.dp))
-            CapStatusRow(Icons.Filled.Email, "إيميل الوكيل",
-                email.ifBlank { "غير مضاف بالإعدادات بعد" }, email.isNotBlank())
-            CapStatusRow(Icons.Filled.Phone, "رقم الوكيل",
+                skills.any { it.enabled }, 5)
+            Spacer(Modifier.height(14.dp))
+            Crow175CapSectionTitle("هوية الغراب (من إعداداتك)")
+            Spacer(Modifier.height(9.dp))
+            Crow175CapRow(Icons.Filled.Email, "إيميل الوكيل",
+                email.ifBlank { "غير مضاف بالإعدادات بعد" }, email.isNotBlank(), 6)
+            Crow175CapRow(Icons.Filled.Phone, "رقم الوكيل",
                 store.agentPhone.ifBlank { "غير مضاف بالإعدادات بعد" },
-                store.agentPhone.isNotBlank())
-            CapStatusRow(Icons.Filled.Lock, "كلمة السر",
+                store.agentPhone.isNotBlank(), 7)
+            Crow175CapRow(Icons.Filled.Lock, "كلمة السر",
                 if (store.secrets.has("agent_email_pass"))
                     "محفوظة مشفرة ✓ (لا تُعرض أبداً)" else "غير محفوظة",
-                store.secrets.has("agent_email_pass"))
-            CapStatusRow(Icons.Filled.Psychology, "العقل",
+                store.secrets.has("agent_email_pass"), 8)
+            Crow175CapRow(Icons.Filled.Psychology, "العقل",
                 store.azureModel + if (store.azureEndpoint.isNotBlank()) " — مربوط" else " — أكمل الإعدادات",
-                store.azureEndpoint.isNotBlank())
-            Spacer(Modifier.height(12.dp))
-            Text("شنو يقدر يسوي", color = Color(0xFFFFD9E0),
-                fontWeight = FontWeight.Bold, fontSize = 14.sp)
-            Spacer(Modifier.height(6.dp))
+                store.azureEndpoint.isNotBlank(), 9)
+            Spacer(Modifier.height(14.dp))
+            Crow175CapSectionTitle("شنو يقدر يسوي")
+            Spacer(Modifier.height(9.dp))
             val caps = listOf(
                 Icons.Filled.Search to "بحث عميق بالويب",
                 Icons.Filled.Language to "تصفح حي وماوس حقيقي",
@@ -4198,44 +4198,18 @@ fun CapabilitiesCard(store: CrowStore, busy: Boolean, onClose: () -> Unit) {
                 Icons.Filled.Psychology to "ذاكرة وتعلّم من الأخطاء",
                 Icons.Filled.AutoAwesome to "مهارات تُثبّت من GitHub"
             )
-            caps.chunked(3).forEach { row ->
-                Row(Modifier.fillMaxWidth().padding(bottom = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    row.forEach { (icon, label) ->
-                        Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
-                            .background(Panel2)
-                            .border(1.dp, Color(0xFF3A1220), RoundedCornerShape(12.dp))
-                            .padding(horizontal = 6.dp, vertical = 9.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally) {
-                            Icon(icon, label, tint = Color(0xFFE8A0B0),
-                                modifier = Modifier.size(20.dp))
-                            Spacer(Modifier.height(4.dp))
-                            Text(label, color = Bone, fontSize = 10.sp,
-                                textAlign = TextAlign.Center, lineHeight = 13.sp)
-                        }
+            caps.chunked(3).forEachIndexed { rowIndex, row ->
+                Row(Modifier.fillMaxWidth().padding(bottom = 7.dp),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    row.forEachIndexed { colIndex, (icon, label) ->
+                        Crow175CapTile(icon, label,
+                            10 + rowIndex * 3 + colIndex,
+                            Modifier.weight(1f))
                     }
                     repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun CapStatusRow(icon: androidx.compose.ui.graphics.vector.ImageVector,
-                         title: String, detail: String, on: Boolean) {
-    Row(Modifier.fillMaxWidth().padding(bottom = 5.dp).clip(RoundedCornerShape(12.dp))
-        .background(Panel2).padding(horizontal = 10.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, title, tint = if (on) Color(0xFF9BE7C4) else Dim,
-            modifier = Modifier.size(19.dp))
-        Spacer(Modifier.width(9.dp))
-        Column(Modifier.weight(1f)) {
-            Text(title, color = Bone, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-            Text(detail, color = Dim, fontSize = 11.sp, maxLines = 2)
-        }
-        Box(Modifier.size(9.dp).clip(CircleShape)
-            .background(if (on) Color(0xFF2ECC71) else Color(0xFF4A4A5E)))
     }
 }
 

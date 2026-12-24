@@ -6,6 +6,12 @@ import android.view.Gravity
 import android.widget.TextView
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -33,6 +39,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -469,9 +476,16 @@ fun Crow162SettingsSection(emoji: String, title: String, desc: String,
                            initiallyExpanded: Boolean = false,
                            content: @Composable ColumnScope.() -> Unit) {
     var expanded by remember(title) { mutableStateOf(initiallyExpanded) }
-    // 1.74: luxury blood-glass card — gradient body, glowing border
-    // (brighter while open), medallion icon, chevron pill. Same
+    // 1.75: even more luxurious — real drawn artwork instead of the
+    // emoji glyph, travelling red sheen around the border, deeper
+    // blood-glass; «اسمك»/«عقل الغراب» get a hero treatment (bigger
+    // artwork medallion, larger title, blood accent). Same
     // sections/fields/functions; appearance only.
+    val hero = crow175HeroSection(title)
+    val sheenTransition = rememberInfiniteTransition(label = "cardSheen")
+    val sheenPhase by sheenTransition.animateFloat(0f, 1f,
+        infiniteRepeatable(tween(if (hero) 3800 else 5600,
+            easing = LinearEasing), RepeatMode.Restart), label = "phase")
     val radius = RoundedCornerShape(CROW174_CARD_RADIUS_DP.dp)
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         Column(Modifier.fillMaxWidth().padding(bottom = 14.dp)
@@ -482,12 +496,14 @@ fun Crow162SettingsSection(emoji: String, title: String, desc: String,
             .clip(radius)
             .background(crow174CardBrush(expanded))
             .border(1.dp, Blood.copy(alpha = crow174BorderAlpha(expanded)),
-                radius)) {
+                radius)
+            .crow175Sheen(CROW174_CARD_RADIUS_DP, sheenPhase,
+                expanded || hero)) {
             Row(Modifier.fillMaxWidth()
                 .clickable { expanded = !expanded }
                 .padding(horizontal = 16.dp, vertical = 15.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(50.dp)
+                Box(Modifier.size(if (hero) 60.dp else 54.dp)
                     .shadow(8.dp, CircleShape,
                         ambientColor = Blood.copy(alpha = 0.55f),
                         spotColor = Blood.copy(alpha = 0.55f))
@@ -497,12 +513,21 @@ fun Crow162SettingsSection(emoji: String, title: String, desc: String,
                         Blood.copy(alpha = crow174RingAlpha(expanded)),
                         CircleShape),
                     contentAlignment = Alignment.Center) {
-                    CrowEmojiText(emoji, 23)
+                    Crow175ArtImage(emoji, if (hero) 46 else 42)
                 }
                 Spacer(Modifier.width(13.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(title, color = Bone, fontSize = 16.5.sp,
+                    Text(title, color = Bone,
+                        fontSize = if (hero) 18.5.sp else 16.5.sp,
                         fontWeight = FontWeight.Bold)
+                    if (hero) {
+                        Spacer(Modifier.height(4.dp))
+                        Box(Modifier.width(46.dp).height(3.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(Brush.horizontalGradient(listOf(
+                                Color(0xFFFF5C74), Blood,
+                                Color.Transparent))))
+                    }
                     if (desc.isNotBlank()) {
                         Spacer(Modifier.height(2.dp))
                         Text(desc, color = Dim,
