@@ -1202,3 +1202,6 @@ CI ليس إثبات هاتف.
 و`ic_launcher` المفقود يُصلح تلقائياً بالفحص قبل الرفع وبباتش
 إصلاح السجل بنفس الكوميت. اختبار
 `crow160NeverStopsMidTaskNoEmptyProgress`. CI ليس إثبات هاتف.
+1.60.1 (versionCode 66): CI 1.60.0 فشل باختبار 1.59 — regex قفل
+AGP/Kotlin لم يطابق صيغة id("...") version فلم يُقفل جذر
+build.gradle.kts؛ أُصلح وتحقق محلياً (8.7.3/2.0.21).

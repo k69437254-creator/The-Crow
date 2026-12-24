@@ -171,11 +171,11 @@ private fun c159PinGradleBuild(content: String, flutter: Boolean,
     val kotlin = if (flutter) Crow159Pins.FLUTTER_KOTLIN
         else Crow159Pins.KOTLIN_VERSION
     val agpPinned = c.replace(
-        Regex("""(com\.android\.application["']?\s*(?:version\s*["']|:\s*["']?|classpath\s*["'][^"']*:))([0-9.]+)"""),
+        Regex("""(com\.android\.application["')]*\s*(?:version\s*["']|:\s*["']?|classpath\s*["'][^"']*:))([0-9.]+)"""),
         "$1$agp")
     if (agpPinned != c) { fixes += "gradle: قفل AGP على $agp"; c = agpPinned }
     val kotlinPinned = c.replace(
-        Regex("""(org\.jetbrains\.kotlin\.(?:android|plugin\.compose)["']?\s*(?:version\s*["']|:\s*["']?|classpath\s*["'][^"']*:))([0-9.]+)"""),
+        Regex("""(org\.jetbrains\.kotlin\.(?:android|plugin\.compose)["')]*\s*(?:version\s*["']|:\s*["']?|classpath\s*["'][^"']*:))([0-9.]+)"""),
         "$1$kotlin")
     if (kotlinPinned != c) { fixes += "gradle: قفل Kotlin على $kotlin"
         c = kotlinPinned }
