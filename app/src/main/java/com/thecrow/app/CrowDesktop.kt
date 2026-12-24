@@ -337,6 +337,9 @@ fun CrowDesktopScreen(store: CrowStore, back: () -> Unit,
         Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(
             Color.Transparent,
             Color.Black.copy(alpha = 0.34f)))))
+        // 1.76: living crow ambience — blood embers, fog, breathing
+        // glow — above the wallpaper, under the windows.
+        Crow176DesktopAmbience()
         Column(Modifier.fillMaxSize()) {
             // Frosted-glass top bar: Activities, Applications, live
             // clock pill, real VPN/Tor pills only when actually

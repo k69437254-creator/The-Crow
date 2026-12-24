@@ -3250,4 +3250,14 @@ class CrowTest {
             crow175EntranceDelayMs(99))
         assertTrue(crow175SheenAlpha(true) > crow175SheenAlpha(false))
     }
+
+    @Test fun crow176DesktopLuxuryNoEmptyHint() {
+        // «لا نوافذ مفتوحة» hint deleted in every state
+        assertFalse(crow176ShowEmptyHint(true))
+        assertFalse(crow176ShowEmptyHint(false))
+        // ember speeds vary by particle, glow stays in its band
+        assertTrue(crow176EmberSpeed(4) > crow176EmberSpeed(0))
+        assertTrue(crow176GlowAlpha(0.25f) in 0.16f..0.26f)
+        assertTrue(crow176GlowAlpha(0.75f) in 0.16f..0.26f)
+    }
 }

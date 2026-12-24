@@ -1,5 +1,11 @@
 package com.thecrow.app
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -196,6 +202,10 @@ fun Crow144StartMenu(apps: List<DesktopApp>,
                      open: (String) -> Unit,
                      close: () -> Unit) {
     val shape = RoundedCornerShape(26.dp)
+    val menuFx = rememberInfiniteTransition(label = "startMenuFx")
+    val menuSheen by menuFx.animateFloat(0f, 1f, infiniteRepeatable(
+        tween(5200, easing = LinearEasing), RepeatMode.Restart),
+        label = "sheen")
     Column(Modifier.fillMaxWidth(0.96f).fillMaxHeight(0.82f)
         .shadow(40.dp, shape, clip = false)
         .clip(shape)
@@ -204,6 +214,7 @@ fun Crow144StartMenu(apps: List<DesktopApp>,
             Color(0xFF12121C).copy(alpha = 0.96f),
             Color.Black.copy(alpha = 0.94f))))
         .border(1.dp, crow144Edge(), shape)
+        .crow175Sheen(26, menuSheen, true)
         .padding(horizontal = 14.dp, vertical = 10.dp)) {
         Row(Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.End) {
@@ -289,6 +300,14 @@ fun Crow144Taskbar(windows: List<Crow144Window>,
                    onSettings: () -> Unit) {
     val focused = crow144Focused(windows)?.appId
     val shape = RoundedCornerShape(22.dp)
+    // 1.76: travelling sheen + pulsing start ring, crow luxury.
+    val fx = rememberInfiniteTransition(label = "taskbarFx")
+    val sheenPhase by fx.animateFloat(0f, 1f, infiniteRepeatable(
+        tween(4600, easing = LinearEasing), RepeatMode.Restart),
+        label = "sheen")
+    val ringPulse by fx.animateFloat(0f, 1f, infiniteRepeatable(
+        tween(2000, easing = LinearEasing), RepeatMode.Restart),
+        label = "ring")
     // 1.72: bottom bar always visible, luxurious blood-glass.
     Row(Modifier.fillMaxWidth()
         .padding(horizontal = 8.dp, vertical = 8.dp)
@@ -302,10 +321,17 @@ fun Crow144Taskbar(windows: List<Crow144Window>,
             Blood.copy(alpha = 0.75f),
             Color.White.copy(alpha = 0.22f),
             Blood.copy(alpha = 0.35f))), shape)
+        .crow175Sheen(22, sheenPhase, true)
         .padding(horizontal = 10.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        // Start button: the crow itself.
+        // Start button: the crow itself, breathing blood ring.
+        Box(contentAlignment = Alignment.Center) {
+            Box(Modifier.size((40 + ringPulse * 14).dp)
+                .clip(CircleShape)
+                .border(1.5.dp,
+                    Blood.copy(alpha = (1f - ringPulse) * 0.75f),
+                    CircleShape))
         Box(Modifier.size(40.dp)
             .shadow(12.dp, CircleShape, clip = false)
             .clip(CircleShape)
@@ -316,6 +342,7 @@ fun Crow144Taskbar(windows: List<Crow144Window>,
             .clickable { onStart() },
             contentAlignment = Alignment.Center) {
             CrowAvatar(40)
+        }
         }
         Row(Modifier.weight(1f)
             .horizontalScroll(rememberScrollState()),
@@ -352,10 +379,7 @@ fun Crow144Taskbar(windows: List<Crow144Window>,
                                 Color(0xFFFF5C7A), Blood))))
                 }
             }
-            if (windows.isEmpty())
-                Text("لا نوافذ مفتوحة — اضغط الغراب أو أيقونة",
-                    color = Dim, fontSize = 11.sp, maxLines = 1,
-                    overflow = TextOverflow.Ellipsis)
+            // 1.76: the «لا نوافذ مفتوحة» hint is deleted (آرام).
         }
         // 1.73: professional two-line clock (time over date) in a
         // glass pill; «اتصال مباشر» in green with a live dot.
