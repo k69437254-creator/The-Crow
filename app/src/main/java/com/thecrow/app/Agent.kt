@@ -718,6 +718,53 @@ class CrowAgent(private val store: CrowStore) {
     private val computer = Computer(store.computer)
     private val github = GitHub { store.secrets.get("github_token") }
 
+    /** 1.54: Aram messages Crow WHILE a task runs. Immediate side
+     *  answer from his actual live state only; the running task
+     *  is never stopped, restarted or touched. A new instruction
+     *  is queued into the running task's next round. No tools, no
+     *  turn-state mutation, Iraqi only. */
+    suspend fun sideChat(text: String): String {
+        val kind = crow154SideKind(text)
+        if (kind == "instruction") Crow154Inbox.offer(text)
+        val snapshot = crow154LiveSnapshot(
+            CrowTaskState.header.value, LiveWork.currentTitle.value,
+            LiveWork.steps.map { it.title },
+            LiveWork.terminal.value, crow147PlanSummary(store))
+        val fallback = crow154SideFallback(snapshot, kind)
+        val key = store.secrets.get("azure_key")
+        val base = store.azureEndpoint.trim()
+            .replace(Regex("\\s+"), "").trimEnd('/')
+        if (key.isBlank() || base.isBlank()) return fallback
+        val msgs = JSONArray()
+        msgs.put(JSONObject().put("role", "system").put("content",
+            "أنت الغراب، وكيل آرام أويال، وشغال هسه على مهمة جارية " +
+            "ما توقفت. آرام راسلك أثناء شغلك. جاوبه فوراً وباختصار " +
+            "بلهجة عراقية صافية 100% على كلامه، وجوابك عن شغلك " +
+            "مبني فقط على حالتك الفعلية الحية التالية — لا تخترع " +
+            "تقدماً ولا نتيجة ولا تدّعي إيقافاً أو إنجازاً:\n" +
+            snapshot +
+            "\nإن كانت رسالته إضافة أو تعليمة جديدة أكّد باختصار " +
+            "إنها انضمت للمهمة الجارية وأنت مستمر. دون أدوات."))
+        msgs.put(JSONObject().put("role", "user").put("content", text))
+        val body = JSONObject().put("model", store.azureModel)
+            .put("messages", msgs).put("tool_choice", "none")
+            .put("temperature", 0.5)
+        return try {
+            val r = withContext(Dispatchers.IO) {
+                Http.request(chatUrlFor(base), "POST", body.toString(),
+                    mapOf("api-key" to key,
+                        "Authorization" to "Bearer $key",
+                        "Content-Type" to "application/json"), 30000) }
+            val t = JSONObject(r.second).optJSONArray("choices")
+                ?.optJSONObject(0)?.optJSONObject("message")
+                ?.optString("content")?.trim().orEmpty()
+            if (r.first in 200..299 && t.isNotBlank())
+                crow150IraqiRephrase(t) else fallback
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Throwable) { fallback }
+    }
+
     /** approval(title, detail) -> true/false ; login(url, reason) -> completed ; onEvent for live status */
     suspend fun run(history: List<Msg>, userText: String,
                     approval: suspend (String, String) -> Boolean,
@@ -1150,6 +1197,17 @@ class CrowAgent(private val store: CrowStore) {
             kotlinx.coroutines.currentCoroutineContext()
                 .ensureActive()
             round++
+            // 1.54: instructions Aram sent WHILE this task runs
+            // enter the same task now — absorbed, never a restart,
+            // never lost.
+            Crow154Inbox.drain().forEach { side ->
+                messages.put(JSONObject().put("role", "user")
+                    .put("content", "[رسالة آرام أثناء العمل — " +
+                        "إضافة/تعليمة للمهمة الجارية نفسها، نفّذها " +
+                        "ضمنها دون إيقاف أو إعادة من الصفر]\n$side"))
+                LiveWork.log("وصلته إضافة آرام أثناء العمل",
+                    side.take(200), "step")
+            }
             onEvent("thinking")
             val body = JSONObject().put("model", store.azureModel).put("messages", messages)
                 .put("tools", crow142SelectTools(crowTools(mcpTools), route142))

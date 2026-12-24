@@ -474,6 +474,28 @@ fun CrowApp() {
             messages.add(Msg("crow", where)); persist()
             return
         }
+        // 1.54: Aram messages Crow WHILE he works — answered at
+        // once from his actual live state, task never stopped or
+        // corrupted; a new instruction joins the running task.
+        if (busy && att == null && text.isNotEmpty()) {
+            input = ""
+            messages.add(Msg("user", text)); persist()
+            scope.launch {
+                val answer = try {
+                    withContext(Dispatchers.IO) { agent.sideChat(text) }
+                } catch (e: Throwable) {
+                    crow154SideFallback(crow154LiveSnapshot(
+                        CrowTaskState.header.value,
+                        LiveWork.currentTitle.value,
+                        LiveWork.steps.map { it.title },
+                        LiveWork.terminal.value,
+                        crow147PlanSummary(store)),
+                        crow154SideKind(text))
+                }
+                messages.add(Msg("crow", answer)); persist()
+            }
+            return
+        }
         if ((text.isEmpty() && att == null) || busy) return
         // 1.49: a new message does NOT by itself reopen the
         // computer after a stop. Only Aram's new explicit order
@@ -1239,17 +1261,26 @@ fun CrowApp() {
                         val pulse = rememberInfiniteTransition(label = "sendPulse")
                         val sendScale by pulse.animateFloat(1f, if (busy) 1.14f else 1.04f,
                             infiniteRepeatable(tween(420), RepeatMode.Reverse), label = "sendScale")
-                        // While busy the send button itself becomes the stop
-                        // (cancel) icon — no wide stop bar above the input.
+                        // 1.54: while busy with an empty input the
+                        // button is stop; the moment Aram types, it
+                        // becomes send again — he can message Crow
+                        // mid-work without stopping the task.
+                        val sideSend = busy && input.isNotBlank()
                         FloatingActionButton(
-                            onClick = { if (busy) stopWork() else send() },
-                            containerColor = if (busy) Color(0xFF2A0E18) else Blood,
+                            onClick = { if (busy && !sideSend)
+                                stopWork() else send() },
+                            containerColor = if (busy && !sideSend)
+                                Color(0xFF2A0E18) else Blood,
                             shape = CircleShape,
                             modifier = Modifier.size(52.dp).scale(sendScale)
                                 .border(1.dp, Blood, CircleShape)) {
-                            if (busy) Icon(Icons.Filled.Stop, "إيقاف المهمة",
-                                tint = Color(0xFFFF5C7A), modifier = Modifier.size(26.dp))
-                            else Icon(Icons.AutoMirrored.Filled.Send, "إرسال", tint = Color.White)
+                            if (busy && !sideSend)
+                                Icon(Icons.Filled.Stop, "إيقاف المهمة",
+                                    tint = Color(0xFFFF5C7A),
+                                    modifier = Modifier.size(26.dp))
+                            else Icon(Icons.AutoMirrored.Filled.Send,
+                                if (sideSend) "راسله أثناء العمل"
+                                else "إرسال", tint = Color.White)
                         }
                     }
                     if (showVpn) VpnCard(store, onConnect = { ar, en -> showVpn = false; connectVpn(ar, en) }) { showVpn = false }
@@ -2804,6 +2835,25 @@ fun CrowBrowserBox(modifier: Modifier = Modifier, showControl: Boolean = true,
         }
     }
     Box(modifier.clip(RoundedCornerShape(12.dp)).background(Panel2)) {
+        // 1.53: DuckDuckGo / blank pages NEVER appear in the live
+        // window (Aram's order) — only Linux, the computer and the
+        // sites he actually enters. Until a real page exists, the
+        // live activity feed shows his actual work instead.
+        if (!crow153RealPage(CrowBrowser.url.value,
+                CrowBrowser.loading.value) &&
+            CrowBrowser.popupView.value == null) {
+            Column(Modifier.fillMaxSize().padding(12.dp)
+                .verticalScroll(rememberScrollState())) {
+                Text(crow153FeedText(LiveWork.terminal.value,
+                        LiveWork.working.value,
+                        LiveWork.currentTitle.value,
+                        LiveWork.steps.map { it.title }),
+                    color = Color(0xFF9BE29B), fontSize = 12.sp,
+                    fontFamily = FontFamily.Monospace,
+                    lineHeight = 17.sp)
+            }
+            return@Box
+        }
         // The ONE real shared WebView: same page/cookies in card, live
         // screen and login card, renewing as Crow (or آرام) navigates.
         AndroidView(factory = { CrowBrowser.obtain(ctx) },

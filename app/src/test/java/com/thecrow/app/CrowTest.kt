@@ -2157,8 +2157,11 @@ class CrowTest {
         assertFalse(crow153RealPage("", false))
         assertFalse(crow153RealPage("about:blank", false))
         assertFalse(crow153RealPage("https://duckduckgo.com/", false))
-        assertTrue(crow153RealPage(
+        // DuckDuckGo never appears in the live window, ever.
+        assertFalse(crow153RealPage(
             "https://duckduckgo.com/html/?q=crow", false))
+        assertFalse(crow153RealPage(
+            "https://html.duckduckgo.com/html/?q=crow", true))
         assertTrue(crow153RealPage("https://github.com/x/y", true))
         // GitHub-API work belongs on the terminal feed, never an
         // empty browser page.
@@ -2166,5 +2169,43 @@ class CrowTest {
         assertEquals("terminal", crow143AppForTool("github_me"))
         assertTrue(crow153TerminalLine("github_me",
             org.json.JSONObject()).isNotBlank())
+    }
+
+    @Test fun crow154MessageWhileWorking() {
+        // Aram: «اكتبله ها وين وصلت او أي كلام آخر ويجاوبني بدون
+        // ما تخرب المهمة او يتوقف… يجاوبني على الشي الي يسويه
+        // بالفعل».
+        assertEquals("chat", crow154SideKind("ها وين وصلت"))
+        assertEquals("chat", crow154SideKind("شلونك حبيبي"))
+        assertEquals("chat", crow154SideKind("شنو جاي تسوي هسه؟"))
+        // Additions/corrections join the running task.
+        assertEquals("instruction",
+            crow154SideKind("ضيف زر تحميل هم"))
+        assertEquals("instruction",
+            crow154SideKind("غيّر اللون للأحمر"))
+        assertEquals("instruction",
+            crow154SideKind("بعد ما تخلص ارفعه على غيتهوب"))
+        assertEquals("instruction",
+            crow154SideKind("مو هيج، صلح الواجهة"))
+        // Snapshot is his actual live state only.
+        val snap = crow154LiveSnapshot("الغراب ينفّذ", "يكتب كوداً",
+            listOf("بدأ المهمة", "يستعمل أداة: computer_write"),
+            "$ ls\nMain.kt", "2/3 كتابة الكود")
+        assertTrue(snap.contains("يكتب كوداً"))
+        assertTrue(snap.contains("Main.kt"))
+        assertTrue(snap.contains("2/3"))
+        // Fallback answers from that state, task continues.
+        assertTrue(crow154SideFallback(snap, "chat")
+            .contains("ما وقفت"))
+        assertTrue(crow154SideFallback(snap, "instruction")
+            .contains("ضممتها للمهمة الجارية"))
+        // Inbox: queued mid-work, drained once, never duplicated.
+        Crow154Inbox.clear()
+        Crow154Inbox.offer("ضيف زر")
+        Crow154Inbox.offer("")
+        assertEquals(1, Crow154Inbox.pending())
+        assertEquals(listOf("ضيف زر"), Crow154Inbox.drain())
+        assertEquals(0, Crow154Inbox.pending())
+        assertTrue(Crow154Inbox.drain().isEmpty())
     }
 }

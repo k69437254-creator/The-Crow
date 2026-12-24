@@ -83,6 +83,10 @@ fun crow153FeedText(terminal: String, working: Boolean,
 fun crow153RealPage(url: String, loading: Boolean): Boolean {
     val u = url.trim().lowercase()
     if (u.isBlank() || u == "about:blank") return false
+    // Aram's order: DuckDuckGo never appears in the live window,
+    // ever — the window shows Linux, the computer and the sites
+    // he actually enters only.
+    if (u.contains("duckduckgo.com")) return false
     val bareHome = listOf(
         "https://duckduckgo.com", "https://duckduckgo.com/",
         "https://www.google.com", "https://www.google.com/",
