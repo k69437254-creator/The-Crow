@@ -1210,7 +1210,8 @@ fun CrowApp() {
                                 glideFlash = false
                             }
                         }
-                        AnimatedVisibility(visible = glideFlash,
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = glideFlash,
                             enter = fadeIn(tween(180)),
                             exit = fadeOut(tween(650))) {
                             Box(Modifier.fillMaxSize().background(
@@ -1233,9 +1234,7 @@ fun CrowApp() {
                                     (if (busy) 1 else 0)
                                 if (total > 0)
                                     listState.animateScrollToItem(
-                                        total - 1, 0,
-                                        tween(950, easing =
-                                            FastOutSlowInEasing))
+                                        total - 1)
                             }
                         }
                         // Popup computer ~45%; 1.49: zoom/control/
