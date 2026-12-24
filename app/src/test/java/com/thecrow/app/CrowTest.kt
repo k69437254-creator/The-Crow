@@ -2155,7 +2155,7 @@ class CrowTest {
         assertEquals("$ ls\nfile", crow153FeedText("$ ls\nfile",
             true, "x", emptyList()))
         assertTrue(crow153FeedText("", false, "", emptyList())
-            .contains("أوامر لينكس"))
+            .contains("Real Linux commands"))
         // Empty DuckDuckGo home is not real visible work; a real
         // page (or one loading) is.
         assertFalse(crow153RealPage("", false))
