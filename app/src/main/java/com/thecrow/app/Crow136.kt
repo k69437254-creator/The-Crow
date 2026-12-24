@@ -419,8 +419,19 @@ fun crow136MarkStopped(store: CrowStore, reason: String) {
     store.clearCheckpoint()
 }
 
-private fun crow136LoadSession(store: CrowStore): Crow136Session? {
-    val f = crow136SessionFile(store)
+private fun crow136LoadSession(store: CrowStore): Crow136Session? =
+    crow136LoadSessionFile(crow136SessionFile(store))
+
+/** 1.55: this model's OWN saved session (thread + history), or
+ *  null — never another model's. */
+private fun crow155LoadForHost(store: CrowStore,
+                               host: String): Crow136Session? {
+    if (host.isBlank()) return null
+    return crow136LoadSessionFile(File(store.computer,
+        "memory/model-sessions/${crow155SessionKey(host)}.json"))
+}
+
+private fun crow136LoadSessionFile(f: File): Crow136Session? {
     if (!f.exists()) return null
     return try {
         val o = JSONObject(f.readText())
@@ -483,6 +494,19 @@ private fun crow136SaveSession(store: CrowStore, s: Crow136Session) {
         val tmp = File(f.parentFile, "model-conversation.json.tmp")
         tmp.writeText(o.toString())
         if (!tmp.renameTo(f)) { f.writeText(o.toString()); tmp.delete() }
+        // 1.55: per-model session registry — this model's thread
+        // and history survive talking to any other model.
+        val host155 = s.host.ifBlank { CrowBrowser.hostOf(s.url) }
+        if (host155.isNotBlank()) {
+            val pf = File(store.computer,
+                "memory/model-sessions/" +
+                "${crow155SessionKey(host155)}.json")
+            pf.parentFile?.mkdirs()
+            val ptmp = File(pf.parentFile, pf.name + ".tmp")
+            ptmp.writeText(o.toString())
+            if (!ptmp.renameTo(pf)) {
+                pf.writeText(o.toString()); ptmp.delete() }
+        }
         // Checkpoint: process death / net drop resumes THIS session.
         // 1.41: a latched stop never re-saves a resume checkpoint,
         // even from the dying loop's last save after cancellation.
@@ -915,8 +939,29 @@ suspend fun crow136Tool(store: CrowStore, name: String,
         .toLongOrNull()?.takeIf { it > 0 }
         ?: crow151ParseDurationSec(goalArg) ?: 0L
 
+    // 1.55: returning to a model reopens ITS saved session —
+    // same thread URL, same history — unless Aram explicitly
+    // asked for a new thread. Other models' sessions untouched.
+    val targetHost155 = CrowBrowser.hostOf(urlArg)
+    val own155 = if (!crow155WantsNewThread(goalArg) &&
+        targetHost155.isNotBlank())
+        crow155LoadForHost(store, targetHost155) else null
     val s: Crow136Session
-    if (resume && saved != null) {
+    if (own155 != null && own155.exchanges.isNotEmpty()) {
+        s = own155
+        if (goalArg.isNotBlank()) s.goal = goalArg
+        if (firstMessage.isNotBlank()) s.pendingText = firstMessage
+        if (a.optString("max_rounds").isNotBlank())
+            s.maxRounds = crow136ParseCap(
+                a.optString("max_rounds"), 1000, 1, 5000)
+        if (s.phase in setOf("done", "cap", "blocked", "stopped"))
+            s.phase = if (s.lastReply.isNotBlank() &&
+                s.pendingText.isBlank()) "ready_to_reply"
+                else "ready_to_send"
+        LiveWork.log("يرجع لنفس جلسة ${s.host} المحفوظة",
+            "نفس الخيط ${s.url} و${s.exchanges.size} رسالة سابقة " +
+            "يعرفها؛ لا خيط جديد ولا خلط مع نموذج آخر", "step")
+    } else if (resume && saved != null) {
         s = saved
         if (goalArg.isNotBlank() &&
             !goalArg.contains("استأنف") &&
@@ -946,7 +991,7 @@ suspend fun crow136Tool(store: CrowStore, name: String,
     // onto the Qwen page as if both models were one. A different
     // target host is a NEW conversation: fresh state, real first
     // message, never waiting on the new model.
-    if (saved != null && s.url.isNotBlank()) {
+    if (saved != null && s.url.isNotBlank() && own155 == null) {
         val targetHost = CrowBrowser.hostOf(s.url)
         val savedHost = saved.host.ifBlank {
             CrowBrowser.hostOf(saved.url) }
@@ -1083,6 +1128,17 @@ suspend fun crow136Tool(store: CrowStore, name: String,
         while (true) {
             currentCoroutineContext().ensureActive()
             crow141CheckStop(store)
+            // 1.55: keep the REAL thread URL current (the page
+            // moves to /chat/<id> after the first send) so
+            // returning to this model reopens this exact thread.
+            val liveUrl155 = CrowBrowser.url.value
+            if (liveUrl155.isNotBlank() &&
+                CrowBrowser.hostOf(liveUrl155) == s.host &&
+                crow155ThreadReusable(liveUrl155, s.host) &&
+                liveUrl155 != s.url) {
+                s.url = liveUrl155
+                crow136SaveSession(store, s)
+            }
             // 1.51: real deadline — close inside the last stretch,
             // finish + report + saved lesson when the budget ends.
             val action151 = crow151DeadlineAction(

@@ -2208,4 +2208,30 @@ class CrowTest {
         assertEquals(0, Crow154Inbox.pending())
         assertTrue(Crow154Inbox.drain().isEmpty())
     }
+
+    @Test fun crow155PerModelSessionKept() {
+        // Aram: each model/agent keeps ITS session; returning
+        // reopens the same thread knowing their previous talk.
+        assertEquals("chat.deepseek.com",
+            crow155SessionKey("Chat.DeepSeek.com"))
+        assertTrue(crow155SessionKey("chat.qwen.ai") !=
+            crow155SessionKey("chat.deepseek.com"))
+        assertEquals("unknown", crow155SessionKey(""))
+        // Only an explicit new-thread order starts fresh.
+        assertTrue(crow155WantsNewThread(
+            "افتح محادثة جديدة مع ديب سيك"))
+        assertFalse(crow155WantsNewThread(
+            "راسل ديب سيك عن المشكلة"))
+        assertFalse(crow155WantsNewThread("استمر وياه"))
+        // Saved thread URL reusable only on the same host with a
+        // real thread path — never another model's thread.
+        assertTrue(crow155ThreadReusable(
+            "https://chat.deepseek.com/a/chat/s/abc123",
+            "chat.deepseek.com"))
+        assertFalse(crow155ThreadReusable(
+            "https://chat.deepseek.com/", "chat.deepseek.com"))
+        assertFalse(crow155ThreadReusable(
+            "https://chat.qwen.ai/c/xyz", "chat.deepseek.com"))
+        assertFalse(crow155ThreadReusable("", "chat.deepseek.com"))
+    }
 }
