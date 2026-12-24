@@ -1241,7 +1241,12 @@ class CrowAgent(private val store: CrowStore) {
                 messages.put(JSONObject().put("role", "user")
                     .put("content", "[رسالة آرام أثناء العمل — " +
                         "إضافة/تعليمة للمهمة الجارية نفسها، نفّذها " +
-                        "ضمنها دون إيقاف أو إعادة من الصفر]\n$side"))
+                        "ضمنها دون إيقاف أو إعادة من الصفر" +
+                        (if (crow163IsCorrection(side))
+                            "؛ هذا تنبيه/تصحيح مسار: عدّل المسار " +
+                            "للمهمة الصحيحة وأكملها حتى نتيجتها، " +
+                            "ممنوع التوقف بعده" else "") +
+                        "]\n$side"))
                 LiveWork.log("وصلته إضافة آرام أثناء العمل",
                     side.take(200), "step")
             }

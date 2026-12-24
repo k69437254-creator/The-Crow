@@ -42,6 +42,9 @@ object Crow154Inbox {
 fun crow154SideKind(text: String): String {
     val t = text.trim().lowercase()
     if (t.isBlank()) return "chat"
+    // 1.63: a mid-work correction joins the same task and the
+    // task continues — it is never chat and never a stop.
+    if (crow163IsCorrection(text)) return "instruction"
     val instructionHeads = listOf(
         "ضيف", "أضف", "اضف", "سوّي", "سوي", "نفذ", "نفّذ", "غيّر",
         "غير", "بدّل", "بدل", "عدّل", "عدل", "احذف", "امسح", "ارفع",

@@ -242,3 +242,20 @@ fun crow163LockDecision(lockedTarget: String, toolName: String,
         "و«$target» مهمة أخرى تنتظر دورها. ممنوع القفز بنص " +
         "الشغل؛ أكمل «$locked» وارجع بنتيجته أولاً.")
 }
+
+/**
+ * آرام correcting course mid-work («نحن نعمل على تطبيق الساعة وليس
+ * عجلة الحظ») is an instruction absorbed into the SAME task, which
+ * then continues to its result — never a stop, never a new task.
+ * General correction intent, not his exact wording.
+ */
+fun crow163IsCorrection(text: String): Boolean {
+    val t = text.trim().lowercase()
+    if (t.isBlank()) return false
+    return listOf("نعمل على", "نشتغل على", "شغلنا على", "مهمتنا",
+        "المهمة هي", "وليس", "مو على", "مو هذا", "مو هاي",
+        "قصدي", "أقصد", "اقصد", "انتبه", "نبهتك", "رجع على",
+        "ارجع للمهمة", "ارجع للشغل", "وين رحت", "ليش رحت",
+        "not that", "we are working on", "i meant")
+        .any { t.contains(it) }
+}

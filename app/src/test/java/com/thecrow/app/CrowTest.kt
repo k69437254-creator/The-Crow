@@ -2992,6 +2992,12 @@ class CrowTest {
             "github_push_one_commit", "clockmauytinaram").blocked)
         assertTrue(!crow163LockDecision("clockmauytinaram",
             "web_search", "fubamixxxxo").blocked)
+        // correction mid-work joins task, never stops it
+        assertTrue(crow163IsCorrection(
+            "نحن نعمل على تطبيق الساعة وليس عجلة الحظ"))
+        assertEquals("instruction", crow154SideKind(
+            "نحن نعمل على تطبيق الساعة وليس عجلة الحظ"))
+        assertTrue(!crow163IsCorrection("شلونك حبيبي"))
         // neighbours: ordinary object, no fake identity
         assertTrue(crow163ImageCandidates(
             "سيارة حمراء على طريق").isEmpty())
