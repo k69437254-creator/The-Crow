@@ -50,3 +50,52 @@ fun crow184DropStretchDp(progress: Float): Float =
 /** Drop alpha: bright at birth, fading as it falls. */
 fun crow184DropAlpha(progress: Float): Float =
     0.95f - progress.coerceIn(0f, 1f) * 0.55f
+
+/** Addition during execution (آرام, header screenshot):
+ * «يجب ان يظهر الكلام بالإنجليزي معه نقاط في النهاية ...
+ * وهذه النقاط تتدرج بالظهور . .. ... كدلالة على التحميل»
+ * — the status word shows in English with dots at its end
+ * appearing gradually . then .. then ... as a loading sign,
+ * in the header and the status bubble, every state,
+ * superseding the earlier no-dots rule. */
+
+/** Dots cycle: one full . .. ... round, milliseconds. */
+const val CROW184_DOTS_MS = 1200
+
+/** Gradually appearing dots for a phase 0..1: . .. ... */
+fun crow184Dots(phase: Float): String =
+    ".".repeat(1 + (phase.coerceIn(0f, 0.999f) * 3).toInt())
+
+/** Status word in English, every state (pure, testable).
+ * Detailed Arabic activity lines map by their leading verb;
+ * anything unrecognised still shows English, never Arabic. */
+fun crow184EnglishStatus(text: String): String {
+    val t = crow177StatusWordArabic(text)
+    val pairs = listOf(
+        "ينتظر موافقتك" to "Waiting for your approval",
+        "ينتظر تسجيل دخولك" to "Waiting for your login",
+        "ينتظر عودة النت" to "Waiting for connection",
+        "يفحص وينتظر" to "Checking",
+        "يفكّر" to "Thinking", "يفكر" to "Thinking",
+        "ينفّذ" to "Executing", "ينفذ" to "Executing",
+        "يفحص" to "Checking", "يتأكد" to "Verifying",
+        "يبحث" to "Searching", "يقرأ" to "Reading",
+        "يكتب" to "Writing", "يحلّل" to "Analyzing",
+        "يحلل" to "Analyzing", "يُولّد" to "Generating",
+        "يولّد" to "Generating", "يولد" to "Generating",
+        "ينتظر" to "Waiting", "يرسل" to "Sending",
+        "يتصفح" to "Browsing", "يبني" to "Building",
+        "يصلح" to "Fixing", "يرفع" to "Pushing",
+        "يثبّت" to "Installing", "يثبت" to "Installing",
+        "يراسل" to "Messaging", "يفتح" to "Opening",
+        "يشغّل" to "Running", "يشغل" to "Running",
+        "يستعرض" to "Reviewing", "ينشئ" to "Creating",
+        "يختبر" to "Testing", "يستعمل" to "Using",
+        "يجري محادثة" to "Conversing", "يحادث" to "Conversing",
+        "يستشير" to "Consulting", "ينزّل" to "Downloading",
+        "ينزل" to "Downloading", "يحمّل" to "Loading",
+        "يعمل" to "Working", "يشتغل" to "Working")
+    for ((ar, en) in pairs) if (t.startsWith(ar)) return en
+    return if (t.all { it.code < 128 }) t.ifBlank { "Working" }
+        else "Working"
+}

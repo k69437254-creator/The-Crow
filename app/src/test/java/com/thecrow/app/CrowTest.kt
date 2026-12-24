@@ -3263,10 +3263,10 @@ class CrowTest {
 
     @Test fun crow177StatusWordNoDotsAndCapsEmblem() {
         // three dots deleted from every state word
-        assertEquals("يفكّر", crow177StatusWord("الغراب يفكّر…"))
-        assertEquals("ينفّذ", crow177StatusWord("ينفّذ..."))
-        assertEquals("يفحص", crow177StatusWord("يفحص…"))
-        assertEquals("يكتب", crow177StatusWord(""))
+        assertEquals("Thinking", crow177StatusWord("الغراب يفكّر…"))
+        assertEquals("Executing", crow177StatusWord("ينفّذ..."))
+        assertEquals("Checking", crow177StatusWord("يفحص…"))
+        assertEquals("Writing", crow177StatusWord(""))
         assertFalse(crow177StatusWord("يبحث…").contains("…"))
         // shimmer travels across the word
         assertTrue(crow177ShimmerOffset(1f, 200f) >
@@ -3297,7 +3297,7 @@ class CrowTest {
         assertEquals(0L, crow179EntranceDelayMs(0))
         assertEquals(0L, crow179EntranceDelayMs(12))
         // status word itself unchanged, still without three dots
-        assertEquals("يفكّر", crow177StatusWord("الغراب يفكّر…"))
+        assertEquals("Thinking", crow177StatusWord("الغراب يفكّر…"))
     }
 
     @Test fun crow180LuxurySettingsBrainAndApps() {
@@ -3402,8 +3402,8 @@ class CrowTest {
     @Test fun crow184StatusBubblePreviousEffect() {
         // previous visual effect back, every state
         assertTrue(CROW184_STATUS_BUBBLE_MOTION)
-        assertEquals("ينفّذ", crow177StatusWord("ينفّذ"))
-        assertEquals("يفكّر", crow177StatusWord("الغراب يفكّر…"))
+        assertEquals("Executing", crow177StatusWord("ينفّذ"))
+        assertEquals("Thinking", crow177StatusWord("الغراب يفكّر…"))
         assertTrue(crow177ShimmerOffset(1f, 200f) >
             crow177ShimmerOffset(0f, 200f))
         assertEquals(CROW184_BREATHE_MIN,
@@ -3418,6 +3418,16 @@ class CrowTest {
             crow184DropStretchDp(0f))
         assertTrue(crow184DropAlpha(0f) >
             crow184DropAlpha(1f))
+        // English word + gradually appearing dots . .. ...
+        assertEquals(".", crow184Dots(0f))
+        assertEquals("..", crow184Dots(0.4f))
+        assertEquals("...", crow184Dots(0.8f))
+        assertEquals("Waiting for your approval",
+            crow184EnglishStatus("ينتظر موافقتك…"))
+        assertEquals("Building",
+            crow184EnglishStatus("يبني التطبيق بـGradle"))
+        assertEquals("Working",
+            crow184EnglishStatus("شيء آخر تماماً"))
         // rest stays static; composer/taskbar lines as before
         assertFalse(CROW179_DECORATIVE_MOTION)
         assertTrue(CROW183_COMPOSER_MOTION_AS_BEFORE)

@@ -47,7 +47,7 @@ import kotlin.math.sin
  */
 
 /** Status word with the three dots deleted, whatever the state. */
-fun crow177StatusWord(text: String): String {
+fun crow177StatusWordArabic(text: String): String {
     var t = crow173StatusOnly(text).trim()
     while (t.endsWith("…") || t.endsWith("...") || t.endsWith("..") ||
         t.endsWith(".")) {
@@ -56,6 +56,10 @@ fun crow177StatusWord(text: String): String {
     }
     return t.ifBlank { "يكتب" }
 }
+
+/** Status word in English (1.84 addition, آرام). */
+fun crow177StatusWord(text: String): String =
+    crow184EnglishStatus(text)
 
 /** Shimmer travel offset for a phase (pure, testable). */
 fun crow177ShimmerOffset(phase: Float, widthPx: Float): Float =
@@ -79,7 +83,12 @@ fun Crow177StatusWord(text: String, fontSizeSp: Int = 12) {
             RepeatMode.Restart), label = "breathe")
     val breathe = crow184BreatheScale(breathePhase)
     val travel = crow177ShimmerOffset(phase, 220f)
-    Text(word, maxLines = 1,
+    val dotsPhase by transition.animateFloat(
+        initialValue = 0f, targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            tween(CROW184_DOTS_MS, easing = LinearEasing),
+            RepeatMode.Restart), label = "dots")
+    Text(word + crow184Dots(dotsPhase), maxLines = 1,
         modifier = Modifier.graphicsLayer(
             scaleX = breathe, scaleY = breathe),
         style = TextStyle(
