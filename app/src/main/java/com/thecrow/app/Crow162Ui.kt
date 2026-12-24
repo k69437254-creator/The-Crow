@@ -48,6 +48,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import androidx.emoji2.bundled.BundledEmojiCompatConfig
 import androidx.emoji2.text.EmojiCompat
 import java.io.File
@@ -333,14 +335,19 @@ fun Crow162LongPressMenu(mine: Boolean, hasText: Boolean,
                          hasFile: Boolean, currentReaction: String,
                          onDismiss: () -> Unit,
                          onReact: (String) -> Unit,
-                         onReply: () -> Unit, onWrong: () -> Unit,
+                         onWrong: () -> Unit,
                          onCopy: () -> Unit, onSelect: () -> Unit,
-                         onShare: () -> Unit, onSaveFile: () -> Unit,
-                         onOpenFile: () -> Unit,
-                         onShareFile: () -> Unit) {
+                         onSaveFile: () -> Unit,
+                         onOpenFile: () -> Unit) {
     var more by remember { mutableStateOf(false) }
-    Dialog(onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    // 1.64: non-focusable Popup, NOT a Dialog window — opening the
+    // options while Crow works must never steal window focus from
+    // his live computer/browser or stop/silence his work. Reply is
+    // swipe-left on the bubble; share row removed (آرام's order).
+    Popup(alignment = Alignment.Center,
+        onDismissRequest = onDismiss,
+        properties = PopupProperties(focusable = false,
+            dismissOnBackPress = true, dismissOnClickOutside = true)) {
         CompositionLocalProvider(
             LocalLayoutDirection provides LayoutDirection.Rtl) {
             Box(Modifier.fillMaxSize()
@@ -414,13 +421,7 @@ fun Crow162LongPressMenu(mine: Boolean, hasText: Boolean,
                         .border(1.dp, Color(0xFF3D3D44),
                             RoundedCornerShape(24.dp))
                         .padding(vertical = 6.dp)) {
-                        Crow162MenuRow(Icons.Filled.Reply, "رد") {
-                            onDismiss(); onReply() }
                         if (!mine) {
-                            HorizontalDivider(
-                                color = Color.White.copy(alpha = 0.07f),
-                                modifier = Modifier.padding(
-                                    horizontal = 18.dp))
                             Crow162MenuRow(Icons.Filled.ThumbDown, "غلط",
                                 danger = true) { onDismiss(); onWrong() }
                         }
@@ -438,11 +439,6 @@ fun Crow162LongPressMenu(mine: Boolean, hasText: Boolean,
                             Crow162MenuRow(Icons.Filled.SelectAll,
                                 "تحديد") { onDismiss(); onSelect() }
                         }
-                        HorizontalDivider(
-                            color = Color.White.copy(alpha = 0.07f),
-                            modifier = Modifier.padding(horizontal = 18.dp))
-                        Crow162MenuRow(Icons.Filled.Share, "مشاركة") {
-                            onDismiss(); onShare() }
                         if (hasFile) {
                             HorizontalDivider(
                                 color = Color.White.copy(alpha = 0.07f),
@@ -456,13 +452,6 @@ fun Crow162LongPressMenu(mine: Boolean, hasText: Boolean,
                                     horizontal = 18.dp))
                             Crow162MenuRow(Icons.Filled.FolderOpen,
                                 "فتح الملف") { onDismiss(); onOpenFile() }
-                            HorizontalDivider(
-                                color = Color.White.copy(alpha = 0.07f),
-                                modifier = Modifier.padding(
-                                    horizontal = 18.dp))
-                            Crow162MenuRow(Icons.Filled.Share,
-                                "مشاركة الملف") {
-                                onDismiss(); onShareFile() }
                         }
                     }
                 }

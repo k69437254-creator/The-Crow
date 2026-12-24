@@ -220,7 +220,7 @@ class ScheduleWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
             val chat = store.loadChat().toMutableList()
             chat.add(Msg("crow", "⏰ نفّذت مهمتك المجدولة «$task»:\n$reply"))
             store.saveChat(chat)
-            CrowNotify.done(applicationContext, reply.ifBlank { "خلصت المهمة المجدولة يا سيدي 🐦‍⬛" })
+            CrowNotify.done(applicationContext, reply.ifBlank { "وصلتك نتيجة المهمة المجدولة يا سيدي 🐦‍⬛" })
             Result.success()
         } catch (e: Throwable) {
             val chat = store.loadChat().toMutableList()

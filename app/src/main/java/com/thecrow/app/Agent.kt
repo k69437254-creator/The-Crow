@@ -1227,6 +1227,10 @@ class CrowAgent(private val store: CrowStore) {
         var midTaskForces = 0
         val toolEvidence = mutableListOf<String>()
         var claimForces = 0
+        // 1.64: separate completion-claim counter — the shared
+        // claim counter was exhausted by review rounds, after
+        // which «خلصت» passed unproven (آرام live screenshot).
+        var completionForces = 0
         var forceToolRequired = explicitExecute
         var requiredFellBack = false
         var filterRetries = 0
@@ -1452,6 +1456,30 @@ class CrowAgent(private val store: CrowStore) {
                         .put("content", midStop))
                     continue
                 }
+                // 1.64: no false completion. A completion claim
+                // (or a blank reply on a tool task — the old
+                // «خلصت يا سيدي» fallback) needs evidence matching
+                // the task kind; otherwise he keeps working
+                // himself, and if still unproven he says so
+                // honestly with the task kept open.
+                val completionIssue = crow164CompletionIssue(text,
+                    toolEvidence, route142.kind, route142.needsTools,
+                    explicitExecute)
+                if (completionIssue != null) {
+                    if (!forceFinal && completionForces < 6) {
+                        completionForces++
+                        forceToolRequired = true
+                        onEvent("executing")
+                        LiveWork.log("ادعاء إنجاز بلا دليل — يُجبر على الإكمال بنفسه",
+                            text.take(200), "step")
+                        messages.put(msg)
+                        messages.put(JSONObject().put("role", "system")
+                            .put("content", completionIssue))
+                        continue
+                    }
+                    onEvent("writing")
+                    return crow164HonestIncomplete()
+                }
                 // 1.29 claim guard: an action claim with no real tool
                 // result this turn forces a real tool call; if the model
                 // still cannot prove it, the claim is honestly corrected.
@@ -1573,7 +1601,7 @@ class CrowAgent(private val store: CrowStore) {
                     else "issues:" + reviewIssues.size)
                 val finalText = crow163Address(
                     crow150IraqiRephrase(
-                        text.ifBlank { "خلصت يا سيدي." }),
+                        text.ifBlank { if (route142.needsTools || explicitExecute) crow164HonestIncomplete() else "تمام يا سيدي." }),
                     store.userName)
                 return if (networkNote.isNotBlank() &&
                     !finalText.contains("Tor")) networkNote + "\n" + finalText

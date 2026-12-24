@@ -3002,4 +3002,52 @@ class CrowTest {
         assertTrue(crow163ImageCandidates(
             "سيارة حمراء على طريق").isEmpty())
     }
+
+    @Test fun crow164LongPressSwipeMenuAndNoFalseCompletion() {
+        // 1) long-press options after a full 3 seconds
+        assertEquals(3000L, CROW164_LONG_PRESS_MS)
+        // 2) reply = swipe left only; right swipe never moves it
+        assertEquals(0f, crow164SwipeOffsetDp(40f))
+        assertEquals(-96f, crow164SwipeOffsetDp(-200f))
+        assertTrue(crow164SwipeTriggers(-72f))
+        assertFalse(crow164SwipeTriggers(-71f))
+        assertEquals(1f, crow164SwipeProgress(-90f))
+        // 4) no reply/share rows in options, any message class
+        for (mine in listOf(true, false))
+            for (hasText in listOf(true, false))
+                for (hasFile in listOf(true, false)) {
+                    val items = crow164MenuItems(mine, hasText, hasFile)
+                    assertFalse(items.contains("رد"))
+                    assertFalse(items.contains("مشاركة"))
+                    assertFalse(items.contains("مشاركة الملف"))
+                }
+        assertEquals(listOf("غلط", "نسخ", "تحديد"),
+            crow164MenuItems(false, true, false))
+        // 5) «خلصت يا سيدي» with only file-write evidence on a
+        // build task is a lie and must keep him working
+        val writeOnly = listOf(
+            "كُتب ملف pubspec [نتيجة منظمة 1.52: أداة=computer_write حالة=SUCCEEDED]")
+        assertTrue(crow164CompletionIssue("خلصت يا سيدي.",
+            writeOnly, "build", true, true) != null)
+        // blank reply on a tool task is unproven completion
+        assertTrue(crow164CompletionIssue("", writeOnly,
+            "task", true, true) != null)
+        // no evidence at all
+        assertTrue(crow164CompletionIssue("كملت", emptyList(),
+            "task", true, true) != null)
+        // last tool failed
+        assertTrue(crow164CompletionIssue("أنجزت",
+            listOf("فشل [نتيجة منظمة 1.52: أداة=linux_shell حالة=FAILED]"),
+            "task", true, true) != null)
+        // verified build success may be announced
+        assertEquals(null, crow164CompletionIssue("خلصت، البناء نجح",
+            writeOnly + "بناء Actions نجح success حالة=SUCCEEDED",
+            "build", true, true))
+        // honest not-done and ordinary chat are never blocked
+        assertEquals(null, crow164CompletionIssue(
+            "بعد ما خلصت، بعدني أشتغل", writeOnly, "build", true, true))
+        assertEquals(null, crow164CompletionIssue("خلصت قهوتي 😂",
+            emptyList(), "ordinary", false, false))
+        assertFalse(crow164HonestIncomplete().contains("خلصت يا"))
+    }
 }

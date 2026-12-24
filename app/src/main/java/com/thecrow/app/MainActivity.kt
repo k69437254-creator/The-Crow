@@ -51,12 +51,16 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.ui.text.font.FontWeight
@@ -75,6 +79,8 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import android.widget.VideoView
 import android.content.ContentValues
 import android.provider.MediaStore
@@ -806,7 +812,7 @@ fun CrowApp() {
                 status = CrowTaskState.header.value
                 // Keep checkpoint only when reply says it will auto-resume.
                 if (!willResume) store.clearCheckpoint()
-                CrowNotify.done(ctx, reply.ifBlank { "خلصت يا سيدي 🐦‍⬛" })
+                CrowNotify.done(ctx, reply.ifBlank { "وصلتك نتيجة مهمتك يا سيدي 🐦‍⬛" })
                 }
                 CrowWorkService.stop(ctx)
             }
@@ -1608,12 +1614,57 @@ fun MessageBubble(m: Msg, onReply: () -> Unit = {}, onReact: (String) -> Unit = 
     val ctx = LocalContext.current
     var menu by remember(m.time) { mutableStateOf(false) }
     var selecting by remember(m.time) { mutableStateOf(false) }
+    // 1.64: long-press options open only after a full 3 seconds
+    // (آرام's explicit timing), for the bubble and its attachment.
+    val baseVc164 = LocalViewConfiguration.current
+    val vc164 = remember(baseVc164) {
+        object : ViewConfiguration by baseVc164 {
+            override val longPressTimeoutMillis: Long
+                get() = CROW164_LONG_PRESS_MS
+        }
+    }
+    // 1.64: reply is swipe-the-message-left (no reply row in the
+    // options), with a blood-red crow reply badge revealed behind.
+    var swipeDp164 by remember(m.time) { mutableStateOf(0f) }
+    val density164 = LocalDensity.current
     Row(Modifier.fillMaxWidth().scale(0.92f + 0.08f * enter),
         horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
         if (!mine) { CrowAvatar(28); Spacer(Modifier.width(4.dp)) }
-        Box(Modifier.padding(bottom = if (m.reaction.isNotBlank()) 12.dp else 0.dp)) {
+        Box(Modifier.padding(bottom = if (m.reaction.isNotBlank()) 12.dp else 0.dp)
+            .pointerInput(m.time) {
+                detectHorizontalDragGestures(
+                    onDragEnd = {
+                        if (crow164SwipeTriggers(swipeDp164)) onReply()
+                        swipeDp164 = 0f
+                    },
+                    onDragCancel = { swipeDp164 = 0f },
+                    onHorizontalDrag = { change, dragAmount ->
+                        change.consume()
+                        swipeDp164 = crow164SwipeOffsetDp(swipeDp164 +
+                            dragAmount / density164.density)
+                    })
+            }) {
+        if (swipeDp164 < 0f) {
+            val prog164 = crow164SwipeProgress(swipeDp164)
+            Box(Modifier.align(Alignment.CenterEnd)
+                .padding(end = 6.dp)
+                .size((30 + 14 * prog164).dp)
+                .alpha(0.35f + 0.65f * prog164)
+                .shadow(6.dp, CircleShape)
+                .clip(CircleShape)
+                .background(Brush.radialGradient(listOf(
+                    Color(0xFFE01B3C), Color(0xFF5E0A1C))))
+                .border(1.dp, Blood.copy(alpha = 0.8f), CircleShape),
+                contentAlignment = Alignment.Center) {
+                Icon(Icons.Filled.Reply, "رد على الرسالة",
+                    tint = Color.White,
+                    modifier = Modifier.size(20.dp))
+            }
+        }
         val isImage = m.mime.startsWith("image/") && m.file.isNotBlank()
-        Column((if (isImage) Modifier.fillMaxWidth(0.96f)
+        CompositionLocalProvider(LocalViewConfiguration provides vc164) {
+        Column((Modifier.offset(x = swipeDp164.dp)) then
+            (if (isImage) Modifier.fillMaxWidth(0.96f)
             else Modifier.widthIn(min = 56.dp,
                 max = if (m.file.isNotBlank()) 348.dp else 320.dp)
                     .wrapContentWidth())
@@ -1628,16 +1679,19 @@ fun MessageBubble(m: Msg, onReply: () -> Unit = {}, onReact: (String) -> Unit = 
                 currentReaction = m.reaction,
                 onDismiss = { menu = false },
                 onReact = { e -> onReact(e) },
-                onReply = { onReply() },
                 onWrong = { onWrong() },
                 onCopy = { clipboard.setText(AnnotatedString(m.text)) },
                 onSelect = { selecting = true },
-                onShare = { shareMsg(ctx, m) },
                 onSaveFile = { saveFileToDownloads(ctx, File(m.file), m.mime) },
-                onOpenFile = { openFile(ctx, File(m.file), m.mime) },
-                onShareFile = { shareMsg(ctx, m) })
-            if (selecting) Dialog(onDismissRequest = { selecting = false }) {
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                onOpenFile = { openFile(ctx, File(m.file), m.mime) })
+            // 1.64: non-focusable popup like the options menu —
+            // never steals window focus from Crow's running work.
+            if (selecting) Popup(alignment = Alignment.Center,
+                onDismissRequest = { selecting = false },
+                properties = PopupProperties(focusable = false,
+                    dismissOnBackPress = true,
+                    dismissOnClickOutside = true)) {
+                Column(Modifier.fillMaxWidth(0.92f).clip(RoundedCornerShape(16.dp))
                     .background(Panel).padding(16.dp)) {
                     Text("تحديد النص", fontWeight = FontWeight.Bold, color = Bone)
                     Spacer(Modifier.height(8.dp))
@@ -1660,6 +1714,7 @@ fun MessageBubble(m: Msg, onReply: () -> Unit = {}, onReact: (String) -> Unit = 
             Row(Modifier.align(Alignment.End), verticalAlignment = Alignment.CenterVertically) {
                 Text(if (mine) "$time ✓✓" else time, color = Dim, fontSize = 10.sp)
             }
+        }
         }
         if (m.reaction.isNotBlank()) {
             // تفاعل بأسلوب آيفون: شارة دائرية تتداخل مع زاوية الفقاعة
