@@ -325,7 +325,7 @@ object CrowMedia {
     suspend fun createAudio(store: CrowStore, text: String): CreatedMedia {
         // 1.40: Iraqi voice — dialect-normalized text, ar-IQ voice
         // first, then any Arabic voice, honest fallback after.
-        val spoken = crow140IraqiSpeechText(text).take(600)
+        val spoken = crow140IraqiSpeechText(crow150IraqiRephrase(text)).take(600)
         val f = unique(store, "crow_voice", "wav")
         val ok = withTimeoutOrNull(40_000) {
             suspendCancellableCoroutine<Boolean> { cont ->

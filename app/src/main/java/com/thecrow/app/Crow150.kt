@@ -264,7 +264,7 @@ fun crow150VpnAllowed(userText: String, blockedSite: Boolean): Boolean =
  *  sensitivity or mere mention = never. */
 fun crow150TorAllowed(userText: String): Boolean {
     if (parseTorIntent(userText)?.action == "activate") return true
-    val t = normalizeArabic(userText)
+    val t = userText.lowercase()
     val darkTopic = listOf("الانترنت المظلم", "الإنترنت المظلم",
         "دارك ويب", "الدارك ويب", "dark web", "darkweb", "ديب ويب",
         "الديب ويب", "deep web", "ديب نت", "الديب نت", "دارك نت",
@@ -273,8 +273,8 @@ fun crow150TorAllowed(userText: String): Boolean {
     // Explicit request to search/enter it — not a question about it.
     val questionOnly = listOf("شنو", "ما هو", "شلون", "كيف", "ليش",
         "لماذا", "يعني", "رايك", "رأيك").any { t.contains(it) } &&
-        listOf("ابحث", "بحث", "دور", "فتش", "ادخل", "افتح", "روح",
-            "search", "open").none { t.contains(it) }
+        listOf("ابحث بال", "ابحث في", "بحث بال", "ادخل", "افتح",
+            "search the dark", "enter").none { t.contains(it) }
     if (questionOnly) return false
     return listOf("ابحث", "بحث", "دور", "فتش", "ادخل", "افتح", "روح",
         "شوف", "search", "open", "enter", "browse")
@@ -660,3 +660,66 @@ ${c150Header(name).prependIndent("            ")}
         }
     }
 """.trimIndent() + "\n"
+
+// ------------------------------------------------------------------
+// Pure Iraqi dialect (آرام: عراقي 100% دائماً، بلا خلط سعودي/خليجي/
+// سوري/مصري/فصحى رسمية). Reviewer detects foreign-dialect words and
+// the reply is rephrased Iraqi before delivery, text and voice alike.
+// ------------------------------------------------------------------
+
+private val C150_DIALECT_MAP = listOf(
+    // Levantine / Syrian
+    "شو" to "شنو", "هيك" to "هيج", "هلق" to "هسه", "لسا" to "بعد",
+    "بدي" to "اريد", "بدك" to "تريد", "منيح" to "زين", "كتير" to "هواي",
+    "شوي" to "شوية", "هلأ" to "هسه", "عنجد" to "صدك", "مشان" to "علمود", "كرمال" to "علمود", "ليش هيك" to "ليش هيج",
+    "شو بدك" to "شنو تريد", "كيفك" to "شلونك", "تمام التمام" to "كلش زين",
+    // Saudi / Gulf
+    "وش" to "شنو", "وشلونك" to "شلونك", "ابغى" to "اريد",
+    "أبغى" to "اريد", "ابي" to "اريد", "تبي" to "تريد",
+    "الحين" to "هسه", "حيل" to "كلش", "واجد" to "هواي",
+    "زين كذا" to "زين هيج", "كذا" to "هيج", "عشان" to "علمود",
+    "علشان" to "علمود", "يبغى" to "يريد",
+    "ودي" to "اريد", "تكفى" to "فدوة", "ابشر" to "تدلل",
+    "أبشر" to "تدلل", "حياك" to "هلا بيك", "وش فيه" to "شنو بيه",
+    // Egyptian
+    "ازيك" to "شلونك", "إزيك" to "شلونك", "عايز" to "اريد",
+    "عاوز" to "اريد", "دلوقتي" to "هسه", "كده" to "هيج",
+    "اوي" to "كلش", "أوي" to "كلش", "مش" to "مو",
+    "علشان كده" to "علمود هيج", "ليه" to "ليش", "فين" to "وين",
+    "ازاي" to "شلون", "إزاي" to "شلون", "كمان" to "هم",
+    "بس كده" to "بس هيج", // Formal fusha that sounds foreign in his chat
+    "ماذا" to "شنو", "لماذا" to "ليش", "كيف" to "شلون",
+    "الآن" to "هسه", "جداً" to "كلش", "كثيراً" to "هواي",
+    "أريد" to "اريد", "أستطيع" to "اكدر", "يمكنني" to "اكدر",
+    "سوف" to "راح", "لقد" to "", "إنني" to "اني",
+    "أنا" to "اني", "نحن" to "احنا", "يرجى" to "", "من فضلك" to "فدوة")
+
+/** Foreign-dialect words found in a reply (reviewer). Pure. */
+fun crow150DialectIssues(text: String): List<String> {
+    val words = text.split(Regex("[^\\p{L}]+")).filter { it.isNotBlank() }
+    return C150_DIALECT_MAP.map { it.first }
+        .filter { w -> if (w.contains(' ')) text.contains(w)
+            else words.contains(w) }
+        .distinct()
+}
+
+/** Deterministic Iraqi rephrase: every known foreign-dialect word
+ *  becomes its Iraqi equivalent; code/links/numbers untouched in
+ *  practice because replacements are whole Arabic words only. Pure. */
+fun crow150IraqiRephrase(text: String): String {
+    var t = text
+    // Longest phrases first so «علشان كده» wins over «علشان».
+    C150_DIALECT_MAP.sortedByDescending { it.first.length }
+        .forEach { (from, to) ->
+            t = t.replace(Regex("(?<![\\p{L}])" +
+                Regex.escape(from) + "(?![\\p{L}])"), to) }
+    return t.replace(Regex("[ \\t]{2,}"), " ")
+        .replace(" .", ".").replace(" ،", "،").trim()
+}
+
+fun crow150DialectNote(): String =
+    "لهجتك عراقية صافية 100% دائماً بكل رد نصي وصوتي، بلا أي خلط: " +
+    "لا سعودي ولا خليجي ولا سوري ولا مصري ولا فصحى رسمية. احجي مثل " +
+    "العراقي: شلونك، هسه، اريد، اكدر، خوش، كلش، هواي، شنو، ليش، " +
+    "وين، هيج، بعدين، ترا، ماكو، اكو، چا، فدوة، تدلل. مراجع يفحص " +
+    "ردك قبل تسليمه ويرفض أي كلمة من لهجة ثانية ويعيد صياغتها عراقياً."

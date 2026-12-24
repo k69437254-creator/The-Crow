@@ -2020,4 +2020,16 @@ class CrowTest {
         assertTrue(crow150TorAllowed("ادخل الديب نت"))
         assertFalse(crow150TorAllowed("افتح vpn على امريكا"))
     }
+    @Test fun crow150PureIraqiDialect() {
+        // Mixed Saudi/Gulf/Syrian/Egyptian/fusha is rejected and
+        // rephrased Iraqi; pure Iraqi passes untouched in meaning.
+        val mixed = "شو بدك؟ ابغى الحين كذا، عايز دلوقتي كده، ماذا تريد؟"
+        assertTrue(crow150DialectIssues(mixed).isNotEmpty())
+        val fixed = crow150IraqiRephrase(mixed)
+        assertTrue(fixed, crow150DialectIssues(fixed).isEmpty())
+        assertTrue(fixed.contains("شنو") && fixed.contains("هسه"))
+        val iraqi = "شلونك حبيبي؟ هسه اريد اساعدك، اكو هواي شغل خوش"
+        assertTrue(crow150DialectIssues(iraqi).isEmpty())
+        assertEquals(iraqi, crow150IraqiRephrase(iraqi))
+    }
 }

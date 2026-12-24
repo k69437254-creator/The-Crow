@@ -831,7 +831,8 @@ class CrowAgent(private val store: CrowStore) {
             val msgs149 = JSONArray()
             msgs149.put(JSONObject().put("role", "system").put(
                 "content", "أنت الغراب، وكيل آرام أويال. جاوب مباشرة " +
-                "وبسرعة بلهجة عراقية طبيعية قصيرة على كلام آرام، " +
+                "وبسرعة بلهجة عراقية صافية 100% قصيرة على كلام آرام " +
+                "بلا أي كلمة سعودية/خليجية/سورية/مصرية/فصحى، " +
                 "دون أدوات ودون ادعاء تنفيذ ودون تكرار كلامك السابق. " +
                 "إن سأل عن حالك أو اشتكى جاوبه كإنسان يفهمه."))
             history.takeLast(6).forEach {
@@ -855,7 +856,7 @@ class CrowAgent(private val store: CrowStore) {
                     ?.optJSONObject("message")
                     ?.optString("content")?.trim().orEmpty()
                 if (r149.first in 200..299 && text149.isNotBlank())
-                    text149
+                    crow150IraqiRephrase(text149)
                 else localFallback(userText)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
@@ -1359,8 +1360,15 @@ class CrowAgent(private val store: CrowStore) {
                 val invented = crow145InventedContext(text, userText,
                     history.filter { it.role == "user" }
                         .map { it.text }, toolEvidence)
+                val dialectIssues = crow150DialectIssues(text)
                 val reviewIssues = crow142Review(contract142, text,
                     toolEvidence) + invented + listOfNotNull(
+                    if (dialectIssues.isNotEmpty())
+                        "خلطت لهجات: كلمات مو عراقية (" +
+                            dialectIssues.joinToString("، ") +
+                            ") — أعد الصياغة بلهجة عراقية صافية 100% " +
+                            "بلا سعودي/خليجي/سوري/مصري/فصحى"
+                    else null) + listOfNotNull(
                     crow148AskContinueIssue(text, userText, toolEvidence),
                     crow148StopNarrationIssue(text, userText)) +
                     listOfNotNull(
@@ -1432,7 +1440,8 @@ class CrowAgent(private val store: CrowStore) {
                 onEvent("writing")
                 if (invented.isNotEmpty())
                     return crow145InventionCorrection()
-                val finalText = text.ifBlank { "خلصت يا سيدي." }
+                val finalText = crow150IraqiRephrase(
+                    text.ifBlank { "خلصت يا سيدي." })
                 return if (networkNote.isNotBlank() &&
                     !finalText.contains("Tor")) networkNote + "\n" + finalText
                 else finalText
