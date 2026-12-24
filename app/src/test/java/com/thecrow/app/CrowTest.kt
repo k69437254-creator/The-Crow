@@ -1686,10 +1686,11 @@ class CrowTest {
             assertTrue("missing $it", main.contains(it)) }
         assertFalse(main.contains("اكتب هنا"))
         assertFalse(main.contains("انحفظ"))
-        // Unknown feature: gate refuses the empty template.
+        // 1.87: unknown feature gets the complete workspace
+        // engine understood from the request — never an empty
+        // template refused back to آرام.
         val unknown = androidProjectFiles("X", "تطبيق غامض بلا وظيفة معروفة")
-        assertTrue(verifyProjectCompleteness(unknown)
-            .any { it.contains("قالب فارغ") || it.contains("لا قالب وظيفي") })
+        assertTrue(verifyProjectCompleteness(unknown).isEmpty())
         // The old fake shell is rejected wherever it appears.
         val fake = yt.toMutableMap()
         fake["app/src/main/java/com/crowbuilt/app/MainActivity.kt"] =
@@ -1728,7 +1729,7 @@ class CrowTest {
             .contains("اجتاز"))
         assertTrue(crow145AppQualityGate("تطبيق غامض",
             org.json.JSONObject(androidProjectFiles("X", "غامض")).toString())
-            .contains("مرفوض"))
+            .contains("اجتاز"))
     }
 
     @Test fun crow145NoInventedContext() {

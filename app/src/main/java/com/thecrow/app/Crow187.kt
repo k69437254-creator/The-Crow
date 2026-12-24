@@ -170,7 +170,8 @@ val CROW187_CATEGORIES = listOf(
 fun crow187Category(text: String): Crow187Category? {
     val t = crow162Normalize(text)
     return CROW187_CATEGORIES.firstOrNull { cat ->
-        cat.keys.any { k ->
+        cat.keys.any { rawKey ->
+            val k = crow162Normalize(rawKey)
             if (k.all { it.code < 128 })
                 Regex("\\b" + Regex.escape(k) + "\\b")
                     .containsMatchIn(t)
