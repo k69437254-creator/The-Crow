@@ -228,10 +228,20 @@ class Computer(private val root: File) {
                 if (proc.waitFor(300, TimeUnit.MILLISECONDS)) {
                     finished = true; break
                 }
+                // 1.53: stream output live, moment by moment —
+                // the terminal screen must move while he works.
+                try {
+                    if (outFile.isFile && outFile.length() > 0)
+                        LiveWork.streamOutput(
+                            outFile.readText(Charsets.UTF_8).takeLast(6000))
+                } catch (_: Throwable) { }
             }
         } finally { Crow149Processes.unregister(proc) }
         if (!finished) { proc.destroyForcibly(); return@withContext "انتهت المهلة (120 ثانية) وأُوقف الأمر." }
         val out = try { outFile.readText(Charsets.UTF_8).take(12000) } catch (e: Throwable) { "" }
+        // 1.53: even a fast command's real output lands on the
+        // live terminal (it never streamed if it ended <300ms).
+        if (out.isNotBlank()) LiveWork.streamOutput(out.takeLast(6000))
         "exit=${proc.exitValue()}\n$out"
     }
 }

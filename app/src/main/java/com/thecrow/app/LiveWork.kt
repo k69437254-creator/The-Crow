@@ -64,6 +64,16 @@ object LiveWork {
         log(if (isLinux) "لينكس يعمل" else "تيرمنال",
             "$ $command" + if (output.isNotBlank()) "\n${output.take(800)}" else "", "terminal")
     }
+    /** 1.53: a real activity/result line for terminal-surface work
+     *  that is not a shell command (code writing, builds, GitHub
+     *  API…) — the terminal window must show the actual work live,
+     *  never sit static and empty while Crow works. */
+    fun termActivity(line: String) {
+        if (stopped.value || line.isBlank()) return
+        activeSurface.value = "terminal"
+        terminal.value = (terminal.value + "\n" + line).takeLast(20000)
+        termBase = terminal.value
+    }
     /** مخرجات لينكس حية أثناء تنفيذ الأمر (تُبث من ملف المخرجات). */
     fun streamOutput(text: String) {
         if (stopped.value || text.isBlank()) return

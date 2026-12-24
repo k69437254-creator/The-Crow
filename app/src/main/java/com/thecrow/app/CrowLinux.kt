@@ -572,6 +572,10 @@ object CrowLinux {
         val out = try {
             outFile.readText(Charsets.UTF_8).take(16000)
         } catch (_: Throwable) { "" }
+        // 1.53: fast commands finish before the first stream poll;
+        // their real output must still land on the live terminal.
+        if (out.isNotBlank())
+            LiveWork.streamOutput(out.takeLast(6000))
         outFile.delete()
         return "exit=${proc.exitValue()} [Alpine Linux, fake root uid=0]\n$out"
     }

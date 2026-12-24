@@ -828,17 +828,32 @@ private fun DesktopFiles(store: CrowStore) {
 
 @Composable
 private fun DesktopBrowser(store: CrowStore, tor: Boolean) {
-    val ctx = LocalContext.current
-    // لا صفحة بيضاء ثابتة أبداً: متصفح فارغ يفتح صفحة حقيقية حية فوراً.
+    // 1.53: never an empty page presented as work. No auto-opened
+    // search-engine home page; when no real page is loaded/loading
+    // the live activity feed shows what Crow is actually doing,
+    // and the real page takes over the moment it exists.
     // بلا شريط عنوان/زر «اذهب» أعلى النافذة (طلب آرام): الصفحة وحدها
     // تملأ النافذة كلها، والتنقل من المحادثة/التحكم اللمسي.
-    LaunchedEffect(Unit) {
-        if (CrowBrowser.url.value.isBlank() ||
-            CrowBrowser.url.value == "about:blank") {
-            CrowBrowser.open(ctx, "https://duckduckgo.com/")
+    if (crow153RealPage(CrowBrowser.url.value,
+            CrowBrowser.loading.value)) {
+        CrowBrowserBox(Modifier.fillMaxSize())
+    } else {
+        Column(Modifier.fillMaxSize()
+            .clip(RoundedCornerShape(14.dp))
+            .background(Brush.verticalGradient(listOf(
+                Color(0xFF0A120A), Color(0xFF030503))))
+            .border(1.dp, Color(0xFF9BE29B).copy(alpha = 0.30f),
+                RoundedCornerShape(14.dp))
+            .padding(12.dp)
+            .verticalScroll(rememberScrollState())) {
+            Text(crow153FeedText(LiveWork.terminal.value,
+                    LiveWork.working.value,
+                    LiveWork.currentTitle.value,
+                    LiveWork.steps.map { it.title }),
+                color = Color(0xFF9BE29B), fontSize = 12.sp,
+                fontFamily = FontFamily.Monospace, lineHeight = 17.sp)
         }
     }
-    CrowBrowserBox(Modifier.fillMaxSize())
 }
 
 @Composable
@@ -1446,11 +1461,18 @@ private fun DesktopTerminal(store: CrowStore) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var command by remember { mutableStateOf("") }
-    var output by remember { mutableStateOf(LiveWork.terminal.value) }
-    // مخرجات الغراب الحية تصل هنا لحظة بلحظة أثناء عمله.
-    LaunchedEffect(LiveWork.terminal.value) {
-        if (LiveWork.terminal.value.isNotBlank())
-            output = LiveWork.terminal.value
+    var manualOutput by remember { mutableStateOf("") }
+    // 1.53: bind directly to the live state — commands and output
+    // appear moment by moment; while Crow works and nothing has
+    // reached the terminal yet, the live activity feed shows
+    // instead of a static empty screen.
+    val output = manualOutput.ifBlank {
+        crow153FeedText(LiveWork.terminal.value, LiveWork.working.value,
+            LiveWork.currentTitle.value,
+            LiveWork.steps.map { it.title }) }
+    // Agent work takes the screen back from a manual run's output.
+    LaunchedEffect(LiveWork.terminal.value, LiveWork.working.value) {
+        if (LiveWork.working.value) manualOutput = ""
     }
     val termScroll = rememberScrollState()
     LaunchedEffect(output) { termScroll.scrollTo(termScroll.maxValue) }
@@ -1458,7 +1480,7 @@ private fun DesktopTerminal(store: CrowStore) {
         Text("⌨️ Terminal — Linux root@crow", color = Color(0xFF9BE29B),
             fontWeight = FontWeight.Bold, fontSize = 15.sp)
         SelectionContainer {
-            Text(output.ifBlank { "أوامر لينكس حقيقية داخل بيئة الغراب (روت وهمي داخلها فقط)." },
+            Text(output,
                 color = Color(0xFF9BE29B), fontSize = 12.sp,
                 fontFamily = FontFamily.Monospace, lineHeight = 17.sp,
                 modifier = Modifier.weight(1f).fillMaxWidth()
@@ -1478,7 +1500,7 @@ private fun DesktopTerminal(store: CrowStore) {
             Spacer(Modifier.width(6.dp))
             Button(onClick = {
                 scope.launch {
-                    output = try { CrowLinux.shell(ctx, command) }
+                    manualOutput = try { CrowLinux.shell(ctx, command) }
                     catch (e: Throwable) {
                         "تعذّر تنفيذ الأمر: ${e.message ?: e.javaClass.simpleName}" }
                 }

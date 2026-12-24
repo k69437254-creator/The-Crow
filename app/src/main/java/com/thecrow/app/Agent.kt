@@ -1495,6 +1495,10 @@ class CrowAgent(private val store: CrowStore) {
                         "المدخلات في هذه المهمة. الدليل: $hit152"
                 else execute(name, args, approval, login,
                     onAttachment, onReaction)
+                // 1.53: real result lands in the live terminal the
+                // moment the tool finishes — visible work, not a
+                // frozen screen.
+                LiveWork.termActivity(crow153ResultLine(name, result))
                 val classified152 = crow152Classify(name, result)
                 if (crow152IsExternalTool(name) && hit152 == null)
                     crow152LedgerRecord(store, key152, name,
@@ -1862,13 +1866,17 @@ suspend fun execute(name: String, a: JSONObject,
                     }
                 }
                 else -> when (name) {
-                "web_search" -> { LiveWork.browser("https://www.google.com/search?q=" +
-                    java.net.URLEncoder.encode(a.optString("query"), "UTF-8"))
+                // 1.53: background search/fetch is API work, not a
+                // browser page — it must not switch the live window
+                // to an empty/stale page. Log the real activity only.
+                "web_search" -> { LiveWork.log("يبحث فعلياً",
+                    a.optString("query"), "step")
                     val viaTor = TorState.active.value
                     (if (viaTor) "بحثت عبر Tor (الوكيل يستخدم Tor، خروج " +
                         "${TorState.exitIp.value}).\n" else "") +
                         WebTools.search(a.optString("query"), viaTor) }
-                "web_fetch" -> { LiveWork.browser(a.optString("url"))
+                "web_fetch" -> { LiveWork.log("يجلب صفحة فعلياً",
+                    a.optString("url"), "step")
                     val viaTor = TorState.active.value
                     (if (viaTor) "جلبت عبر Tor (الوكيل يستخدم Tor، خروج " +
                         "${TorState.exitIp.value}).\n" else "") +

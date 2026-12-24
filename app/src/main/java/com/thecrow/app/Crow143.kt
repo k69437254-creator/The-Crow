@@ -46,10 +46,13 @@ fun crow143AppForTool(name: String): String? {
             "github_push_one_commit", "github_create_or_update_file",
             "apk_analyze", "analyze_code", "create_file",
             "computer_write", "computer_edit") -> "terminal"
-        // GitHub work is seen in his real browser using GitHub
-        // itself, never the desktop GitHub app (آرام's order:
-        // desktop apps work silently in the background).
-        n.startsWith("github_") || n == "github" -> "browser"
+        // 1.53: GitHub-API work happens over the API, not in the
+        // browser — switching to the browser showed whatever stale
+        // or empty page was there (Aram's empty DuckDuckGo). It
+        // shows on the live terminal feed; a real browser
+        // navigation still switches surfaces by itself when an
+        // actual page starts loading. Never the desktop GitHub app.
+        n.startsWith("github_") || n == "github" -> "terminal"
         // Live browser work: the real page he is in.
         n.startsWith("browser_") || n.startsWith("real_") ||
             n in setOf("full_browser", "screen_vision",
@@ -122,6 +125,10 @@ fun crow143ShowForTool(name: String, args: JSONObject): Boolean {
                 "social_conversation", "consult_model"))
             "conversation" else app
     LiveWork.activeSurface.value = app
+    // 1.53: the terminal surface must show this tool's real work
+    // the moment it opens — never a static empty screen.
+    if (app == "terminal")
+        LiveWork.termActivity(crow153TerminalLine(name, args))
     CrowPresence.show(app, byAgentUse = true)
     return CrowPresence.popupOpen.value
 }
