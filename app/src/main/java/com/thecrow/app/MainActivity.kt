@@ -1161,7 +1161,7 @@ fun CrowApp() {
                         LazyColumn(state = listState, modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                             contentPadding = PaddingValues(vertical = 10.dp)) {
-                            items(messages) { m -> MessageBubble(m,
+                            items(messages) { m -> MessageBubble(m, userName = store.userName,
                                 onOpenLink = { url ->
                                     // Link cards open inside Crow's own
                                     // computer/browser, never external.
@@ -1763,7 +1763,8 @@ fun ApprovalCard(title: String, detail: String,
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun MessageBubble(m: Msg, onReply: () -> Unit = {}, onReact: (String) -> Unit = {},
+fun MessageBubble(m: Msg, userName: String = "",
+                  onReply: () -> Unit = {}, onReact: (String) -> Unit = {},
                   onOpenLink: (String) -> Unit = {},
                   onWrong: () -> Unit = {}) {
     val mine = m.role == "user"
@@ -1874,7 +1875,8 @@ fun MessageBubble(m: Msg, onReply: () -> Unit = {}, onReact: (String) -> Unit = 
             }
             Crow162QuoteInBubble(m.quote, m.quoteRole)
             if (m.file.isNotBlank()) AttachmentView(m) { menu = true }
-            if (m.text.isNotBlank()) RichText(m.text, onOpenLink)
+            if (m.text.isNotBlank()) RichText(m.text, onOpenLink,
+                if (mine) "" else userName)
             Row(Modifier.align(Alignment.End), verticalAlignment = Alignment.CenterVertically) {
                 Text(if (mine) "$time ✓✓" else time, color = Dim, fontSize = 10.sp)
             }
@@ -1905,14 +1907,17 @@ fun MessageBubble(m: Msg, onReply: () -> Unit = {}, onReact: (String) -> Unit = 
  * computer exactly like the link cards below (which stay untouched) —
  * alongside **bold** and `code` spans, all bidi-isolated.
  */
-fun inlineAnnotated(text: String, onOpenLink: (String) -> Unit = {}):
-        AnnotatedString = buildAnnotatedString { appendInline(text, onOpenLink) }
+fun inlineAnnotated(text: String, onOpenLink: (String) -> Unit = {},
+                    userName: String = ""):
+        AnnotatedString = buildAnnotatedString {
+            appendInline(text, onOpenLink, userName) }
 
 private fun AnnotatedString.Builder.appendInline(
-        text: String, onOpenLink: (String) -> Unit) {
+        text: String, onOpenLink: (String) -> Unit,
+        userName: String = "") {
     var last = 0
     for (link in inlineLinks(text)) {
-        appendInlinePlain(text.substring(last, link.start), onOpenLink)
+        appendInlinePlain(text.substring(last, link.start), onOpenLink, userName)
         withLink(LinkAnnotation.Clickable(
             tag = link.url,
             styles = TextLinkStyles(
@@ -1926,20 +1931,41 @@ private fun AnnotatedString.Builder.appendInline(
         }
         last = link.end
     }
-    appendInlinePlain(text.substring(last), onOpenLink)
+    appendInlinePlain(text.substring(last), onOpenLink, userName)
+}
+
+// 1.70: the current user's name, when Crow writes it, in sharp
+// red bold — any user name, every occurrence in his messages.
+private fun AnnotatedString.Builder.appendNameHighlighted(
+        text: String, userName: String) {
+    val ranges = crow169NameRanges(text, userName)
+    if (ranges.isEmpty()) { append(bidiIsolate(text)); return }
+    var last = 0
+    for (r in ranges) {
+        if (r.first > last) append(bidiIsolate(
+            text.substring(last, r.first)))
+        withStyle(SpanStyle(color = Color(0xFFFF1F3D),
+            fontWeight = FontWeight.Bold)) {
+            append(bidiIsolate(text.substring(r.first, r.last + 1)))
+        }
+        last = r.last + 1
+    }
+    if (last < text.length) append(bidiIsolate(text.substring(last)))
 }
 
 private fun AnnotatedString.Builder.appendInlinePlain(
-        text: String, onOpenLink: (String) -> Unit) {
+        text: String, onOpenLink: (String) -> Unit,
+        userName: String = "") {
     val pattern = Regex("\\*\\*(.+?)\\*\\*|`([^`]+)`")
     var last = 0
     for (m in pattern.findAll(text)) {
-        append(bidiIsolate(stripInline(text.substring(last, m.range.first))
-            .replace("**", "")))
+        appendNameHighlighted(stripInline(
+            text.substring(last, m.range.first)).replace("**", ""),
+            userName)
         if (m.groupValues[1].isNotEmpty()) {
             withStyle(SpanStyle(fontWeight = FontWeight.Bold,
                 color = Color(0xFFFFD9E0))) {
-                appendInline(m.groupValues[1], onOpenLink)
+                appendInline(m.groupValues[1], onOpenLink, userName)
             }
         } else {
             withStyle(SpanStyle(fontFamily = FontFamily.Monospace,
@@ -1948,7 +1974,8 @@ private fun AnnotatedString.Builder.appendInlinePlain(
         }
         last = m.range.last + 1
     }
-    append(bidiIsolate(stripInline(text.substring(last)).replace("**", "")))
+    appendNameHighlighted(stripInline(text.substring(last))
+        .replace("**", ""), userName)
 }
 
 /**
@@ -1957,7 +1984,8 @@ private fun AnnotatedString.Builder.appendInlinePlain(
  * English runs are bidi-isolated so mixed sentences stay readable.
  */
 @Composable
-fun RichText(raw: String, onOpenLink: (String) -> Unit = {}) {
+fun RichText(raw: String, onOpenLink: (String) -> Unit = {},
+             userName: String = "") {
     val ctx = LocalContext.current
     val clipboard = LocalClipboardManager.current
     val rtl = isArabicDominant(raw)
@@ -1966,15 +1994,16 @@ fun RichText(raw: String, onOpenLink: (String) -> Unit = {}) {
         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
             parseBlocks(raw).forEach { block ->
                 when (block) {
-                    is Block.Heading -> Text(inlineAnnotated(block.text, onOpenLink), color = Color(0xFFE01B3C),
+                    is Block.Heading -> Text(inlineAnnotated(block.text, onOpenLink, userName), color = Color(0xFFE01B3C),
                         fontSize = when (block.level) { 1 -> 19.sp; 2 -> 17.sp; else -> 15.sp },
                         fontWeight = FontWeight.Bold, lineHeight = 23.sp,
                         textAlign = TextAlign.Start)
                     is Block.Para -> if (crow162HasEmoji(block.text) &&
+                        crow169NameRanges(block.text, userName).isEmpty() &&
                         !block.text.contains("**") && !block.text.contains("`") &&
                         !block.text.contains("http"))
                         Crow162EmojiParagraph(block.text, Bone, 15, 22, rtl)
-                    else Text(inlineAnnotated(block.text, onOpenLink), color = Bone,
+                    else Text(inlineAnnotated(block.text, onOpenLink, userName), color = Bone,
                         fontSize = 15.sp, lineHeight = 22.sp,
                         textAlign = TextAlign.Start)
                     is Block.Bullet -> Row {
@@ -1982,13 +2011,13 @@ fun RichText(raw: String, onOpenLink: (String) -> Unit = {}) {
                             color = Blood, fontSize = 13.sp)
                         else CrowEmojiText("🩸", 12)
                         Spacer(Modifier.width(6.dp))
-                        Text(inlineAnnotated(block.text, onOpenLink), color = Bone, fontSize = 15.sp,
+                        Text(inlineAnnotated(block.text, onOpenLink, userName), color = Bone, fontSize = 15.sp,
                             lineHeight = 22.sp, textAlign = TextAlign.Start)
                     }
                     is Block.Quote -> Row(Modifier.fillMaxWidth()
                         .clip(RoundedCornerShape(8.dp)).background(Color(0xFF1E0A12))
                         .padding(8.dp)) {
-                        Text(inlineAnnotated(block.text, onOpenLink), color = Dim, fontSize = 14.sp,
+                        Text(inlineAnnotated(block.text, onOpenLink, userName), color = Dim, fontSize = 14.sp,
                             lineHeight = 20.sp, textAlign = TextAlign.Start)
                     }
                     is Block.Divider -> HorizontalDivider(color = Color(0xFF3A1220))
@@ -2022,7 +2051,7 @@ fun RichText(raw: String, onOpenLink: (String) -> Unit = {}) {
                         Row(Modifier.fillMaxWidth().background(Color(0xFF2A0E18))
                             .padding(horizontal = 8.dp, vertical = 6.dp)) {
                             block.header.forEach { cell ->
-                                Text(inlineAnnotated(cell, onOpenLink), color = Color(0xFFFFD9E0),
+                                Text(inlineAnnotated(cell, onOpenLink, userName), color = Color(0xFFFFD9E0),
                                     fontSize = 13.sp, fontWeight = FontWeight.Bold,
                                     modifier = Modifier.weight(1f), textAlign = TextAlign.Start)
                             }
@@ -2032,7 +2061,7 @@ fun RichText(raw: String, onOpenLink: (String) -> Unit = {}) {
                                 .background(if (ri % 2 == 0) Color.Transparent else Color(0xFF140810))
                                 .padding(horizontal = 8.dp, vertical = 5.dp)) {
                                 block.header.indices.forEach { ci ->
-                                    Text(inlineAnnotated(row.getOrElse(ci) { "" }, onOpenLink), color = Bone,
+                                    Text(inlineAnnotated(row.getOrElse(ci) { "" }, onOpenLink, userName), color = Bone,
                                         fontSize = 13.sp, lineHeight = 18.sp,
                                         modifier = Modifier.weight(1f), textAlign = TextAlign.Start)
                                 }

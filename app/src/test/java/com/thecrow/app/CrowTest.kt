@@ -3119,5 +3119,11 @@ class CrowTest {
         assertTrue(crow169ShowSend("سلام", false, false))
         assertTrue(crow169ShowSend("", true, false))
         assertTrue(crow169ShowSend("", false, true))
+        // user name highlighted wherever Crow writes it
+        assertEquals(2, crow169NameRanges(
+            "تمام يا آرام، سمعتك يا آرام", "آرام").size)
+        assertEquals(1, crow169NameRanges("أهلاً سارة", "سارة").size)
+        assertTrue(crow169NameRanges("أهلاً", "آرام").isEmpty())
+        assertTrue(crow169NameRanges("أهلاً آرام", "").isEmpty())
     }
 }

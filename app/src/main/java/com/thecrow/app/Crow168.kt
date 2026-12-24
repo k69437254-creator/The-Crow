@@ -25,3 +25,16 @@ const val CROW168_IMAGE_THUMB_MAX_DP = 184
 fun crow169ShowSend(input: String, hasAttachment: Boolean,
                    busy: Boolean): Boolean =
     input.isNotBlank() || hasAttachment || busy
+
+/** 1.70: every occurrence range of the current user's name. */
+fun crow169NameRanges(text: String, userName: String): List<IntRange> {
+    val name = userName.trim()
+    if (name.length < 2 || text.isEmpty()) return emptyList()
+    val out = mutableListOf<IntRange>()
+    var i = text.indexOf(name)
+    while (i >= 0) {
+        out += i until i + name.length
+        i = text.indexOf(name, i + name.length)
+    }
+    return out
+}
