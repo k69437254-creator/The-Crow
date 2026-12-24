@@ -174,8 +174,11 @@ fun crow147ParsePlan(text: String): Crow147Plan? {
         // the page first and no VPN step already opens it.
         if (openAt >= 0 || loginAt >= 0)
             // Order by where the SITE is spoken, not the open verb:
-            // «افتح vpn … نسجل دخول بالتلجرام» opens VPN first.
-            found += siteAt to
+            // «افتح vpn … نسجل دخول بالتلجرام» opens VPN first, and
+            // opening the site always precedes its login step even
+            // when «نسجل دخول بال…» is spoken before the site name.
+            found += (if (loginAt >= 0) minOf(siteAt, loginAt - 1)
+                else siteAt) to
                 Crow147Step(Crow147Kind.OPEN,
                     "أفتح ${site.first} من متصفحي", site.second)
         if (loginAt >= 0)
