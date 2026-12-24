@@ -1792,4 +1792,62 @@ class CrowTest {
         assertFalse(l.contains("hunter2secret"))
         assertTrue(l.length <= 45)
     }
+
+    @Test fun crow147SequentialTrackingPlan() {
+        // Aram's literal example: VPN country -> open Telegram in
+        // browser -> sign in, numbered in his spoken order.
+        val plan = crow147ParsePlan(
+            "افتح vpn على دولة امريكا خلينا نسجل دخول بالتلجرام على حسابي")
+        assertNotNull(plan)
+        assertEquals(3, plan!!.steps.size)
+        assertEquals(Crow147Kind.VPN, plan.steps[0].kind)
+        assertTrue(plan.steps[0].target.contains("United States"))
+        assertEquals(Crow147Kind.OPEN, plan.steps[1].kind)
+        assertTrue(plan.steps[1].target.contains("web.telegram.org"))
+        assertEquals(Crow147Kind.LOGIN, plan.steps[2].kind)
+        assertTrue(plan.deterministic)
+        val rendered = crow147PlanText(plan)
+        assertTrue(rendered.contains("1-"))
+        assertTrue(rendered.contains("3-"))
+        // Neighbors of the same class: other site/country/order.
+        val p2 = crow147ParsePlan(
+            "شغل vpn المانيا ثم افتح انستغرام وسجل دخول")
+        assertNotNull(p2)
+        assertEquals(Crow147Kind.VPN, p2!!.steps[0].kind)
+        assertTrue(p2.steps[0].target.contains("Germany"))
+        assertEquals(Crow147Kind.LOGIN, p2.steps.last().kind)
+        // Mere mention / question / single action: no plan hijack.
+        assertNull(crow147ParsePlan("شنو رأيك بالـvpn وتيليغرام؟"))
+        assertNull(crow147ParsePlan("افتح تيليغرام"))
+        assertNull(crow147ParsePlan("سولف لي عن VPN"))
+        // Generic multi-clause request still gets a tracked plan.
+        val g = crow147ParsePlan(
+            "راجع ملفات المشروع ثم لخص الأخطاء وبعدها اقترح إصلاحاً")
+        assertNotNull(g)
+        assertFalse(g!!.deterministic)
+        assertTrue(g.steps.size >= 2)
+        // Waiting answer recognition: phone/code/permission.
+        val waiting = crow147ParsePlan(
+            "افتح vpn على دولة امريكا خلينا نسجل دخول بالتلجرام على حسابي")!!
+        waiting.status = "waiting"; waiting.needKind = "code"
+        waiting.current = 2
+        assertTrue(crow147IsAnswer(waiting, "12345"))
+        assertFalse(crow147IsAnswer(waiting, "شنو صار؟"))
+        waiting.needKind = "phone"
+        assertTrue(crow147IsAnswer(waiting, "+9647701234567"))
+        waiting.needKind = "permission"
+        assertTrue(crow147IsAnswer(waiting, "تم"))
+        // A new multi-step order replaces a parked plan.
+        waiting.needKind = "code"
+        assertFalse(crow147IsAnswer(waiting,
+            "افتح vpn على دولة المانيا خلينا نسجل دخول بانستغرام على حسابي"))
+        // Persistence shape round-trips without any secret answer.
+        val json = waiting.toJson().toString()
+        assertFalse(json.contains("\"code\":\"12345\""))
+        val back = Crow147Plan.fromJson(org.json.JSONObject(json))
+        assertEquals(3, back.steps.size)
+        assertEquals(2, back.current)
+        assertTrue(crow147PromptNote().contains("بالتسلسل"))
+        assertTrue(crow147PlanContext(waiting).contains("الخطوة الحالية"))
+    }
 }

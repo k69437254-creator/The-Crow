@@ -300,6 +300,10 @@ fun CrowApp() {
         // checkpoint, and no later turn/proactive/resume path can
         // reopen what Aram stopped. Popup closes, header idle.
         crow141LatchStop(store, "أوقف آرام المهمة بنفسه")
+        // 1.47: stop parks the tracked plan stopped too — it
+        // never auto-resumes behind آرام's back.
+        crow147LoadPlan(store)?.let {
+            it.status = "stopped"; crow147SavePlan(store, it) }
         workJob?.cancel()
         approvalDeferred?.complete(false); approval = null
         loginDeferred?.complete(false); loginReq = null
@@ -428,7 +432,11 @@ fun CrowApp() {
             input = ""
             messages.add(Msg("user", text)); persist()
             val lastStep = LiveWork.steps.lastOrNull()
+            val plan147 = crow147PlanSummary(store)
             val where = when {
+                plan147.isNotBlank() ->
+                    "بعدني على خطتك المتتبعة يا آرام وما وقفت: " +
+                    plan147 + ". أكمل بالتسلسل وأرجع بالدليل."
                 busy -> "بعدني شغال على مهمتك يا آرام وما " +
                     "وقفت: ${CrowTaskState.header.value}" +
                     (lastStep?.let {

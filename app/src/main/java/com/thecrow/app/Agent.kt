@@ -271,6 +271,13 @@ fun crowTools(extra: JSONArray = JSONArray()): JSONArray {
         JSONObject().put("feature", s("وظيفة التطبيق"))
             .put("files", s("JSON ملفات المشروع {path: content}")),
         listOf("feature")))
+    all.put(tool("sequential_plan",
+        "نظام التتبع المتسلسل الصارم: اعرض خطة آرام المرقمة المحفوظة " +
+        "وخطوتها الحالية ودليل كل خطوة، أو ألغها بطلبه. الطلبات " +
+        "متعددة الخطوات تُقسَّم وتنفَّذ بالتسلسل تلقائياً وتستأنف " +
+        "من نقطة التوقف بعد جواب آرام",
+        JSONObject().put("action", s("status/cancel")),
+        emptyList()))
     for (i in 0 until extra.length()) all.put(extra.getJSONObject(i))
     return all
 }
@@ -677,6 +684,7 @@ ${crow142PromptNote()}
 ${crow143PromptNote()}
 ${crow144PromptNote()}
 ${crow145PromptNote()}
+${crow147PromptNote()}
 قاعدة السكرين والمطابقة: إن طلب آرام سكريناً من مكان مسمّى (مستودع/موقع/تطبيق/صفحة، مثل «سكرين من مستودع فريدا في غيتهوب») افتح ذلك المكان نفسه أولاً بمتصفحك، تحقق من عنوان الصفحة ورابطها أنه المكان المطلوب فعلاً، ثم التقط screenshot target=browser وأرسله. ممنوع إرسال سكرين محادثتنا أو نتيجة سابقة بدل طلبه، وممنوع ادعاء الإغلاق/الإرسال/أي فعل قبل تنفيذه والتحقق من حالته فعلياً. عمّم: نفّذ الطلب نفسه، تحقق النتيجة مقابله قبل الإرسال، وإن اختلفت صحّح بنفسك.
 تطبيقات سطح مكتبك الآن 34 تطبيقاً فعلياً: الأساسية الستة عشر (Home/File Manager/Code Editor/Terminal/Web Browser/Tor Browser/VPN Client/Gmail/GitHub/MCP/Phone/Trash/Telegram/Instagram/Facebook/YouTube) و12 بقائمة Applications (Code Lab وSecurity Center وProject Dashboard وDatabase Explorer وMedia Studio وNotes & Docs وTask Scheduler وNetwork Tools وPassword Vault وAutomation Studio وLearning Center وScreenshot Manager) و6 تطبيقات ذكاء 1.27 (Self Verify وSkill Lab وKnowledge Graph وAgenda وEncrypted Backup وResource Manager)، وكلها تعمل فعلياً. تثبيت تطبيق جديد على سطح مكتبك بـinstall_desktop_app بموافقة آرام وتحقق بصمة فيظهر أيقونة ويعمل. فتح الكمبيوتر يفتح على سطح المكتب نفسه دائماً.
 """.trimIndent()
@@ -732,6 +740,59 @@ class CrowAgent(private val store: CrowStore) {
         // 1.29: screenshots only on Aram's explicit request this turn.
         ScreenshotGate.beginTurn(userText)
         Crow134FailureGuard.beginTurn()
+        // 1.47 strict sequential tracking for EVERY multi-step
+        // request (Aram's example: VPN country -> open Telegram
+        // in browser -> sign in; ask for phone/code, then resume
+        // from the exact step). A waiting plan consumes his
+        // answer first; a new deterministic plan runs step by
+        // step with verification evidence before the next step;
+        // a generic multi-clause plan rides the model loop under
+        // the saved numbered plan.
+        var genericPlan147: Crow147Plan? = null
+        if (attachment == null && !crow141StopLatched(store)) {
+            val saved147 = crow147LoadPlan(store)
+            val newPlan147 = crow147ParsePlan(userText)
+            when {
+                saved147 != null && saved147.status == "waiting" &&
+                    crow147IsAnswer(saved147, userText) -> {
+                    if (saved147.deterministic) {
+                        onEvent("executing")
+                        return crow147RunPlan(store, saved147,
+                            userText, approval, login, onEvent) {
+                            n, a -> execute(n, a, approval, login,
+                                onAttachment, onReaction) }
+                    }
+                    // Generic plan: his answer resumes the same
+                    // step inside the model loop, never from zero.
+                    saved147.status = "running"
+                    saved147.question = ""; saved147.needKind = ""
+                    crow147SavePlan(store, saved147)
+                    genericPlan147 = saved147
+                }
+                saved147 != null && saved147.status == "failed" &&
+                    explicitExecute && saved147.deterministic -> {
+                    saved147.steps.getOrNull(saved147.current)
+                        ?.status = "pending"
+                    onEvent("executing")
+                    return crow147RunPlan(store, saved147, "",
+                        approval, login, onEvent) { n, a ->
+                        execute(n, a, approval, login,
+                            onAttachment, onReaction) }
+                }
+                newPlan147 != null && newPlan147.deterministic -> {
+                    crow147SavePlan(store, newPlan147)
+                    onEvent("executing")
+                    return crow147RunPlan(store, newPlan147, "",
+                        approval, login, onEvent) { n, a ->
+                        execute(n, a, approval, login,
+                            onAttachment, onReaction) }
+                }
+                newPlan147 != null -> {
+                    crow147SavePlan(store, newPlan147)
+                    genericPlan147 = newPlan147
+                }
+            }
+        }
         // 1.29: «ثبّت تيليغرام» executed by the app itself with registry
         // read-back — the model never narrates an install (hallucination
         // root: it claimed Telegram installed with no icon at all).
@@ -948,6 +1009,7 @@ class CrowAgent(private val store: CrowStore) {
         }
         context += crow142PrioritizedContext(store, userText)
         context += crow142ContractContext(contract142)
+        genericPlan147?.let { context += crow147PlanContext(it) }
         // 1.43: consult advisor speaks up front on a complex
         // programming problem, before rounds are burned.
         crow143ConsultAdvice(userText, failureCount = 0,
@@ -1259,6 +1321,35 @@ class CrowAgent(private val store: CrowStore) {
                         "العائق الحقيقي وسببه."))
                     continue
                 }
+                // 1.47: a generic tracked plan parks WAITING when
+                // the reply asks آرام for what only he can give;
+                // his next message resumes the same step. A
+                // finished reply closes the plan with its evidence.
+                genericPlan147?.let { plan147 ->
+                    val asksAram = (text.contains("؟") ||
+                        text.contains("?")) && listOf("أرسل لي",
+                        "اعطني", "أعطني", "قل لي", "قلّي", "شنو",
+                        "ما هو", "أحتاج", "احتاج", "كود", "رقم")
+                        .any { text.contains(it) }
+                    if (asksAram && toolEvidence.isNotEmpty()) {
+                        plan147.status = "waiting"
+                        plan147.needKind = "answer"
+                        plan147.question = text.take(300)
+                        plan147.steps.getOrNull(plan147.current)
+                            ?.status = "waiting"
+                    } else if (!asksAram) {
+                        plan147.steps.forEach {
+                            if (it.status != "done") {
+                                it.status = "done"
+                                it.evidence = toolEvidence
+                                    .lastOrNull()?.take(200) ?: ""
+                            }
+                        }
+                        plan147.current = plan147.steps.size
+                        plan147.status = "done"
+                    }
+                    crow147SavePlan(store, plan147)
+                }
                 crow142FinishContract(store, contract142,
                     reviewIssues.isEmpty(),
                     if (reviewIssues.isEmpty())
@@ -1309,6 +1400,21 @@ class CrowAgent(private val store: CrowStore) {
                     result += "\n[بعد الفعل — إدراك محدّث للتحقق]" +
                         crowPerception(store, history)
                 crow142AddEvidence(store, contract142, name, result)
+                // 1.47: each real tool result advances the tracked
+                // generic plan exactly one step with its evidence.
+                genericPlan147?.let { plan147 ->
+                    val step147 = plan147.steps
+                        .getOrNull(plan147.current)
+                    if (step147 != null && step147.status != "done" &&
+                        !result.contains("تعذّر") &&
+                        !result.contains("فشل")) {
+                        step147.status = "done"
+                        step147.evidence = redactSecrets(result)
+                            .take(200)
+                        plan147.current++
+                        crow147SavePlan(store, plan147)
+                    }
+                }
                 id to (result + crow142StructuredSuffix(name, result))
             }
             val failureInstructions = mutableListOf<String>()
@@ -1940,6 +2046,8 @@ suspend fun execute(name: String, a: JSONObject,
                 "current_time" -> "الآن: ${scheduleLabel(System.currentTimeMillis())} (Asia/Baghdad حسب جهاز آرام)"
                 "request_login" -> if (login(a.optString("url"), a.optString("reason")))
                     "أكمل آرام تسجيل الدخول بنفسه في النافذة الداخلية. تابع المهمة." else "ألغى آرام تسجيل الدخول."
+                "sequential_plan" -> crow147Tool(store,
+                    a.optString("action").ifBlank { "status" })
                 else -> crow142Tool(store, name, a)
                     ?: crow140Tool(store, name, a)
                     ?: crow136Tool(store, name, a)
