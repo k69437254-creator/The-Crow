@@ -11,11 +11,19 @@ package com.thecrow.app
 /** Exact repository name آرام asked for, or "" when he named none.
  *  «تسوي مستودع جديد اسمه Youtubecrowmax» -> Youtubecrowmax. */
 fun crow148RequestedRepoName(text: String): String {
+    // General naming intent, not one phrasing: any naming verb/noun
+    // (سمّيه/سميه/عنوانه/يدعى/يُسمى/call it/title it...) near a Latin
+    // identifier, in either order, Arabic or English, any dialect.
+    val naming = "(?:اسمه|اسمها|باسم|سمّيه|سميه|سمّيها|سميها|سمّي|" +
+        "سمي|عنوانه|عنوانها|يدعى|يدّعى|يسمى|يُسمى|تسميته|تسميتها|" +
+        "named|called|call it|name it|title it|titled|name\\s*[:=])"
+    val ident = "[" + "\"«'“”]?([A-Za-z0-9][A-Za-z0-9_.-]{0,99})"
     val patterns = listOf(
-        Regex("""(?:مستودع|repo(?:sitory)?)[^A-Za-z0-9_.-]{0,40}?(?:اسمه|اسمها|باسم|named|called|name\s*[:=]?)\s*["«']?([A-Za-z0-9][A-Za-z0-9_.-]{0,99})""",
+        Regex("$naming\\s*$ident", RegexOption.IGNORE_CASE),
+        Regex("([A-Za-z0-9][A-Za-z0-9_.-]{0,99})\\s+(?:هو|هي)\\s+" +
+            "(?:اسم|عنوان)\\s+(?:المستودع|الريبو|repo)",
             RegexOption.IGNORE_CASE),
-        Regex("""(?:اسمه|اسمها|باسم)\s*["«']?([A-Za-z0-9][A-Za-z0-9_.-]{0,99})"""),
-        Regex("""repo_name\s*[:=]\s*["']?([A-Za-z0-9][A-Za-z0-9_.-]{0,99})""",
+        Regex("repo_name\\s*[:=]\\s*[\"']?([A-Za-z0-9][A-Za-z0-9_.-]{0,99})",
             RegexOption.IGNORE_CASE))
     for (p in patterns) {
         val m = p.find(text) ?: continue
@@ -30,14 +38,22 @@ fun crow148RequestedRepoName(text: String): String {
  *  regardless of tool evidence. He answers «نفذ», not permission twice. */
 fun crow148AskContinueIssue(text: String, userText: String,
                              toolEvidence: List<String>): String? {
-    val asks = listOf("تريدني أستمر", "تريدني استمر", "أستمر؟", "استمر؟",
-        "هل أكمل", "هل اكمل", "أكمل؟", "اكمل؟", "تريدني أكمل",
-        "تريدني اكمل", "should i continue", "want me to continue")
-        .any { text.lowercase().contains(it.lowercase()) }
+    val t = text.lowercase()
+    val asksPermission = listOf("تريد", "تحب", "حابب", "أواصل", "اواصل",
+        "أستمر", "استمر", "أكمل", "اكمل", "أكفي", "should i",
+        "want me", "shall i", "do you want").any { t.contains(it) }
+    val aboutContinuing = listOf("أستمر", "استمر", "أكمل", "اكمل",
+        "أواصل", "اواصل", "أصلح", "اصلح", "continue", "proceed",
+        "keep going", "fix it").any { t.contains(it) }
+    val asks = asksPermission && aboutContinuing &&
+        (text.contains("؟") || text.contains("?"))
     if (!asks) return null
-    val ordered = listOf("نفذ", "نفّذ", "يلا", "استمر", "كمل", "واصل",
-        "اصلح", "أصلح", "ابني", "ابنِ", "اصنع", "سوي", "سوّي", "تسوي")
-        .any { userText.contains(it) } ||
+    val ordered = userText.isNotBlank() && (
+        listOf("نفذ", "نفّذ", "يلا", "استمر", "كمل", "واصل",
+        "اصلح", "أصلح", "ابني", "ابنِ", "اصنع", "سوي", "سوّي", "تسوي",
+        "اعمل", "سوّ", "جهز", "خلص", "كمّل", "تابع", "روح", "ابدأ",
+        "ابدا", "build", "make", "create", "fix", "do it")
+        .any { userText.lowercase().contains(it) }) ||
         toolEvidence.any { it.contains("failure") || it.contains("فشل") }
     return if (ordered)
         "سألتَ آرام «أستمر؟» وهو أمرك بالتنفيذ/الإصلاح صراحة؛ " +
@@ -50,10 +66,14 @@ fun crow148AskContinueIssue(text: String, userText: String,
  *  إذا أمرتني بمراسلة نموذج أو شخص») while his actual order was to
  *  build/fix an app. */
 fun crow148StopNarrationIssue(text: String, userText: String): String? {
-    val stopTalk = listOf("أوقفت كل شيء", "اوقفت كل شيء",
-        "لا أعيد فتحها", "لا اعيد فتحها", "إيقاف المحادثة",
-        "ايقاف المحادثة", "أوقفت المحادثة", "اوقفت المحادثة")
+    val stopVerb = listOf("أوقفت", "اوقفت", "وقفت", "أنهيت المحادثة",
+        "انهيت المحادثة", "أغلقت المحادثة", "اغلقت المحادثة",
+        "لا أعيد فتح", "لا اعيد فتح", "لن أستأنف", "لن استأنف",
+        "stopped everything", "i stopped").any { text.contains(it) }
+    val stopScope = listOf("كل شيء", "كلشي", "المحادثة", "المراسلة",
+        "العمل", "الشغل", "everything", "the conversation")
         .any { text.contains(it) }
+    val stopTalk = stopVerb && stopScope
     if (!stopTalk) return null
     val userStopped = listOf("توقف", "وقف", "أوقف", "اوقف", "لا تراسل")
         .any { userText.contains(it) }

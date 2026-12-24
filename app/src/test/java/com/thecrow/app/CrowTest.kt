@@ -1886,5 +1886,25 @@ class CrowTest {
                 .contains("setup-gradle"))
         // Quality gate still refuses the empty shell.
         assertTrue(verifyProjectCompleteness(files).isEmpty())
+
+        // Generalisation: phrasings آرام never said must work too —
+        // examples are acceptance criteria, not system boundaries.
+        assertEquals("FalconDownloader", crow148RequestedRepoName(
+            "جهزلي ريبو جديد وسمّيه FalconDownloader وابنِ التطبيق"))
+        assertEquals("NightOwl", crow148RequestedRepoName(
+            "عنوانه NightOwl، سوّي مستودع وحط المشروع بيه"))
+        assertEquals("BlueWhale", crow148RequestedRepoName(
+            "make a new repository, call it BlueWhale please"))
+        assertNotNull(crow148AskContinueIssue(
+            "تحب أواصل إصلاح البناء لو أوقف هنا؟",
+            "روح خلّص الشغل", emptyList()))
+        assertNotNull(crow148StopNarrationIssue(
+            "وقفت الشغل كله وما راح أستأنف المراسلة",
+            "جهزلي تطبيق مذكرة يومية"))
+        assertEquals("youtube_downloader", crow145AppKind(
+            "برنامج يحفظ المقاطع من المنصة على الجهاز"))
+        assertEquals("calculator", crow145AppKind(
+            "أداة للعمليات الحسابية اليومية"))
+        assertEquals("notes", crow145AppKind("مذكرة يومية بسيطة"))
     }
 }

@@ -443,13 +443,22 @@ suspend fun socialFetch(url: String): String {
  *  else is marked unsupported so the completeness gate refuses delivery
  *  instead of shipping an empty description+save-note shell. */
 fun crow145AppKind(feature: String): String {
+    // General feature understanding: combine action + object concepts
+    // in any phrasing/dialect/language, never one memorised example.
     val f = feature.lowercase()
+    fun has(vararg w: String) = w.any { f.contains(it) }
+    val download = has("تحميل", "تنزيل", "نزّل", "نزل", "download",
+        "downloader", "حفظ", "احفظ", "save", "grab", "سحب", "جلب")
+    val video = has("يوتيوب", "youtube", "فيديو", "video", "مقطع",
+        "مقاطع", "clip", "ريلز", "reels")
+    val calc = has("حاسبة", "calculator", "حساب", "calculate",
+        "عمليات حسابية", "arithmetic")
+    val notes = has("ملاحظات", "notes", "مهام", "todo", "قائمة",
+        "تذكير", "reminder", "مذكرة", "يوميات", "diary")
     return when {
-        listOf("يوتيوب", "youtube", "تحميل فيديو", "تنزيل فيديو", "downloader")
-            .any { f.contains(it) } -> "youtube_downloader"
-        listOf("حاسبة", "calculator").any { f.contains(it) } -> "calculator"
-        listOf("ملاحظات", "notes", "مهام", "todo", "قائمة مهام")
-            .any { f.contains(it) } -> "notes"
+        download && video -> "youtube_downloader"
+        calc -> "calculator"
+        notes -> "notes"
         else -> "unsupported"
     }
 }
