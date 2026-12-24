@@ -217,6 +217,38 @@ private fun c159PinWrapper(content: String, flutter: Boolean,
 /** Normalize + preflight a push. Auto-fixes EVERY known
  *  incompatibility in one pass; problems = what cannot be auto-fixed
  *  and must refuse the push, all listed at once. Pure. */
+
+/** Launcher icon files (adaptive icon, pure XML — no binary PNG
+ *  needed). 1.60: Aram live «ic_launcher not found» stopped the
+ *  task; a manifest icon reference with no resource is auto-fixed
+ *  before push, in the same commit. */
+fun crow159IconFiles(resPrefix: String): Map<String, String> {
+    val adaptive = """<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/ic_launcher_background"/>
+    <foreground android:drawable="@drawable/ic_launcher_foreground"/>
+</adaptive-icon>
+"""
+    return mapOf(
+        "$resPrefix/mipmap-anydpi-v26/ic_launcher.xml" to adaptive,
+        "$resPrefix/mipmap-anydpi-v26/ic_launcher_round.xml" to adaptive,
+        "$resPrefix/values/ic_launcher_background.xml" to
+            """<?xml version="1.0" encoding="utf-8"?>
+<resources><color name="ic_launcher_background">#0B0B10</color></resources>
+""",
+        "$resPrefix/drawable/ic_launcher_foreground.xml" to
+            """<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#E8B34B"
+        android:pathData="M54,22 L82,54 L54,86 L26,54 Z"/>
+    <path android:fillColor="#0B0B10"
+        android:pathData="M54,38 L68,54 L54,70 L40,54 Z"/>
+</vector>
+""")
+}
+
 fun crow159Preflight(files: Map<String, String>): Crow159Result {
     val kind = crow159ProjectKind(files)
     val flutter = kind == "flutter"
@@ -287,6 +319,21 @@ fun crow159Preflight(files: Map<String, String>): Crow159Result {
                     crow159FlutterWorkflowYaml()
                 fixes += "Flutter: إضافة workflow بناء مقفل الإصدارات"
             }
+        }
+    }
+    // 1.60: manifest references @mipmap/ic_launcher with no icon
+    // resource -> add the adaptive icon in the same commit instead
+    // of a failed build (Aram live: «ic_launcher not found»).
+    if (!complex) {
+        val manifest = out.entries.firstOrNull {
+            it.key.endsWith("AndroidManifest.xml") }
+        if (manifest != null &&
+            manifest.value.contains("@mipmap/ic_launcher") &&
+            out.keys.none { it.contains("ic_launcher") }) {
+            val resPrefix = manifest.key
+                .substringBeforeLast("AndroidManifest.xml") + "res"
+            crow159IconFiles(resPrefix).forEach { (k, v) -> out[k] = v }
+            fixes += "أيقونة ic_launcher مفقودة — أُضيفت من القالب"
         }
     }
     return Crow159Result(out, fixes.distinct(), problems.distinct())
@@ -582,6 +629,16 @@ fun crow159RepairPatch(log: String,
                 else out[path] = scaffold[path]!!
             }
         }
+    }
+    if (l.contains("ic_launcher")) {
+        val manifestPath = files.keys.firstOrNull {
+            it.endsWith("AndroidManifest.xml") }
+            ?: if (flutter) "android/app/src/main/AndroidManifest.xml"
+               else "app/src/main/AndroidManifest.xml"
+        val resPrefix = manifestPath
+            .substringBeforeLast("AndroidManifest.xml") + "res"
+        crow159IconFiles(resPrefix).forEach { (k, v) ->
+            if (files[k] != v) out[k] = v }
     }
     return out.filter { (k, v) -> files[k] != v }
 }

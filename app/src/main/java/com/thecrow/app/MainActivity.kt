@@ -769,6 +769,38 @@ fun CrowApp() {
         }
     }
 
+    // 1.60 stall self-resume: a dead/stalled busy turn resumes
+    // itself from its checkpoint — notify-only was not enough
+    // (Aram live: «ليش توقف؟» then «متصل» mid-task). Never after
+    // his stop latch; at most once per 5 minutes.
+    var lastSelfResume160 by remember { mutableStateOf(0L) }
+    LaunchedEffect(busy) {
+        while (busy) {
+            kotlinx.coroutines.delay(20_000)
+            if (busy && crow160ShouldSelfResume(busy,
+                    workJob?.isActive == true,
+                    CrowTaskState.lastProgressAt,
+                    System.currentTimeMillis(), lastSelfResume160,
+                    crow141StopLatched(store))) {
+                val saved160 = listOf(store.openTaskText,
+                    store.checkpointTask, store.pendingTask)
+                    .firstOrNull { it.isNotBlank() } ?: ""
+                if (saved160.isNotBlank()) {
+                    lastSelfResume160 = System.currentTimeMillis()
+                    workJob?.cancel(); workJob = null
+                    busy = false; activities.clear()
+                    messages.add(Msg("crow",
+                        "توقفت لحظة وسط مهمتك يا آرام فاستأنفتها " +
+                        "بنفسي من حيث وقفت، وأكمل حتى النتيجة."))
+                    persist()
+                    input = "أكمل مهمتي السابقة من حيث توقفت " +
+                        "حتى النتيجة دون إعادة من الصفر: $saved160"
+                    send()
+                }
+            }
+        }
+    }
+
     // 1.28 stall watchdog: a task with no real progress informs Aram
     // once per stall and stays open — never silent hanging.
     LaunchedEffect(busy) {

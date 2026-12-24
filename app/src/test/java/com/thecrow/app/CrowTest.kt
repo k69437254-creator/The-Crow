@@ -2466,4 +2466,63 @@ class CrowTest {
         assertEquals(crowOwn, crow159Preflight(crowOwn).files)
     }
 
+    @Test fun crow160NeverStopsMidTaskNoEmptyProgress() {
+        // Aram live 2026-12-24 07:09 «ليش توقف؟»: next-step
+        // narration ended the turn mid-task («متصل»).
+        val stopped = "تقدم كبير! مشكلة Gradle/Java انحلت. هسة " +
+            "ic_launcher not found محتاجين أيقونة للتطبيق. " +
+            "خليني أضيف أيقونة بسيطة:"
+        assertTrue(crow160UnfinishedNextStep(stopped))
+        assertTrue(crow160MidTaskStopIssue(stopped,
+            listOf("BUILD FAILED ic_launcher not found"),
+            explicitExecute = false) != null)
+        // Neighbours of the class, any verb/phrasing:
+        assertTrue(crow160UnfinishedNextStep("خليني أسحب آخر حالة " +
+            "من المستودع وأضيف الأيقونة"))
+        assertTrue(crow160UnfinishedNextStep("راح أصلح الخطأ وأرفع من جديد"))
+        // A real blocker in Aram's hands may stop legitimately.
+        assertTrue(crow160MidTaskStopIssue(
+            "خليني أكمل بعد ما ترسل لي رمز التحقق؟",
+            listOf("failed"), explicitExecute = true) == null)
+        // A finished result is not a mid-task stop.
+        assertTrue(!crow160UnfinishedNextStep(
+            "خلصت يا آرام، البناء نجح ورفعت الكوميت."))
+        // «كمل» is a real resume word.
+        assertTrue(crow160IsResumeWord("كمل"))
+        assertTrue(crow160IsResumeWord("واصل"))
+        // Empty/generic progress is silence, specific is sent.
+        assertTrue(!crow160ProgressWorthSending("كملت: عمل"))
+        assertTrue(!crow160ProgressWorthSending(
+            "كملت: اشتغلت على workspace/projects"))
+        assertTrue(crow160ProgressWorthSending(
+            "كملت: رفعت المشروع إلى مستودع Fubamixxxxo"))
+        // Semantic dedupe across rounds.
+        val msg = "🔨 تقدّم الشغل يا آرام:\n" +
+            "كملت: رفعت المشروع إلى مستودع Fubamixxxxo"
+        assertTrue(!crow160ProgressIsNew(msg, listOf(msg)))
+        assertTrue(crow160ProgressIsNew(msg, listOf("كلام آخر")))
+        // Watchdog self-resume: dead job or 5min stall, never
+        // after Aram's stop latch, at most once per 5 minutes.
+        assertTrue(crow160ShouldSelfResume(true, false, 0,
+            1_000_000, 0, false))
+        assertTrue(!crow160ShouldSelfResume(true, false, 0,
+            1_000_000, 0, true))
+        assertTrue(!crow160ShouldSelfResume(true, true,
+            999_000, 1_000_000, 0, false))
+        // ic_launcher auto-fix before push, same commit.
+        val proj = mapOf(
+            "pubspec.yaml" to "name: demo\n" +
+                "environment:\n  sdk: ^3.5.0\n",
+            "lib/main.dart" to "void main() { runApp(MaterialApp()); }",
+            "android/app/src/main/AndroidManifest.xml" to
+                "<manifest><application " +
+                "android:icon=\"@mipmap/ic_launcher\"/></manifest>")
+        val pre = crow159Preflight(proj)
+        assertTrue(pre.files.keys.any {
+            it.endsWith("mipmap-anydpi-v26/ic_launcher.xml") })
+        val patch = crow159RepairPatch(
+            "error: ic_launcher not found", proj)
+        assertTrue(patch.keys.any { it.contains("ic_launcher") })
+    }
+
 }

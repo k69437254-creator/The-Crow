@@ -274,6 +274,10 @@ fun crow157RoundMessage(
     if (triples.isEmpty()) return ""
     val lines = triples.map {
         crow157ProgressLine(it.first, it.second, it.third)
-    }.distinct()
+    }.distinct().filter {
+        // 1.60: generic filler is not progress — silence instead.
+        it.contains("واجهتني مشكلة") ||
+            crow160ProgressWorthSending(it) }
+    if (lines.isEmpty()) return ""
     return "🔨 تقدّم الشغل يا آرام:\n" + lines.joinToString("\n")
 }

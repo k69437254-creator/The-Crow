@@ -706,7 +706,7 @@ ${crow145PromptNote()}
 ${crow147PromptNote()}
 ${crow149PromptNote()}
 ${crow151PromptNote()}
-${crow159PromptNote()}
+${crow159PromptNote()}${crow160PromptNote()}
 قاعدة السكرين والمطابقة: إن طلب آرام سكريناً من مكان مسمّى (مستودع/موقع/تطبيق/صفحة، مثل «سكرين من مستودع فريدا في غيتهوب») افتح ذلك المكان نفسه أولاً بمتصفحك، تحقق من عنوان الصفحة ورابطها أنه المكان المطلوب فعلاً، ثم التقط screenshot target=browser وأرسله. ممنوع إرسال سكرين محادثتنا أو نتيجة سابقة بدل طلبه، وممنوع ادعاء الإغلاق/الإرسال/أي فعل قبل تنفيذه والتحقق من حالته فعلياً. عمّم: نفّذ الطلب نفسه، تحقق النتيجة مقابله قبل الإرسال، وإن اختلفت صحّح بنفسك.
 تطبيقات سطح مكتبك الآن 33 تطبيقاً فعلياً: الأساسية الخمسة عشر (Home/File Manager/Code Editor/Terminal/Web Browser/Tor Browser/VPN Client/Gmail/MCP/Phone/Trash/Telegram/Instagram/Facebook/YouTube) — لا تطبيق GitHub على سطح المكتب: استعمال GitHub وعرضه فقط من خلال متصفح كمبيوترك الحقيقي، ومراقبة البناء تظهر صفحته الحقيقية بالنافذة الحية، و12 بقائمة Applications (Code Lab وSecurity Center وProject Dashboard وDatabase Explorer وMedia Studio وNotes & Docs وTask Scheduler وNetwork Tools وPassword Vault وAutomation Studio وLearning Center وScreenshot Manager) و6 تطبيقات ذكاء 1.27 (Self Verify وSkill Lab وKnowledge Graph وAgenda وEncrypted Backup وResource Manager)، وكلها تعمل فعلياً. تثبيت تطبيق جديد على سطح مكتبك بـinstall_desktop_app بموافقة آرام وتحقق بصمة فيظهر أيقونة ويعمل. فتح الكمبيوتر يفتح على سطح المكتب نفسه دائماً.
 """.trimIndent()
@@ -1149,6 +1149,20 @@ class CrowAgent(private val store: CrowStore) {
             "«تريدني أكمل؟» فقد أمرك فعلاً، وممنوع السرد بدل " +
             "التنفيذ. إن كانت المهمة بناء/رفع مشروع فابنِ وارفع " +
             "بكوميت واحد وراقب البناء حتى يخضرّ.]"
+        // 1.60: «كمل» is a real resume — the open task itself
+        // rides into context so he continues THAT task to its
+        // result, never generic work or a fresh start.
+        if (crow160IsResumeWord(userText)) {
+            val open160 = listOf(store.openTaskText,
+                store.checkpointTask, store.pendingTask)
+                .firstOrNull { it.isNotBlank() } ?: ""
+            context += "\n[استئناف فعلي بأمر آرام: أكمل المهمة " +
+                "المفتوحة نفسها من حيث توقفت حتى النتيجة والدليل، " +
+                "لا عمل عام ولا بداية من الصفر ولا رسائل تقدم " +
+                "فارغة." + (if (open160.isNotBlank())
+                    " المهمة المفتوحة: ${open160.take(500)}"
+                    else " استنتجها من آخر سياق المحادثة.") + "]"
+        }
         val effectiveText = userText + context
         val key = store.secrets.get("azure_key")
         if (key.isBlank()) return localFallback(userText, context)
@@ -1192,6 +1206,7 @@ class CrowAgent(private val store: CrowStore) {
         // next round (tool_choice=required, with a safe 400 fallback), and if
         // the model still refuses, the loop executes the verification itself.
         var promiseForces = 0
+        var midTaskForces = 0
         val toolEvidence = mutableListOf<String>()
         var claimForces = 0
         var forceToolRequired = explicitExecute
@@ -1394,6 +1409,25 @@ class CrowAgent(private val store: CrowStore) {
                     onEvent("writing")
                     return (if (networkNote.isNotBlank()) networkNote + "\n" else "") +
                         "تأكدت فعلياً يا سيدي ونفّذت الفحص بنفسي:\n$verified"
+                }
+                // 1.60: never stop mid-task — a next-step
+                // announcement («خليني أضيف أيقونة…:») on an
+                // unfinished task forces a real tool call and the
+                // loop continues to the result; only a real blocker
+                // in آرام's hands may stop it.
+                val midStop = crow160MidTaskStopIssue(text,
+                    toolEvidence, explicitExecute)
+                if (!forceFinal && midStop != null &&
+                    midTaskForces < 5) {
+                    midTaskForces++
+                    forceToolRequired = true
+                    onEvent("executing")
+                    LiveWork.log("توقف وسط المهمة — يُجبر على الإكمال",
+                        text.take(200), "step")
+                    messages.put(msg)
+                    messages.put(JSONObject().put("role", "system")
+                        .put("content", midStop))
+                    continue
                 }
                 // 1.29 claim guard: an action claim with no real tool
                 // result this turn forces a real tool call; if the model

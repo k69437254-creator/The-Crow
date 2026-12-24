@@ -31,6 +31,7 @@ fun crow156RoundMessage(pairs: List<Pair<String, String>>): String =
 fun crow156ShouldSend(message: String,
                       previousCrowMessages: List<String>): Boolean {
     if (message.isBlank()) return false
-    return previousCrowMessages.takeLast(12)
-        .none { it.trim() == message.trim() }
+    // 1.60: semantic dedupe — same lines inside another round
+    // message are still a repeat.
+    return crow160ProgressIsNew(message, previousCrowMessages)
 }
