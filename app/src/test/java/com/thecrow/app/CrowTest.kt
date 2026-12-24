@@ -3398,4 +3398,29 @@ class CrowTest {
         assertTrue(crow183DotRadiusScale(1f) <
             crow183DotRadiusScale(0f))
     }
+
+    @Test fun crow184StatusBubblePreviousEffect() {
+        // previous visual effect back, every state
+        assertTrue(CROW184_STATUS_BUBBLE_MOTION)
+        assertEquals("ينفّذ", crow177StatusWord("ينفّذ"))
+        assertEquals("يفكّر", crow177StatusWord("الغراب يفكّر…"))
+        assertTrue(crow177ShimmerOffset(1f, 200f) >
+            crow177ShimmerOffset(0f, 200f))
+        assertEquals(CROW184_BREATHE_MIN,
+            crow184BreatheScale(0f), 0.001f)
+        assertEquals(CROW184_BREATHE_MAX,
+            crow184BreatheScale(0.5f), 0.001f)
+        assertEquals(CROW184_BREATHE_MIN,
+            crow184BreatheScale(1f), 0.001f)
+        for (i in 0 until CROW184_DROP_COUNT)
+            assertTrue(crow184DropProgress(0.37f, i) in 0f..1f)
+        assertTrue(crow184DropStretchDp(1f) >
+            crow184DropStretchDp(0f))
+        assertTrue(crow184DropAlpha(0f) >
+            crow184DropAlpha(1f))
+        // rest stays static; composer/taskbar lines as before
+        assertFalse(CROW179_DECORATIVE_MOTION)
+        assertTrue(CROW183_COMPOSER_MOTION_AS_BEFORE)
+        assertTrue(CROW183_TASKBAR_MOTION)
+    }
 }

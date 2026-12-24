@@ -65,9 +65,19 @@ fun crow177ShimmerOffset(phase: Float, widthPx: Float): Float =
 @Composable
 fun Crow177StatusWord(text: String, fontSizeSp: Int = 12) {
     val word = crow177StatusWord(text)
-    // 1.79: static status word — fixed shimmer, no breathing.
-    val phase = 0.5f
-    val breathe = 1f
+    // 1.84: previous effect back — travelling shimmer + breathing.
+    val transition = rememberInfiniteTransition(label = "crow184")
+    val phase by transition.animateFloat(
+        initialValue = 0f, targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            tween(CROW184_SHIMMER_MS, easing = LinearEasing),
+            RepeatMode.Restart), label = "shimmer")
+    val breathePhase by transition.animateFloat(
+        initialValue = 0f, targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            tween(CROW184_BREATHE_MS, easing = LinearEasing),
+            RepeatMode.Restart), label = "breathe")
+    val breathe = crow184BreatheScale(breathePhase)
     val travel = crow177ShimmerOffset(phase, 220f)
     Text(word, maxLines = 1,
         modifier = Modifier.graphicsLayer(

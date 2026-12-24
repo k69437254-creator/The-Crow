@@ -2315,15 +2315,22 @@ fun RichText(raw: String, onOpenLink: (String) -> Unit = {},
 
 @Composable
 fun TypingBubble(statusText: String = "يكتب") {
-    // 1.79: static typing bubble — drops rest in place.
+    // 1.84: previous effect back — blood drops fall beside the word.
+    val transition = rememberInfiniteTransition(label = "crow184drops")
+    val dropPhase by transition.animateFloat(
+        initialValue = 0f, targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            tween(CROW184_DROP_MS, easing = LinearEasing),
+            RepeatMode.Restart), label = "drops")
     Row(verticalAlignment = Alignment.CenterVertically) {
         CrowAvatar(28); Spacer(Modifier.width(4.dp))
         Column(Modifier.clip(RoundedCornerShape(14.dp)).background(CrowBubble)
             .border(1.dp, Blood.copy(alpha = 0.5f), RoundedCornerShape(14.dp)).padding(12.dp)) {
             Row(verticalAlignment = Alignment.Top) {
-                repeat(3) { i ->
-                    val drop = 6f
-                    val alpha = 0.9f
+                repeat(CROW184_DROP_COUNT) { i ->
+                    val progress = crow184DropProgress(dropPhase, i)
+                    val drop = crow184DropStretchDp(progress)
+                    val alpha = crow184DropAlpha(progress)
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Box(Modifier.size(8.dp).clip(CircleShape).background(Color(0xFFE01B3C).copy(alpha = alpha)))
                         Spacer(Modifier.height(drop.dp))
