@@ -3263,10 +3263,10 @@ class CrowTest {
 
     @Test fun crow177StatusWordNoDotsAndCapsEmblem() {
         // three dots deleted from every state word
-        assertEquals("Thinking", crow177StatusWord("الغراب يفكّر…"))
-        assertEquals("Executing", crow177StatusWord("ينفّذ..."))
-        assertEquals("Checking", crow177StatusWord("يفحص…"))
-        assertEquals("Writing", crow177StatusWord(""))
+        assertEquals("يفكّر", crow177StatusWord("الغراب يفكّر…"))
+        assertEquals("ينفّذ", crow177StatusWord("ينفّذ..."))
+        assertEquals("يفحص", crow177StatusWord("يفحص…"))
+        assertEquals("يكتب", crow177StatusWord(""))
         assertFalse(crow177StatusWord("يبحث…").contains("…"))
         // shimmer travels across the word
         assertTrue(crow177ShimmerOffset(1f, 200f) >
@@ -3297,7 +3297,7 @@ class CrowTest {
         assertEquals(0L, crow179EntranceDelayMs(0))
         assertEquals(0L, crow179EntranceDelayMs(12))
         // status word itself unchanged, still without three dots
-        assertEquals("Thinking", crow177StatusWord("الغراب يفكّر…"))
+        assertEquals("يفكّر", crow177StatusWord("الغراب يفكّر…"))
     }
 
     @Test fun crow180LuxurySettingsBrainAndApps() {
@@ -3402,8 +3402,8 @@ class CrowTest {
     @Test fun crow184StatusBubblePreviousEffect() {
         // previous visual effect back, every state
         assertTrue(CROW184_STATUS_BUBBLE_MOTION)
-        assertEquals("Executing", crow177StatusWord("ينفّذ"))
-        assertEquals("Thinking", crow177StatusWord("الغراب يفكّر…"))
+        assertEquals("ينفّذ", crow177StatusWord("ينفّذ"))
+        assertEquals("يفكّر", crow177StatusWord("الغراب يفكّر…"))
         assertTrue(crow177ShimmerOffset(1f, 200f) >
             crow177ShimmerOffset(0f, 200f))
         assertEquals(CROW184_BREATHE_MIN,
@@ -3432,5 +3432,32 @@ class CrowTest {
         assertFalse(CROW179_DECORATIVE_MOTION)
         assertTrue(CROW183_COMPOSER_MOTION_AS_BEFORE)
         assertTrue(CROW183_TASKBAR_MOTION)
+    }
+
+    @Test fun crow185ArabicStatusEnglishBadgeMouseTrail() {
+        // 1+3: Arabic status, same design, no dots
+        assertEquals("ينفّذ", crow185ArabicStatus("ينفّذ..."))
+        assertEquals("يتأكد", crow177StatusWord("الغراب يتأكد…"))
+        assertFalse(crow177StatusWord("يبحث…").contains("."))
+        assertFalse(crow177StatusWord("يبحث…").contains("…"))
+        assertTrue(CROW184_STATUS_BUBBLE_MOTION)
+        // 2: badge in English
+        assertEquals("Using Linux",
+            crow185EnglishBadge("الغراب يستعمل لينكس"))
+        assertEquals("Using Tor",
+            crow185EnglishBadge("الغراب يستعمل Tor"))
+        assertEquals("Using VPN — أمريكا",
+            crow185EnglishBadge("الغراب يستعمل VPN — أمريكا"))
+        assertEquals("Activating VPN",
+            crow185EnglishBadge("الغراب يفعّل VPN…"))
+        // 4: bloody mouse trail fades away
+        assertTrue(crow185TrailAlpha(0f) >
+            crow185TrailAlpha(0.5f))
+        assertTrue(crow185TrailAlpha(0.5f) >
+            crow185TrailAlpha(1f))
+        assertEquals(0f, crow185TrailAlpha(1f), 0.001f)
+        assertTrue(crow185TrailRadiusDp(0f) >
+            crow185TrailRadiusDp(1f))
+        assertTrue(CROW185_TRAIL_DROPS >= 10)
     }
 }

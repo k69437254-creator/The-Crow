@@ -1143,22 +1143,48 @@ fun CrowApp() {
                             Row(Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 netLabels.forEach { label ->
-                                    val isTor = label.contains("Tor")
-                                    Row(Modifier.clip(RoundedCornerShape(11.dp))
-                                        .background(if (isTor) Color(0xFF1E0F2A)
-                                            else Color(0xFF0D2A18))
-                                        .border(1.dp,
-                                            if (isTor) Color(0xFF7D4698)
-                                            else Color(0xFF2E7D4F),
-                                            RoundedCornerShape(11.dp))
-                                        .padding(horizontal = 10.dp, vertical = 5.dp),
-                                        verticalAlignment = Alignment.CenterVertically) {
-                                        Text(when { isTor -> "🧅"; label.contains("لينكس") -> "🐧"; else -> "🛡️" }, fontSize = 12.sp)
+                                    // 1.85: English badge in a small
+                                    // luxurious crow mould.
+                                    val accent185 = when {
+                                        label.contains("Tor") ->
+                                            Color(0xFFB07BD9)
+                                        label.contains("لينكس") ->
+                                            Color(0xFF2ECC71)
+                                        else -> Color(0xFFFF5C74) }
+                                    Row(Modifier
+                                        .shadow(6.dp,
+                                            RoundedCornerShape(999.dp),
+                                            ambientColor = Blood
+                                                .copy(alpha = 0.55f),
+                                            spotColor = Blood
+                                                .copy(alpha = 0.55f))
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(Brush.linearGradient(
+                                            listOf(Color(0xFF3A0A18),
+                                                Color(0xFF12060B),
+                                                Color(0xFF2A0E18))))
+                                        .border(1.dp, Brush.linearGradient(
+                                            listOf(Blood,
+                                                accent185,
+                                                Color(0xFF8F0A24))),
+                                            RoundedCornerShape(999.dp))
+                                        .padding(horizontal = 9.dp,
+                                            vertical = 3.dp),
+                                        verticalAlignment =
+                                            Alignment.CenterVertically) {
+                                        Box(Modifier.size(6.dp)
+                                            .clip(CircleShape)
+                                            .background(Brush
+                                                .radialGradient(listOf(
+                                                    Color(0xFFFFD9E0),
+                                                    accent185,
+                                                    Color(0xFF5E0A1C)))))
                                         Spacer(Modifier.width(5.dp))
-                                        Text(label, fontSize = 12.sp,
+                                        Text(crow185EnglishBadge(label),
+                                            fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = if (isTor) Color(0xFFD9B8F0)
-                                                else Color(0xFF9BE7C4), maxLines = 1)
+                                            color = Color(0xFFFFD9E0),
+                                            maxLines = 1)
                                     }
                                 }
                             }
@@ -3605,7 +3631,62 @@ fun CrowBrowserBox(modifier: Modifier = Modifier, showControl: Boolean = true,
         val pulse by animateFloatAsState(
             if (CrowBrowser.clickPulse.value % 2 == 0) 1f else 1.45f,
             tween(260), label = "clickPulse")
+        // 1.85: luxurious bloody trail behind the moving
+        // mouse, fading away (آرام).
+        val trail185 = remember {
+            mutableStateListOf<Triple<Float, Float, Long>>() }
+        var trailTick185 by remember { mutableStateOf(0L) }
+        LaunchedEffect(mx, my) {
+            val now = System.currentTimeMillis()
+            val last = trail185.lastOrNull()
+            if (last == null ||
+                kotlin.math.abs(last.first - mx) > 0.004f ||
+                kotlin.math.abs(last.second - my) > 0.004f) {
+                trail185.add(Triple(mx, my, now))
+                while (trail185.size > CROW185_TRAIL_DROPS)
+                    trail185.removeAt(0)
+            }
+        }
+        LaunchedEffect(Unit) {
+            while (true) {
+                kotlinx.coroutines.delay(50)
+                val now = System.currentTimeMillis()
+                trail185.removeAll {
+                    now - it.third > CROW185_TRAIL_MS }
+                trailTick185 = now
+            }
+        }
         BoxWithConstraints(Modifier.fillMaxSize()) {
+            val trailNow185 = trailTick185
+            Canvas(Modifier.fillMaxSize()) {
+                trail185.forEach { (tx, ty, born) ->
+                    val age = ((trailNow185 - born).toFloat() /
+                        CROW185_TRAIL_MS).coerceIn(0f, 1f)
+                    val alpha = crow185TrailAlpha(age)
+                    if (alpha > 0.01f) {
+                        val r = crow185TrailRadiusDp(age) *
+                            density
+                        drawCircle(
+                            Brush.radialGradient(listOf(
+                                Color(0xFFFF5C74)
+                                    .copy(alpha = alpha),
+                                Blood.copy(alpha = alpha * 0.8f),
+                                Color(0xFF5E0A1C)
+                                    .copy(alpha = 0f)),
+                                center = Offset(size.width * tx,
+                                    size.height * ty),
+                                radius = r * 2.2f),
+                            radius = r * 2.2f,
+                            center = Offset(size.width * tx,
+                                size.height * ty))
+                        drawCircle(Color(0xFFE01B3C)
+                            .copy(alpha = alpha),
+                            radius = r * 0.55f,
+                            center = Offset(size.width * tx,
+                                size.height * ty))
+                    }
+                }
+            }
             Column(Modifier.offset(x = maxWidth * mx, y = maxHeight * my)) {
                 Text("➤", color = Blood, fontSize = 20.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.rotate(35f).scale(pulse)
