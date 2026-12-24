@@ -96,3 +96,42 @@ fun crow149PromptNote(): String = """
 - «توقف» بأي صياغة إيقاف فعلي متحقق منه: إلغاء كل عمل جارٍ، إغلاق النافذة، ورجوع «متصل» قبل أي ادعاء إيقاف. ممنوع ادعاء الإيقاف والنافذة ظاهرة أو المؤشر شغال.
 - بعد الإيقاف لا استئناف ولا فتح كمبيوتر ولا أدوات من كلام عادي أو شكوى أو سؤال؛ الاستئناف فقط بأمر صريح جديد من آرام بأي صياغة، والسوالف العادية تُجاب كلاماً فقط دون لمس الكمبيوتر.
 """.trimIndent()
+
+/**
+ * 1.49 addition (Aram screenshot 1000258374): «شبيك؟» — a clear
+ * ordinary question — showed «الغراب يفكّر…» and delayed, and the
+ * stopped reply was repeated three times. General principle:
+ * ordinary talk / a clear question gets a DIRECT fast answer with
+ * «يكتب» indicator, no tool loop, no heavy context, no thinking
+ * theatre. Thinking/executing only for what truly deserves it:
+ * imperative tasks, current-info/search needs, links, media,
+ * attachments, complex/long analysis. Pure.
+ */
+fun crow149DirectAnswer(text: String, recent: String = "",
+                        hasAttachment: Boolean = false): Boolean {
+    if (hasAttachment) return false
+    val t = crow141Normalize(text)
+    if (t.isBlank() || t.length > 220) return false
+    if (crow141IsStopRequest(text)) return false
+    if (crow144ProgressQuestion(text)) return false
+    if (crow149MayResume(text, recent)) return false
+    if (extractUrl(text) != null) return false
+    // Needs live/current info or real search — not direct.
+    val live = listOf("اليوم", "هسه", "الان", "سعر", "نتيجه",
+        "مباراه", "طقس", "اخبار", "آخر", "اخر", "حاليا", "مباشر",
+        "today", "price", "weather", "news", "latest")
+    if (live.any { t.contains(crow141Normalize(it)) }) return false
+    // Complex analysis deserves thinking, not a direct reply.
+    val complex = listOf("بالتفصيل", "حلل", "قارن", "برمج",
+        "كود", "مشكله معقده", "اشرح بعمق", "دراسه", "بحث عميق")
+    if (complex.any { t.contains(crow141Normalize(it)) }) return false
+    return true
+}
+
+/** Same/near-same reply as the last crow message must not repeat. */
+fun crow149IsDuplicateReply(reply: String,
+                            recentCrow: List<String>): Boolean {
+    if (reply.isBlank()) return true
+    return recentCrow.takeLast(3).any {
+        crow142IsNearDuplicate(reply, it) }
+}

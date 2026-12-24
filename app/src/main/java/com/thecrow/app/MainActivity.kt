@@ -329,9 +329,12 @@ fun CrowApp() {
         val verified = crow149StopVerified(busy,
             CrowPresence.popupOpen.value, splitOpen,
             CrowTaskState.header.value, crow141StopLatched(store))
-        messages.add(Msg("crow", if (verified) crow141StoppedReply()
+        val stopMsg149 = if (verified) crow141StoppedReply()
             else "حاولت أوقف كل شيء يا آرام وبعد أكو شي ظاهر؛ " +
-                "أغلق النافذة بـ✕ وأصلحها، ما أدّعي إيقاف ما تحقق."))
+                "أغلق النافذة بـ✕ وأصلحها، ما أدّعي إيقاف ما تحقق."
+        if (!crow149IsDuplicateReply(stopMsg149,
+                messages.filter { it.role == "crow" }.map { it.text }))
+            messages.add(Msg("crow", stopMsg149))
         persist()
     }
     // No programmatic card opening: VPN/Tor interfaces open ONLY on
@@ -616,7 +619,12 @@ fun CrowApp() {
             kind = if (att == null) "text" else "attachment",
             file = att?.absolutePath ?: "", mime = attMime)); persist()
         busy = true; activities.clear(); LiveWork.start(text)
-        CrowTaskState.start(store, text); setActivity("thinking")
+        CrowTaskState.start(store, text)
+        // 1.49: direct ordinary talk shows «يكتب» from the first
+        // moment, never «يفكّر»; thinking only for real work.
+        setActivity(if (crow149DirectAnswer(text,
+                messages.takeLast(8).joinToString("\n") { it.text },
+                att != null)) "writing" else "thinking")
         CrowBrowser.userControl.value = false // Crow drives his computer by default
         store.pendingTask = text; store.saveCheckpoint(text, 0)
         store.recentRequests = (text + "\n" + store.recentRequests).take(2000); scheduleProactive(ctx)
@@ -682,7 +690,13 @@ fun CrowApp() {
                     Crow149Epoch.isCurrent(turnEpoch149)) {
                 // Long replies arrive as several messages; media-only replies
                 // (blank) add no text bubble at all.
-                splitReply(reply).forEach { part -> messages.add(Msg("crow", part)) }
+                // 1.49: never repeat the same message (stopped
+                // reply arrived three times in Aram's screenshot).
+                splitReply(reply).forEach { part ->
+                    if (!crow149IsDuplicateReply(part,
+                            messages.filter { it.role == "crow" }
+                                .map { it.text }))
+                        messages.add(Msg("crow", part)) }
                 scope.launch(Dispatchers.IO) {
                     crow127LearnFromConversation(store, text, reply) }
                 synchronized(codeFiles) { codeFiles.forEach { made ->

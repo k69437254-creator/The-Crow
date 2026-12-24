@@ -798,6 +798,52 @@ class CrowAgent(private val store: CrowStore) {
                 }
             }
         }
+        // 1.49: ordinary talk / clear question = DIRECT fast answer.
+        // «يكتب» not «يفكّر», one model call, no tools, no heavy
+        // perception/deep/MCP context, no tool loop delay. Thinking
+        // and executing only for what truly deserves it.
+        if (genericPlan147 == null &&
+            crow149DirectAnswer(userText, turnRecentContext,
+                attachment != null)) {
+            onEvent("writing")
+            val key149 = store.secrets.get("azure_key")
+            val base149 = store.azureEndpoint.trim()
+                .replace(Regex("\\s+"), "").trimEnd('/')
+            if (key149.isBlank() || base149.isBlank())
+                return localFallback(userText)
+            val msgs149 = JSONArray()
+            msgs149.put(JSONObject().put("role", "system").put(
+                "content", "أنت الغراب، وكيل آرام أويال. جاوب مباشرة " +
+                "وبسرعة بلهجة عراقية طبيعية قصيرة على كلام آرام، " +
+                "دون أدوات ودون ادعاء تنفيذ ودون تكرار كلامك السابق. " +
+                "إن سأل عن حالك أو اشتكى جاوبه كإنسان يفهمه."))
+            history.takeLast(6).forEach {
+                msgs149.put(JSONObject().put("role",
+                    if (it.role == "user") "user" else "assistant")
+                    .put("content", it.text.take(1200))) }
+            msgs149.put(JSONObject().put("role", "user")
+                .put("content", userText))
+            val body149 = JSONObject().put("model", store.azureModel)
+                .put("messages", msgs149)
+                .put("tool_choice", "none")
+                .put("temperature", 0.7)
+            return try {
+                val r149 = Http.request(chatUrlFor(base149), "POST",
+                    body149.toString(),
+                    mapOf("api-key" to key149,
+                        "Authorization" to "Bearer $key149",
+                        "Content-Type" to "application/json"), 45000)
+                val text149 = JSONObject(r149.second)
+                    .optJSONArray("choices")?.optJSONObject(0)
+                    ?.optJSONObject("message")
+                    ?.optString("content")?.trim().orEmpty()
+                if (r149.first in 200..299 && text149.isNotBlank())
+                    text149
+                else localFallback(userText)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Throwable) { localFallback(userText) }
+        }
         // 1.29: «ثبّت تيليغرام» executed by the app itself with registry
         // read-back — the model never narrates an install (hallucination
         // root: it claimed Telegram installed with no icon at all).

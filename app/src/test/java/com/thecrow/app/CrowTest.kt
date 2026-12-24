@@ -1941,5 +1941,19 @@ class CrowTest {
         Crow149Epoch.bump()
         assertFalse(Crow149Epoch.isCurrent(e))
         assertTrue(Crow149Epoch.isCurrent(Crow149Epoch.current))
+        // Direct fast answer: clear ordinary talk/question.
+        assertTrue(crow149DirectAnswer("شبيك؟"))
+        assertTrue(crow149DirectAnswer("والله مليت منك"))
+        assertTrue(crow149DirectAnswer("شلونك حبيبي"))
+        assertTrue(crow149DirectAnswer("شنو رأيك بهالموضوع"))
+        assertFalse(crow149DirectAnswer("ابحث لي عن سعر الدولار اليوم"))
+        assertFalse(crow149DirectAnswer("ابني تطبيق حاسبة"))
+        assertFalse(crow149DirectAnswer("حلل هالمشكلة المعقدة بالتفصيل"))
+        assertFalse(crow149DirectAnswer("توقف"))
+        // No repeated same message.
+        assertTrue(crow149IsDuplicateReply(crow141StoppedReply(),
+            listOf(crow141StoppedReply())))
+        assertFalse(crow149IsDuplicateReply("تمام يا آرام، فهمتك",
+            listOf(crow141StoppedReply())))
     }
 }
