@@ -1401,20 +1401,19 @@ class CrowTest {
         assertEquals(null,
             crow143AppForTool("install_desktop_app"))
         assertEquals(null, crow143AppForTool("vpn_connect"))
-        assertTrue(crow143LiveLabel("github_me",
-            org.json.JSONObject()).contains("بمتصفحه"))
+        assertEquals("الغراب يستعمل الكمبيوتر (GitHub)",
+            crow143LiveLabel("github_me", org.json.JSONObject()))
         // Background work opens nothing.
         assertEquals(null, crow143AppForTool("web_search"))
         assertEquals(null, crow143AppForTool("deep_search"))
         assertEquals(null, crow143AppForTool("create_image"))
-        // Label says where he is and what he writes; secrets hidden.
+        // 1.46 label: short task only, no raw detail or secrets.
         val label = crow143LiveLabel("linux_shell",
             org.json.JSONObject().put("command", "apk add nmap"))
-        assertTrue(label.contains("لينكس"))
-        assertTrue(label.contains("apk add nmap"))
+        assertEquals("الغراب يستعمل الكمبيوتر (كتابة كود)", label)
         val convo = crow143LiveLabel("model_conversation",
             org.json.JSONObject().put("goal", "ناقش الحل"))
-        assertTrue(convo.contains("يجري محادثة"))
+        assertEquals("الغراب يستعمل الكمبيوتر (محادثة)", convo)
         val pw = crow143LiveLabel("browser_type",
             org.json.JSONObject().put("field", "password")
                 .put("text", "hunter2secret"))
@@ -1757,5 +1756,40 @@ class CrowTest {
             "حقك عليّ، وين غلطت؟ وضّح لي وأصلحه",
             "أنت ليش غبي", emptyList(), emptyList()).isEmpty())
         assertTrue(crow145PromptNote().contains("لا اختلاق"))
+    }
+
+    @Test fun crow146ShortLiveLabels() {
+        // Upper red pill: one short word from the actual action.
+        assertEquals("يكتب", crow146ShortMouseLabel(
+            "يكتب فعلياً: Message DeepSeek"))
+        assertEquals("يرسل", crow146ShortMouseLabel("يضغط زر الإرسال"))
+        assertEquals("يفحص", crow146ShortMouseLabel("يفحص الصفحة الآن"))
+        assertEquals("يقرأ", crow146ShortMouseLabel("شريط العنوان"))
+        assertEquals("يكتب", crow146ActionWord("real_input",
+            org.json.JSONObject()))
+        assertEquals("يرسل", crow146ActionWord("real_submit",
+            org.json.JSONObject()))
+        assertEquals("ينفّذ", crow146ActionWord("linux_shell",
+            org.json.JSONObject().put("command", "ls")))
+        assertEquals("يقرأ", crow146ActionWord("browser_open",
+            org.json.JSONObject()))
+        // Lower label: exact short form with the specific task.
+        assertEquals("الغراب يستعمل الكمبيوتر (محادثة)",
+            crow146TaskLabel("model_conversation",
+                org.json.JSONObject()))
+        assertEquals("الغراب يستعمل الكمبيوتر (كتابة كود)",
+            crow146TaskLabel("linux_shell",
+                org.json.JSONObject().put("command", "ls -la /root")))
+        assertEquals("الغراب يستعمل الكمبيوتر (بناء تطبيق)",
+            crow146TaskLabel("build_android_app",
+                org.json.JSONObject()))
+        assertEquals("الغراب يستعمل الكمبيوتر (GitHub)",
+            crow146TaskLabel("github_me", org.json.JSONObject()))
+        // No raw detail or secret in the lower label.
+        val l = crow146TaskLabel("browser_type",
+            org.json.JSONObject().put("field", "password")
+                .put("text", "hunter2secret"))
+        assertFalse(l.contains("hunter2secret"))
+        assertTrue(l.length <= 45)
     }
 }

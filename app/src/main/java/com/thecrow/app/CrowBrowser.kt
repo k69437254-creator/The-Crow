@@ -479,7 +479,9 @@ object CrowBrowser {
     fun moveMouse(x: Float, y: Float, label: String, click: Boolean = false) {
         mouseX.value = x.coerceIn(0.02f, 0.98f)
         mouseY.value = y.coerceIn(0.02f, 0.98f)
-        mouseLabel.value = label
+        // 1.46.0 (آرام's upper arrow): the red pill shows exactly
+        // what he does now in ONE short word, never a long phrase.
+        mouseLabel.value = crow146ShortMouseLabel(label)
         if (click) clickPulse.value++
     }
 

@@ -104,20 +104,11 @@ fun crow143LiveDetail(name: String, args: JSONObject): String {
     return if (value.isBlank()) "" else "$verb: $value"
 }
 
-/** Full live label shown under the window. Pure. */
-fun crow143LiveLabel(name: String, args: JSONObject): String {
-    val app = crow143AppForTool(name) ?: return ""
-    val where = when {
-        name in setOf("model_conversation",
-            "social_conversation", "consult_model") ->
-            "الغراب يجري محادثة"
-        name.lowercase().startsWith("github") &&
-            app == "browser" -> "الغراب يستعمل GitHub بمتصفحه"
-        else -> "الغراب داخل ${crow143SurfaceLabel(app)}"
-    }
-    val detail = crow143LiveDetail(name, args)
-    return if (detail.isBlank()) "$where…" else "$where — $detail"
-}
+/** Full live label shown under the window. 1.46.0 (آرام's lower
+ *  arrow): short only — «الغراب يستعمل الكمبيوتر (المهمة)»,
+ *  never a long sentence or raw detail. Pure. */
+fun crow143LiveLabel(name: String, args: JSONObject): String =
+    crow146TaskLabel(name, args)
 
 /** Show/switch the live window for a tool about to run. Respects
  *  Aram's «اغلقه» latch (suppressAgentShow) until his next request.
