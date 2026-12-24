@@ -135,6 +135,8 @@ fun crow148WorkflowYaml(): String = """
           - uses: gradle/actions/setup-gradle@v4
             with:
               gradle-version: '8.9'
+          - name: Acceptance tests (core logic)
+            run: gradle :app:testDebugUnitTest --stacktrace
           - name: Build debug APK
             run: gradle :app:assembleDebug --stacktrace
           - uses: actions/upload-artifact@v4

@@ -1224,7 +1224,7 @@ class CrowTest {
         assertTrue(summary.contains("kt=1"))
         assertTrue(summary.contains("MainActivity.kt"))
         assertTrue(crow140NetworkDecision("بحث عميق حساس", false, "")
-            .contains("فعّل Tor"))
+            .contains("إلا بطلب آرام الصريح"))
         assertTrue(crow140NetworkDecision("سوالف", true, "")
             .contains("متحقق"))
         assertTrue(crow140IntentContext("شلونك حبيبي", "")
@@ -1963,5 +1963,61 @@ class CrowTest {
         assertFalse(crow149MayResume("مليت من غبائك"))
         assertTrue(crow149DirectAnswer("مليت من غبائك"))
         assertEquals(0, Crow149Processes.killAll())
+    }
+    @Test fun crow150AppBuilderPipeline() {
+        // General understanding: apps آرام never phrased literally.
+        assertEquals("workspace", crow150AppKind("تطبيق مصاريف يومية"))
+        assertEquals("workspace", crow150AppKind("تتبع عاداتي"))
+        assertEquals("workspace", crow150AppKind("وصفات طبخ احفظها"))
+        assertEquals("timer", crow150AppKind("مؤقت طبخ"))
+        assertEquals("converter", crow150AppKind("محول عملات ووحدات"))
+        assertEquals("custom", crow150AppKind("لعبة سباق سيارات ثلاثية"))
+        val spec = crow150SpecFromRequest("مصاريفي", "تطبيق مصاريف يومية")
+        assertTrue(spec.screens.isNotEmpty() && spec.functions.isNotEmpty())
+        assertTrue(spec.acceptance.any { it.contains("زر") })
+        val md = crow150SpecMarkdown(spec)
+        assertTrue(md.contains("معايير القبول"))
+        // Generated projects of every engine pass the gate.
+        for (f in listOf("تطبيق مصاريف يومية", "مؤقت طبخ",
+                "محول وحدات", "آلة حاسبة", "ملاحظات",
+                "تطبيق تحميل يوتيوب")) {
+            val files = androidProjectFiles("تطبيقي", f)
+            assertTrue(files.containsKey("SPEC.md"))
+            assertTrue(files.keys.any { it.contains("/test/") })
+            assertEquals(f + ": " + verifyProjectCompleteness(files),
+                emptyList<String>(), verifyProjectCompleteness(files))
+            val main = files["app/src/main/java/com/crowbuilt/app/MainActivity.kt"]!!
+            assertTrue(main.contains("CrowDesign"))
+            assertTrue(main.contains("setOnClickListener"))
+        }
+        // Gate refuses fake/dead-button projects.
+        val fake = androidProjectFiles("تطبيقي", "تطبيق مصاريف").toMutableMap()
+        fake["app/src/main/java/com/crowbuilt/app/MainActivity.kt"] =
+            fake["app/src/main/java/com/crowbuilt/app/MainActivity.kt"]!!
+                .replace("CrowDesign", "Color")
+        assertTrue(verifyProjectCompleteness(fake).isNotEmpty())
+        val dead = androidProjectFiles("تطبيقي", "تطبيق مصاريف").toMutableMap()
+        dead["app/src/main/java/com/crowbuilt/app/MainActivity.kt"] =
+            "package com.crowbuilt.app\nclass MainActivity { fun x() { " +
+            "val b = CrowDesign; b.setOnClickListener {} } }"
+        assertTrue(verifyProjectCompleteness(dead).isNotEmpty())
+    }
+
+    @Test fun crow150NetworkPolicy() {
+        // VPN: mention/question/deep search never open it.
+        assertFalse(crow150VpnAllowed("شنو هو vpn؟", false))
+        assertFalse(crow150VpnAllowed("ابحث بحث عميق حساس", false))
+        assertFalse(crow150VpnAllowed("سوالف عن الخصوصية", false))
+        assertTrue(crow150VpnAllowed("افتح vpn على امريكا", false))
+        assertTrue(crow150VpnAllowed("افتح تلجرام", true))
+        // Tor: only explicit order or explicit dark-web search.
+        assertFalse(crow150TorAllowed("شنو هو Tor؟"))
+        assertFalse(crow150TorAllowed("ابحث بحث عميق حساس"))
+        assertFalse(crow150TorAllowed("ابحث عن الدارك ويب شنو هو"))
+        assertTrue(crow150TorAllowed("ابحث بالانترنت المظلم عن كذا"))
+        assertTrue(crow150TorAllowed("ابحث بالدارك ويب"))
+        assertTrue(crow150TorAllowed("فعّل Tor"))
+        assertTrue(crow150TorAllowed("ادخل الديب نت"))
+        assertFalse(crow150TorAllowed("افتح vpn على امريكا"))
     }
 }

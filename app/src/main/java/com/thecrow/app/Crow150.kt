@@ -1,0 +1,662 @@
+package com.thecrow.app
+
+// 1.50 — آرام's standing correction, applied as a GENERAL system, not
+// example patching: «لنفترض صلحته ورحت طلبت منه يصنع غير تطبيق وطلع
+// خايس، هم تروح تصلحه أنت؟» Any app request, any phrasing, goes:
+//   1) SPEC first (screens / functions / data / permissions / acceptance)
+//   2) complete code on ONE luxury design system, every button wired
+//   3) build + watch + self-repair until green
+//   4) acceptance gate before delivery (spec, wired buttons, design,
+//      automated test of the core logic) — a working app or an honest
+//      failure with its cause, never a shell.
+// Plus his binding network rule: VPN/Tor never open on the agent's own
+// initiative. VPN only when آرام explicitly orders it, or a site is
+// blocked. Tor only on an explicit order (incl. an explicit dark-web /
+// deep-web search request). Mere mention opens nothing.
+
+// ------------------------------------------------------------------
+// 1) App spec engine (general semantic understanding, not examples)
+// ------------------------------------------------------------------
+
+data class Crow150AppSpec(
+    val appName: String,
+    val purpose: String,
+    val kind: String,
+    val screens: List<String>,
+    val functions: List<String>,
+    val dataEntities: List<String>,
+    val permissions: List<String>,
+    val acceptance: List<String>
+)
+
+private fun c150Has(t: String, vararg w: String): Boolean =
+    w.any { t.contains(it) }
+
+/** Kind by action+object concepts in any phrasing/dialect/language. */
+fun crow150AppKind(feature: String): String {
+    val f = feature.lowercase()
+    val download = c150Has(f, "تحميل", "تنزيل", "نزّل", "نزل", "download",
+        "downloader", "احفظ", "حفظ", "save", "grab", "سحب", "جلب")
+    val video = c150Has(f, "يوتيوب", "youtube", "فيديو", "video", "مقطع",
+        "مقاطع", "clip", "ريلز", "reels")
+    return when {
+        download && video -> "youtube_downloader"
+        c150Has(f, "حاسبة", "calculator", "عمليات حسابية", "arithmetic") ->
+            "calculator"
+        c150Has(f, "مؤقت", "منبه", "timer", "stopwatch", "ساعة توقيت",
+            "عد تنازلي", "countdown", "بومودورو", "pomodoro") -> "timer"
+        c150Has(f, "محول", "محوّل", "تحويل وحدات", "converter",
+            "convert units", "تحويل عملات", "currency") -> "converter"
+        c150Has(f, "ملاحظات", "notes", "مذكرة", "يوميات", "diary") ->
+            "notes"
+        // The general workspace engine: any app whose core is records
+        // the user creates / tracks / organises / searches — expenses,
+        // habits, tasks, shopping, recipes, workouts, study, reading,
+        // inventory, contacts, bookings… in any words at all.
+        c150Has(f, "مهام", "todo", "قائمة", "تذكير", "reminder", "مصاريف",
+            "expenses", "ميزانية", "budget", "عادات", "habits", "تسوق",
+            "shopping", "وصفات", "recipes", "تمرين", "تمارين", "workout",
+            "دراسة", "study", "كتب", "قراءة", "reading", "مخزون",
+            "inventory", "جهات اتصال", "contacts", "حجوزات", "تتبع",
+            "track", "tracker", "تنظيم", "organize", "إدارة", "manage",
+            "سجل", "log", "أهداف", "goals", "مشاريع", "projects",
+            "مواعيد", "appointments", "أدوية", "medicine", "وزن",
+            "weight", "سعرات", "calories", "مياه", "water", "نوم",
+            "sleep", "أفلام", "movies", "أغاني", "music", "ألعاب",
+            "games", "سيارات", "cars", "منتجات", "products", "زبائن",
+            "customers", "طلبات", "orders", "فواتير", "invoices",
+            "راتب", "salary", "ديون", "debts", "ادخار", "savings") ->
+            "workspace"
+        else -> "custom"
+    }
+}
+
+/** Build the spec BEFORE any code: screens, functions, data,
+ *  permissions and acceptance tests derived from the request itself. */
+fun crow150SpecFromRequest(appName: String, feature: String): Crow150AppSpec {
+    val f = feature.lowercase()
+    val kind = crow150AppKind(feature)
+    val screens = mutableListOf<String>()
+    val functions = mutableListOf<String>()
+    val data = mutableListOf<String>()
+    val perms = mutableListOf<String>()
+    when (kind) {
+        "youtube_downloader" -> {
+            screens += listOf("تحميل", "التحميلات", "السجل")
+            functions += listOf("لصق رابط والتحقق منه", "اختيار جودة",
+                "جلب بث فعلي بعملاء متعددين وبدائل", "تحميل بشريط تقدم",
+                "حفظ ملف صالح والتحقق من حجمه", "قائمة تحميلات وحذف",
+                "سجل محفوظ ومسحه", "سبب صادق عند تعذر الجلب")
+            data += listOf("ملفات محمّلة", "سجل تحميلات")
+            perms += "INTERNET"
+        }
+        "calculator" -> {
+            screens += "الحاسبة"
+            functions += listOf("عمليات + − × ÷", "نسبة وإشارة وعشرية",
+                "مسح وحذف حرف", "معالجة القسمة على صفر")
+            data += "حالة العملية الحالية"
+        }
+        "timer" -> {
+            screens += listOf("المؤقت", "سجل الجلسات")
+            functions += listOf("بدء وإيقاف مؤقت واستئناف", "تصفير",
+                "عد تنازلي بمدة يختارها المستخدم", "تنبيه عند الانتهاء",
+                "حفظ الجلسات المنتهية")
+            data += "جلسات محفوظة"
+        }
+        "converter" -> {
+            screens += listOf("التحويل", "سجل التحويلات")
+            functions += listOf("تحويل طول ووزن وحرارة ومسافة",
+                "تبديل الاتجاه", "نسخ النتيجة", "حفظ التحويلات")
+            data += "سجل تحويلات"
+        }
+        "notes", "workspace" -> {
+            screens += listOf("الرئيسية", "إضافة", "بحث وإحصائيات")
+            functions += listOf("إضافة عنصر بعنوان وتفاصيل وقيمة اختيارية",
+                "قائمة محفوظة تبقى بعد إغلاق التطبيق", "بحث فوري",
+                "حذف عنصر", "إحصائيات: العدد والمجموع",
+                "حالة فارغة مصممة")
+            data += listOf("عناصر المستخدم محفوظة محلياً")
+        }
+        else -> {
+            screens += listOf("الرئيسية", "الوظيفة الأساسية", "السجل")
+            functions += listOf(
+                "تنفيذ الوظيفة الأساسية المطلوبة كاملة: " +
+                    feature.trim().take(160),
+                "حالات فارغة وتحميل وخطأ ونجاح مصممة",
+                "حفظ ما يحتاج حفظاً والتحقق منه")
+            data += "بيانات الوظيفة الأساسية"
+        }
+    }
+    if (c150Has(f, "انترنت", "إنترنت", "online", "موقع", "رابط", "api",
+            "أخبار", "news", "طقس", "weather", "بحث", "search"))
+        perms += "INTERNET"
+    if (c150Has(f, "كاميرا", "camera", "تصوير", "photo")) perms += "CAMERA"
+    if (c150Has(f, "ميكروفون", "تسجيل صوت", "microphone", "record audio"))
+        perms += "RECORD_AUDIO"
+    if (c150Has(f, "موقع", "خرائط", "location", "maps"))
+        perms += "ACCESS_FINE_LOCATION"
+    if (c150Has(f, "إشعارات", "تنبيه", "notifications", "alarm"))
+        perms += "POST_NOTIFICATIONS"
+    val acceptance = functions.map { "يُختبر فعلياً: $it" } + listOf(
+        "كل زر مربوط بفعل حقيقي، لا زر شكلي",
+        "بناء أخضر واختبار آلي للمنطق الأساسي ينجح في CI",
+        "واجهة فخمة بنظام تصميم الغراب وRTL وخط عربي",
+        "لا تسليم قبل نجاح البناء والاختبار، أو فشل صادق بسببه")
+    return Crow150AppSpec(
+        appName = appName.ifBlank { "تطبيق الغراب" },
+        purpose = feature.trim().take(400), kind = kind,
+        screens = screens.distinct(), functions = functions.distinct(),
+        dataEntities = data.distinct(),
+        permissions = perms.distinct(), acceptance = acceptance)
+}
+
+fun crow150SpecMarkdown(spec: Crow150AppSpec): String = buildString {
+    append("# مواصفة تطبيق: ${spec.appName}\n\n")
+    append("## الغرض\n${spec.purpose}\n\n")
+    append("## النوع\n${spec.kind}\n\n")
+    append("## الشاشات\n")
+    spec.screens.forEach { append("- $it\n") }
+    append("\n## الوظائف\n")
+    spec.functions.forEach { append("- $it\n") }
+    append("\n## البيانات\n")
+    spec.dataEntities.forEach { append("- $it\n") }
+    append("\n## الأذونات\n")
+    if (spec.permissions.isEmpty()) append("- لا أذونات خاصة\n")
+    else spec.permissions.forEach { append("- $it\n") }
+    append("\n## معايير القبول\n")
+    spec.acceptance.forEach { append("- $it\n") }
+}
+
+/** Pure core logic shipped in every generated app + its unit test, so
+ *  CI proves the core behaviour, not only that it compiles. */
+fun crow150AppLogicKt(kind: String): String = """
+    package com.crowbuilt.app
+
+    /** منطق أساسي نقي قابل للاختبار الآلي قبل التسليم. */
+    object AppLogic {
+        fun kind(): String = "$kind"
+        fun add(a: Double, b: Double): Double = a + b
+        fun divide(a: Double, b: Double): Double =
+            if (b == 0.0) Double.NaN else a / b
+        fun total(values: List<Double>): Double = values.sum()
+        fun matches(query: String, item: String): Boolean =
+            query.isBlank() || item.contains(query, ignoreCase = true)
+        fun formatClock(totalSeconds: Long): String {
+            val s = totalSeconds.coerceAtLeast(0)
+            return "%02d:%02d".format(s / 60, s % 60)
+        }
+        fun convertKmToMiles(km: Double): Double = km * 0.621371
+        fun convertCelsiusToFahrenheit(c: Double): Double = c * 9.0 / 5.0 + 32.0
+        fun validYoutubeId(url: String): String? =
+            Regex("(?:v=|youtu\\.be/|shorts/|embed/)([A-Za-z0-9_-]{6,})")
+                .find(url)?.groupValues?.get(1)
+    }
+""".trimIndent() + "\n"
+
+fun crow150AppLogicTestKt(): String = """
+    package com.crowbuilt.app
+
+    import org.junit.Assert.assertEquals
+    import org.junit.Assert.assertTrue
+    import org.junit.Test
+
+    class AppLogicTest {
+        @Test fun coreLogicWorks() {
+            assertEquals(5.0, AppLogic.add(2.0, 3.0), 0.001)
+            assertTrue(AppLogic.divide(1.0, 0.0).isNaN())
+            assertEquals(6.0, AppLogic.total(listOf(1.0, 2.0, 3.0)), 0.001)
+            assertTrue(AppLogic.matches("حليب", "شراء حليب"))
+            assertEquals("01:30", AppLogic.formatClock(90))
+            assertEquals(212.0, AppLogic.convertCelsiusToFahrenheit(100.0), 0.001)
+            assertEquals("abcDEF123_-",
+                AppLogic.validYoutubeId("https://youtu.be/abcDEF123_-"))
+        }
+    }
+""".trimIndent() + "\n"
+
+// ------------------------------------------------------------------
+// 2) Acceptance gate v2 (general: any app, any phrasing)
+// ------------------------------------------------------------------
+
+/** Problems that refuse delivery. Empty = may deliver after green CI. */
+fun crow150GateProblems(files: Map<String, String>): List<String> {
+    val problems = mutableListOf<String>()
+    val spec = files["SPEC.md"].orEmpty()
+    if (spec.isBlank() || !spec.contains("## الشاشات") ||
+        !spec.contains("## الوظائف") || !spec.contains("## معايير القبول"))
+        problems += "بلا مواصفة SPEC.md (شاشات/وظائف/معايير قبول) قبل الكود"
+    val tests = files.filterKeys {
+        it.contains("/test/") && it.endsWith(".kt") }
+    if (tests.isEmpty() || tests.values.none { it.contains("@Test") })
+        problems += "بلا اختبار آلي للوظيفة الأساسية ينجح في CI قبل التسليم"
+    val main = files.entries.firstOrNull {
+        it.key.endsWith("MainActivity.kt") }?.value.orEmpty()
+    if (main.isNotBlank()) {
+        if (!main.contains("CrowDesign"))
+            problems += "الشاشة الرئيسية لا تستعمل نظام تصميم الغراب فعلياً"
+        val buttons = Regex("""Button\s*\(""").findAll(main).count()
+        val listeners = Regex("""setOnClickListener""").findAll(main).count()
+        if (buttons > 0 && listeners == 0)
+            problems += "أزرار بلا أي فعل مربوط (زر شكلي)"
+        if (Regex("""setOnClickListener\s*\{\s*}""").containsMatchIn(main))
+            problems += "زر بفعل فارغ (شكلي) مرفوض"
+        if (main.contains("TODO()") || main.contains("NotImplementedError"))
+            problems += "وظيفة غير منفذة (TODO) مرفوضة للتسليم"
+    }
+    val workflow = files.values.firstOrNull {
+        it.contains("assembleDebug") }.orEmpty()
+    if (workflow.isNotBlank() && !workflow.contains("testDebugUnitTest"))
+        problems += "workflow لا يشغّل الاختبار الآلي قبل بناء APK"
+    return problems
+}
+
+// ------------------------------------------------------------------
+// 3) VPN / Tor policy (آرام's binding rule, supersedes autonomy)
+// ------------------------------------------------------------------
+
+/** VPN may open ONLY when آرام explicitly orders it, or a site is
+ *  actually blocked. Mere mention / question / agent whim = never. */
+fun crow150VpnAllowed(userText: String, blockedSite: Boolean): Boolean =
+    blockedSite || parseVpnIntent(userText)?.action == "activate"
+
+/** Tor may open ONLY on آرام's explicit order, including an explicit
+ *  dark-web / deep-web search request. Deep search alone, privacy,
+ *  sensitivity or mere mention = never. */
+fun crow150TorAllowed(userText: String): Boolean {
+    if (parseTorIntent(userText)?.action == "activate") return true
+    val t = normalizeArabic(userText)
+    val darkTopic = listOf("الانترنت المظلم", "الإنترنت المظلم",
+        "دارك ويب", "الدارك ويب", "dark web", "darkweb", "ديب ويب",
+        "الديب ويب", "deep web", "ديب نت", "الديب نت", "دارك نت",
+        "الدارك نت", ".onion", "onion").any { t.contains(it) }
+    if (!darkTopic) return false
+    // Explicit request to search/enter it — not a question about it.
+    val questionOnly = listOf("شنو", "ما هو", "شلون", "كيف", "ليش",
+        "لماذا", "يعني", "رايك", "رأيك").any { t.contains(it) } &&
+        listOf("ابحث", "بحث", "دور", "فتش", "ادخل", "افتح", "روح",
+            "search", "open").none { t.contains(it) }
+    if (questionOnly) return false
+    return listOf("ابحث", "بحث", "دور", "فتش", "ادخل", "افتح", "روح",
+        "شوف", "search", "open", "enter", "browse")
+        .any { t.contains(it) }
+}
+
+fun crow150NetworkPolicyNote(): String =
+    "قاعدة شبكة ملزمة من آرام: لا تفتح VPN أو Tor من تلقاء نفسك أبداً. " +
+        "VPN فقط بحالتين: آرام يطلب صراحة، أو موقع محظور فعلاً فتفتحه. " +
+        "Tor فقط بطلب صريح من آرام، ومنه طلب بحث صريح بالإنترنت المظلم/" +
+        "الدارك ويب/الديب نت. البحث العميق أو الحساس أو الخصوصية أو مجرد " +
+        "ذكر الكلمة لا يفتح شيئاً؛ ابحث مباشرة وقل ذلك بصدق."
+
+fun crow150AppBuilderNote(): String =
+    "نظام بناء التطبيقات العام الاحترافي: أي تطبيق يطلبه آرام بأي صياغة " +
+        "يمر بنفس الخط: (1) مواصفة أولاً بأداة app_spec: شاشات ووظائف " +
+        "وبيانات وأذونات ومعايير قبول، قبل أي كود؛ (2) كود كامل بنظام " +
+        "تصميم الغراب الفخم الواحد وكل زر مربوط بوظيفته الفعلية؛ " +
+        "(3) بناء ومراقبة وإصلاح ذاتي من سجل CI حتى يخضرّ؛ (4) بوابة " +
+        "قبول قبل التسليم: مواصفة وأزرار مربوطة وتصميم واختبار آلي " +
+        "للوظيفة الأساسية ينجح في CI. لا تسليم إلا تطبيق يعمل فعلاً " +
+        "أو فشل صادق بسببه؛ ممنوع قالب وهمي أو زر شكلي أو ترقيع مثال. " +
+        "إن كان التطبيق خارج القوالب الوظيفية اكتب كوده الحقيقي بنفسك " +
+        "وارفعه بأداة app_build_custom لتمر بنفس البوابة والبناء والإصلاح."
+
+// ------------------------------------------------------------------
+// 4) Real functional templates on the one luxury design system
+// ------------------------------------------------------------------
+
+private fun c150Header(name: String): String = """
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(CrowDesign.bg); setPadding(36, 48, 36, 36)
+            CrowDesign.rtl(this)
+        }
+        root.addView(TextView(this).apply {
+            text = "$name"; textSize = 30f; typeface = CrowDesign.arabicFontBold
+            setTextColor(CrowDesign.accent); gravity = Gravity.CENTER
+        })
+""".trimIndent()
+
+private fun c150Btn(label: String, primary: Boolean = false): String = """
+        Button(this).apply {
+            text = "$label"; textSize = 18f; typeface = CrowDesign.arabicFontBold
+            setTextColor(CrowDesign.text)
+            background = ${if (primary) "CrowDesign.primary()" else "CrowDesign.ghost()"}
+            minHeight = 140
+        }
+""".trimIndent()
+
+/** General workspace engine: records the user creates/tracks/organises.
+ *  Screens come from the spec; every screen really adds, lists,
+ *  searches, deletes, persists and totals. No decorative buttons. */
+fun crow150WorkspaceActivity(name: String, spec: Crow150AppSpec): String {
+    val screens = spec.screens.ifEmpty { listOf("الرئيسية") }
+        .joinToString(", ") { "\"$it\"" }
+    return """
+    package com.crowbuilt.app
+
+    import android.app.Activity
+    import android.os.Bundle
+    import android.view.Gravity
+    import android.widget.Button
+    import android.widget.EditText
+    import android.widget.LinearLayout
+    import android.widget.ScrollView
+    import android.widget.TextView
+
+    class MainActivity : Activity() {
+        private lateinit var content: LinearLayout
+        private val screens = listOf($screens)
+        private var screen = 0
+
+        override fun onCreate(savedInstanceState: Bundle?) {
+            super.onCreate(savedInstanceState)
+${c150Header(name).prependIndent("            ")}
+            val tabs = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL }
+            screens.forEachIndexed { i, label ->
+                tabs.addView(Button(this).apply {
+                    text = label; textSize = 16f
+                    typeface = CrowDesign.arabicFontBold
+                    setTextColor(CrowDesign.text)
+                    background = CrowDesign.ghost()
+                    layoutParams = LinearLayout.LayoutParams(0,
+                        LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                    setOnClickListener { screen = i; render() }
+                })
+            }
+            root.addView(tabs)
+            content = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL }
+            root.addView(ScrollView(this).apply { addView(content) })
+            setContentView(root); render()
+        }
+
+        private fun key() = "items_" + screen
+        private fun load(): List<String> =
+            getSharedPreferences("workspace", MODE_PRIVATE)
+                .getString(key(), "")!!.split("\n").filter { it.isNotBlank() }
+        private fun save(items: List<String>) =
+            getSharedPreferences("workspace", MODE_PRIVATE).edit()
+                .putString(key(), items.joinToString("\n")).apply()
+
+        private fun label(t: String, size: Float = 16f,
+                          color: Int = CrowDesign.dim) =
+            TextView(this).apply { text = t; textSize = size
+                setTextColor(color); typeface = CrowDesign.arabicFont
+                setPadding(0, 14, 0, 6) }
+
+        private fun render(query: String = "") {
+            content.removeAllViews()
+            content.addView(label(screens[screen], 22f, CrowDesign.gold))
+            val title = EditText(this).apply {
+                hint = "عنوان العنصر"; setTextColor(CrowDesign.text)
+                setHintTextColor(CrowDesign.dim); background = CrowDesign.input()
+                setPadding(24, 20, 24, 20) }
+            val value = EditText(this).apply {
+                hint = "قيمة رقمية اختيارية (مبلغ/عدد/وزن…)"
+                setTextColor(CrowDesign.text)
+                setHintTextColor(CrowDesign.dim); background = CrowDesign.input()
+                setPadding(24, 20, 24, 20) }
+            content.addView(title); content.addView(value)
+            content.addView(Button(this).apply {
+                text = "إضافة وحفظ"; textSize = 18f
+                typeface = CrowDesign.arabicFontBold
+                setTextColor(CrowDesign.text)
+                background = CrowDesign.primary(); minHeight = 140
+                setOnClickListener {
+                    val t = title.text.toString().trim()
+                    if (t.isNotEmpty()) {
+                        val v = value.text.toString().trim()
+                        save(load() + if (v.isBlank()) t else t + " — " + v)
+                        render()
+                    }
+                }
+            })
+            val search = EditText(this).apply {
+                hint = "ابحث…"; setTextColor(CrowDesign.text)
+                setHintTextColor(CrowDesign.dim); background = CrowDesign.input()
+                setPadding(24, 20, 24, 20); setText(query) }
+            content.addView(search)
+            content.addView(Button(this).apply {
+                text = "بحث"; textSize = 17f
+                typeface = CrowDesign.arabicFontBold
+                setTextColor(CrowDesign.text); background = CrowDesign.ghost()
+                setOnClickListener { render(search.text.toString().trim()) }
+            })
+            val all = load()
+            val shown = all.filter { AppLogic.matches(query, it) }
+            val total = AppLogic.total(all.mapNotNull {
+                Regex("[0-9]+(?:\\.[0-9]+)?").findAll(it)
+                    .lastOrNull()?.value?.toDoubleOrNull() })
+            content.addView(label(
+                "العناصر: " + all.size + " • المجموع الرقمي: " + total,
+                17f, CrowDesign.success))
+            if (shown.isEmpty()) {
+                content.addView(label(
+                    if (all.isEmpty()) "لا عناصر بعد. أضف أول عنصر من الأعلى."
+                    else "لا نتائج مطابقة لبحثك."))
+                return
+            }
+            shown.forEach { item ->
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    background = CrowDesign.card(); setPadding(20, 16, 20, 16) }
+                row.addView(TextView(this).apply {
+                    text = item; textSize = 17f
+                    setTextColor(CrowDesign.text)
+                    typeface = CrowDesign.arabicFont
+                    layoutParams = LinearLayout.LayoutParams(0,
+                        LinearLayout.LayoutParams.WRAP_CONTENT, 1f) })
+                row.addView(Button(this).apply {
+                    text = "حذف"; setTextColor(CrowDesign.text)
+                    background = CrowDesign.ghost()
+                    setOnClickListener {
+                        save(load().filter { it != item }); render(query) }
+                })
+                content.addView(row)
+            }
+        }
+    }
+""".trimIndent() + "\n"
+}
+
+fun crow150TimerActivity(name: String): String = """
+    package com.crowbuilt.app
+
+    import android.app.Activity
+    import android.os.Bundle
+    import android.os.Handler
+    import android.os.Looper
+    import android.view.Gravity
+    import android.widget.Button
+    import android.widget.EditText
+    import android.widget.LinearLayout
+    import android.widget.TextView
+
+    class MainActivity : Activity() {
+        private var display: TextView? = null
+        private var status: TextView? = null
+        private var seconds = 0L
+        private var running = false
+        private val handler = Handler(Looper.getMainLooper())
+        private val tick = object : Runnable {
+            override fun run() {
+                if (!running) return
+                if (seconds > 0) seconds--
+                show()
+                if (seconds == 0L) {
+                    running = false
+                    status?.text = "انتهى الوقت ✓"
+                    saveSession()
+                } else handler.postDelayed(this, 1000)
+            }
+        }
+
+        override fun onCreate(savedInstanceState: Bundle?) {
+            super.onCreate(savedInstanceState)
+${c150Header(name).prependIndent("            ")}
+            display = TextView(this).apply {
+                text = "00:00"; textSize = 64f
+                typeface = CrowDesign.arabicFontBold
+                setTextColor(CrowDesign.text); gravity = Gravity.CENTER
+                setPadding(16, 64, 16, 64) }
+            root.addView(display)
+            val minutes = EditText(this).apply {
+                hint = "الدقائق (مثال 25)"; setTextColor(CrowDesign.text)
+                setHintTextColor(CrowDesign.dim)
+                background = CrowDesign.input(); setPadding(24, 20, 24, 20) }
+            root.addView(minutes)
+            status = TextView(this).apply {
+                text = "جاهز"; textSize = 17f
+                setTextColor(CrowDesign.dim); gravity = Gravity.CENTER }
+            root.addView(status)
+            root.addView(Button(this).apply {
+                text = "بدء"; textSize = 20f
+                typeface = CrowDesign.arabicFontBold
+                setTextColor(CrowDesign.text)
+                background = CrowDesign.primary(); minHeight = 150
+                setOnClickListener {
+                    if (!running) {
+                        if (seconds == 0L)
+                            seconds = (minutes.text.toString()
+                                .toLongOrNull() ?: 25L) * 60
+                        running = true; status?.text = "يعمل…"
+                        handler.postDelayed(tick, 1000); show()
+                    }
+                }
+            })
+            root.addView(Button(this).apply {
+                text = "إيقاف مؤقت / استئناف"; textSize = 18f
+                typeface = CrowDesign.arabicFontBold
+                setTextColor(CrowDesign.text)
+                background = CrowDesign.ghost(); minHeight = 140
+                setOnClickListener {
+                    running = !running && seconds > 0
+                    status?.text = if (running) "يعمل…" else "متوقف مؤقتاً"
+                    if (running) handler.postDelayed(tick, 1000)
+                }
+            })
+            root.addView(Button(this).apply {
+                text = "تصفير"; textSize = 18f
+                typeface = CrowDesign.arabicFontBold
+                setTextColor(CrowDesign.text)
+                background = CrowDesign.ghost(); minHeight = 140
+                setOnClickListener {
+                    running = false; seconds = 0; show()
+                    status?.text = "جاهز"
+                }
+            })
+            val sessions = getSharedPreferences("timer", MODE_PRIVATE)
+                .getString("sessions", "")!!
+            root.addView(TextView(this).apply {
+                text = if (sessions.isBlank()) "لا جلسات منتهية بعد"
+                    else "جلسات منتهية: " + sessions
+                textSize = 16f; setTextColor(CrowDesign.dim) })
+            setContentView(root)
+        }
+
+        private fun show() { display?.text = AppLogic.formatClock(seconds) }
+        private fun saveSession() {
+            val p = getSharedPreferences("timer", MODE_PRIVATE)
+            val old = p.getString("sessions", "")!!
+            p.edit().putString("sessions",
+                (listOf(AppLogic.formatClock(seconds)) +
+                    old.split("\n").filter { it.isNotBlank() })
+                    .joinToString("\n")).apply()
+        }
+        override fun onDestroy() {
+            running = false; handler.removeCallbacks(tick); super.onDestroy()
+        }
+    }
+""".trimIndent() + "\n"
+
+fun crow150ConverterActivity(name: String): String = """
+    package com.crowbuilt.app
+
+    import android.app.Activity
+    import android.content.ClipData
+    import android.content.ClipboardManager
+    import android.os.Bundle
+    import android.view.Gravity
+    import android.widget.ArrayAdapter
+    import android.widget.Button
+    import android.widget.EditText
+    import android.widget.LinearLayout
+    import android.widget.Spinner
+    import android.widget.TextView
+
+    class MainActivity : Activity() {
+        private val units = listOf(
+            "كيلومتر ← ميل", "ميل ← كيلومتر", "كيلوغرام ← رطل",
+            "رطل ← كيلوغرام", "مئوية ← فهرنهايت", "فهرنهايت ← مئوية",
+            "متر ← قدم", "قدم ← متر")
+
+        override fun onCreate(savedInstanceState: Bundle?) {
+            super.onCreate(savedInstanceState)
+${c150Header(name).prependIndent("            ")}
+            val input = EditText(this).apply {
+                hint = "القيمة"; setTextColor(CrowDesign.text)
+                setHintTextColor(CrowDesign.dim)
+                background = CrowDesign.input(); setPadding(24, 20, 24, 20) }
+            root.addView(input)
+            val spinner = Spinner(this).apply {
+                adapter = ArrayAdapter(this@MainActivity,
+                    android.R.layout.simple_spinner_dropdown_item, units)
+                background = CrowDesign.input() }
+            root.addView(spinner)
+            val result = TextView(this).apply {
+                text = "النتيجة تظهر هنا"; textSize = 26f
+                typeface = CrowDesign.arabicFontBold
+                setTextColor(CrowDesign.gold); gravity = Gravity.CENTER
+                setPadding(16, 48, 16, 48) }
+            root.addView(result)
+            root.addView(Button(this).apply {
+                text = "حوّل"; textSize = 20f
+                typeface = CrowDesign.arabicFontBold
+                setTextColor(CrowDesign.text)
+                background = CrowDesign.primary(); minHeight = 150
+                setOnClickListener {
+                    val v = input.text.toString().toDoubleOrNull()
+                    if (v == null) { result.text = "أدخل رقماً صحيحاً"; return@setOnClickListener }
+                    val out = when (spinner.selectedItemPosition) {
+                        0 -> AppLogic.convertKmToMiles(v)
+                        1 -> v / 0.621371
+                        2 -> v * 2.20462
+                        3 -> v / 2.20462
+                        4 -> AppLogic.convertCelsiusToFahrenheit(v)
+                        5 -> (v - 32.0) * 5.0 / 9.0
+                        6 -> v * 3.28084
+                        else -> v / 3.28084
+                    }
+                    result.text = "%.4f".format(out)
+                    val p = getSharedPreferences("converter", MODE_PRIVATE)
+                    val old = p.getString("history", "")!!
+                    p.edit().putString("history",
+                        (listOf(units[spinner.selectedItemPosition] +
+                            ": " + v + " = " + result.text) +
+                            old.split("\n").filter { it.isNotBlank() })
+                            .take(50).joinToString("\n")).apply()
+                }
+            })
+            root.addView(Button(this).apply {
+                text = "نسخ النتيجة"; textSize = 18f
+                typeface = CrowDesign.arabicFontBold
+                setTextColor(CrowDesign.text)
+                background = CrowDesign.ghost(); minHeight = 140
+                setOnClickListener {
+                    val cm = getSystemService(CLIPBOARD_SERVICE)
+                        as ClipboardManager
+                    cm.setPrimaryClip(ClipData.newPlainText(
+                        "result", result.text.toString()))
+                }
+            })
+            val history = getSharedPreferences("converter", MODE_PRIVATE)
+                .getString("history", "")!!
+            root.addView(TextView(this).apply {
+                text = if (history.isBlank()) "لا تحويلات سابقة"
+                    else "السجل:\n" + history
+                textSize = 16f; setTextColor(CrowDesign.dim) })
+            setContentView(root)
+        }
+    }
+""".trimIndent() + "\n"

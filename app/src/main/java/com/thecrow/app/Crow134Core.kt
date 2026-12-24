@@ -685,8 +685,11 @@ suspend fun crow134DeepContext(
         sb.append("\nصياغات بحث متقاطعة: ")
             .append(depth.queries.joinToString(" | "))
         val results = try {
-            deepSearchWithTor(store.appContext, depth.queries.first(),
-                store.secrets.get("github_token"))
+            if (crow150TorAllowed(userText))
+                deepSearchWithTor(store.appContext, depth.queries.first(),
+                    store.secrets.get("github_token"))
+            else ExtraNet.deepSearch(depth.queries.first(),
+                store.secrets.get("github_token"), viaTor = false)
         } catch (e: Throwable) {
             "تعذّر البحث العميق التلقائي (${e.javaClass.simpleName})؛ " +
                 "استعمل deep_search/web_search بنفسك الآن ولا تخمّن."

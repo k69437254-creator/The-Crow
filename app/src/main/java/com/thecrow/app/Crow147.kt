@@ -153,9 +153,11 @@ fun crow147ParsePlan(text: String): Crow147Plan? {
                 " وأتحقق من IP والدولة فعلياً",
             country?.let { it.first + "|" + it.second } ?: "")
     }
-    // Tor likewise.
-    val torAt = at("tor", "تور")
-    if (torAt >= 0 && vpnVerb >= 0 && torAt != vpnAt)
+    // Tor ONLY on آرام's explicit order / explicit dark-web
+    // search (1.50 policy) — never inferred from a VPN verb.
+    val torAt = at("tor", "تور", "الدارك ويب", "الانترنت المظلم",
+        "الديب نت", "الديب ويب")
+    if (torAt >= 0 && crow150TorAllowed(text))
         found += torAt to Crow147Step(Crow147Kind.TOR,
             "أفعّل Tor وأتحقق من خروجه فعلياً")
     // Site + login (open and login are separate steps, in order).

@@ -708,6 +708,16 @@ fun crow145DesignTokensKt(): String = """
             setColor(surface); cornerRadius = radius
             setStroke(2, Color.rgb(70, 38, 48))
         }
+        fun primary(): GradientDrawable = GradientDrawable(
+            GradientDrawable.Orientation.LEFT_RIGHT,
+            intArrayOf(accent, Color.rgb(150, 10, 45))).apply {
+            cornerRadius = radius }
+        fun ghost(): GradientDrawable = GradientDrawable().apply {
+            setColor(surfaceHigh); cornerRadius = radius
+            setStroke(2, Color.rgb(90, 48, 62)) }
+        fun input(): GradientDrawable = GradientDrawable().apply {
+            setColor(Color.rgb(20, 10, 14)); cornerRadius = 14f
+            setStroke(2, Color.rgb(90, 48, 62)) }
         fun rtl(view: View) { view.layoutDirection = View.LAYOUT_DIRECTION_RTL }
     }
 """.trimIndent() + "\n"

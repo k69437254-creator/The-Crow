@@ -442,35 +442,20 @@ suspend fun socialFetch(url: String): String {
  *  DO its job. Recognised kinds get a real functional template; anything
  *  else is marked unsupported so the completeness gate refuses delivery
  *  instead of shipping an empty description+save-note shell. */
-fun crow145AppKind(feature: String): String {
-    // General feature understanding: combine action + object concepts
-    // in any phrasing/dialect/language, never one memorised example.
-    val f = feature.lowercase()
-    fun has(vararg w: String) = w.any { f.contains(it) }
-    val download = has("تحميل", "تنزيل", "نزّل", "نزل", "download",
-        "downloader", "حفظ", "احفظ", "save", "grab", "سحب", "جلب")
-    val video = has("يوتيوب", "youtube", "فيديو", "video", "مقطع",
-        "مقاطع", "clip", "ريلز", "reels")
-    val calc = has("حاسبة", "calculator", "حساب", "calculate",
-        "عمليات حسابية", "arithmetic")
-    val notes = has("ملاحظات", "notes", "مهام", "todo", "قائمة",
-        "تذكير", "reminder", "مذكرة", "يوميات", "diary")
-    return when {
-        download && video -> "youtube_downloader"
-        calc -> "calculator"
-        notes -> "notes"
-        else -> "unsupported"
-    }
-}
+fun crow145AppKind(feature: String): String = crow150AppKind(feature)
 
 /** Files of a complete, buildable Android project (plain Activity, no deps). */
 fun androidProjectFiles(appName: String, feature: String): Map<String, String> {
     val safeName = appName.ifBlank { "CrowApp" }.take(40)
     val kind = crow145AppKind(feature)
+    val spec = crow150SpecFromRequest(safeName, feature)
     val main = when (kind) {
         "calculator" -> calculatorActivity(safeName)
         "youtube_downloader" -> youtubeDownloaderActivity(safeName)
         "notes" -> notesActivity(safeName)
+        "timer" -> crow150TimerActivity(safeName)
+        "converter" -> crow150ConverterActivity(safeName)
+        "workspace" -> crow150WorkspaceActivity(safeName, spec)
         else -> unsupportedActivity(safeName, feature)
     }
     return linkedMapOf(
@@ -505,13 +490,14 @@ fun androidProjectFiles(appName: String, feature: String): Map<String, String> {
                     targetCompatibility = JavaVersion.VERSION_17 }
                 kotlinOptions { jvmTarget = "17" }
             }
-            dependencies { implementation("androidx.core:core-ktx:1.15.0") }
+            dependencies { implementation("androidx.core:core-ktx:1.15.0")
+                testImplementation("junit:junit:4.13.2") }
         """.trimIndent() + "\n",
         "app/src/main/AndroidManifest.xml" to """
             <?xml version="1.0" encoding="utf-8"?>
             <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-                ${if (kind == "youtube_downloader")
-                    "<uses-permission android:name=\"android.permission.INTERNET\" />" else ""}
+                ${spec.permissions.joinToString("\n                ") {
+                    "<uses-permission android:name=\"android.permission.$it\" />" }}
                 <application android:label="$safeName" android:theme="@android:style/Theme.Material.NoActionBar"
                     android:supportsRtl="true" android:usesCleartextTraffic="false">
                     <activity android:name=".MainActivity" android:exported="true">
@@ -525,6 +511,9 @@ fun androidProjectFiles(appName: String, feature: String): Map<String, String> {
         """.trimIndent() + "\n",
         "app/src/main/java/com/crowbuilt/app/MainActivity.kt" to main,
         "app/src/main/java/com/crowbuilt/app/CrowDesign.kt" to crow145DesignTokensKt(),
+        "app/src/main/java/com/crowbuilt/app/AppLogic.kt" to crow150AppLogicKt(kind),
+        "app/src/test/java/com/crowbuilt/app/AppLogicTest.kt" to crow150AppLogicTestKt(),
+        "SPEC.md" to crow150SpecMarkdown(spec),
         ".github/workflows/android.yml" to crow148WorkflowYaml(),
         "gradle/wrapper/gradle-wrapper.properties" to GRADLE_WRAPPER_PROPERTIES,
         "gradlew" to GRADLEW_SCRIPT,
@@ -555,14 +544,14 @@ private fun calculatorActivity(name: String): String = """
             super.onCreate(savedInstanceState)
             val root = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                setBackgroundColor(Color.rgb(11, 5, 7)); setPadding(36, 48, 36, 36)
+                setBackgroundColor(CrowDesign.bg); setPadding(36, 48, 36, 36)
             }
             root.addView(TextView(this).apply {
-                text = "$name"; textSize = 26f; setTextColor(Color.rgb(224, 27, 60))
+                text = "$name"; textSize = 26f; setTextColor(CrowDesign.accent)
                 gravity = Gravity.CENTER
             })
             display = TextView(this).apply {
-                text = "0"; textSize = 44f; setTextColor(Color.WHITE)
+                text = "0"; textSize = 44f; setTextColor(CrowDesign.text)
                 gravity = Gravity.END; setPadding(16, 48, 16, 48)
             }
             root.addView(display)
@@ -573,8 +562,8 @@ private fun calculatorActivity(name: String): String = """
                 val b = Button(this).apply {
                     text = key; textSize = 22f
                     setTextColor(if (key in listOf("C", "÷", "×", "-", "+", "="))
-                        Color.rgb(224, 27, 60) else Color.WHITE)
-                    setBackgroundColor(Color.rgb(28, 16, 22))
+                        CrowDesign.accent else CrowDesign.text)
+                    background = CrowDesign.ghost()
                     setOnClickListener { press(key) }
                 }
                 grid.addView(b, GridLayout.LayoutParams().apply {
@@ -652,19 +641,22 @@ private fun notesActivity(name: String): String = """
             super.onCreate(savedInstanceState)
             val root = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                setBackgroundColor(Color.rgb(11, 5, 7)); setPadding(40, 56, 40, 40)
+                setBackgroundColor(CrowDesign.bg); setPadding(40, 56, 40, 40)
             }
             root.addView(TextView(this).apply {
                 text = "$name"; textSize = 28f
-                setTextColor(Color.rgb(224, 27, 60)); gravity = Gravity.CENTER
+                setTextColor(CrowDesign.accent); gravity = Gravity.CENTER
             })
             input = EditText(this).apply {
-                hint = "اكتب ملاحظة جديدة…"; setTextColor(Color.WHITE)
-                setHintTextColor(Color.GRAY)
+                hint = "اكتب ملاحظة جديدة…"; setTextColor(CrowDesign.text)
+                background = CrowDesign.input(); setPadding(24, 20, 24, 20)
+                setHintTextColor(CrowDesign.dim)
             }
             root.addView(input)
             root.addView(Button(this).apply {
                 text = "إضافة ملاحظة"; textSize = 18f
+                typeface = CrowDesign.arabicFontBold
+                setTextColor(CrowDesign.text); background = CrowDesign.primary()
                 setOnClickListener {
                     val t = input.text.toString().trim()
                     if (t.isNotEmpty()) { save(load() + t); input.setText(""); render() }
@@ -687,19 +679,20 @@ private fun notesActivity(name: String): String = """
             listBox.removeAllViews()
             val items = load()
             if (items.isEmpty()) listBox.addView(TextView(this).apply {
-                text = "لا ملاحظات بعد"; setTextColor(Color.GRAY); textSize = 16f
+                text = "لا ملاحظات بعد"; setTextColor(CrowDesign.dim); textSize = 16f
             })
             items.forEachIndexed { i, item ->
                 val row = LinearLayout(this).apply {
                     orientation = LinearLayout.HORIZONTAL; setPadding(0, 12, 0, 12)
                 }
                 row.addView(TextView(this).apply {
-                    text = item; setTextColor(Color.WHITE); textSize = 17f
+                    text = item; setTextColor(CrowDesign.text); textSize = 17f
                     layoutParams = LinearLayout.LayoutParams(0,
                         LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                 })
                 row.addView(Button(this).apply {
-                    text = "حذف"
+                    text = "حذف"; setTextColor(CrowDesign.text)
+                    background = CrowDesign.ghost()
                     setOnClickListener { save(load().filterIndexed { j, _ -> j != i }); render() }
                 })
                 listBox.addView(row)
@@ -744,16 +737,18 @@ private fun youtubeDownloaderActivity(name: String): String = """
             super.onCreate(savedInstanceState)
             val root = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                setBackgroundColor(Color.rgb(11, 5, 7)); setPadding(36, 48, 36, 36)
+                setBackgroundColor(CrowDesign.bg); setPadding(36, 48, 36, 36)
             }
             root.addView(TextView(this).apply {
                 text = "$name"; textSize = 30f
-                setTextColor(Color.rgb(224, 27, 60)); gravity = Gravity.CENTER
+                setTextColor(CrowDesign.accent); gravity = Gravity.CENTER
             })
             val tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             listOf("تحميل", "التحميلات", "السجل").forEachIndexed { i, label ->
                 tabs.addView(Button(this).apply {
                     text = label; textSize = 17f
+                    typeface = CrowDesign.arabicFontBold
+                    setTextColor(CrowDesign.text); background = CrowDesign.ghost()
                     layoutParams = LinearLayout.LayoutParams(0,
                         LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                     setOnClickListener { showScreen(i) }
@@ -765,7 +760,7 @@ private fun youtubeDownloaderActivity(name: String): String = """
             setContentView(root); showScreen(0)
         }
 
-        private fun label(t: String, size: Float = 16f, color: Int = Color.LTGRAY) =
+        private fun label(t: String, size: Float = 16f, color: Int = CrowDesign.dim) =
             TextView(this).apply { text = t; textSize = size; setTextColor(color)
                 setPadding(0, 14, 0, 6) }
 
@@ -775,13 +770,14 @@ private fun youtubeDownloaderActivity(name: String): String = """
         }
 
         private fun screenDownload() {
-            content.addView(label("رابط الفيديو", 18f, Color.WHITE))
+            content.addView(label("رابط الفيديو", 18f, CrowDesign.text))
             val urlInput = EditText(this).apply {
-                hint = "الصق رابط يوتيوب هنا"; setTextColor(Color.WHITE)
-                setHintTextColor(Color.GRAY); setSingleLine(true)
+                hint = "الصق رابط يوتيوب هنا"; setTextColor(CrowDesign.text)
+                background = CrowDesign.input(); setPadding(24, 20, 24, 20)
+                setHintTextColor(CrowDesign.dim); setSingleLine(true)
             }
             content.addView(urlInput)
-            content.addView(label("الجودة", 18f, Color.WHITE))
+            content.addView(label("الجودة", 18f, CrowDesign.text))
             val quality = Spinner(this).apply {
                 adapter = ArrayAdapter(this@MainActivity,
                     android.R.layout.simple_spinner_dropdown_item, qualities)
@@ -797,6 +793,9 @@ private fun youtubeDownloaderActivity(name: String): String = """
             content.addView(status)
             downloadBtn = Button(this).apply {
                 text = "تحميل"; textSize = 20f
+                typeface = CrowDesign.arabicFontBold
+                setTextColor(CrowDesign.text); background = CrowDesign.primary()
+                minHeight = 150
                 setOnClickListener {
                     startDownload(urlInput.text.toString().trim(),
                         quality.selectedItemPosition)
@@ -822,12 +821,13 @@ private fun youtubeDownloaderActivity(name: String): String = """
                 }
                 row.addView(TextView(this).apply {
                     text = f.name + "\n" + (f.length() / 1024) + "KB"
-                    setTextColor(Color.WHITE); textSize = 15f
+                    setTextColor(CrowDesign.text); textSize = 15f
                     layoutParams = LinearLayout.LayoutParams(0,
                         LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                 })
                 row.addView(Button(this).apply {
-                    text = "حذف"
+                    text = "حذف"; setTextColor(CrowDesign.text)
+                    background = CrowDesign.ghost()
                     setOnClickListener { f.delete(); showScreen(1) }
                 })
                 content.addView(row)
@@ -844,9 +844,10 @@ private fun youtubeDownloaderActivity(name: String): String = """
                 content.addView(label("السجل فارغ بعد."))
                 return
             }
-            items.forEach { content.addView(label(it, 15f, Color.WHITE)) }
+            items.forEach { content.addView(label(it, 15f, CrowDesign.text)) }
             content.addView(Button(this).apply {
-                text = "مسح السجل"
+                text = "مسح السجل"; setTextColor(CrowDesign.text)
+                background = CrowDesign.ghost()
                 setOnClickListener {
                     getSharedPreferences("crowtube", MODE_PRIVATE).edit()
                         .remove("history").apply(); showScreen(2)
@@ -1007,7 +1008,8 @@ fun writeAndroidProject(store: CrowStore, appName: String, feature: String): Pai
 suspend fun buildAndroidApp(store: CrowStore, request: String,
                             approval: suspend (String, String) -> Boolean,
                             onAttachment: (CreatedMedia) -> Unit,
-                            appNameHint: String = "", repoNameHint: String = ""): String {
+                            appNameHint: String = "", repoNameHint: String = "",
+                            customFilesJson: String = ""): String {
     val feature = request.trim()
     val appName = appNameHint.ifBlank {
         when {
@@ -1017,14 +1019,29 @@ suspend fun buildAndroidApp(store: CrowStore, request: String,
     }
     if (!approval("build_android_app", "بناء تطبيق: $appName — $feature"))
         return "رفض آرام الموافقة على بناء التطبيق. لم يُبنَ شيء."
-    // Plan + completeness gate BEFORE writing/pushing anything.
+    // 1.50 pipeline: SPEC first, then code, then acceptance gate —
+    // before writing/pushing anything. Custom model-written files
+    // merge over the scaffold and pass the SAME gate/build/repair.
+    val spec150 = crow150SpecFromRequest(appName, feature)
     val planned = androidProjectFiles(appName, feature).toMutableMap()
+    if (customFilesJson.isNotBlank()) {
+        val custom = try { JSONObject(customFilesJson) } catch (e: Throwable) {
+            return "ملفات التطبيق المخصص ليست JSON صالحة: ${e.message}" }
+        custom.keys().forEach { path ->
+            githubSafePath(path)?.let { planned[it] = custom.optString(path) }
+                ?: return "مسار ملف غير آمن رُفض: $path" }
+        planned["SPEC.md"] = crow150SpecMarkdown(spec150)
+    }
     val problems = verifyProjectCompleteness(planned)
     if (problems.isNotEmpty())
-        return "رفضت تسليم قالب فارغ قبل أي كوميت: (${problems.joinToString("؛ ")}). " +
-            "[تعليمات للغراب: اكتب بنفسك تطبيقاً حقيقياً ينفّذ وظيفة «$feature» كاملة " +
-            "بشاشاتها وأزرارها الفعلية، تحقق من مسار الاستعمال، وارفعه كوميتاً واحداً " +
-            "بـgithub_push_one_commit ثم راقب البناء حتى يخضرّ. لا شاشة وصف وخانة وحفظ.]"
+        return "رفضت تسليم قالب فارغ قبل أي كوميت: (${problems.joinToString("؛ ")}).\n" +
+            crow150SpecMarkdown(spec150) +
+            "[تعليمات للغراب: نفّذ هذه المواصفة كاملة بنفسك — اكتب " +
+            "MainActivity حقيقياً بنظام تصميم الغراب وكل زر مربوط بوظيفته، " +
+            "ثم ارفع الملفات بأداة app_build_custom (feature + app_name + " +
+            "repo_name إن سمّاه آرام + files JSON) لتمر بنفس بوابة القبول " +
+            "والبناء والإصلاح الذاتي حتى APK أخضر. لا شاشة وصف وخانة وحفظ، " +
+            "ولا سؤال آرام «أستمر؟».]"
     val (_, zip) = writeAndroidProject(store, appName, feature)
     onAttachment(CreatedMedia(zip, "file", ""))
     val github = GitHub { store.secrets.get("github_token") }
@@ -1754,7 +1771,8 @@ fun verifyProjectCompleteness(files: Map<String, String>): List<String> {
         if (files.values.none { it.contains("android.permission.INTERNET") })
             problems += "تطبيق تحميل يوتيوب بلا إذن INTERNET"
     }
-    return problems
+    problems += crow150GateProblems(files)
+    return problems.distinct()
 }
 
 const val GRADLE_WRAPPER_PROPERTIES =
