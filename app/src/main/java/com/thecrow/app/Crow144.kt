@@ -357,15 +357,37 @@ fun Crow144Taskbar(windows: List<Crow144Window>,
                     color = Dim, fontSize = 11.sp, maxLines = 1,
                     overflow = TextOverflow.Ellipsis)
         }
-        Column(horizontalAlignment = Alignment.End) {
-            Text(clock, color = Bone, fontSize = 11.5.sp,
+        // 1.73: professional two-line clock (time over date) in a
+        // glass pill; «اتصال مباشر» in green with a live dot.
+        val (clockTime, clockDate) = crow173ClockParts(clock)
+        Column(horizontalAlignment = Alignment.End,
+            modifier = Modifier.clip(RoundedCornerShape(14.dp))
+                .background(Color.White.copy(alpha = 0.05f))
+                .border(1.dp, Color.White.copy(alpha = 0.12f),
+                    RoundedCornerShape(14.dp))
+                .padding(horizontal = 9.dp, vertical = 4.dp)) {
+            Text(clockTime, color = Color.White, fontSize = 13.sp,
                 fontWeight = FontWeight.Bold, maxLines = 1)
-            Text(when {
-                TorState.active.value -> "🧅 Tor شغال"
-                VpnState.activeCountry.value.isNotBlank() ->
-                    "🛡️ VPN ${VpnState.activeCountry.value}"
-                else -> "اتصال مباشر"
-            }, color = Dim, fontSize = 9.5.sp, maxLines = 1)
+            if (clockDate.isNotBlank())
+                Text(clockDate, color = Dim, fontSize = 9.sp,
+                    maxLines = 1)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                val direct = !TorState.active.value &&
+                    VpnState.activeCountry.value.isBlank()
+                if (direct) {
+                    Box(Modifier.size(6.dp).clip(CircleShape)
+                        .background(Color(0xFF2ECC71)))
+                    Spacer(Modifier.width(4.dp))
+                }
+                Text(when {
+                    TorState.active.value -> "🧅 Tor شغال"
+                    VpnState.activeCountry.value.isNotBlank() ->
+                        "🛡️ VPN ${VpnState.activeCountry.value}"
+                    else -> "اتصال مباشر"
+                }, color = if (direct) Color(0xFF2ECC71) else Dim,
+                    fontSize = 9.5.sp, fontWeight = FontWeight.Bold,
+                    maxLines = 1)
+            }
         }
     }
 }

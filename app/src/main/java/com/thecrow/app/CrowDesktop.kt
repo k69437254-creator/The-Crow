@@ -349,19 +349,8 @@ fun CrowDesktopScreen(store: CrowStore, back: () -> Unit,
                 Row(Modifier.fillMaxWidth()
                     .padding(horizontal = 8.dp, vertical = 7.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(7.dp).clip(CircleShape)
-                        .background(Brush.radialGradient(listOf(
-                            Color(0xFFFF5C7A), Blood))))
-                    Spacer(Modifier.width(5.dp))
-                    Text("Activities", color = Color.White, fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Bold, maxLines = 1,
-                        modifier = Modifier.clickable { open("") }
-                            .padding(vertical = 4.dp))
-                    Spacer(Modifier.width(9.dp))
-                    Text("Applications ▾", color = Color(0xFFD8DCE6),
-                        fontSize = 11.5.sp, maxLines = 1,
-                        modifier = Modifier.clickable { open("apps") }
-                            .padding(vertical = 4.dp))
+                    // 1.73: no Activities / Applications / date up
+                    // here (Aram) — only the back button remains.
                     Spacer(Modifier.weight(1f))
                     Box(Modifier.size(29.dp).clip(CircleShape)
                         .background(glassBrush())
@@ -510,7 +499,9 @@ private fun DesktopAppContent(store: CrowStore, app: String,
             showManualInput = !popupOnly)
         app == "editor" -> Crow144CodeEditor(store)
         app == "apps" -> DesktopAppsGrid(toolApps, webApps) { open(it) }
-        app == "youtube" -> DesktopYouTube(store)
+        app == "youtube" -> DesktopSocialApp(store,
+            crow173YouTubeUrl(CrowYouTubeState.videoId.value,
+                CrowYouTubeState.query.value))
         app in SOCIAL_DESKTOP_URLS ->
             DesktopSocialApp(store, SOCIAL_DESKTOP_URLS[app]!!)
         app.startsWith("web:") -> DesktopWebApp(store, app)

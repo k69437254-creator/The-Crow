@@ -827,8 +827,8 @@ class CrowTest {
         assertEquals(CrowPhase.VERIFYING, promisePhase("سوف أتحقق من الحساب"))
         assertEquals(CrowPhase.VERIFYING, promisePhase("خليني أتأكد"))
         assertEquals(CrowPhase.CHECKING, promisePhase("سأفحص البناء"))
-        assertEquals("الغراب يتأكد…", headerForPhase(CrowPhase.VERIFYING))
-        assertEquals("الغراب يفحص…", headerForPhase(CrowPhase.CHECKING))
+        assertEquals("يتأكد…", headerForPhase(CrowPhase.VERIFYING))
+        assertEquals("يفحص…", headerForPhase(CrowPhase.CHECKING))
         assertEquals("متصل", headerForPhase(null))
         assertEquals("متصل", headerForPhase(CrowPhase.DONE))
         // Real tools map to their true activity.
@@ -3171,5 +3171,48 @@ class CrowTest {
         assertEquals("", crow172EntrySurface(false, "terminal"))
         assertEquals("", crow172EntrySurface(true, ""))
         assertEquals(0.75f, CROW172_WINDOW_HEIGHT_FRACTION)
+    }
+
+    @Test fun crow173HeaderStatusYouTubeAndBuildRegex() {
+        // header name = app name; real Online/Offline
+        assertEquals("Crow Agent", CROW173_APP_NAME)
+        assertEquals("Online", crow173OnlineLabel(true))
+        assertEquals("Offline", crow173OnlineLabel(false))
+        assertEquals("Online",
+            crow173HeaderLine("متصل", busy = false, online = true))
+        assertEquals("Offline",
+            crow173HeaderLine("متصل", busy = false, online = false))
+        // indicator: state only, never the name
+        assertEquals("يفكّر…", crow173StatusOnly("الغراب يفكّر…"))
+        assertEquals("ينفّذ…",
+            crow173HeaderLine("الغراب ينفّذ…", busy = true,
+                online = true))
+        assertEquals("يفحص…", headerForPhase(CrowPhase.CHECKING))
+        assertFalse(statusLine(listOf("thinking"))
+            .contains("الغراب"))
+        // YouTube screen = real web page / watch / search
+        assertEquals("https://www.youtube.com/",
+            crow173YouTubeUrl("", ""))
+        assertTrue(crow173YouTubeUrl("abc123", "")
+            .startsWith("https://www.youtube.com/watch?v=abc123"))
+        assertTrue(crow173YouTubeUrl("", "أغاني")
+            .startsWith("https://www.youtube.com/results?"))
+        // professional clock split
+        assertEquals("11:21 AM" to "Thu Dec 24",
+            crow173ClockParts("Thu Dec 24, 11:21 AM"))
+        // build regex root fix: pattern compiles (ICU-safe, both
+        // braces escaped) and the gate runs without Syntax error
+        assertTrue(crow173HasEmptyListener(
+            "Button(onClick={}) { }; setOnClickListener { }"))
+        assertFalse(crow173HasEmptyListener(
+            "setOnClickListener { open() }"))
+        val problems = crow150GateProblems(mapOf(
+            "SPEC.md" to "## الشاشات\n## الوظائف\n## معايير القبول",
+            "app/src/main/java/x/MainActivity.kt" to
+                "CrowDesign Button( setOnClickListener { go() }",
+            "app/src/test/java/x/T.kt" to "@Test fun t() {}",
+            ".github/workflows/a.yml" to
+                "assembleDebug testDebugUnitTest"))
+        assertTrue(problems.none { it.contains("regexp") })
     }
 }

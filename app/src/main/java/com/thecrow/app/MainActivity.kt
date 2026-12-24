@@ -305,6 +305,22 @@ fun CrowApp() {
     var input by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("متصل") }
+    // 1.73: real connectivity for Online/Offline in the header.
+    var online173 by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            online173 = try {
+                val cm = ctx.getSystemService(
+                    android.content.Context.CONNECTIVITY_SERVICE)
+                    as? android.net.ConnectivityManager
+                val caps = cm?.getNetworkCapabilities(cm.activeNetwork)
+                caps?.hasCapability(
+                    android.net.NetworkCapabilities
+                        .NET_CAPABILITY_INTERNET) == true
+            } catch (e: Throwable) { false }
+            kotlinx.coroutines.delay(3000)
+        }
+    }
     val activities = remember { mutableStateListOf<String>() }
     fun setActivity(key: String) {
         // 1.28: header shows the CURRENT real activity only (derived
@@ -1060,12 +1076,32 @@ fun CrowApp() {
                             Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text("الغراب", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Bone)
+                                    Text(CROW173_APP_NAME, fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Bone)
                                 }
-                                Text(if (busy || CrowTaskState.header.value != "متصل")
-                                        CrowTaskState.header.value else "متصل",
-                                    fontSize = 12.sp,
-                                    color = if (busy) Blood else Dim, maxLines = 1)
+                                val headerLine173 = crow173HeaderLine(
+                                    CrowTaskState.header.value, busy,
+                                    online173)
+                                Row(verticalAlignment =
+                                    Alignment.CenterVertically) {
+                                    if (!busy &&
+                                        CrowTaskState.header.value ==
+                                            "متصل") {
+                                        Box(Modifier.size(7.dp)
+                                            .clip(CircleShape)
+                                            .background(if (online173)
+                                                Color(0xFF2ECC71)
+                                                else Color(0xFFE01B3C)))
+                                        Spacer(Modifier.width(5.dp))
+                                    }
+                                    Text(headerLine173, fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = when {
+                                            busy -> Blood
+                                            online173 ->
+                                                Color(0xFF2ECC71)
+                                            else -> Color(0xFFE01B3C)
+                                        }, maxLines = 1)
+                                }
                             }
                             IconButton(onClick = { showCaps = true },
                                 modifier = Modifier.size(34.dp).clip(CircleShape).background(Panel2)) {
@@ -2262,7 +2298,7 @@ fun RichText(raw: String, onOpenLink: (String) -> Unit = {},
 }
 
 @Composable
-fun TypingBubble(statusText: String = "الغراب يكتب…") {
+fun TypingBubble(statusText: String = "يكتب…") {
     val transition = rememberInfiniteTransition(label = "typing")
     Row(verticalAlignment = Alignment.CenterVertically) {
         CrowAvatar(28); Spacer(Modifier.width(4.dp))
@@ -2281,7 +2317,7 @@ fun TypingBubble(statusText: String = "الغراب يكتب…") {
                     }
                     Spacer(Modifier.width(6.dp))
                 }
-                Text(statusText, color = Color(0xFFE8A0B0), fontSize = 13.sp)
+                Text(crow173StatusOnly(statusText), color = Color(0xFFE8A0B0), fontSize = 13.sp)
             }
         }
     }

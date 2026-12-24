@@ -48,7 +48,7 @@ fun promisePhase(text: String): CrowPhase {
 
 fun headerForPhase(phase: CrowPhase?): String =
     if (phase == null || phase == CrowPhase.DONE) "متصل"
-    else "الغراب ${phase.label}…"
+    else "${phase.label}…"
 
 /** No real progress for this long = stalled: watchdog informs Aram and
  *  keeps the task open instead of silent hanging. */
@@ -97,10 +97,10 @@ object CrowTaskState {
         // Waiting states keep their reason visible in the header.
         phase.value = p
         header.value = when (key) {
-            "waiting-approval" -> "الغراب ينتظر موافقتك…"
-            "waiting-login" -> "الغراب ينتظر تسجيل دخولك…"
+            "waiting-approval" -> "ينتظر موافقتك…"
+            "waiting-login" -> "ينتظر تسجيل دخولك…"
             "waiting-model" ->
-                "الغراب يفحص وينتظر اكتمال الرد…"
+                "يفحص وينتظر اكتمال الرد…"
             else -> headerForPhase(p)
         }
         if (note.isNotBlank()) detail.value = note.take(200)

@@ -243,7 +243,7 @@ fun crow150GateProblems(files: Map<String, String>): List<String> {
         val listeners = Regex("""setOnClickListener""").findAll(main).count()
         if (buttons > 0 && listeners == 0)
             problems += "أزرار بلا أي فعل مربوط (زر شكلي)"
-        if (Regex("""setOnClickListener\s*\{\s*}""").containsMatchIn(main))
+        if (crow173HasEmptyListener(main))
             problems += "زر بفعل فارغ (شكلي) مرفوض"
         if (main.contains("TODO()") || main.contains("NotImplementedError"))
             problems += "وظيفة غير منفذة (TODO) مرفوضة للتسليم"

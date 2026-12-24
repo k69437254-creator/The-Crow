@@ -424,7 +424,7 @@ fun activityLabel(key: String): String = when (key) {
 fun statusLine(active: Collection<String>): String {
     if (active.isEmpty()) return "متصل"
     val labels = active.map { activityLabel(it) }.distinct()
-    return "الغراب " + labels.joinToString(" و") + "…"
+    return labels.joinToString(" و") + "…"  // 1.73: state only
 }
 
 /** Which activity a tool belongs to (for the smart status line). */
