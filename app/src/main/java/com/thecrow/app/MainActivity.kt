@@ -193,7 +193,18 @@ fun CrowAvatar(size: Int = 44) {
 fun CrowApp() {
     val ctx = LocalContext.current
     val store = remember { CrowStore(ctx) }
-    LaunchedEffect(Unit) { scheduleProactive(ctx); scheduleCrow134PendingWatch(ctx); crow140ScheduleBackground(ctx) }
+    LaunchedEffect(Unit) { scheduleProactive(ctx); scheduleCrow134PendingWatch(ctx); crow140ScheduleBackground(ctx)
+        // 1.90: always-on background at his explicit order.
+        CrowWorkService.start(ctx); crow190ScheduleWatchdog(ctx)
+        val bgPrefs = ctx.getSharedPreferences("crow190", android.content.Context.MODE_PRIVATE)
+        if (crow190ShouldAskBatteryExemption(crow190IsIgnoringBattery(ctx),
+                bgPrefs.getBoolean("battery_asked", false))) {
+            bgPrefs.edit().putBoolean("battery_asked", true).apply()
+            try { ctx.startActivity(android.content.Intent(
+                android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                android.net.Uri.parse("package:" + ctx.packageName))) }
+            catch (e: Throwable) { logHandledError(ctx, "crow190-battery", e) }
+        } }
     val agent = remember { CrowAgent(store) }
     // Application-level scope: work survives leaving the chat/screen.
     val scope = remember { kotlinx.coroutines.CoroutineScope(
@@ -372,7 +383,7 @@ fun CrowApp() {
     var pendingVpnSite by remember { mutableStateOf("") }
     var vpnPermLauncherRef by remember {
         mutableStateOf<androidx.activity.result.ActivityResultLauncher<Intent>?>(null) }
-    fun persist() { val snapshot = messages.toList(); scope.launch(Dispatchers.IO) { store.saveChat(snapshot) } }
+    fun persist() { val snapshot = messages.toList(); CrowBackground.scope.launch(Dispatchers.IO) { store.saveChat(snapshot) } }
     fun connectVpn(countryAr: String, countryEn: String,
                    openAfter: String = "") {
         if (CrowVpnController.busy.value) {
@@ -844,9 +855,9 @@ fun CrowApp() {
         CrowBrowser.userControl.value = false // Crow drives his computer by default
         store.pendingTask = text; store.saveCheckpoint(text, 0)
         store.recentRequests = (text + "\n" + store.recentRequests).take(2000); scheduleProactive(ctx)
-        CrowWorkService.start(ctx)
+        CrowWorkService.start(ctx, working = true)
         val turnEpoch149 = Crow149Epoch.current
-        workJob = scope.launch {
+        workJob = CrowBackground.scope.launch {
             var reply = "تعثّرت لحظة. أعد الإرسال يا سيدي."
             val codeFiles = mutableListOf<CreatedMedia>()
             try {
@@ -869,7 +880,7 @@ fun CrowApp() {
                             setActivity("waiting-login")
                             val d = CompletableDeferred<Boolean>(); loginDeferred = d
                             loginReq = url to reason; d.await() } },
-                        onEvent = { ev -> scope.launch(Dispatchers.Main) {
+                        onEvent = { ev -> CrowBackground.scope.launch(Dispatchers.Main) {
                             // 1.49: dead-epoch events never resurrect
                             // the busy header after Aram's stop.
                             if (Crow149Epoch.isCurrent(turnEpoch149) &&
@@ -878,7 +889,7 @@ fun CrowApp() {
                         attachment = att, attachmentMime = attMime,
                         attachments = atts,
                         onReaction = { emoji -> if (!internalSystem)
-                            scope.launch(Dispatchers.Main) {
+                            CrowBackground.scope.launch(Dispatchers.Main) {
                             val i = messages.indexOfLast { it.role == "user" }
                             if (i >= 0) { messages[i] = messages[i].copy(reaction = emoji); persist() }
                         } },
@@ -886,7 +897,7 @@ fun CrowApp() {
                         // while executing — accomplished / problem /
                         // how he will solve it, never repeated.
                         onProgress = { note ->
-                            scope.launch(Dispatchers.Main) {
+                            CrowBackground.scope.launch(Dispatchers.Main) {
                                 if (Crow149Epoch.isCurrent(turnEpoch149) &&
                                     !crow141StopLatched(store) &&
                                     crow156ShouldSend(note,
@@ -912,7 +923,7 @@ fun CrowApp() {
                             if (made.kind == "file" && made.file.extension.lowercase() in
                                 setOf("py","js","lua","java","sql","sh","kt","rb","php","c","cpp","go","rs","html","json","csv","txt","md","zip","apk","part001"))
                                 synchronized(codeFiles) { codeFiles += made }
-                            else scope.launch(Dispatchers.Main) {
+                            else CrowBackground.scope.launch(Dispatchers.Main) {
                                 messages.add(Msg("crow", made.note, kind = made.kind,
                                     file = made.file.absolutePath,
                                     mime = mimeFor(made.file, made.kind))); persist()
@@ -935,7 +946,7 @@ fun CrowApp() {
                             messages.filter { it.role == "crow" }
                                 .map { it.text }))
                         messages.add(Msg("crow", part)) }
-                scope.launch(Dispatchers.IO) {
+                CrowBackground.scope.launch(Dispatchers.IO) {
                     crow127LearnFromConversation(store, text, reply) }
                 synchronized(codeFiles) { codeFiles.forEach { made ->
                     messages.add(Msg("crow", made.note, kind = made.kind,

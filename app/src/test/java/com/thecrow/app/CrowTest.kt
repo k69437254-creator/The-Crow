@@ -3604,4 +3604,21 @@ class CrowTest {
         assertTrue(stall.contains("ابحث عن تطبيق متجر جاهز"))
         assertTrue(relaunch.contains("مهمة محفوظة"))
     }
+
+    @Test fun crow190AlwaysBackground() {
+        assertTrue(CROW190_ALWAYS_BACKGROUND)
+        // Task stop / idle never stops the always-on service.
+        assertTrue(crow190ShouldKeepAlive(taskStopped = true, busy = false))
+        assertTrue(crow190ShouldKeepAlive(taskStopped = false, busy = false))
+        assertTrue(crow190ShouldKeepAlive(taskStopped = false, busy = true))
+        assertTrue(crow190ServiceText(working = true).contains("بالخلفية"))
+        assertTrue(crow190ServiceText(working = false).contains("بالخلفية"))
+        // Battery exemption asked once, only while not exempt.
+        assertTrue(crow190ShouldAskBatteryExemption(
+            ignoring = false, askedBefore = false))
+        assertFalse(crow190ShouldAskBatteryExemption(
+            ignoring = true, askedBefore = false))
+        assertFalse(crow190ShouldAskBatteryExemption(
+            ignoring = false, askedBefore = true))
+    }
 }

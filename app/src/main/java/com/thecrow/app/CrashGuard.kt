@@ -29,6 +29,10 @@ import java.util.Locale
 class CrowApplication : Application() {
     override fun onCreate() {
         super.onCreate()
+        // 1.90: always-on background — raise the service and its
+        // watchdog with the process itself, not only with a task.
+        CrowWorkService.start(this)
+        crow190ScheduleWatchdog(this)
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
             try { writeCrashLog(this, thread.name, error) } catch (e: Throwable) { /* never mask */ }

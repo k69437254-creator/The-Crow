@@ -14,20 +14,40 @@ import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 
 /**
- * Foreground work service: الغراب keeps working in the background even when
- * آرام leaves the chat or the app, with an ongoing notification, and a
- * completion notification when done. Fully guarded: if the system refuses
- * the foreground start (battery policy), work continues in-process and the
- * limit is honest — a force-stop still ends everything.
+ * 1.90 always-on foreground service: الغراب والتطبيق يشتغلان
+ * بالخلفية 100% حتى لو غادر آرام التطبيق — started on launch,
+ * boot and update, restarted on task removal, never stopped for
+ * idleness or a task stop («توقف» stops the task only). Fully
+ * guarded: if the system refuses a background start, the watchdog
+ * and next launch retry; force-stop / aggressive battery
+ * restriction remain honest limits.
  */
 class CrowWorkService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
+        CrowBackground.serviceRunning = false
         try { wakeLock?.release() } catch (e: Throwable) { }
         wakeLock = null
         super.onDestroy()
+    }
+
+    // Swiping the app away must not end the agent: ask the system
+    // to restart the service right away (START_STICKY + alarm).
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        try {
+            val restart = Intent(applicationContext, CrowWorkService::class.java)
+            val pi = PendingIntent.getService(
+                applicationContext, 2, restart,
+                PendingIntent.FLAG_ONE_SHOT or PendingIntent.FLAG_IMMUTABLE)
+            val am = getSystemService(android.app.AlarmManager::class.java)
+            am?.set(android.app.AlarmManager.ELAPSED_REALTIME_WAKEUP,
+                android.os.SystemClock.elapsedRealtime() + 1000, pi)
+        } catch (e: Throwable) {
+            logHandledError(this, "work-service-task-removed", e)
+        }
+        super.onTaskRemoved(rootIntent)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -42,12 +62,16 @@ class CrowWorkService : Service() {
                     PowerManager.PARTIAL_WAKE_LOCK, "crow:work")
                     ?.apply { setReferenceCounted(false); acquire() }
             }
-            val notif = buildNotification(this, "الغراب يشتغل على مهمتك…", ongoing = true)
+            val working = intent?.getBooleanExtra(EXTRA_WORKING, false) == true
+            val notif = buildNotification(this, crow190ServiceText(working),
+                ongoing = true)
             if (Build.VERSION.SDK_INT >= 34) {
-                startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+                startForeground(NOTIF_ID, notif,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
             } else {
                 startForeground(NOTIF_ID, notif)
             }
+            CrowBackground.serviceRunning = true
         } catch (e: Throwable) {
             logHandledError(this, "work-service", e)
             stopSelf()
@@ -58,6 +82,7 @@ class CrowWorkService : Service() {
     companion object {
         const val CHANNEL = "crow_work"
         const val NOTIF_ID = 7
+        const val EXTRA_WORKING = "crow190_working"
 
         fun buildNotification(ctx: Context, text: String, ongoing: Boolean): Notification {
             val nm = ctx.getSystemService(NotificationManager::class.java)
@@ -76,9 +101,10 @@ class CrowWorkService : Service() {
                 .build()
         }
 
-        fun start(ctx: Context) {
+        fun start(ctx: Context, working: Boolean = false) {
             try {
                 val intent = Intent(ctx, CrowWorkService::class.java)
+                    .putExtra(EXTRA_WORKING, working)
                 if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(intent)
                 else ctx.startService(intent)
             } catch (e: Throwable) {
@@ -86,9 +112,11 @@ class CrowWorkService : Service() {
             }
         }
 
+        // 1.90: a finished/stopped TASK never stops the always-on
+        // service — it only returns the notification to idle.
         fun stop(ctx: Context) {
-            try { ctx.stopService(Intent(ctx, CrowWorkService::class.java)) }
-            catch (e: Throwable) { /* already stopped */ }
+            if (crow190ShouldKeepAlive(taskStopped = true, busy = false))
+                start(ctx, working = false)
         }
     }
 }
