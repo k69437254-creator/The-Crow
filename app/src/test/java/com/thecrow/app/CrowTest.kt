@@ -3088,4 +3088,19 @@ class CrowTest {
         assertTrue(view.rows.any { it.first == "عند السماح" })
         assertTrue(view.rows.any { it.first == "عند الرفض" })
     }
+
+    @Test fun crow166SmallImageAndEmptyAttachment() {
+        // small in chat, natural when opened (fit viewer)
+        assertEquals(220, CROW166_IMAGE_THUMB_MAX_DP)
+        assertTrue(CROW166_IMAGE_BUBBLE_MAX_DP < 300)
+        assertEquals(0.55f, crow166ThumbAspect(100, 2000))
+        assertEquals(1.9f, crow166ThumbAspect(2000, 100))
+        assertEquals(1f, crow166ThumbAspect(800, 800))
+        // attachment caption: only what he typed, never invented
+        assertEquals("", crow166AttachmentCaption(""))
+        assertEquals("", crow166AttachmentCaption("   "))
+        assertEquals("شنو هذا؟", crow166AttachmentCaption(" شنو هذا؟ "))
+        assertFalse(crow166AttachmentCaption("")
+            .contains("حلّل"))
+    }
 }

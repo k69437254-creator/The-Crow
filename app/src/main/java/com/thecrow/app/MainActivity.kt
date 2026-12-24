@@ -748,7 +748,9 @@ fun CrowApp() {
                 persist(); return
             }
         }
-        messages.add(userMsg( text.ifBlank { "حلّل هذا المرفق" },
+        // 1.66: an attachment goes empty unless آرام typed words
+        // himself — no invented caption; analysis stays internal.
+        messages.add(userMsg( crow166AttachmentCaption(text),
             kind = if (att == null) "text" else "attachment",
             file = att?.absolutePath ?: "", mime = attMime)); persist()
         busy = true; activities.clear(); LiveWork.start(text)
@@ -1745,7 +1747,9 @@ fun MessageBubble(m: Msg, onReply: () -> Unit = {}, onReact: (String) -> Unit = 
         val isImage = m.mime.startsWith("image/") && m.file.isNotBlank()
         CompositionLocalProvider(LocalViewConfiguration provides vc164) {
         Column((Modifier.offset(x = swipeDp164.dp)) then
-            (if (isImage) Modifier.fillMaxWidth(0.96f)
+            (if (isImage) Modifier.widthIn(min = 56.dp,
+                max = CROW166_IMAGE_BUBBLE_MAX_DP.dp)
+                .wrapContentWidth()
             else Modifier.widthIn(min = 56.dp,
                 max = if (m.file.isNotBlank()) 348.dp else 320.dp)
                     .wrapContentWidth())
@@ -2931,9 +2935,11 @@ fun AttachmentView(m: Msg, onLongPress: () -> Unit = {}) {
                     } catch (e: Throwable) { null }
                 }
                 if (bmp != null) Image(bmp.asImageBitmap(), f.name,
-                    Modifier.fillMaxWidth()
-                        .aspectRatio((bmp.width.toFloat() /
-                            maxOf(1, bmp.height)).coerceIn(0.45f, 2.2f))
+                    Modifier.widthIn(max =
+                        CROW166_IMAGE_THUMB_MAX_DP.dp)
+                        .fillMaxWidth()
+                        .aspectRatio(crow166ThumbAspect(
+                            bmp.width, bmp.height))
                         .clip(RoundedCornerShape(18.dp))
                         .combinedClickable(onClick = { fullImage = true },
                             onLongClick = onLongPress),
