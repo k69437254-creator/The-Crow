@@ -15,29 +15,17 @@ package com.thecrow.app
  * only sign of life.
  */
 
-/** One honest progress line from a real tool result. Pure. */
-fun crow156ProgressLine(name: String, result: String): String {
-    val body = redactSecrets(result).trim()
-    val first = body.lineSequence().firstOrNull { it.isNotBlank() }
-        ?.trim()?.take(220).orEmpty()
-    val failed = listOf("تعذّر", "تعذر", "فشل", "خطأ", "error",
-        "failed", "exception", "HTTP 4", "HTTP 5")
-        .any { body.contains(it, ignoreCase = true) }
-    return if (failed)
-        "واجهتني مشكلة بـ$name: $first\nراح أعالج سببها وأعيد " +
-            "المحاولة بطريقة ثانية، وأكمل المهمة دون ما أوقفها."
-    else
-        "كملت $name: $first"
-}
+/** One honest progress line from a real tool result. 1.57:
+ *  human specific wording, structured outcome — a success is
+ *  never a "problem", never raw tool text. Pure. */
+fun crow156ProgressLine(name: String, result: String): String =
+    crow157ProgressLine(name, org.json.JSONObject(), result)
 
 /** Aggregate one round's tool results into ONE progress message
  *  (continuous reporting without flooding). Pure. */
-fun crow156RoundMessage(pairs: List<Pair<String, String>>): String {
-    if (pairs.isEmpty()) return ""
-    val lines = pairs.map { crow156ProgressLine(it.first, it.second) }
-        .distinct()
-    return "🔨 تقدّم الشغل يا آرام:\n" + lines.joinToString("\n")
-}
+fun crow156RoundMessage(pairs: List<Pair<String, String>>): String =
+    crow157RoundMessage(pairs.map {
+        Triple(it.first, org.json.JSONObject(), it.second) })
 
 /** Send only genuinely new progress — no repeated wording. Pure. */
 fun crow156ShouldSend(message: String,

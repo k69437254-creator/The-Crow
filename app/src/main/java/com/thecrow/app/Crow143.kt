@@ -111,7 +111,9 @@ fun crow143LiveDetail(name: String, args: JSONObject): String {
  *  arrow): short only — «الغراب يستعمل الكمبيوتر (المهمة)»,
  *  never a long sentence or raw detail. Pure. */
 fun crow143LiveLabel(name: String, args: JSONObject): String =
-    crow146TaskLabel(name, args)
+    // 1.57: continuously specific — what he is making/fixing/
+    // executing right now, never a fixed generic «كتابة كود».
+    crow157LiveLabel(name, args)
 
 /** Show/switch the live window for a tool about to run. Respects
  *  Aram's «اغلقه» latch (suppressAgentShow) until his next request.

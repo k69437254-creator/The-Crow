@@ -1403,19 +1403,21 @@ class CrowTest {
         assertEquals(null,
             crow143AppForTool("install_desktop_app"))
         assertEquals(null, crow143AppForTool("vpn_connect"))
-        assertEquals("الغراب يستعمل الكمبيوتر (GitHub)",
-            crow143LiveLabel("github_me", org.json.JSONObject()))
+        assertTrue(crow143LiveLabel("github_me",
+            org.json.JSONObject()).contains("GitHub"))
         // Background work opens nothing.
         assertEquals(null, crow143AppForTool("web_search"))
         assertEquals(null, crow143AppForTool("deep_search"))
         assertEquals(null, crow143AppForTool("create_image"))
-        // 1.46 label: short task only, no raw detail or secrets.
+        // 1.57 label: continuously specific, no secrets.
         val label = crow143LiveLabel("linux_shell",
             org.json.JSONObject().put("command", "apk add nmap"))
-        assertEquals("الغراب يستعمل الكمبيوتر (كتابة كود)", label)
+        assertTrue(label.contains("يثبّت"))
+        assertTrue(label.contains("nmap"))
         val convo = crow143LiveLabel("model_conversation",
             org.json.JSONObject().put("goal", "ناقش الحل"))
-        assertEquals("الغراب يستعمل الكمبيوتر (محادثة)", convo)
+        assertTrue(convo.contains("يراسل"))
+        assertTrue(convo.contains("ناقش الحل"))
         val pw = crow143LiveLabel("browser_type",
             org.json.JSONObject().put("field", "password")
                 .put("text", "hunter2secret"))
@@ -2249,11 +2251,71 @@ class CrowTest {
             "computer_write" to "كُتب 42 بايت",
             "linux_shell" to "exit=0\nBUILD OK"))
         assertTrue(round.contains("تقدّم الشغل"))
-        assertTrue(round.contains("computer_write"))
-        assertTrue(round.contains("linux_shell"))
+        // 1.57: human wording, never raw tool names/text.
+        assertFalse(round.contains("computer_write"))
+        assertFalse(round.contains("linux_shell"))
+        assertFalse(round.contains("exit=0"))
         assertEquals("", crow156RoundMessage(emptyList()))
         assertTrue(crow156ShouldSend(round, listOf("مرحبا")))
         assertFalse(crow156ShouldSend(round, listOf(round)))
         assertFalse(crow156ShouldSend("", emptyList()))
+    }
+
+    @Test fun crow157SpecificLabelAndHumanProgress() {
+        fun args(cmd: String) =
+            org.json.JSONObject().put("command", cmd)
+        // Aram's screenshots: strip changes with the actual work,
+        // specifically — never fixed generic «كتابة كود».
+        val check = crow157LiveLabel("linux_shell",
+            args("which flutter 2>/dev/null || echo NO_FLUTTER"))
+        assertTrue(check.contains("يتحقق من وجود"))
+        assertTrue(check.contains("Flutter"))
+        val dl = crow157LiveLabel("linux_shell", args(
+            "cd /root && wget -q https://storage.googleapis.com/" +
+            "flutter_infra_release/releases/stable/linux/" +
+            "flutter_linux_3.27.4-stable.tar.xz -O flutter.tar.xz"))
+        assertTrue(dl.contains("ينزّل"))
+        assertTrue(dl.contains("Flutter"))
+        val tar = crow157LiveLabel("linux_shell",
+            args("cd /root && tar -xf flutter.tar.xz"))
+        assertTrue(tar.contains("يفك ضغط"))
+        assertTrue(check != dl && dl != tar)
+        assertFalse(check.contains("كتابة كود"))
+        // Neighbors: file write, GitHub, model, search.
+        assertTrue(crow157SpecificTask("create_file",
+            org.json.JSONObject().put("name", "Main.kt"))
+            .contains("Main.kt"))
+        assertTrue(crow157SpecificTask("github_push_one_commit",
+            org.json.JSONObject().put("repo", "Youtubecrowmax"))
+            .contains("Youtubecrowmax"))
+        assertTrue(crow157SpecificTask("model_conversation",
+            org.json.JSONObject().put("model", "DeepSeek")
+                .put("goal", "مشكلة البناء")).contains("DeepSeek"))
+        // Success is never a problem, even when body says error.
+        val ok = crow157ProgressLine("linux_shell",
+            args("which dart 2>/dev/null || echo NO_DART"),
+            "exit=0 [Alpine Linux, fake root uid=0]\n" +
+            "Alpine Linux — fake root (uid=0) inside The Crow only\n" +
+            "NO_DART\nerror log was empty")
+        assertFalse(ok.contains("واجهتني مشكلة"))
+        assertFalse(ok.contains("linux_shell"))
+        assertFalse(ok.contains("exit=0"))
+        assertFalse(ok.contains("fake root"))
+        assertTrue(ok.contains("كملت"))
+        assertTrue(ok.contains("مو موجود"))
+        // Real failure still reported as a problem, humanly.
+        val bad = crow157ProgressLine("linux_shell",
+            args("apk add gradle"), "exit=1\nERROR: unable to select")
+        assertTrue(bad.contains("واجهتني مشكلة"))
+        assertTrue(bad.contains("يثبّت"))
+        assertFalse(bad.contains("exit=1"))
+        // Structured classify agrees: exit=0 is SUCCEEDED.
+        assertEquals("SUCCEEDED", crow152Classify("linux_shell",
+            "exit=0\nerror mentioned in passing").status)
+        assertEquals("FAILED", crow152Classify("linux_shell",
+            "exit=2\nno such file").status)
+        // Bidi isolates around Latin runs.
+        assertTrue(crow157Isolate("ينزّل Flutter بلينكس")
+            .contains("\u2066Flutter\u2069"))
     }
 }

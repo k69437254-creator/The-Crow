@@ -1540,7 +1540,8 @@ class CrowAgent(private val store: CrowStore) {
             // sequential in order — no state leakage between steps.
             val progressPairs156 =
                 java.util.Collections.synchronizedList(
-                    mutableListOf<Pair<String, String>>())
+                    mutableListOf<Triple<String, org.json.JSONObject,
+                        String>>())
             val results = crow142RunOrdered(parsed,
                 { it.second }) { (id, name, args) ->
                 onEvent(activityForTool(name))
@@ -1563,7 +1564,16 @@ class CrowAgent(private val store: CrowStore) {
                 // moment the tool finishes — visible work, not a
                 // frozen screen.
                 LiveWork.termActivity(crow153ResultLine(name, result))
-                progressPairs156 += name to result
+                progressPairs156 += Triple(name,
+                    org.json.JSONObject(args.toString()), result)
+                // 1.57: strip under the window keeps updating with
+                // the actual work — done line now, next tool next.
+                if (crow143AppForTool(name) != null &&
+                    !CrowPresence.suppressAgentShow)
+                    CrowPresence.liveLabel.value = crow157Isolate(
+                        "الغراب يستعمل الكمبيوتر (كملت: " +
+                        crow157DonePhrase(
+                            crow157SpecificTask(name, args)) + ")")
                 val classified152 = crow152Classify(name, result)
                 if (crow152IsExternalTool(name) && hit152 == null)
                     crow152LedgerRecord(store, key152, name,
@@ -1600,7 +1610,7 @@ class CrowAgent(private val store: CrowStore) {
             // 1.56: continuous real progress messages to Aram —
             // what was accomplished, what problem hit, how he
             // will solve it — one message per tool round.
-            crow156RoundMessage(progressPairs156.toList())
+            crow157RoundMessage(progressPairs156.toList())
                 .takeIf { it.isNotBlank() }?.let(onProgress)
             val failureInstructions = mutableListOf<String>()
             for ((id, result) in results) {

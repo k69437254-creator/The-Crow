@@ -95,8 +95,9 @@ fun crow152Classify(name: String, result: String): Crow152Result {
             .any { t.contains(it) } -> "CANCELLED"
         listOf("ممنوع", "blocked", "محظور").any { t.contains(it) } &&
             !t.contains("نجح") -> "BLOCKED"
-        listOf("تعذّر", "تعذر", "فشل", "failed", "error",
-            "exception", "لم ينجح").any { t.contains(it) } -> "FAILED"
+        // 1.57: structured outcome first — exit=0 is success even
+        // when the body mentions "error" somewhere.
+        crow157Failed(result) -> "FAILED"
         else -> "SUCCEEDED"
     }
     val retryable = status == "FAILED" && listOf("شبكة", "انقطع",

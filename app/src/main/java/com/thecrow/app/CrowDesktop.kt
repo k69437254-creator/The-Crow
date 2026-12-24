@@ -313,7 +313,8 @@ fun CrowDesktopScreen(store: CrowStore, back: () -> Unit,
             .background(Brush.verticalGradient(listOf(
                 Color(0xFF191924), Color(0xFF0D0D14))))
             .padding(if (fullBleed) 0.dp else 10.dp)) {
-            DesktopAppContent(store, currentApp, toolApps, webApps) { open(it) }
+            DesktopAppContent(store, currentApp, toolApps, webApps,
+                popupOnly = true) { open(it) }
         }
         return
     }
@@ -518,6 +519,7 @@ fun CrowDesktopScreen(store: CrowStore, back: () -> Unit,
 private fun DesktopAppContent(store: CrowStore, app: String,
                               toolApps: List<String>,
                               webApps: List<Pair<String, String>>,
+                              popupOnly: Boolean = false,
                               open: (String) -> Unit) {
     when {
         app == "home" -> DesktopHome(store) { open(it) }
@@ -530,7 +532,8 @@ private fun DesktopAppContent(store: CrowStore, app: String,
         app == "mcp" -> DesktopMcp(store)
         app == "phone" -> DesktopPhone(store)
         app == "trash" -> DesktopTrash(store)
-        app == "terminal" -> DesktopTerminal(store)
+        app == "terminal" -> DesktopTerminal(store,
+            showManualInput = !popupOnly)
         app == "editor" -> Crow144CodeEditor(store)
         app == "apps" -> DesktopAppsGrid(toolApps, webApps) { open(it) }
         app == "youtube" -> DesktopYouTube(store)
@@ -1457,7 +1460,8 @@ private fun DesktopTrash(store: CrowStore) {
 }
 
 @Composable
-private fun DesktopTerminal(store: CrowStore) {
+private fun DesktopTerminal(store: CrowStore,
+                            showManualInput: Boolean = true) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var command by remember { mutableStateOf("") }
@@ -1492,6 +1496,11 @@ private fun DesktopTerminal(store: CrowStore) {
                     .padding(12.dp)
                     .verticalScroll(termScroll))
         }
+        // 1.57 (Aram's arrow): the white transparent manual-command
+        // bar never shows in the chat popup or while Crow works —
+        // the terminal is his live work surface only. Manual input
+        // stays in «حاسوبي» when he is idle.
+        if (showManualInput && !LiveWork.working.value) {
         Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(command, { command = it }, Modifier.weight(1f),
@@ -1507,6 +1516,7 @@ private fun DesktopTerminal(store: CrowStore) {
             }, colors = ButtonDefaults.buttonColors(containerColor = Blood)) {
                 Text("نفّذ")
             }
+        }
         }
     }
 }

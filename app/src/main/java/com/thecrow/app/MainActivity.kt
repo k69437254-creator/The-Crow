@@ -1151,7 +1151,10 @@ fun CrowApp() {
                                     Text(CrowPresence.liveLabel.value,
                                         color = Color(0xFFE8A0B0),
                                         fontSize = 11.sp,
-                                        maxLines = 1,
+                                        maxLines = 2,
+                                        overflow = androidx.compose.ui
+                                            .text.style.TextOverflow
+                                            .Ellipsis,
                                         modifier = Modifier
                                             .padding(top = 3.dp,
                                                 start = 6.dp, end = 6.dp)
