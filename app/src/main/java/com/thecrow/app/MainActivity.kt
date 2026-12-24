@@ -160,6 +160,35 @@ fun CrowApp() {
     // MonotonicFrameClock أبداً (النطاق المخصص أعلاه بلا ساعة إطارات).
     val uiScope = rememberCoroutineScope()
     var screen by remember { mutableStateOf("chat") }
+    if (askName) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { },
+            title = { Text("شنو اسمك؟", color = Bone) },
+            text = {
+                Column {
+                    Text("حتى أناديك باسمك دائماً. تكدر تغيّره بعدين من الإعدادات.",
+                        color = Dim, fontSize = 13.sp)
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedTextField(nameInput, { nameInput = it },
+                        Modifier.fillMaxWidth(),
+                        label = { Text("اسمك") }, singleLine = true)
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    val n = crow163CleanUserName(nameInput)
+                    if (n.isNotBlank()) {
+                        store.userName = n; askName = false
+                    }
+                }, colors = ButtonDefaults.buttonColors(
+                    containerColor = Blood)) { Text("حفظ") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    store.userName = "صديقي"; askName = false
+                }) { Text("تخطي") }
+            })
+    }
     val messages = remember { mutableStateListOf<Msg>().apply {
         addAll(store.loadChat().map { m ->
             if (m.role == "crow" && (m.text.contains("المجروح") || m.text.contains("Aram Aoyal")))
@@ -167,6 +196,10 @@ fun CrowApp() {
         })
         if (isEmpty()) add(Msg("crow", CROW_WELCOME))
     } }
+    // 1.63: ask the user's own name on first open (once), so Crow
+    // calls every person by their name, not آرام for everyone.
+    var askName by remember { mutableStateOf(store.userName.isBlank()) }
+    var nameInput by remember { mutableStateOf("") }
     var input by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("متصل") }
@@ -1989,6 +2022,7 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
     // Application-level scope: work survives leaving the chat/screen.
     val scope = remember { kotlinx.coroutines.CoroutineScope(
         kotlinx.coroutines.SupervisorJob() + Dispatchers.Main) }
+    var userName by remember { mutableStateOf(store.userName) }
     var azureEndpoint by remember { mutableStateOf(store.azureEndpoint) }
     var model by remember { mutableStateOf(store.azureModel) }
     var azureKey by remember { mutableStateOf("") }
@@ -2004,6 +2038,21 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
         Text("اضغط أي قسم لفتحه وطيّه. كل شيء يُحفظ مشفراً على جهازك فقط.",
             color = Dim, fontSize = 13.sp)
         Spacer(Modifier.height(16.dp))
+        Crow162SettingsSection("👤", "اسمك",
+            "الاسم الذي يناديك به الغراب دائماً", initiallyExpanded = true) {
+        OutlinedTextField(userName, { userName = it },
+            Modifier.fillMaxWidth(),
+            label = { Text("اسمك") }, singleLine = true)
+        Spacer(Modifier.height(8.dp))
+        Button(onClick = {
+            store.userName = userName
+            userName = store.userName
+            note = "حُفظ اسمك ✓ يناديك الغراب: " +
+                crow163DisplayName(store.userName)
+        }, modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Blood)) { Text("حفظ الاسم") }
+        }
         Crow162SettingsSection("🧠", "عقل الغراب",
             "نقطة النهاية والمفتاح واسم النموذج — ثلاثة أشياء فقط كما وصلتك بالضبط",
             initiallyExpanded = true) {

@@ -249,6 +249,12 @@ class CrowStore(ctx: Context) {
             if (!tmp.renameTo(skillsFile)) { skillsFile.writeText(arr.toString()); tmp.delete() }
         } catch (e: Throwable) { /* skills persistence must never crash the UI */ }
     }
+    /** 1.63: current user's own name (asked first open, editable in
+     *  Settings). Blank = not asked yet; developer stays آرام أويال. */
+    var userName: String
+        get() = prefs.getString("user_name", "") ?: ""
+        set(v) = prefs.edit().putString("user_name",
+            crow163CleanUserName(v)).apply()
     /** «الموافقة دائماً»: آرام chose to stop repeated approval cards. */
     var approveAlways: Boolean
         get() = prefs.getBoolean("approve_always", false)

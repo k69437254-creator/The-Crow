@@ -552,6 +552,33 @@ object CrowMedia {
             val description = vision.text.ifBlank { caption }
             if (description.isNotBlank())
                 store.rememberVisual("صورة أرسلها آرام", description.take(400))
+            // 1.63: verify before answering — candidate names and
+            // visible context are checked against real sources
+            // automatically (description/OCR based; no keyless pixel
+            // reverse-image API exists, so never claim pixel match).
+            var verifyText = ""
+            var verifiedSources = 0
+            if (crow163ImageIdentityQuestion(question) &&
+                description.isNotBlank()) {
+                val queries = crow163ImageQueries(description, labels,
+                    ocr, question)
+                val results = mutableListOf<String>()
+                for (q in queries.take(3)) {
+                    val r = try { WebTools.search(q) }
+                        catch (e: Throwable) { "" }
+                    if (r.isNotBlank() && !r.startsWith("فشل") &&
+                        !r.startsWith("لا نتائج")) {
+                        verifiedSources++
+                        results += "[بحث تحقق: $q]\n" + r.take(1600)
+                    }
+                }
+                if (results.isNotEmpty())
+                    verifyText = results.joinToString("\n")
+            }
+            val confidence163 = crow163ImageConfidence(
+                vision.text.isNotBlank(),
+                crow163ImageCandidates(description).size,
+                verifiedSources)
             return buildString {
                 append("صورة «${file.name}» (${bmp.width}×${bmp.height}).\n")
                 if (vision.text.isNotBlank())
@@ -567,9 +594,15 @@ object CrowMedia {
                 append("ألوان غالبة: $colors.\n")
                 if (ocr.isNotBlank()) append("[OCR عربي/إنجليزي]\n$ocr")
                 else append("[OCR] لا نص واضح مستخرج (قد يكون صغيراً/مائلاً/منخفض الدقة).")
-                append("\n[تعليمات: جاوب من وصف النموذج البصري أولاً إن وجد، " +
-                    "وفرّق الحقيقة المرئية من الاستنتاج. لا تخمّن هوية شخص خاص، " +
-                    "ولا تخترع ما لا تؤكده الأدلة أعلاه.]")
+                if (verifyText.isNotBlank())
+                    append("\n[تحقق مصادر قبل الجواب]\n$verifyText\n")
+                append("\n[$confidence163]")
+                append("\n[تعليمات: عرّف المشاهير الواضحين من اليسار " +
+                    "لليمين فقط إن اتفق الوصف البصري مع تحقق المصادر، " +
+                    "وانتبه للصور المركبة: قميص نادٍ لا يعني اللاعب منه " +
+                    "فإن خالف التحقق القميص قل إنها مركبة/معدّلة. عند " +
+                    "الشك قل غير مؤكد، لا تخمّن هوية شخص خاص، ولا تخترع " +
+                    "ما لا تؤكده الأدلة أعلاه.]")
             }
         } finally { bmp.recycle() }
     }

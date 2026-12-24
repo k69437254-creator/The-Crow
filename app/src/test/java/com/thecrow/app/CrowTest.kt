@@ -2937,4 +2937,63 @@ class CrowTest {
             "clockmauytinaram", "", buildToolRanThisTurn = true)
             .blocked)
     }
+
+    @Test fun crow163NameLessonsGateAndImageVerification() {
+        // B) every person by their own name; developer untouched
+        assertEquals("أحمد", crow163CleanUserName("  أحمد\n "))
+        assertEquals("صديقي", crow163DisplayName(""))
+        assertEquals("تمام يا أحمد، كملت",
+            crow163Address("تمام يا آرام، كملت", "أحمد"))
+        assertEquals("مطوري آرام أويال",
+            crow163Address("مطوري آرام أويال", "أحمد"))
+        assertEquals("تمام يا آرام", crow163Address("تمام يا آرام", "آرام"))
+        assertTrue(crow163NamePromptNote("سارة").contains("سارة"))
+        // A) lessons ranked for this task first
+        val lessons = "- خطأ: طبخ | السبب: نار | قاعدة: هدئ النار\n" +
+            "- خطأ: بناء Flutter يفشل | السبب: إصدارات | قاعدة: افحص قبل الرفع\n" +
+            "- خطأ: نوم | السبب: تعب | قاعدة: نم مبكراً"
+        val ranked = crow163LessonsForTask(lessons,
+            "صلح بناء Flutter يفشل", "fix")
+        assertTrue(ranked.lines().first().contains("Flutter"))
+        // A) pre-delivery gate
+        assertTrue(crow163PreDeliveryIssues("كملت الرفع يا أحمد",
+            emptyList(), emptyList(), "أحمد", 3, 40, true)
+            .any { it.contains("بلا أي دليل") })
+        assertTrue(crow163PreDeliveryIssues("تمام يا آرام",
+            listOf("tool ok"), emptyList(), "أحمد", 3, 40, true)
+            .any { it.contains("أحمد") })
+        assertTrue(crow163PreDeliveryIssues("تمام يا أحمد",
+            listOf("tool ok"), emptyList(), "أحمد", 3, 40, true)
+            .isEmpty())
+        assertTrue(crow163PreDeliveryIssues("نتيجة",
+            listOf("tool ok"), emptyList(), "أحمد", 99, 40, true)
+            .any { it.contains("ميزانية") })
+        // C) picture: Raphinha/Haaland/Yamal acceptance class
+        val vision = "يساراً رافينيا Raphinha، وسطاً هالاند " +
+            "Erling Haaland، يميناً لامين يامال Lamine Yamal، " +
+            "كلهم بقميص برشلونة Barcelona"
+        val cands = crow163ImageCandidates(vision)
+        assertTrue(cands.any { it.contains("Haaland") })
+        val queries = crow163ImageQueries(vision,
+            listOf("Person", "Jersey"), "", "منو هؤلاء؟")
+        assertTrue(queries.any {
+            it.contains("Haaland") && it.contains("Barcelona") })
+        assertTrue(crow163ImageIdentityQuestion("أنت تعرف منو هؤلاء؟"))
+        assertTrue(crow163ImageConfidence(true, 3, 2)
+            .contains("مدعومة"))
+        assertTrue(crow163ImageConfidence(false, 0, 0)
+            .contains("لا تدّعِ"))
+        // one-task lock: clockmauytinaram -> Fubamixxxxo blocked
+        assertEquals("clockmauytinaram",
+            crow163RepoTarget("مستودع clockmauytinaram"))
+        assertTrue(crow163LockDecision("clockmauytinaram",
+            "github_push_one_commit", "fubamixxxxo").blocked)
+        assertTrue(!crow163LockDecision("clockmauytinaram",
+            "github_push_one_commit", "clockmauytinaram").blocked)
+        assertTrue(!crow163LockDecision("clockmauytinaram",
+            "web_search", "fubamixxxxo").blocked)
+        // neighbours: ordinary object, no fake identity
+        assertTrue(crow163ImageCandidates(
+            "سيارة حمراء على طريق").isEmpty())
+    }
 }

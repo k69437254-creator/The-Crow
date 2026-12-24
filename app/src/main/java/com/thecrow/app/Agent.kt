@@ -710,7 +710,7 @@ ${crow145PromptNote()}
 ${crow147PromptNote()}
 ${crow149PromptNote()}
 ${crow151PromptNote()}
-${crow159PromptNote()}${crow160PromptNote()}${crow161PromptNote()}${crow162PromptNote()}
+${crow159PromptNote()}${crow160PromptNote()}${crow161PromptNote()}${crow162PromptNote()}${crow163PromptNote()}
 قاعدة السكرين والمطابقة: إن طلب آرام سكريناً من مكان مسمّى (مستودع/موقع/تطبيق/صفحة، مثل «سكرين من مستودع فريدا في غيتهوب») افتح ذلك المكان نفسه أولاً بمتصفحك، تحقق من عنوان الصفحة ورابطها أنه المكان المطلوب فعلاً، ثم التقط screenshot target=browser وأرسله. ممنوع إرسال سكرين محادثتنا أو نتيجة سابقة بدل طلبه، وممنوع ادعاء الإغلاق/الإرسال/أي فعل قبل تنفيذه والتحقق من حالته فعلياً. عمّم: نفّذ الطلب نفسه، تحقق النتيجة مقابله قبل الإرسال، وإن اختلفت صحّح بنفسك.
 تطبيقات سطح مكتبك الآن 33 تطبيقاً فعلياً: الأساسية الخمسة عشر (Home/File Manager/Code Editor/Terminal/Web Browser/Tor Browser/VPN Client/Gmail/MCP/Phone/Trash/Telegram/Instagram/Facebook/YouTube) — لا تطبيق GitHub على سطح المكتب: استعمال GitHub وعرضه فقط من خلال متصفح كمبيوترك الحقيقي، ومراقبة البناء تظهر صفحته الحقيقية بالنافذة الحية، و12 بقائمة Applications (Code Lab وSecurity Center وProject Dashboard وDatabase Explorer وMedia Studio وNotes & Docs وTask Scheduler وNetwork Tools وPassword Vault وAutomation Studio وLearning Center وScreenshot Manager) و6 تطبيقات ذكاء 1.27 (Self Verify وSkill Lab وKnowledge Graph وAgenda وEncrypted Backup وResource Manager)، وكلها تعمل فعلياً. تثبيت تطبيق جديد على سطح مكتبك بـinstall_desktop_app بموافقة آرام وتحقق بصمة فيظهر أيقونة ويعمل. فتح الكمبيوتر يفتح على سطح المكتب نفسه دائماً.
 """.trimIndent()
@@ -726,6 +726,8 @@ class CrowAgent(private val store: CrowStore) {
     // app-project writes are blocked until build_android_app /
     // app_build_custom has run in the same turn.
     @Volatile private var turnBuildToolRan: Boolean = false
+    // 1.63 one-task lock: repo/project this turn is locked onto.
+    @Volatile private var turnLockedTarget: String = 
     private val computer = Computer(store.computer)
     private val github = GitHub { store.secrets.get("github_token") }
 
@@ -788,6 +790,8 @@ class CrowAgent(private val store: CrowStore) {
         lastHistory = history
         turnUserText = userText
         turnBuildToolRan = false
+        turnLockedTarget = crow163RepoTarget(userText)
+            .ifBlank { crow163RepoTarget(store.openTaskText) }
         turnRecentContext = history.takeLast(8)
             .joinToString("\n") { it.text }
         // 1.41: stop latch at the agent door too (defense in depth
@@ -1199,7 +1203,12 @@ class CrowAgent(private val store: CrowStore) {
         val messages = JSONArray()
         messages.put(JSONObject().put("role", "system")
             .put("content", systemPrompt(store.readMemory(), store.secrets.has("github_token"),
-                skillsPrompt(store.loadSkills(), userText), store.readLessons() + "\nذاكرة بصرية:\n" + store.readVisualMemory() + "\nالوقت الحالي: " + scheduleLabel(System.currentTimeMillis()))))
+                skillsPrompt(store.loadSkills(), userText),
+                crow163LessonsForTask(store.readLessons(), userText,
+                    route142.kind) + crow163NamePromptNote(store.userName) +
+                "\nذاكرة بصرية:\n" + store.readVisualMemory() +
+                "\nالوقت الحالي: " +
+                scheduleLabel(System.currentTimeMillis()))))
         crow142SelectHistory(history, userText).forEach {
             messages.put(JSONObject().put("role", if (it.role == "user") "user" else "assistant").put("content", it.text))
         }
@@ -1471,8 +1480,12 @@ class CrowAgent(private val store: CrowStore) {
                     history.filter { it.role == "user" }
                         .map { it.text }, toolEvidence)
                 val dialectIssues = crow150DialectIssues(text)
-                val reviewIssues = crow142Review(contract142, text,
-                    toolEvidence) + invented + listOfNotNull(
+                val reviewIssues = crow163PreDeliveryIssues(text,
+                    toolEvidence,
+                    crow142Review(contract142, text, toolEvidence),
+                    store.userName, round,
+                    crow152RoundBudget(route142.kind),
+                    route142.needsTools) + invented + listOfNotNull(
                     if (dialectIssues.isNotEmpty())
                         "خلطت لهجات: كلمات مو عراقية (" +
                             dialectIssues.joinToString("، ") +
@@ -1550,8 +1563,13 @@ class CrowAgent(private val store: CrowStore) {
                 onEvent("writing")
                 if (invented.isNotEmpty())
                     return crow145InventionCorrection()
-                val finalText = crow150IraqiRephrase(
-                    text.ifBlank { "خلصت يا سيدي." })
+                crow142RecordMetric(store, "quality_gate",
+                    if (reviewIssues.isEmpty()) "pass"
+                    else "issues:" + reviewIssues.size)
+                val finalText = crow163Address(
+                    crow150IraqiRephrase(
+                        text.ifBlank { "خلصت يا سيدي." }),
+                    store.userName)
                 return if (networkNote.isNotBlank() &&
                     !finalText.contains("Tor")) networkNote + "\n" + finalText
                 else finalText
@@ -1756,6 +1774,25 @@ suspend fun execute(name: String, a: JSONObject,
                 a.optString("steps"), a.optString("files"))
                 .joinToString("\n").take(12000),
             buildToolRanThisTurn = turnBuildToolRan)
+        // 1.63 one-task lock: no jumping to another repo/project
+        // mid-work; the other task waits its turn (queued note).
+        val lockTarget163 = crow163RepoTarget(
+            listOf(a.optString("repo"), a.optString("repo_name"),
+                a.optString("name"), a.optString("path"),
+                a.optString("command"), a.optString("tasks"))
+                .joinToString(" "))
+        if (turnLockedTarget.isBlank() && lockTarget163.isNotBlank() &&
+            name in setOf("build_android_app", "app_build_custom",
+                "github_create_repo", "github_push_one_commit"))
+            turnLockedTarget = lockTarget163
+        val lock163 = crow163LockDecision(turnLockedTarget, name,
+            lockTarget163)
+        if (lock163.blocked) {
+            LiveWork.log("قفل مهمة واحدة منع القفز لمستودع آخر",
+                "$name -> $lockTarget163 (مقفل على $turnLockedTarget)",
+                "step")
+            return lock163.reason
+        }
         if (gate162.blocked) {
             LiveWork.log("بوابة البحث الجاهز منعت كتابة يدوية",
                 "$name: ${gate162.reason} — أعيد التوجيه إلى " +
