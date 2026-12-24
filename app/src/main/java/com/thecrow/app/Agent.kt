@@ -774,7 +774,8 @@ class CrowAgent(private val store: CrowStore) {
                     onEvent: (String) -> Unit,
                     attachment: java.io.File? = null, attachmentMime: String = "",
                     onAttachment: (CreatedMedia) -> Unit = {},
-                    onReaction: (String) -> Unit = {}): String {
+                    onReaction: (String) -> Unit = {},
+                    onProgress: (String) -> Unit = {}): String {
         lastHistory = history
         turnUserText = userText
         turnRecentContext = history.takeLast(8)
@@ -1537,6 +1538,9 @@ class CrowAgent(private val store: CrowStore) {
                 (callSignatures[it.second + it.third.toString().take(200)] ?: 0) >= 6 }
             // 1.42: reads parallel, writes/shared-state strictly
             // sequential in order — no state leakage between steps.
+            val progressPairs156 =
+                java.util.Collections.synchronizedList(
+                    mutableListOf<Pair<String, String>>())
             val results = crow142RunOrdered(parsed,
                 { it.second }) { (id, name, args) ->
                 onEvent(activityForTool(name))
@@ -1559,6 +1563,7 @@ class CrowAgent(private val store: CrowStore) {
                 // moment the tool finishes — visible work, not a
                 // frozen screen.
                 LiveWork.termActivity(crow153ResultLine(name, result))
+                progressPairs156 += name to result
                 val classified152 = crow152Classify(name, result)
                 if (crow152IsExternalTool(name) && hit152 == null)
                     crow152LedgerRecord(store, key152, name,
@@ -1592,6 +1597,11 @@ class CrowAgent(private val store: CrowStore) {
                 id to (result + crow142StructuredSuffix(name, result) +
                     crow152StructuredLine(name, classified152))
             }
+            // 1.56: continuous real progress messages to Aram —
+            // what was accomplished, what problem hit, how he
+            // will solve it — one message per tool round.
+            crow156RoundMessage(progressPairs156.toList())
+                .takeIf { it.isNotBlank() }?.let(onProgress)
             val failureInstructions = mutableListOf<String>()
             for ((id, result) in results) {
                 toolEvidence += result

@@ -683,6 +683,22 @@ fun CrowApp() {
                             val i = messages.indexOfLast { it.role == "user" }
                             if (i >= 0) { messages[i] = messages[i].copy(reaction = emoji); persist() }
                         } },
+                        // 1.56: continuous real progress messages
+                        // while executing — accomplished / problem /
+                        // how he will solve it, never repeated.
+                        onProgress = { note ->
+                            scope.launch(Dispatchers.Main) {
+                                if (Crow149Epoch.isCurrent(turnEpoch149) &&
+                                    !crow141StopLatched(store) &&
+                                    crow156ShouldSend(note,
+                                        messages.filter {
+                                            it.role == "crow" }
+                                            .map { it.text })) {
+                                    messages.add(Msg("crow", note))
+                                    persist()
+                                }
+                            }
+                        },
                         onAttachment = { made ->
                             // 1.29 choke point: a screenshot reaches chat
                             // ONLY on Aram's explicit request this turn.

@@ -2234,4 +2234,26 @@ class CrowTest {
             "https://chat.qwen.ai/c/xyz", "chat.deepseek.com"))
         assertFalse(crow155ThreadReusable("", "chat.deepseek.com"))
     }
+
+    @Test fun crow156ContinuousProgressMessages() {
+        // Aram: while executing, continuous messages — what he
+        // accomplished, the problem, how he will solve it — not
+        // only header verbs, no repetition, no flooding.
+        assertTrue(crow156ProgressLine("computer_write",
+            "كُتب 42 بايت إلى Main.kt").contains("كملت"))
+        val fail = crow156ProgressLine("linux_shell",
+            "تعذّر تشغيل لينكس: timeout")
+        assertTrue(fail.contains("واجهتني مشكلة"))
+        assertTrue(fail.contains("راح أعالج"))
+        val round = crow156RoundMessage(listOf(
+            "computer_write" to "كُتب 42 بايت",
+            "linux_shell" to "exit=0\nBUILD OK"))
+        assertTrue(round.contains("تقدّم الشغل"))
+        assertTrue(round.contains("computer_write"))
+        assertTrue(round.contains("linux_shell"))
+        assertEquals("", crow156RoundMessage(emptyList()))
+        assertTrue(crow156ShouldSend(round, listOf("مرحبا")))
+        assertFalse(crow156ShouldSend(round, listOf(round)))
+        assertFalse(crow156ShouldSend("", emptyList()))
+    }
 }
