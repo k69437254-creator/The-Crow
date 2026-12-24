@@ -1469,9 +1469,11 @@ class CrowAgent(private val store: CrowStore) {
                 val sig = name + args.toString().take(200)
                 callSignatures[sig] = (callSignatures[sig] ?: 0) + 1
             }
+            // 1.52: explicit per-kind round budget (was 300).
+            val budget152 = crow152RoundBudget(route142.kind)
             val repeated = parsed.any {
-                (callSignatures[it.second + it.third.toString().take(200)] ?: 0) >= 4 } || round >= 300
-            forceFinal = round >= 300 || parsed.any {
+                (callSignatures[it.second + it.third.toString().take(200)] ?: 0) >= 4 } || round >= budget152
+            forceFinal = round >= budget152 || parsed.any {
                 (callSignatures[it.second + it.third.toString().take(200)] ?: 0) >= 6 }
             // 1.42: reads parallel, writes/shared-state strictly
             // sequential in order — no state leakage between steps.
@@ -1482,8 +1484,28 @@ class CrowAgent(private val store: CrowStore) {
                 // work (computer / Linux terminal / conversation…)
                 // so Aram sees where he is and what he writes.
                 crow143ShowForTool(name, args)
-                var result = execute(name, args, approval, login,
+                // 1.52 idempotency: identical external action that
+                // already succeeded in this task is not repeated.
+                val key152 = crow152IdempotencyKey(contract142.id,
+                    name, args)
+                val hit152 = if (crow152IsExternalTool(name))
+                    crow152LedgerHit(store, key152) else null
+                var result = if (hit152 != null)
+                    "منع تكرار أثر خارجي: نُفّذ سابقاً بنفس " +
+                        "المدخلات في هذه المهمة. الدليل: $hit152"
+                else execute(name, args, approval, login,
                     onAttachment, onReaction)
+                val classified152 = crow152Classify(name, result)
+                if (crow152IsExternalTool(name) && hit152 == null)
+                    crow152LedgerRecord(store, key152, name,
+                        classified152)
+                crow152SaveState(store, contract142.id,
+                    when (classified152.status) {
+                        "WAITING_FOR_LOGIN" -> "WAITING_FOR_LOGIN"
+                        "WAITING_FOR_USER" -> "WAITING_FOR_USER"
+                        "CANCELLED" -> "CANCELLED"
+                        else -> "RUNNING" },
+                    name, classified152.evidenceHash)
                 if (crow143AppForTool(name) != null)
                     result += "\n[بعد الفعل — إدراك محدّث للتحقق]" +
                         crowPerception(store, history)
@@ -1503,7 +1525,8 @@ class CrowAgent(private val store: CrowStore) {
                         crow147SavePlan(store, plan147)
                     }
                 }
-                id to (result + crow142StructuredSuffix(name, result))
+                id to (result + crow142StructuredSuffix(name, result) +
+                    crow152StructuredLine(name, classified152))
             }
             val failureInstructions = mutableListOf<String>()
             for ((id, result) in results) {
