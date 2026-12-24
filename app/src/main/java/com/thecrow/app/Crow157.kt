@@ -263,7 +263,7 @@ fun crow157ProgressLine(name: String, args: JSONObject,
             "وأكمل المهمة دون ما أوقفها.")
     else {
         val note = crow157OutcomeNote(result)
-        crow157Isolate("كملت: ${crow157DonePhrase(task)}" +
+        crow157Isolate(crow157DonePhrase(task) +
             if (note.isNotBlank()) " — $note" else "")
     }
 }

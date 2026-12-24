@@ -132,6 +132,15 @@ fun crow150SpecFromRequest(appName: String, feature: String): Crow150AppSpec {
             data += "بيانات الوظيفة الأساسية"
         }
     }
+    // 1.87: screens understood from the app name alone ride in
+    // the feature («الشاشات: …») and become the spec screens.
+    Regex("الشاشات:\\s*([^\\n]+)").find(feature)?.let { m ->
+        val parsed = m.groupValues[1].split("،", ",")
+            .map { it.trim() }.filter { it.isNotBlank() }
+        if (parsed.isNotEmpty()) {
+            screens.clear(); screens += parsed
+        }
+    }
     if (c150Has(f, "انترنت", "إنترنت", "online", "موقع", "رابط", "api",
             "أخبار", "news", "طقس", "weather", "بحث", "search"))
         perms += "INTERNET"

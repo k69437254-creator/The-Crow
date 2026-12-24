@@ -710,7 +710,7 @@ ${crow145PromptNote()}
 ${crow147PromptNote()}
 ${crow149PromptNote()}
 ${crow151PromptNote()}
-${crow159PromptNote()}${crow160PromptNote()}${crow161PromptNote()}${crow162PromptNote()}${crow186PromptNote()}${crow163PromptNote()}
+${crow159PromptNote()}${crow160PromptNote()}${crow161PromptNote()}${crow162PromptNote()}${crow186PromptNote()}${crow187PromptNote()}${crow163PromptNote()}
 قاعدة السكرين والمطابقة: إن طلب آرام سكريناً من مكان مسمّى (مستودع/موقع/تطبيق/صفحة، مثل «سكرين من مستودع فريدا في غيتهوب») افتح ذلك المكان نفسه أولاً بمتصفحك، تحقق من عنوان الصفحة ورابطها أنه المكان المطلوب فعلاً، ثم التقط screenshot target=browser وأرسله. ممنوع إرسال سكرين محادثتنا أو نتيجة سابقة بدل طلبه، وممنوع ادعاء الإغلاق/الإرسال/أي فعل قبل تنفيذه والتحقق من حالته فعلياً. عمّم: نفّذ الطلب نفسه، تحقق النتيجة مقابله قبل الإرسال، وإن اختلفت صحّح بنفسك.
 تطبيقات سطح مكتبك الآن 33 تطبيقاً فعلياً: الأساسية الخمسة عشر (Home/File Manager/Code Editor/Terminal/Web Browser/Tor Browser/VPN Client/Gmail/MCP/Phone/Trash/Telegram/Instagram/Facebook/YouTube) — لا تطبيق GitHub على سطح المكتب: استعمال GitHub وعرضه فقط من خلال متصفح كمبيوترك الحقيقي، ومراقبة البناء تظهر صفحته الحقيقية بالنافذة الحية، و12 بقائمة Applications (Code Lab وSecurity Center وProject Dashboard وDatabase Explorer وMedia Studio وNotes & Docs وTask Scheduler وNetwork Tools وPassword Vault وAutomation Studio وLearning Center وScreenshot Manager) و6 تطبيقات ذكاء 1.27 (Self Verify وSkill Lab وKnowledge Graph وAgenda وEncrypted Backup وResource Manager)، وكلها تعمل فعلياً. تثبيت تطبيق جديد على سطح مكتبك بـinstall_desktop_app بموافقة آرام وتحقق بصمة فيظهر أيقونة ويعمل. فتح الكمبيوتر يفتح على سطح المكتب نفسه دائماً.
 """.trimIndent()
@@ -886,6 +886,37 @@ class CrowAgent(private val store: CrowStore) {
                     crow147SavePlan(store, newPlan147)
                     genericPlan147 = newPlan147
                 }
+            }
+        }
+        // 1.87: app name alone is a complete order — the system
+        // itself runs build_android_app NOW (ready template
+        // fetched and adapted to our identity, professional
+        // understanding from the name, build + self-repair +
+        // delivery), never model narration, never a continuation
+        // question, never waiting for آرام to answer.
+        if (attachment == null && !crow141StopLatched(store) &&
+            crow187IsAppOrder(userText, turnRecentContext)) {
+            onEvent("executing")
+            val args187 = crow187BuildArgs(userText,
+                turnRecentContext)
+            LiveWork.log("طلب تطبيق بالاسم وحده",
+                "أفهمه احترافياً وأجلب قالباً جاهزاً أعدّله " +
+                    "بهويتنا وأبنيه وأسلّمه وحدي: " +
+                    args187.appName, "step")
+            val buildArgs187 = JSONObject()
+                .put("app_name", args187.appName)
+                .put("feature", args187.feature)
+                .put("repo_name", args187.repoName)
+                .put("search_keywords", args187.searchKeywords)
+            return try {
+                crow187CleanResult(execute("build_android_app",
+                    buildArgs187, approval, login, onAttachment,
+                    onReaction))
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                "تعثّر بناء التطبيق: " +
+                    (e.message ?: e.javaClass.simpleName)
             }
         }
         // 1.49: ordinary talk / clear question = DIRECT fast answer.
@@ -1614,10 +1645,10 @@ class CrowAgent(private val store: CrowStore) {
                 crow142RecordMetric(store, "quality_gate",
                     if (reviewIssues.isEmpty()) "pass"
                     else "issues:" + reviewIssues.size)
-                val finalText = crow163Address(
+                val finalText = crow187CleanResult(crow163Address(
                     crow150IraqiRephrase(
                         text.ifBlank { if (route142.needsTools || explicitExecute) crow164HonestIncomplete() else "تمام يا سيدي." }),
-                    store.userName)
+                    store.userName))
                 return if (networkNote.isNotBlank() &&
                     !finalText.contains("Tor")) networkNote + "\n" + finalText
                 else finalText
@@ -1681,7 +1712,7 @@ class CrowAgent(private val store: CrowStore) {
                 if (crow143AppForTool(name) != null &&
                     !CrowPresence.suppressAgentShow)
                     CrowPresence.liveLabel.value = crow157Isolate(
-                        "الغراب يستعمل الكمبيوتر (كملت: " +
+                        "الغراب يستعمل الكمبيوتر (" +
                         crow157DonePhrase(
                             crow157SpecificTask(name, args)) + ")")
                 val classified152 = crow152Classify(name, result)

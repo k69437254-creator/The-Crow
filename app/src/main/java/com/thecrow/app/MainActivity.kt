@@ -2152,14 +2152,28 @@ private fun AnnotatedString.Builder.appendInline(
 // red bold — any user name, every occurrence in his messages.
 private fun AnnotatedString.Builder.appendNameHighlighted(
         text: String, userName: String) {
-    val ranges = crow169NameRanges(text, userName)
+    // 1.87: file names Crow writes in green bold; the current
+    // user's name stays sharp red bold (1.70). File ranges win
+    // overlaps so a path is never split by the name colour.
+    val fileRanges = crow187FileNameRanges(text)
+    val nameRanges = crow169NameRanges(text, userName)
+        .filter { n -> fileRanges.none { f ->
+            n.first <= f.last && f.first <= n.last } }
+    val ranges = (fileRanges.map { it to true } +
+        nameRanges.map { it to false })
+        .sortedBy { it.first.first }
     if (ranges.isEmpty()) { append(bidiIsolate(text)); return }
     var last = 0
-    for (r in ranges) {
+    for ((r, isFile) in ranges) {
+        if (r.first < last) continue
         if (r.first > last) append(bidiIsolate(
             text.substring(last, r.first)))
-        withStyle(SpanStyle(color = Color(0xFFFF1F3D),
-            fontWeight = FontWeight.Bold)) {
+        withStyle(SpanStyle(
+            color = if (isFile) Color(0xFF2EE66B)
+                else Color(0xFFFF1F3D),
+            fontWeight = FontWeight.Bold,
+            fontFamily = if (isFile) FontFamily.Monospace
+                else null)) {
             append(bidiIsolate(text.substring(r.first, r.last + 1)))
         }
         last = r.last + 1

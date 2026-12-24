@@ -456,7 +456,7 @@ fun androidProjectFiles(appName: String, feature: String): Map<String, String> {
         "timer" -> crow150TimerActivity(safeName)
         "converter" -> crow150ConverterActivity(safeName)
         "workspace" -> crow150WorkspaceActivity(safeName, spec)
-        else -> unsupportedActivity(safeName, feature)
+        else -> crow150WorkspaceActivity(safeName, spec)
     }
     return linkedMapOf(
         "settings.gradle.kts" to """
@@ -1104,17 +1104,31 @@ suspend fun buildAndroidApp(store: CrowStore, request: String,
     if (preflight.fixes.isNotEmpty())
         LiveWork.log("فحص توافق قبل الرفع",
             preflight.fixes.joinToString("؛ "), "step")
-    val problems = (if (isFlutter || upstream != null) emptyList()
+    var problems = (if (isFlutter || upstream != null) emptyList()
         else verifyProjectCompleteness(planned)) + preflight.problems
-    if (problems.isNotEmpty())
-        return "رفضت تسليم قالب فارغ قبل أي كوميت: (${problems.joinToString("؛ ")}).\n" +
-            crow150SpecMarkdown(spec150) +
-            "[تعليمات للغراب: نفّذ هذه المواصفة كاملة بنفسك — اكتب " +
-            "MainActivity حقيقياً بنظام تصميم الغراب وكل زر مربوط بوظيفته، " +
-            "ثم ارفع الملفات بأداة app_build_custom (feature + app_name + " +
-            "repo_name إن سمّاه آرام + files JSON) لتمر بنفس بوابة القبول " +
-            "والبناء والإصلاح الذاتي حتى APK أخضر. لا شاشة وصف وخانة وحفظ، " +
-            "ولا سؤال آرام «أستمر؟».]"
+    if (problems.isNotEmpty()) {
+        // 1.87 self-recovery in the SAME build: a gate failure
+        // never returns the spec/internal instructions to chat
+        // and never waits for آرام (e-store root). Fall back to
+        // the proven complete template understood from the
+        // request, keep building, report honestly at delivery.
+        LiveWork.log("استرداد ذاتي دون تعطّل",
+            "بوابة الجودة رفضت الأساس (${problems.joinToString("؛ ")})" +
+                " — أكمل بنفسي بالقالب المثبت الكامل دون انتظار جواب",
+            "step")
+        val fallback187 = androidProjectFiles(appName, feature)
+            .toMutableMap()
+        val fbPreflight = crow159Preflight(fallback187)
+        planned.clear(); planned.putAll(fbPreflight.files)
+        problems = verifyProjectCompleteness(planned) +
+            fbPreflight.problems
+        upstream = null
+        if (problems.isNotEmpty())
+            return "تعذّر بناء تطبيق «$appName» بصدق: بوابة الجودة " +
+                "رفضت الأساس الجاهز والقالب المثبت معاً " +
+                "(${problems.joinToString("؛ ")}). لم أسلّم قالباً " +
+                "فارغاً ولم أرفع شيئاً ناقصاً."
+    }
     val zip = run {
         val stamp = System.currentTimeMillis()
         val dir = File(store.computer,

@@ -2243,7 +2243,7 @@ class CrowTest {
         // Aram: while executing, continuous messages — what he
         // accomplished, the problem, how he will solve it — not
         // only header verbs, no repetition, no flooding.
-        assertTrue(crow156ProgressLine("computer_write",
+        assertFalse(crow156ProgressLine("computer_write",
             "كُتب 42 بايت إلى Main.kt").contains("كملت"))
         val fail = crow156ProgressLine("linux_shell",
             "تعذّر تشغيل لينكس: timeout")
@@ -2303,7 +2303,7 @@ class CrowTest {
         assertFalse(ok.contains("linux_shell"))
         assertFalse(ok.contains("exit=0"))
         assertFalse(ok.contains("fake root"))
-        assertTrue(ok.contains("كملت"))
+        assertFalse(ok.contains("كملت"))
         assertTrue(ok.contains("مو موجود"))
         // Real failure still reported as a problem, humanly.
         val bad = crow157ProgressLine("linux_shell",
@@ -3500,5 +3500,74 @@ class CrowTest {
             "computer_write",
             listOf("app/src/main/java/MainActivity.kt"),
             contentHint = "class MainActivity").blocked)
+    }
+
+    @Test fun crow187NameOnlyProfessionalReadyTemplate() {
+        // Aram: «فقط اطلب منه اسم التطبيق وهو يسوي» + «يفهم
+        // واحترافي ويجيب قالب جاهز يعدله» + no «كملت» progress
+        // + file names green. E-store screenshot is acceptance.
+        assertTrue(CROW187_NAME_ONLY_BUILD)
+        assertTrue(crow187IsAppOrder(
+            "هسه اريد تسوي تطبيق متجر الكتروني احترافي"))
+        assertTrue(crow187IsAppOrder("تطبيق متجر الكتروني"))
+        assertTrue(crow187IsAppOrder("متجر الكتروني"))
+        assertTrue(crow187IsAppOrder("خرائط العراق"))
+        assertTrue(crow187IsAppOrder("تطبيق ساعة ذكية فخمة"))
+        assertTrue(crow187IsAppOrder(
+            "اصنع تطبيق ملاحظات اسمه نور"))
+        assertTrue(crow187IsAppOrder("ecommerce store app"))
+        // Unseen variants of the same class.
+        assertTrue(crow187IsAppOrder("تطبيق وصفات طبخ"))
+        assertTrue(crow187IsAppOrder("ابي تطبيق توصيل طعام"))
+        // Questions/mentions/fixes/installs never hijacked.
+        assertFalse(crow187IsAppOrder("شنو رأيك بتطبيق متجر؟"))
+        assertFalse(crow187IsAppOrder("شلون اسوي تطبيق متجر؟"))
+        assertFalse(crow187IsAppOrder(
+            "اصلح خطأ البناء في تطبيقي الحالي"))
+        assertFalse(crow187IsAppOrder("ثبت تيليغرام"))
+        assertFalse(crow187IsAppOrder("عندي ساعة ذكية"))
+        assertFalse(crow187IsAppOrder("مرحبا شلونك"))
+        // Professional understanding from the name alone.
+        val u = crow187Understand(
+            "هسه اريد تسوي تطبيق متجر الكتروني احترافي",
+            nowMs = 123456L)
+        assertEquals("متجر الغراب الإلكتروني", u.appName)
+        assertTrue(u.searchKeywords.contains("ecommerce"))
+        assertTrue(u.repoName.startsWith("crow-ecommerce-store-"))
+        assertTrue(u.feature.contains("السلة"))
+        assertTrue(u.feature.contains("قالب جاهز"))
+        assertTrue(u.feature.contains("دون سؤال استمرار"))
+        val named = crow187Understand(
+            "اصنع تطبيق ملاحظات اسمه نور", nowMs = 1L)
+        assertEquals("نور", named.appName)
+        assertTrue(named.searchKeywords.contains("notes"))
+        // Flutter entry delegated to app.dart is valid (root).
+        assertTrue(crow187FlutterEntryOk(mapOf(
+            "lib/main.dart" to "void main() { runApp(MyApp()); }",
+            "lib/app.dart" to
+                "class MyApp { build() => MaterialApp(); }")))
+        assertFalse(crow187FlutterEntryOk(mapOf(
+            "lib/main.dart" to "void main() {}")))
+        // Internal instructions/spec never leak to chat.
+        val cleaned = crow187CleanResult(
+            "رفضت قالباً.\n[تعليمات للغراب: اكتب بنفسك " +
+                "ولا سؤال آرام «أستمر؟».]")
+        assertFalse(cleaned.contains("تعليمات"))
+        assertFalse(cleaned.contains("أستمر"))
+        // Progress never says «كملت».
+        val line = crow157ProgressLine("computer_write",
+            org.json.JSONObject().put("path", "Main.kt"),
+            "كُتب 42 بايت")
+        assertFalse(line.contains("كملت"))
+        assertFalse(crow157RoundMessage(listOf(Triple(
+            "computer_write",
+            org.json.JSONObject().put("path", "Main.kt"),
+            "كُتب 42 بايت"))).contains("كملت"))
+        // File names detected for green rendering; versions and
+        // domains are not file names.
+        val ranges = crow187FileNameRanges(
+            "كتبت MainActivity.kt و lib/main.dart إصدار 1.87.0 " +
+                "على github.com")
+        assertEquals(2, ranges.size)
     }
 }

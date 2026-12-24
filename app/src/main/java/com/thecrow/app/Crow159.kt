@@ -303,10 +303,10 @@ fun crow159Preflight(files: Map<String, String>): Crow159Result {
         val full = files.keys.any { it.endsWith("lib/main.dart") } &&
             files.keys.any { it.contains("android/") }
         if (full) {
-            val main = out.entries.firstOrNull {
-                it.key.endsWith("lib/main.dart") }?.value.orEmpty()
-            if (!main.contains("MaterialApp"))
-                problems += "Flutter بلا MaterialApp في lib/main.dart"
+            // 1.87: main.dart commonly delegates the app widget
+            // to app.dart — entry is valid anywhere in lib/.
+            if (!crow187FlutterEntryOk(out))
+                problems += "Flutter بلا واجهة تطبيق في lib/"
             // Missing test/workflow are auto-fixed from the pinned
             // template in the same commit, never a reason to refuse
             // a repair push and waste another build.
