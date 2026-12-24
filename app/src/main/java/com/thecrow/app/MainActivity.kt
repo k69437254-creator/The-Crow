@@ -3137,7 +3137,6 @@ fun mimeFor(f: File, kind: String): String = when (f.extension.lowercase()) {
  * screen on tap (and can be saved there), a video plays inline, a 3D model
  * is an interactive viewer you rotate by hand, and a file opens on tap.
  */
-@OptIn(ExperimentalFoundationApi::class)
 /** 1.72 grouped images in chat, Muse-style: one bubble,
  *  tidy grid, tap any tile for the full-screen viewer. */
 @OptIn(ExperimentalFoundationApi::class)
@@ -3202,6 +3201,7 @@ fun Crow172Gallery(m: Msg, onLongPress: () -> Unit = {}) {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun AttachmentView(m: Msg, onLongPress: () -> Unit = {}) {
     val ctx = LocalContext.current
