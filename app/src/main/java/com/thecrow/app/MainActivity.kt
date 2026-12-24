@@ -1127,7 +1127,7 @@ fun CrowApp() {
                             // 1.77: professional capabilities /
                             // system-status emblem (live gauge),
                             // fitting its function, crow style.
-                            Crow181EngravedBrainButton { showCaps = true }
+                            Crow188NeuronBrainButton { showCaps = true }
                         }
                         // Explicit top banner: «الوكيل يستخدم Tor/VPN» only
                         // on verified connection; «يفعّل…» while trying.

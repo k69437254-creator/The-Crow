@@ -3570,4 +3570,16 @@ class CrowTest {
                 "على github.com")
         assertEquals(2, ranges.size)
     }
+
+    @Test fun crow188NeuronBrainEffect() {
+        assertTrue(CROW188_NEURON_BRAIN)
+        assertEquals(8, CROW188_NEURON_NODES)
+        assertEquals(0.25f, crow188PulseT(0.1f, 0.15f), 0.001f)
+        assertEquals(0.05f, crow188PulseT(0.9f, 0.15f), 0.001f)
+        assertEquals(0f, crow188PulseAlpha(0f), 0.001f)
+        assertEquals(1f, crow188PulseAlpha(0.5f), 0.001f)
+        assertEquals(0f, crow188PulseAlpha(1f), 0.001f)
+        assertTrue(crow188NodeGlow(0.25f, 0) >
+            crow188NodeGlow(0.75f, 0))
+    }
 }
