@@ -496,31 +496,27 @@ fun Crow162SettingsSection(emoji: String, title: String, desc: String,
             .border(1.dp, Blood.copy(alpha = crow174BorderAlpha(expanded)),
                 radius)
             .crow175Sheen(CROW174_CARD_RADIUS_DP, sheenPhase,
-                expanded || hero)) {
+                expanded || hero)
+            // 1.80: even more luxurious — double blood frame.
+            .crow180LuxuryFrame(CROW174_CARD_RADIUS_DP)) {
             Row(Modifier.fillMaxWidth()
                 .clickable { expanded = !expanded }
                 .padding(horizontal = 16.dp, vertical = 15.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(if (hero) 60.dp else 54.dp)
-                    .shadow(8.dp, CircleShape,
-                        ambientColor = Blood.copy(alpha = 0.55f),
-                        spotColor = Blood.copy(alpha = 0.55f))
-                    .clip(CircleShape)
-                    .background(crow174MedallionBrush())
-                    .border(1.5.dp,
-                        Blood.copy(alpha = crow174RingAlpha(expanded)),
-                        CircleShape),
-                    contentAlignment = Alignment.Center) {
-                    Crow175ArtImage(emoji, if (hero) 46 else 42)
-                }
+                // 1.80: real picture artwork 100% in a framed
+                // medallion — no emoji glyph on this screen.
+                Crow180ArtMedallion(emoji, if (hero) 64 else 58,
+                    if (hero) 52 else 47,
+                    crow174RingAlpha(expanded))
                 Spacer(Modifier.width(13.dp))
                 Column(Modifier.weight(1f)) {
                     Text(title, color = Bone,
                         fontSize = if (hero) 18.5.sp else 16.5.sp,
                         fontWeight = FontWeight.Bold)
-                    if (hero) {
+                    run {
                         Spacer(Modifier.height(4.dp))
-                        Box(Modifier.width(46.dp).height(3.dp)
+                        Box(Modifier.width(if (hero) 46.dp else 34.dp)
+                            .height(3.dp)
                             .clip(RoundedCornerShape(2.dp))
                             .background(Brush.horizontalGradient(listOf(
                                 Color(0xFFFF5C74), Blood,

@@ -72,6 +72,8 @@ fun Crow174SettingsHero(back: () -> Unit) {
                 start = Offset(0f, 0f), end = Offset(1000f, 700f)))
             .border(1.dp, Blood.copy(alpha = 0.65f),
                 RoundedCornerShape(26.dp))
+            // 1.80: double luxury frame on the hero too.
+            .crow180LuxuryFrame(26)
             .padding(horizontal = 16.dp, vertical = 16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(42.dp).clip(CircleShape)

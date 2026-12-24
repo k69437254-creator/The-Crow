@@ -149,7 +149,7 @@ fun Crow178AppShell(app: DesktopApp,
             .crow175Sheen(0, sheen, true)
             .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(38.dp)
+            Box(Modifier.size(44.dp)
                 .shadow(8.dp, CircleShape,
                     ambientColor = Blood.copy(alpha = 0.55f),
                     spotColor = Blood.copy(alpha = 0.55f))
@@ -160,7 +160,7 @@ fun Crow178AppShell(app: DesktopApp,
                 .border(1.5.dp, Blood.copy(alpha = 0.8f), CircleShape),
                 contentAlignment = Alignment.Center) {
                 Icon(app.icon, app.label, tint = Color.White,
-                    modifier = Modifier.size(20.dp))
+                    modifier = Modifier.size(23.dp))
             }
             Spacer(Modifier.width(11.dp))
             Column(Modifier.weight(1f)) {
@@ -181,6 +181,9 @@ fun Crow178AppShell(app: DesktopApp,
             .background(Brush.horizontalGradient(listOf(
                 Color.Transparent, Blood.copy(alpha = 0.7f),
                 Color.Transparent))))
-        Box(Modifier.fillMaxSize()) { content() }
+        // 1.80: every app content sits on the luxurious
+        // crow-style surface inside the shell.
+        Box(Modifier.fillMaxSize()
+            .background(crow180AppBrush())) { content() }
     }
 }

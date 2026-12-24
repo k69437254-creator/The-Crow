@@ -118,6 +118,21 @@ private fun DrawScope.gloss(x: Float, y: Float, rad: Float,
 fun Crow175ArtImage(emoji: String, sizeDp: Int = 40) {
     val kind = crow175ArtKind(emoji)
     Canvas(Modifier.size(sizeDp.dp)) {
+        // 1.80: picture scene behind the artwork — blood halo,
+        // rim light and a reflective floor, so it reads as a
+        // real picture 100%, never a flat emoji glyph.
+        drawCircle(Brush.radialGradient(
+            listOf(Color(0xFFFF5C74).copy(alpha = 0.34f),
+                Blood.copy(alpha = 0.16f), Color.Transparent),
+            center = p(0.50f, 0.44f), radius = r(0.52f)),
+            radius = r(0.52f), center = p(0.50f, 0.44f))
+        drawArc(Color.White.copy(alpha = 0.20f), 200f, 110f, false,
+            topLeft = p(0.06f, 0.06f), size = Size(r(0.88f), r(0.88f)),
+            style = Stroke(r(0.022f), cap = StrokeCap.Round))
+        drawOval(Brush.radialGradient(
+            listOf(Blood.copy(alpha = 0.30f), Color.Transparent),
+            center = p(0.50f, 0.90f), radius = r(0.42f)),
+            topLeft = p(0.12f, 0.82f), size = Size(r(0.76f), r(0.16f)))
         // soft ground shadow so the artwork sits like a real object
         drawOval(Color.Black.copy(alpha = 0.45f),
             topLeft = p(0.16f, 0.84f), size = Size(r(0.68f), r(0.11f)))
@@ -541,10 +556,13 @@ fun Crow175CapsHero(busy: Boolean, subtitle: String,
             Column(Modifier.weight(1f)) {
                 Text(CROW179_CAPS_TITLE, fontSize = 19.sp,
                     fontWeight = FontWeight.Bold, color = Bone)
-                Spacer(Modifier.height(3.dp))
-                Text(subtitle,
-                    color = if (busy) Color(0xFFE8A0B0) else Dim,
-                    fontSize = 12.sp, lineHeight = 16.sp)
+                // 1.80: no talk under the title at all.
+                if (subtitle.isNotBlank()) {
+                    Spacer(Modifier.height(3.dp))
+                    Text(subtitle,
+                        color = if (busy) Color(0xFFE8A0B0) else Dim,
+                        fontSize = 12.sp, lineHeight = 16.sp)
+                }
             }
             Box(Modifier.size(36.dp).clip(CircleShape)
                 .background(Color(0xFF12060D).copy(alpha = 0.75f))

@@ -3289,8 +3289,8 @@ class CrowTest {
     }
 
     @Test fun crow179StaticScreensAndCapsTitle() {
-        // title exactly as آرام named it
-        assertEquals("نظام الغراب", CROW179_CAPS_TITLE)
+        // title: «نظام الغراب», in English since 1.80
+        assertEquals("Crow System", CROW179_CAPS_TITLE)
         // decorative motion off, one fixed frame, no entrance delay
         assertFalse(CROW179_DECORATIVE_MOTION)
         assertTrue(CROW179_STATIC_PHASE in 0f..1f)
@@ -3298,5 +3298,34 @@ class CrowTest {
         assertEquals(0L, crow179EntranceDelayMs(12))
         // status word itself unchanged, still without three dots
         assertEquals("يفكّر", crow177StatusWord("الغراب يفكّر…"))
+    }
+
+    @Test fun crow180LuxurySettingsBrainAndApps() {
+        // system list: only «Crow System», no talk under it
+        assertEquals("Crow System", CROW180_CAPS_TITLE)
+        assertEquals("هوية الغراب", CROW180_IDENTITY_TITLE)
+        assertFalse(CROW180_IDENTITY_TITLE.contains("من إعداداتك"))
+        assertEquals("قدرات الغراب", CROW180_CAPS_SECTION)
+        // brain symbol, not emoji
+        assertEquals("brain-symbol", crow180SystemEmblemKind())
+        // settings artwork is picture artwork for every section
+        listOf("👤", "🧠", "👁️", "🐙", "🛡️", "📱", "✉️", "🔗",
+            "📁", "🔑", "🎨", "🐛", "🩸").forEach {
+            assertTrue(crow180SettingsArtIsPicture(it)) }
+        // screenshot search deleted
+        assertFalse(CROW180_SCREENSHOT_SEARCH)
+        // terminal phrases English
+        assertTrue(CROW180_TERMINAL_LINE.startsWith("Real Linux"))
+        assertEquals(CROW180_TERMINAL_LINE,
+            crow153FeedText("", false, "", emptyList()))
+        // phone line: no name, shorter
+        assertFalse(CROW180_PHONE_LINE.contains("آرام"))
+        assertTrue(CROW180_PHONE_LINE.length < 80)
+        // every app framed; web surfaces full-bleed
+        assertEquals(0, crow180AppFramePaddingDp("browser"))
+        assertEquals(0, crow180AppFramePaddingDp("youtube"))
+        assertTrue(crow180AppFramePaddingDp("phone") > 0)
+        assertTrue(crow180AppFramePaddingDp("terminal") > 0)
+        assertTrue(crow180AppFramePaddingDp("screenshots") > 0)
     }
 }

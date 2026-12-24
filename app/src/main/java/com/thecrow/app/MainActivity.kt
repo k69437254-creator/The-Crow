@@ -1127,7 +1127,7 @@ fun CrowApp() {
                             // 1.77: professional capabilities /
                             // system-status emblem (live gauge),
                             // fitting its function, crow style.
-                            Crow177CapsButton { showCaps = true }
+                            Crow180BrainButton { showCaps = true }
                         }
                         // Explicit top banner: «الوكيل يستخدم Tor/VPN» only
                         // on verified connection; «يفعّل…» while trying.
@@ -2771,7 +2771,7 @@ fun GithubConnectCard(store: CrowStore, onNote: (String) -> Unit) {
         shape = RoundedCornerShape(18.dp)) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("🐙", fontSize = 26.sp)
+                Crow180ArtMedallion("🐙", 46, 36, 0.85f)
                 Spacer(Modifier.width(8.dp))
                 Column(Modifier.weight(1f)) {
                     Text("ربط GitHub", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Bone)
@@ -4110,10 +4110,9 @@ fun CapabilitiesCard(store: CrowStore, busy: Boolean, onClose: () -> Unit) {
             // 1.75: lavish animated showcase — hero with pulsing rings
             // and drifting blood sparks, staggered glowing rows/tiles.
             // Same real states/values; appearance only.
-            Crow175CapsHero(busy,
-                if (busy) "يعمل الآن: ${LiveWork.currentTitle.value.ifBlank { "مهمة جارية" }}"
-                else "متصل وجاهز — كل ما تحت حقيقي ومفعّل كما هو مكتوب",
-                onClose)
+            // 1.80: only the title «Crow System» — talk under
+            // it deleted, busy or not.
+            Crow175CapsHero(busy, "", onClose)
             Spacer(Modifier.height(16.dp))
             Crow175CapSectionTitle("الأدوات المفعّلة الآن")
             Spacer(Modifier.height(9.dp))
@@ -4149,7 +4148,7 @@ fun CapabilitiesCard(store: CrowStore, busy: Boolean, onClose: () -> Unit) {
                 "${skills.count { it.enabled }} مفعّلة من ${skills.size}",
                 skills.any { it.enabled }, 5)
             Spacer(Modifier.height(14.dp))
-            Crow175CapSectionTitle("هوية الغراب (من إعداداتك)")
+            Crow175CapSectionTitle(CROW180_IDENTITY_TITLE)
             Spacer(Modifier.height(9.dp))
             Crow175CapRow(Icons.Filled.Email, "إيميل الوكيل",
                 email.ifBlank { "غير مضاف بالإعدادات بعد" }, email.isNotBlank(), 6)
@@ -4164,7 +4163,7 @@ fun CapabilitiesCard(store: CrowStore, busy: Boolean, onClose: () -> Unit) {
                 store.azureModel + if (store.azureEndpoint.isNotBlank()) " — مربوط" else " — أكمل الإعدادات",
                 store.azureEndpoint.isNotBlank(), 9)
             Spacer(Modifier.height(14.dp))
-            Crow175CapSectionTitle("شنو يقدر يسوي")
+            Crow175CapSectionTitle(CROW180_CAPS_SECTION)
             Spacer(Modifier.height(9.dp))
             val caps = listOf(
                 Icons.Filled.Search to "بحث عميق بالويب",

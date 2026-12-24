@@ -57,6 +57,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontFamily
@@ -158,14 +160,17 @@ private fun c126Btn(text: String, enabled: Boolean = true, onClick: () -> Unit) 
             containerColor = Blood, contentColor = Bone,
             disabledContainerColor = Panel2, disabledContentColor = Dim
         ),
-        shape = RoundedCornerShape(10.dp)
-    ) { Text(text, fontSize = 13.sp) }
+        shape = RoundedCornerShape(14.dp)
+    ) { Text(text, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
 }
 
 @Composable
 private fun c126Ghost(text: String, enabled: Boolean = true, onClick: () -> Unit) {
     OutlinedButton(
-        onClick = onClick, enabled = enabled, shape = RoundedCornerShape(10.dp)
+        onClick = onClick, enabled = enabled,
+        shape = RoundedCornerShape(14.dp),
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp, Blood.copy(alpha = 0.65f))
     ) { Text(text, color = Bone, fontSize = 13.sp) }
 }
 
@@ -175,9 +180,12 @@ private fun c126Out(text: String) {
     SelectionContainer {
         Text(
             text, color = Bone, fontSize = 12.sp, fontFamily = FontFamily.Monospace,
-            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-                .background(Panel2).border(1.dp, Dim.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
-                .padding(10.dp)
+            modifier = Modifier.fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(Brush.linearGradient(listOf(
+                    Color(0xFF241019), Color(0xFF111118))))
+                .crow180LuxuryFrame(14)
+                .padding(12.dp)
         )
     }
 }
@@ -195,10 +203,17 @@ private fun c126Busy(busy: Boolean, label: String = "جارٍ التنفيذ ف�
 @Composable
 private fun c126Row(title: String, sub: String, selected: Boolean = false, onClick: () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-            .background(if (selected) Blood.copy(alpha = 0.22f) else Panel2)
-            .border(1.dp, if (selected) Blood else Dim.copy(alpha = 0.3f), RoundedCornerShape(10.dp))
-            .clickable { onClick() }.padding(horizontal = 12.dp, vertical = 9.dp)
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+            .background(Brush.linearGradient(listOf(
+                if (selected) Color(0xFF3D0714) else Color(0xFF241019),
+                Color(0xFF111118), Color(0xFF0D0509)),
+                start = Offset(0f, 0f), end = Offset(700f, 300f)))
+            .border(1.dp, if (selected) Blood
+                else Blood.copy(alpha = 0.35f),
+                RoundedCornerShape(14.dp))
+            .crow180LuxuryFrame(14)
+            .clickable { onClick() }
+            .padding(horizontal = 13.dp, vertical = 10.dp)
     ) {
         Text(title, color = Bone, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
             maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -1319,11 +1334,11 @@ private fun C126Learning(store: CrowStore, open: (String) -> Unit) {
 @Composable
 private fun C126Screenshots(store: CrowStore) {
     var refresh by remember { mutableStateOf(0) }
-    var search by remember { mutableStateOf("") }
+    // 1.80: search option deleted.
     var selected by remember { mutableStateOf<File?>(null) }
     var confirmDelete by remember { mutableStateOf("") }
     var out by remember { mutableStateOf("") }
-    val shots = remember(refresh, search) {
+    val shots = remember(refresh) {
         val dirs = listOf(
             File(store.computer, "workspace/output/screenshots"),
             File(store.computer, "screenshots"))
@@ -1332,7 +1347,6 @@ private fun C126Screenshots(store: CrowStore) {
                 .filter { it.isFile && it.extension.lowercase() in
                     setOf("png", "jpg", "jpeg", "webp") }.toList()
         }.distinctBy { it.absolutePath }
-            .filter { search.isBlank() || it.name.contains(search, true) }
             .sortedByDescending { it.lastModified() }.take(80)
     }
     val preview = remember(selected?.absolutePath, selected?.lastModified()) {
@@ -1342,12 +1356,24 @@ private fun C126Screenshots(store: CrowStore) {
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item {
-            Text("لقطات محفوظة في workspace/output/screenshots وscreenshots " +
-                "بكمبيوتر الغراب (${shots.size}).", color = Dim, fontSize = 12.sp)
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp),
+            // 1.80: no search — luxurious count card + refresh.
+            Row(Modifier.fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(Brush.linearGradient(listOf(
+                    Color(0xFF2A0E18), Color(0xFF14141F),
+                    Color(0xFF0D0509)),
+                    start = Offset(0f, 0f),
+                    end = Offset(700f, 300f)))
+                .crow180LuxuryFrame(16)
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                c126Field(search, { search = it }, "بحث بالاسم", Modifier.weight(1f))
+                Column(Modifier.weight(1f)) {
+                    Text("لقطات الغراب المحفوظة", color = Bone,
+                        fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text("${shots.size} لقطة في كمبيوتر الغراب",
+                        color = Dim, fontSize = 12.sp)
+                }
                 c126Ghost("تحديث") { refresh++ }
             }
         }
@@ -1364,17 +1390,29 @@ private fun C126Screenshots(store: CrowStore) {
             }
         }
         if (shots.isEmpty()) item {
-            Text(if (search.isBlank())
-                "لا لقطات محفوظة بعد — لقطات الغراب من المتصفح/الكمبيوتر تظهر هنا."
-                else "لا لقطات مطابقة لبحثك.", color = Dim, fontSize = 12.sp)
+            Text("لا لقطات محفوظة بعد — لقطات الغراب من " +
+                "المتصفح/الكمبيوتر تظهر هنا.",
+                color = Dim, fontSize = 12.sp)
         }
         items(shots, key = { it.absolutePath }) { f ->
-            Row(verticalAlignment = Alignment.CenterVertically,
+            Row(Modifier.fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(Brush.linearGradient(listOf(
+                    Color(0xFF241019), Color(0xFF14141F),
+                    Color(0xFF0D0509)),
+                    start = Offset(0f, 0f),
+                    end = Offset(700f, 300f)))
+                .crow180LuxuryFrame(16)
+                .padding(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 val thumb = remember(f.absolutePath, f.lastModified()) { c126Bitmap(f, 160) }
                 if (thumb != null) Image(thumb.asImageBitmap(), f.name,
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.size(52.dp).clip(RoundedCornerShape(8.dp))
+                    modifier = Modifier.size(58.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .border(1.dp, Blood.copy(alpha = 0.55f),
+                            RoundedCornerShape(12.dp))
                         .clickable { selected = f })
                 Box(Modifier.weight(1f)) {
                     c126Row(f.name,

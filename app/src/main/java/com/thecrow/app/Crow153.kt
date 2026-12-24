@@ -70,7 +70,7 @@ fun crow153FeedText(terminal: String, working: Boolean,
                     title: String, stepTitles: List<String>): String {
     if (terminal.isNotBlank()) return terminal
     if (!working)
-        return "أوامر لينكس حقيقية داخل بيئة الغراب (روت وهمي داخلها فقط)."
+        return CROW180_TERMINAL_LINE
     val sb = StringBuilder()
     sb.append("$ ").append(title.ifBlank { "الغراب يعمل الآن…" })
     stepTitles.takeLast(6).forEach { sb.append("\n• ").append(it) }

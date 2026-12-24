@@ -14,7 +14,7 @@ package com.thecrow.app
  */
 
 /** Capabilities / system list title, exactly as آرام named it. */
-const val CROW179_CAPS_TITLE = "نظام الغراب"
+const val CROW179_CAPS_TITLE = CROW180_CAPS_TITLE
 
 /** One fixed frame for every formerly travelling sheen/glow. */
 const val CROW179_STATIC_PHASE = 0.35f

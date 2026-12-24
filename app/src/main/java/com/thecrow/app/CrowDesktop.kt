@@ -35,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -488,6 +489,9 @@ private fun DesktopAppContent(store: CrowStore, app: String,
                               webApps: List<Pair<String, String>>,
                               popupOnly: Boolean = false,
                               open: (String) -> Unit) {
+    // 1.80: every computer app, professional luxurious
+    // crow-style surface; real functions untouched inside.
+    Crow180AppFrame(app) {
     when {
         app == "home" -> DesktopHome(store) { open(it) }
         app == "files" -> DesktopFiles(store)
@@ -512,6 +516,7 @@ private fun DesktopAppContent(store: CrowStore, app: String,
             DesktopTool(store, app.removePrefix("tool:"))
         else -> if (!Crow127DesktopApp(store, app) { open(it) })
             Crow126DesktopApp(store, app) { open(it) }
+    }
     }
 }
 
@@ -1334,13 +1339,32 @@ private fun DesktopPhone(store: CrowStore) {
     val clipboard = LocalClipboardManager.current
     var number by remember { mutableStateOf(store.agentPhone) }
     var note by remember { mutableStateOf("") }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("📞 Phone", color = Bone, fontSize = 19.sp,
-            fontWeight = FontWeight.Bold)
-        Text("رقم آرام الحقيقي مع رمز الدولة — يستعمله الغراب لتعبئة " +
-            "نماذج الدخول/إنشاء الحساب، ورمز التحقق يدخله آرام بنفسه. " +
-            "لا أرقام وهمية ولا تجاوز SMS.", color = Dim, fontSize = 12.sp)
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+        .clip(RoundedCornerShape(20.dp))
+        .background(Brush.linearGradient(listOf(
+            Color(0xFF2A0E18), Color(0xFF14141F),
+            Color(0xFF0D0509)),
+            start = Offset(0f, 0f), end = Offset(700f, 900f)))
+        .crow180LuxuryFrame(20)
+        .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Crow180ArtMedallion("📱", 48, 38, 0.9f)
+            Spacer(Modifier.width(11.dp))
+            Column {
+                Text("Phone", color = Bone, fontSize = 19.sp,
+                    fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(3.dp))
+                Box(Modifier.width(42.dp).height(3.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(Brush.horizontalGradient(listOf(
+                        Color(0xFFFF5C74), Blood,
+                        Color.Transparent))))
+            }
+        }
+        // 1.80: shorter line, no name, no extra explanation.
+        Text(CROW180_PHONE_LINE, color = Dim, fontSize = 12.5.sp,
+            lineHeight = 18.sp)
         OutlinedTextField(number, { number = it }, Modifier.fillMaxWidth(),
             label = { Text("رقم الهاتف الحقيقي") }, singleLine = true)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1431,9 +1455,28 @@ private fun DesktopTerminal(store: CrowStore,
     }
     val termScroll = rememberScrollState()
     LaunchedEffect(output) { termScroll.scrollTo(termScroll.maxValue) }
-    Column(Modifier.fillMaxSize()) {
-        Text("⌨️ Terminal — Linux root@crow", color = Color(0xFF9BE29B),
-            fontWeight = FontWeight.Bold, fontSize = 15.sp)
+    Column(Modifier.fillMaxSize()
+        .clip(RoundedCornerShape(20.dp))
+        .background(Brush.linearGradient(listOf(
+            Color(0xFF1C0A12), Color(0xFF0A120A),
+            Color(0xFF030503)),
+            start = Offset(0f, 0f), end = Offset(700f, 1000f)))
+        .crow180LuxuryFrame(20)
+        .padding(14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            listOf(Color(0xFFE01B3C), Color(0xFFFFC94D),
+                Color(0xFF2ECC71)).forEach { c ->
+                Box(Modifier.size(10.dp).clip(CircleShape)
+                    .background(c)
+                    .border(1.dp, Color.White.copy(alpha = 0.3f),
+                        CircleShape))
+                Spacer(Modifier.width(6.dp))
+            }
+            Text("Terminal — Linux root@crow",
+                color = Color(0xFF9BE29B),
+                fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        }
+        Spacer(Modifier.height(8.dp))
         SelectionContainer {
             Text(output,
                 color = Color(0xFF9BE29B), fontSize = 12.sp,
@@ -1442,7 +1485,7 @@ private fun DesktopTerminal(store: CrowStore,
                     .clip(RoundedCornerShape(14.dp))
                     .background(Brush.verticalGradient(listOf(
                         Color(0xFF0A120A), Color(0xFF030503))))
-                    .border(1.dp, Color(0xFF9BE29B).copy(alpha = 0.30f),
+                    .border(1.dp, Blood.copy(alpha = 0.55f),
                         RoundedCornerShape(14.dp))
                     .padding(12.dp)
                     .verticalScroll(termScroll))
@@ -1462,10 +1505,10 @@ private fun DesktopTerminal(store: CrowStore,
                 scope.launch {
                     manualOutput = try { CrowLinux.shell(ctx, command) }
                     catch (e: Throwable) {
-                        "تعذّر تنفيذ الأمر: ${e.message ?: e.javaClass.simpleName}" }
+                        "Command failed: ${e.message ?: e.javaClass.simpleName}" }
                 }
             }, colors = ButtonDefaults.buttonColors(containerColor = Blood)) {
-                Text("نفّذ")
+                Text("Run")
             }
         }
         }
