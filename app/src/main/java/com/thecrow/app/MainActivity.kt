@@ -1200,6 +1200,26 @@ fun CrowApp() {
                                 }) }
                             if (busy) item { TypingBubble(status) }
                         }
+                        // 1.67: cinematic blood-vignette flash while
+                        // the down button glides to the last message.
+                        var glideFlash by remember {
+                            mutableStateOf(false) }
+                        LaunchedEffect(glideFlash) {
+                            if (glideFlash) {
+                                kotlinx.coroutines.delay(980)
+                                glideFlash = false
+                            }
+                        }
+                        AnimatedVisibility(visible = glideFlash,
+                            enter = fadeIn(tween(180)),
+                            exit = fadeOut(tween(650))) {
+                            Box(Modifier.fillMaxSize().background(
+                                Brush.radialGradient(listOf(
+                                    Color.Transparent,
+                                    Blood.copy(alpha = 0.20f),
+                                    Color(0xFF2A020C)
+                                        .copy(alpha = 0.45f)))))
+                        }
                         NewMessagesButton(
                             visible = !atBottom &&
                                 !(stickToBottom && unseen == 0),
@@ -1207,11 +1227,15 @@ fun CrowApp() {
                             modifier = Modifier.align(Alignment.BottomCenter)
                                 .padding(bottom = 12.dp)) {
                             unseen = 0; stickToBottom = true
+                            glideFlash = true
                             uiScope.launch {
                                 val total = messages.size +
                                     (if (busy) 1 else 0)
                                 if (total > 0)
-                                    listState.scrollToItem(total - 1)
+                                    listState.animateScrollToItem(
+                                        total - 1, 0,
+                                        tween(950, easing =
+                                            FastOutSlowInEasing))
                             }
                         }
                         // Popup computer ~45%; 1.49: zoom/control/
@@ -1527,34 +1551,62 @@ fun FeatherBackground() {
 }
 
 /**
- * Tiny translucent-blue down arrow, only while آرام is scrolled away from
- * the newest messages; its badge counts what arrived meanwhile, and a tap
- * glides straight down to them. Its own composable so AnimatedVisibility
- * never hits the ColumnScope/BoxScope receiver ambiguity.
+ * 1.67: bloody-red down button in Crow's identity — radial blood
+ * gradient, glowing pulsing ring, dark badge — only while آرام is
+ * scrolled away from the newest messages; its badge counts what
+ * arrived meanwhile, and a tap glides cinematically down to the
+ * last message (animated scroll + blood-vignette flash above).
  */
 @Composable
 fun NewMessagesButton(visible: Boolean, unseen: Int,
                       modifier: Modifier = Modifier, onClick: () -> Unit) {
     AnimatedVisibility(visible = visible, modifier = modifier,
-        enter = fadeIn() + scaleIn(initialScale = 0.7f),
-        exit = fadeOut() + scaleOut(targetScale = 0.7f)) {
+        enter = fadeIn(tween(260)) +
+            scaleIn(initialScale = 0.55f,
+                animationSpec = tween(340,
+                    easing = FastOutSlowInEasing)) +
+            slideInVertically(initialOffsetY = { it / 2 },
+                animationSpec = tween(340,
+                    easing = FastOutSlowInEasing)),
+        exit = fadeOut(tween(220)) +
+            scaleOut(targetScale = 0.55f,
+                animationSpec = tween(260))) {
+        val pulse = rememberInfiniteTransition(label = "downPulse")
+        val ring by pulse.animateFloat(0.45f, 0.95f,
+            infiniteRepeatable(tween(780), RepeatMode.Reverse),
+            label = "downRing")
+        val breathe by pulse.animateFloat(1f, 1.07f,
+            infiniteRepeatable(tween(780), RepeatMode.Reverse),
+            label = "downBreathe")
         Box(contentAlignment = Alignment.TopEnd) {
-            IconButton(onClick = onClick,
-                modifier = Modifier.size(36.dp).clip(CircleShape)
-                    .background(Color(0xFF0A84FF).copy(alpha = 0.88f))
-                    .border(1.dp, Color.White.copy(alpha = 0.35f),
-                        CircleShape)) {
-                Icon(Icons.Filled.KeyboardArrowDown,
-                    if (unseen > 0) "رسائل حديثة — انزل للأسفل"
-                    else "انزل لآخر المحادثة",
-                    tint = Color.White, modifier = Modifier.size(24.dp))
+            Box(Modifier.size(52.dp).scale(breathe)
+                .shadow(14.dp, CircleShape,
+                    ambientColor = Blood, spotColor = Blood)
+                .clip(CircleShape)
+                .background(Brush.radialGradient(listOf(
+                    Color(0xFFFF2A4D), Color(0xFFC40F31),
+                    Color(0xFF5E0A1C))))
+                .border(1.5.dp,
+                    Color(0xFFFF5C7A).copy(alpha = ring),
+                    CircleShape),
+                contentAlignment = Alignment.Center) {
+                IconButton(onClick = onClick,
+                    modifier = Modifier.size(52.dp)) {
+                    Icon(Icons.Filled.KeyboardArrowDown,
+                        if (unseen > 0) "رسائل حديثة — انزل للأسفل"
+                        else "انزل لآخر المحادثة",
+                        tint = Color.White,
+                        modifier = Modifier.size(30.dp))
+                }
             }
             if (unseen > 0) Box(Modifier.offset(x = 7.dp, y = (-7).dp)
-                .clip(CircleShape).background(Blood)
-                .border(1.dp, Color.White.copy(alpha = 0.5f), CircleShape)
-                .padding(horizontal = 5.dp, vertical = 1.dp)) {
+                .shadow(6.dp, CircleShape)
+                .clip(CircleShape)
+                .background(Color(0xFF14040A))
+                .border(1.dp, Color(0xFFFF2A4D), CircleShape)
+                .padding(horizontal = 6.dp, vertical = 1.dp)) {
                 Text(if (unseen > 9) "9+" else "$unseen",
-                    color = Color.White, fontSize = 10.sp,
+                    color = Color(0xFFFF8FA3), fontSize = 10.sp,
                     fontWeight = FontWeight.Bold)
             }
         }
