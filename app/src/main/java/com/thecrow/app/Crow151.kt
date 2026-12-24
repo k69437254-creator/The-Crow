@@ -106,14 +106,14 @@ fun crow151ParseDurationSec(text: String): Long? {
         }
         work = re.replace(work, " ")
     }
-    // Bare unit with no number = one of it («لمدة ساعة», «دقيقة بس»).
-    if (!found) {
-        when {
-            Regex("""\b(ساعه|hour)\b""").containsMatchIn(work) ->
-                { total = 3600.0; found = true }
-            Regex("""\b(دقيقه|minute)\b""").containsMatchIn(work) ->
-                { total = 60.0; found = true }
-        }
+    // Bare unit with no number = one of it («لمدة ساعة», «دقيقة بس»,
+    // and the bare part of compounds like «ساعة و5 دقائق»).
+    if (Regex("""\b(ساعه|hour)\b""").containsMatchIn(work)) {
+        total += 3600.0; found = true
+        work = Regex("""\b(ساعه|hour)\b""").replace(work, " ")
+    }
+    if (Regex("""\b(دقيقه|minute)\b""").containsMatchIn(work)) {
+        total += 60.0; found = true
     }
     if (!found || total <= 0) return null
     // Sane bounds: at least 10s, at most 12h of timed work.
