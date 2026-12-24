@@ -133,7 +133,7 @@ fun crow160ProgressIsNew(message: String,
                          previousCrowMessages: List<String>): Boolean {
     fun lines(s: String) = s.lineSequence().map {
         it.replace(Regex("[\\u2066-\\u2069]"), "").trim()
-    }.filter { it.isNotBlank() && !it.startsWith("🔨") }.toSet()
+    }.filter { it.isNotBlank() && !it.startsWith("✅") && !it.startsWith("🔨") }.toSet()
     val mine = lines(message)
     if (mine.isEmpty()) return false
     val seen = previousCrowMessages.takeLast(16)

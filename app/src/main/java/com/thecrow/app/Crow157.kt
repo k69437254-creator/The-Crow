@@ -279,5 +279,5 @@ fun crow157RoundMessage(
         it.contains("واجهتني مشكلة") ||
             crow160ProgressWorthSending(it) }
     if (lines.isEmpty()) return ""
-    return "🔨 تقدّم الشغل يا آرام:\n" + lines.joinToString("\n")
+    return "✅ تقدّم الشغل يا آرام:\n" + lines.joinToString("\n")
 }

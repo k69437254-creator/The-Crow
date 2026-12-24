@@ -3596,7 +3596,7 @@ fun LiveWorkScreen(back: () -> Unit, openDesktop: () -> Unit = {}) {
                     shape = RoundedCornerShape(12.dp)) {
                     Column(Modifier.padding(10.dp)) {
                         Text(when (step.kind) {
-                            "tool" -> "🛠️ "; "code" -> "✍️ "; "file" -> "📄 "
+                            "tool" -> "✅ "; "code" -> "✍️ "; "file" -> "📄 "
                             "terminal" -> "⌨️ "; "result" -> "✓ "; "done" -> "🏁 "
                             else -> "• " } + step.title,
                             color = Bone, fontWeight = FontWeight.Bold, fontSize = 14.sp)
