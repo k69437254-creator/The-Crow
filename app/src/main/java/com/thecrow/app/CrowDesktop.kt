@@ -219,11 +219,15 @@ fun CrowDesktopScreen(store: CrowStore, back: () -> Unit,
     // فتح الكمبيوتر يفتح على سطح المكتب الحقيقي نفسه (خلفية الغراب
     // والأيقونات والدوك) لا على آخر تطبيق/صفحة بيضاء؛ تطبيق محدد فقط
     // حين يُطلب صراحة عبر show().
-    var app by remember { mutableStateOf("") }
+    // 1.72: entering while Crow REALLY works opens on that
+    // task's screen; idle entry stays on the bare desktop.
+    var app by remember { mutableStateOf(crow172EntrySurface(
+        LiveWork.working.value, LiveWork.activeSurface.value)) }
     // 1.44 real desktop: multi-window manager + start menu. Several
     // native apps open at once; taskbar restores minimized windows.
     var windows by remember {
-        mutableStateOf<List<Crow144Window>>(emptyList()) }
+        mutableStateOf(if (app.isBlank()) emptyList()
+            else listOf(Crow144Window(app, z = 1))) }
     var startOpen by remember { mutableStateOf(false) }
     LaunchedEffect(CrowDesktopState.showNonce.value) {
         if (CrowDesktopState.showNonce.value > 0) {
@@ -233,6 +237,7 @@ fun CrowDesktopScreen(store: CrowStore, back: () -> Unit,
         }
     }
     fun open(id: String) {
+        if (id == "settings") { openSettings(); return }
         if (id.isBlank()) {
             // Activities / show desktop: minimize all, keep running.
             windows = windows.map { it.copy(minimized = true) }
@@ -358,12 +363,6 @@ fun CrowDesktopScreen(store: CrowStore, back: () -> Unit,
                         modifier = Modifier.clickable { open("apps") }
                             .padding(vertical = 4.dp))
                     Spacer(Modifier.weight(1f))
-                    // Seconds dropped in the pill only, so the whole
-                    // bar fits a narrow phone without clipping.
-                    TopBarPill(desktopClock(now)
-                        .replace(Regex(":\\d{2} "), " "),
-                        Color.White, bold = true)
-                    Spacer(Modifier.weight(1f))
                     Box(Modifier.size(29.dp).clip(CircleShape)
                         .background(glassBrush())
                         .border(1.dp, glassEdge(), CircleShape)
@@ -403,47 +402,12 @@ fun CrowDesktopScreen(store: CrowStore, back: () -> Unit,
                         Color.Transparent))))
             }
             Box(Modifier.weight(1f)) {
-                // Desktop icons, left column like the picture.
-                // 1.29: scrollable column with dock clearance — no app
-                // hides behind another icon or behind the dock any more.
-                // 1.68: smaller icons in a frosted blood-glass
-                // sidebar — professional, luxurious, crow-styled.
-                Column(Modifier.align(Alignment.TopStart)
-                    .fillMaxHeight()
-                    .padding(start = 8.dp, top = 10.dp, bottom = 10.dp)
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(Brush.verticalGradient(listOf(
-                        Color(0xFF1C0A12).copy(alpha = 0.72f),
-                        Color.Black.copy(alpha = 0.55f))))
-                    .border(1.dp, Brush.verticalGradient(listOf(
-                        Blood.copy(alpha = 0.55f),
-                        Color.White.copy(alpha = 0.12f),
-                        Color.Transparent)), RoundedCornerShape(22.dp))
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 5.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    DESKTOP_APPS.forEach { d ->
-                        DesktopIcon(d, app == d.id) { open(d.id) }
-                    }
-                    toolApps.forEach { name ->
-                        DesktopIcon(DesktopApp("tool:$name", name,
-                            Icons.Filled.Extension, Color(0xFFE8B93C)),
-                            app == "tool:$name") { open("tool:$name") }
-                    }
-                    webApps.filter { (_, label) ->
-                        DESKTOP_APPS.none { it.label.equals(label, true) }
-                    }.forEach { (id, label) ->
-                        DesktopIcon(DesktopApp(id, label,
-                            Icons.Filled.Language, Color(0xFF7FC8E8)),
-                            app == id) { open(id) }
-                    }
-                }
                 // 1.44 multi-window desktop: every open native/web
                 // app is its own draggable floating window; the
                 // browser is one window among them, never the whole
                 // computer. Start menu floats above the taskbar.
-                val catalog = DESKTOP_APPS + CROW126_DESKTOP_APPS +
-                    CROW127_DESKTOP_APPS +
+                val catalog = crow172Catalog(DESKTOP_APPS +
+                    CROW126_DESKTOP_APPS + CROW127_DESKTOP_APPS) +
                     toolApps.map { DesktopApp("tool:$it", it,
                         Icons.Filled.Extension, Color(0xFFE8B93C)) } +
                     webApps.map { DesktopApp(it.first, it.second,
@@ -455,7 +419,8 @@ fun CrowDesktopScreen(store: CrowStore, back: () -> Unit,
                         .sortedBy { it.z }.forEach { w ->
                         val d = catalog.firstOrNull { it.id == w.appId }
                             ?: DesktopApp(w.appId,
-                                crow144ArabicLabel(w.appId),
+                                w.appId.removePrefix("tool:")
+                                    .removePrefix("web:"),
                                 Icons.Filled.Language,
                                 Color(0xFFB9C4D6))
                         Box(Modifier.fillMaxSize(),
@@ -499,8 +464,8 @@ fun CrowDesktopScreen(store: CrowStore, back: () -> Unit,
             }
             // 1.44 taskbar: start (the crow), running windows,
             // settings, live clock + real Tor/VPN state.
-            val taskbarCatalog = DESKTOP_APPS + CROW126_DESKTOP_APPS +
-                    CROW127_DESKTOP_APPS +
+            val taskbarCatalog = crow172Catalog(DESKTOP_APPS +
+                    CROW126_DESKTOP_APPS + CROW127_DESKTOP_APPS) +
                     toolApps.map { DesktopApp("tool:$it", it,
                         Icons.Filled.Extension, Color(0xFFE8B93C)) } +
                     webApps.map { DesktopApp(it.first, it.second,
@@ -625,24 +590,6 @@ private fun DesktopHome(store: CrowStore, open: (String) -> Unit) {
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Column(Modifier.fillMaxWidth()
-            .shadow(16.dp, RoundedCornerShape(18.dp), clip = false)
-            .clip(RoundedCornerShape(18.dp))
-            .background(Brush.linearGradient(listOf(
-                Color(0xFF3A0714), Color(0xFF1B1B29),
-                Color(0xFF0E0E16))))
-            .border(1.dp, Brush.linearGradient(listOf(
-                Blood.copy(alpha = 0.65f),
-                Color.White.copy(alpha = 0.16f),
-                Color.Transparent)), RoundedCornerShape(18.dp))
-            .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text("كمبيوتر الغراب 🐦‍⬛", color = Bone, fontSize = 21.sp,
-                fontWeight = FontWeight.Bold)
-            Text("سطح مكتب حقيقي: كل تطبيق هنا يعمل فعلياً — ملفاتي وذكرياتي " +
-                "ومهاراتي ومتصفحي وTor وVPN وGmail وهاتفي.",
-                color = Color(0xFFC9C2D4), fontSize = 13.sp, lineHeight = 19.sp)
-        }
         listOf(
             "🧠 ذكريات المحادثة الدائمة: $memories رسالة" to "files",
             "🩸 مهارات مفعّلة: $skills" to "files",
@@ -688,7 +635,8 @@ private fun DesktopHome(store: CrowStore, open: (String) -> Unit) {
 private fun DesktopAppsGrid(toolApps: List<String>,
                             webApps: List<Pair<String, String>> = emptyList(),
                             open: (String) -> Unit) {
-    val all = DESKTOP_APPS + CROW126_DESKTOP_APPS + CROW127_DESKTOP_APPS +
+    val all = crow172Catalog(DESKTOP_APPS + CROW126_DESKTOP_APPS +
+        CROW127_DESKTOP_APPS) +
         toolApps.map { DesktopApp("tool:$it", it,
             Icons.Filled.Extension, Color(0xFFE8B93C)) } +
         webApps.map { DesktopApp(it.first, it.second,
@@ -705,7 +653,7 @@ private fun DesktopAppsGrid(toolApps: List<String>,
                         .clickable { open(d.id) }
                         .padding(vertical = 6.dp),
                         horizontalAlignment = Alignment.CenterHorizontally) {
-                        AppTile(d, 46.dp, 25.dp)
+                        AppTile(d, 54.dp, 29.dp)
                         Spacer(Modifier.height(6.dp))
                         Text(d.label, color = Bone, fontSize = 10.5.sp,
                             fontWeight = FontWeight.Medium, maxLines = 2,

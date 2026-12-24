@@ -786,6 +786,8 @@ class CrowAgent(private val store: CrowStore) {
                     login: suspend (String, String) -> Boolean,
                     onEvent: (String) -> Unit,
                     attachment: java.io.File? = null, attachmentMime: String = "",
+                    attachments: List<Pair<java.io.File, String>> =
+                        emptyList(),
                     onAttachment: (CreatedMedia) -> Unit = {},
                     onReaction: (String) -> Unit = {},
                     onProgress: (String) -> Unit = {}): String {
@@ -1023,17 +1025,24 @@ class CrowAgent(private val store: CrowStore) {
         }
         // Attachment + link context, read for real before answering.
         var context = ""
-        if (attachment != null) {
+        // 1.72: every grouped attachment is analysed for real,
+        // numbered in the order آرام sent them.
+        val allAtts172 = attachments.ifEmpty {
+            attachment?.let { listOf(it to attachmentMime) }
+                ?: emptyList() }
+        if (allAtts172.isNotEmpty()) {
             onEvent("analyzing")
-            context += "\n\n[مرفق أرسله آرام، محفوظ فعلاً بمساحة " +
-                "عملك workspace/inbox/${attachment.name} " +
-                "(${attachment.length()} بايت) وحلّلته فعلياً]\n" +
-                CrowMedia.analyzeAttachment(store, attachment, attachmentMime, userText)
-                    .also { analysis ->
+            allAtts172.forEachIndexed { i, (f, fm) ->
+                context += "\n\n[مرفق ${i + 1} من " +
+                    "${allAtts172.size} أرسله آرام، محفوظ فعلاً " +
+                    "بمساحة عملك workspace/inbox/${f.name} " +
+                    "(${f.length()} بايت) وحلّلته فعلياً]\n" +
+                    CrowMedia.analyzeAttachment(store, f, fm,
+                        userText).also { analysis ->
                         crow140IndexVisual(store,
-                            "workspace/inbox/${attachment.name}",
-                            attachmentMime, analysis)
+                            "workspace/inbox/${f.name}", fm, analysis)
                     }
+            }
         }
         // 1.40 item 3: converse with a person on Telegram/Instagram/
         // Facebook/… in the same continuous loop; content/goal go

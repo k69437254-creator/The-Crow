@@ -75,7 +75,6 @@ fun Crow127DesktopApp(store: CrowStore, appId: String, open: (String) -> Unit): 
             Spacer(Modifier.width(10.dp))
             Text(app.label, color = Bone, fontSize = 17.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.width(10.dp))
-            Text("ذكاء الغراب 1.27", color = Dim, fontSize = 12.sp)
         }
         Box(Modifier.fillMaxSize()) {
             key(appId) {

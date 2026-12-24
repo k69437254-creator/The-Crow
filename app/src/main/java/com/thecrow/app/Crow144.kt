@@ -189,46 +189,40 @@ private fun crow144Edge(): Brush = Brush.verticalGradient(listOf(
     Blood.copy(alpha = 0.55f),
     Color.Black.copy(alpha = 0.35f)))
 
-/** Start-menu launcher: search + every app, native marked. */
+/** 1.72 apps launcher: luxurious crow grid, English names,
+ *  professional tiles, no speech, no search, no native/web. */
 @Composable
 fun Crow144StartMenu(apps: List<DesktopApp>,
                      open: (String) -> Unit,
                      close: () -> Unit) {
-    var query by remember { mutableStateOf("") }
-    val shown = remember(query, apps) { crow144SearchApps(apps, query) }
-    val shape = RoundedCornerShape(24.dp)
-    Column(Modifier.fillMaxWidth(0.94f).fillMaxHeight(0.78f)
-        .shadow(36.dp, shape, clip = false)
+    val shape = RoundedCornerShape(26.dp)
+    Column(Modifier.fillMaxWidth(0.96f).fillMaxHeight(0.82f)
+        .shadow(40.dp, shape, clip = false)
         .clip(shape)
-        .background(crow144Glass())
+        .background(Brush.verticalGradient(listOf(
+            Color(0xFF24101A).copy(alpha = 0.94f),
+            Color(0xFF12121C).copy(alpha = 0.96f),
+            Color.Black.copy(alpha = 0.94f))))
         .border(1.dp, crow144Edge(), shape)
-        .padding(16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("🐦‍⬛ كمبيوتر الغراب", color = Bone, fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.weight(1f))
-            Icon(Icons.Filled.Close, "إغلاق القائمة", tint = Bone,
-                modifier = Modifier.size(22.dp).clickable { close() })
+        .padding(horizontal = 14.dp, vertical = 10.dp)) {
+        Row(Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End) {
+            Box(Modifier.size(30.dp).clip(CircleShape)
+                .background(crow144Glass())
+                .border(1.dp, crow144Edge(), CircleShape)
+                .clickable { close() },
+                contentAlignment = Alignment.Center) {
+                Icon(Icons.Filled.Close, "إغلاق القائمة",
+                    tint = Bone, modifier = Modifier.size(16.dp))
+            }
         }
-        Spacer(Modifier.height(4.dp))
-        Text("سطح مكتب حقيقي داخل التطبيق — تطبيقات أصلية، " +
-            "والمتصفح تطبيق واحد بينها.",
-            color = Dim, fontSize = 12.sp, lineHeight = 17.sp)
-        Spacer(Modifier.height(12.dp))
-        OutlinedTextField(query, { query = it },
-            Modifier.fillMaxWidth(), singleLine = true,
-            placeholder = { Text("ابحث عن تطبيق…", color = Dim) },
-            leadingIcon = {
-                Icon(Icons.Filled.Search, null, tint = Dim)
-            })
-        Spacer(Modifier.height(12.dp))
-        if (shown.isEmpty())
-            Text("لا تطبيق يطابق «$query».", color = Dim,
-                fontSize = 13.sp)
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            items(shown.chunked(4)) { rowApps ->
+        Spacer(Modifier.height(6.dp))
+        LazyColumn(verticalArrangement =
+            Arrangement.spacedBy(18.dp)) {
+            items(apps.chunked(4)) { rowApps ->
                 Row(Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    horizontalArrangement =
+                        Arrangement.spacedBy(8.dp)) {
                     rowApps.forEach { d ->
                         Column(Modifier.weight(1f)
                             .clip(RoundedCornerShape(16.dp))
@@ -236,18 +230,15 @@ fun Crow144StartMenu(apps: List<DesktopApp>,
                             .padding(vertical = 6.dp),
                             horizontalAlignment =
                                 Alignment.CenterHorizontally) {
-                            Crow144Tile(d, 52.dp, 28.dp)
-                            Spacer(Modifier.height(5.dp))
-                            Text(crow144ArabicLabel(d.id),
-                                color = Bone, fontSize = 10.5.sp,
+                            Crow144Tile(d, 54.dp, 29.dp)
+                            Spacer(Modifier.height(6.dp))
+                            Text(d.label, color = Bone,
+                                fontSize = 10.5.sp,
                                 fontWeight = FontWeight.Medium,
                                 maxLines = 2,
+                                textAlign = androidx.compose.ui
+                                    .text.style.TextAlign.Center,
                                 overflow = TextOverflow.Ellipsis)
-                            Text(if (crow144IsNativeApp(d.id))
-                                "أصلي" else "ويب",
-                                color = if (crow144IsNativeApp(d.id))
-                                    Color(0xFF9BE7C4) else Dim,
-                                fontSize = 9.sp)
                         }
                     }
                     repeat(4 - rowApps.size) {
@@ -298,12 +289,19 @@ fun Crow144Taskbar(windows: List<Crow144Window>,
                    onSettings: () -> Unit) {
     val focused = crow144Focused(windows)?.appId
     val shape = RoundedCornerShape(22.dp)
+    // 1.72: bottom bar always visible, luxurious blood-glass.
     Row(Modifier.fillMaxWidth()
         .padding(horizontal = 8.dp, vertical = 8.dp)
-        .shadow(26.dp, shape, clip = false)
+        .shadow(30.dp, shape, clip = false)
         .clip(shape)
-        .background(crow144Glass())
-        .border(1.dp, crow144Edge(), shape)
+        .background(Brush.linearGradient(listOf(
+            Color(0xFF2A0712).copy(alpha = 0.92f),
+            Color(0xFF14141F).copy(alpha = 0.94f),
+            Color.Black.copy(alpha = 0.92f))))
+        .border(1.dp, Brush.linearGradient(listOf(
+            Blood.copy(alpha = 0.75f),
+            Color.White.copy(alpha = 0.22f),
+            Blood.copy(alpha = 0.35f))), shape)
         .padding(horizontal = 10.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -317,7 +315,7 @@ fun Crow144Taskbar(windows: List<Crow144Window>,
                 else Color.White.copy(alpha = 0.35f), CircleShape)
             .clickable { onStart() },
             contentAlignment = Alignment.Center) {
-            Text("🐦‍⬛", fontSize = 19.sp)
+            CrowAvatar(40)
         }
         Row(Modifier.weight(1f)
             .horizontalScroll(rememberScrollState()),
@@ -359,9 +357,6 @@ fun Crow144Taskbar(windows: List<Crow144Window>,
                     color = Dim, fontSize = 11.sp, maxLines = 1,
                     overflow = TextOverflow.Ellipsis)
         }
-        Icon(Icons.Filled.Settings, "الإعدادات", tint = Bone,
-            modifier = Modifier.size(21.dp)
-                .clickable { onSettings() })
         Column(horizontalAlignment = Alignment.End) {
             Text(clock, color = Bone, fontSize = 11.5.sp,
                 fontWeight = FontWeight.Bold, maxLines = 1)
@@ -397,7 +392,8 @@ fun Crow144WindowFrame(window: Crow144Window,
                 (window.dy * areaHeightPx).roundToInt())
         }
         .fillMaxWidth(if (window.maximized) 1f else 0.94f)
-        .fillMaxHeight(if (window.maximized) 1f else 0.86f)
+        .fillMaxHeight(if (window.maximized) 1f
+            else CROW172_WINDOW_HEIGHT_FRACTION)
         .shadow(if (focused) 38.dp else 20.dp, shape, clip = false)
         .clip(shape)
         .background(Brush.verticalGradient(listOf(
@@ -426,13 +422,9 @@ fun Crow144WindowFrame(window: Crow144Window,
             Crow144Tile(app, 27.dp, 15.dp)
             Spacer(Modifier.width(9.dp))
             Column(Modifier.weight(1f)) {
-                Text(crow144ArabicLabel(app.id), color = Bone,
+                Text(app.label, color = Bone,
                     fontWeight = FontWeight.Bold, fontSize = 14.sp,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(if (crow144IsNativeApp(app.id))
-                    "تطبيق أصلي داخل كمبيوتر الغراب"
-                    else "تطبيق ويب بنافذته الخاصة",
-                    color = Dim, fontSize = 9.5.sp, maxLines = 1)
             }
             listOf(
                 Triple(Icons.Filled.Remove, "تصغير", onMinimize),

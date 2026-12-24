@@ -54,6 +54,8 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.input.pointer.pointerInput
@@ -125,31 +127,65 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun CrowAvatar(size: Int = 44) {
-    Canvas(Modifier.size(size.dp).clip(CircleShape).background(Color(0xFF14141C))) {
+    // 1.72: Crow's picture everywhere IS the launcher icon —
+    // black crow silhouette in profile on blood red (Aram's
+    // picture), same shapes as ic_crow_foreground/background.
+    Canvas(Modifier.size(size.dp).clip(CircleShape)) {
         val w = this.size.width; val h = this.size.height
-        // moon
-        drawCircle(Color(0xFF2E2E3E), radius = w * 0.30f, center = Offset(w * 0.72f, h * 0.30f))
-        drawCircle(Color(0xFF14141C), radius = w * 0.26f, center = Offset(w * 0.80f, h * 0.24f))
-        // body
+        drawRect(Color(0xFF9E020D))
+        val shade = Path().apply {
+            moveTo(0f, h * 0.72f)
+            cubicTo(w * 0.31f, h * 0.61f, w * 0.69f, h * 0.61f,
+                w, h * 0.72f)
+            lineTo(w, h); lineTo(0f, h); close()
+        }
+        drawPath(shade, Color(0xFF7E010A))
         val body = Path().apply {
-            moveTo(w * 0.28f, h * 0.82f)
-            cubicTo(w * 0.20f, h * 0.55f, w * 0.38f, h * 0.30f, w * 0.58f, h * 0.26f)
-            cubicTo(w * 0.78f, h * 0.24f, w * 0.86f, h * 0.42f, w * 0.78f, h * 0.62f)
-            cubicTo(w * 0.68f, h * 0.84f, w * 0.36f, h * 0.94f, w * 0.28f, h * 0.82f)
+            moveTo(w * 0.27f, h * 0.33f)
+            lineTo(w * 0.42f, h * 0.26f)
+            cubicTo(w * 0.44f, h * 0.19f, w * 0.53f, h * 0.16f,
+                w * 0.59f, h * 0.19f)
+            cubicTo(w * 0.69f, h * 0.22f, w * 0.75f, h * 0.32f,
+                w * 0.74f, h * 0.44f)
+            cubicTo(w * 0.73f, h * 0.52f, w * 0.69f, h * 0.58f,
+                w * 0.64f, h * 0.63f)
+            lineTo(w * 0.35f, h * 0.82f)
+            lineTo(w * 0.42f, h * 0.69f)
+            lineTo(w * 0.31f, h * 0.77f)
+            lineTo(w * 0.40f, h * 0.61f)
+            cubicTo(w * 0.34f, h * 0.54f, w * 0.34f, h * 0.44f,
+                w * 0.38f, h * 0.39f)
+            lineTo(w * 0.29f, h * 0.38f)
             close()
         }
-        drawPath(body, Color(0xFF050508))
-        // head + beak
-        drawCircle(Color(0xFF050508), radius = w * 0.17f, center = Offset(w * 0.66f, h * 0.32f))
-        val beak = Path().apply {
-            moveTo(w * 0.78f, h * 0.27f); lineTo(w * 0.98f, h * 0.36f); lineTo(w * 0.78f, h * 0.40f); close()
+        drawPath(body, Color(0xFF050505))
+        val wing = Path().apply {
+            moveTo(w * 0.46f, h * 0.39f)
+            cubicTo(w * 0.54f, h * 0.35f, w * 0.63f, h * 0.37f,
+                w * 0.67f, h * 0.44f)
+            cubicTo(w * 0.65f, h * 0.52f, w * 0.58f, h * 0.57f,
+                w * 0.51f, h * 0.58f)
+            cubicTo(w * 0.46f, h * 0.53f, w * 0.45f, h * 0.45f,
+                w * 0.46f, h * 0.39f)
+            close()
         }
-        drawPath(beak, Color(0xFF3A3A48))
-        // wounded: scar + red eye + blood drop
-        drawLine(Blood, Offset(w * 0.60f, h * 0.18f), Offset(w * 0.72f, h * 0.42f), strokeWidth = w * 0.035f)
-        drawCircle(Color(0xFFE01B3C), radius = w * 0.045f, center = Offset(w * 0.67f, h * 0.31f))
-        drawCircle(Blood, radius = w * 0.035f, center = Offset(w * 0.70f, h * 0.50f))
-        drawLine(Color(0xFF8E0C26), Offset(w * 0.42f, h * 0.52f), Offset(w * 0.56f, h * 0.66f), strokeWidth = w * 0.03f)
+        drawPath(wing, Color(0xFF161616))
+        drawLine(Color(0xFF050505), Offset(w * 0.53f, h * 0.63f),
+            Offset(w * 0.50f, h * 0.78f), strokeWidth = w * 0.028f)
+        drawLine(Color(0xFF050505), Offset(w * 0.61f, h * 0.61f),
+            Offset(w * 0.63f, h * 0.76f), strokeWidth = w * 0.028f)
+        drawLine(Color(0xFF050505), Offset(w * 0.50f, h * 0.78f),
+            Offset(w * 0.44f, h * 0.81f), strokeWidth = w * 0.022f)
+        drawLine(Color(0xFF050505), Offset(w * 0.50f, h * 0.78f),
+            Offset(w * 0.51f, h * 0.82f), strokeWidth = w * 0.022f)
+        drawLine(Color(0xFF050505), Offset(w * 0.50f, h * 0.78f),
+            Offset(w * 0.57f, h * 0.81f), strokeWidth = w * 0.022f)
+        drawLine(Color(0xFF050505), Offset(w * 0.63f, h * 0.76f),
+            Offset(w * 0.57f, h * 0.79f), strokeWidth = w * 0.022f)
+        drawLine(Color(0xFF050505), Offset(w * 0.63f, h * 0.76f),
+            Offset(w * 0.63f, h * 0.80f), strokeWidth = w * 0.022f)
+        drawLine(Color(0xFF050505), Offset(w * 0.63f, h * 0.76f),
+            Offset(w * 0.69f, h * 0.78f), strokeWidth = w * 0.022f)
     }
 }
 
@@ -441,8 +477,14 @@ fun CrowApp() {
     // No programmatic card opening: VPN/Tor interfaces open ONLY on
     // Aram's explicit «فعّل VPN»/«فعّل Tor» in chat (see send()).
 
-    var pendingFile by remember { mutableStateOf<File?>(null) }
-    var pendingMime by remember { mutableStateOf("") }
+    // 1.72: several images (or files) pending at once, sent as
+    // one grouped message like Aram's Muse chat.
+    var pendingAttachments by remember {
+        mutableStateOf<List<Pair<File, String>>>(emptyList()) }
+    val pendingFile: File? =
+        pendingAttachments.firstOrNull()?.first
+    val pendingMime: String =
+        pendingAttachments.firstOrNull()?.second ?: ""
     // One copy-in path for every picked item; each + menu option opens
     // only its own place (camera / photos only / videos only / files).
     fun handlePicked(uri: Uri?) {
@@ -470,7 +512,9 @@ fun CrowApp() {
                 }
                 if (dest.length() > 200L * 1024 * 1024) { dest.delete()
                     withContext(Dispatchers.Main) { status = "المرفق أكبر من 200MB" }; return@launch }
-                withContext(Dispatchers.Main) { pendingFile = dest; pendingMime = mime }
+                withContext(Dispatchers.Main) {
+                    pendingAttachments = (pendingAttachments +
+                        (dest to mime)).take(CROW172_MAX_IMAGES) }
             } catch (e: Throwable) {
                 withContext(Dispatchers.Main) { status = "تعذّر إرفاق الملف" }
             }
@@ -479,15 +523,20 @@ fun CrowApp() {
     val filesPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()) { handlePicked(it) }
     val photosPicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.PickVisualMedia()) { handlePicked(it) }
+        ActivityResultContracts.PickMultipleVisualMedia(
+            CROW172_MAX_IMAGES)) { uris ->
+        uris.forEach { handlePicked(it) } }
     val videosPicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.PickVisualMedia()) { handlePicked(it) }
+        ActivityResultContracts.PickMultipleVisualMedia(
+            CROW172_MAX_IMAGES)) { uris ->
+        uris.forEach { handlePicked(it) } }
     var cameraFile by remember { mutableStateOf<File?>(null) }
     val cameraLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.TakePicture()) { ok ->
         val f = cameraFile; cameraFile = null
         if (ok && f != null && f.exists() && f.length() > 0) {
-            pendingFile = f; pendingMime = "image/jpeg"
+            pendingAttachments = pendingAttachments +
+                (f to "image/jpeg")
         } else try { f?.delete() } catch (e: Throwable) { }
     }
     fun launchCamera() {
@@ -509,13 +558,18 @@ fun CrowApp() {
 
     fun send() {
         val text = input.trim()
-        val att = pendingFile; val attMime = pendingMime
+        val atts = pendingAttachments
+        val att = atts.firstOrNull()?.first
+        val attMime = atts.firstOrNull()?.second ?: ""
         // 1.62: the exact message آرام replied to travels with his
         // sent bubble (quote) and into the agent prompt, busy or not.
         val replyTarget = replyTo; replyTo = null
         fun userMsg(t: String, kind: String = "text",
-                    file: String = "", mime: String = "") = Msg("user", t,
+                    file: String = "", mime: String = "",
+                    files: List<String> = emptyList(),
+                    mimes: List<String> = emptyList()) = Msg("user", t,
             kind = kind, file = file, mime = mime,
+            files = files, mimes = mimes,
             quote = replyTarget?.let { crow162QuoteText(it).take(600) } ?: "",
             quoteRole = replyTarget?.role ?: "")
         // 1.34: new agent email/password from chat updates the
@@ -618,7 +672,7 @@ fun CrowApp() {
                 CrowPresence.allowAgentShow()
             }
         } else CrowPresence.allowAgentShow()
-        input = ""; pendingFile = null; pendingMime = ""
+        input = ""; pendingAttachments = emptyList()
         // 1.29: screenshot gate resets every turn; only an explicit
         // request in THIS message may send one.
         ScreenshotGate.beginTurn(text)
@@ -752,7 +806,9 @@ fun CrowApp() {
         // himself — no invented caption; analysis stays internal.
         messages.add(userMsg( crow166AttachmentCaption(text),
             kind = if (att == null) "text" else "attachment",
-            file = att?.absolutePath ?: "", mime = attMime)); persist()
+            file = att?.absolutePath ?: "", mime = attMime,
+            files = atts.map { it.first.absolutePath },
+            mimes = atts.map { it.second })); persist()
         busy = true; activities.clear(); LiveWork.start(text)
         CrowTaskState.start(store, text)
         // 1.49: direct ordinary talk shows «يكتب» from the first
@@ -794,6 +850,7 @@ fun CrowApp() {
                                 !crow141StopLatched(store))
                                 setActivity(ev) } },
                         attachment = att, attachmentMime = attMime,
+                        attachments = atts,
                         onReaction = { emoji -> scope.launch(Dispatchers.Main) {
                             val i = messages.indexOfLast { it.role == "user" }
                             if (i >= 0) { messages[i] = messages[i].copy(reaction = emoji); persist() }
@@ -1361,32 +1418,84 @@ fun CrowApp() {
                                 }
                                 approvalDeferred?.complete(false); approval = null })
                     }
-                    pendingFile?.let { pf ->
-                        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)
-                            .clip(RoundedCornerShape(12.dp)).background(Panel2).padding(8.dp),
-                            verticalAlignment = Alignment.CenterVertically) {
-                            if (pendingMime.startsWith("image/")) {
-                                val bmp = remember(pf.absolutePath) {
-                                    try { BitmapFactory.decodeFile(pf.absolutePath,
-                                        BitmapFactory.Options().apply { inSampleSize = 8 }) }
-                                    catch (e: Throwable) { null }
+                    if (pendingAttachments.isNotEmpty()) {
+                        Row(Modifier.fillMaxWidth()
+                            .padding(horizontal = 8.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Panel2)
+                            .border(1.dp, Blood.copy(alpha = 0.35f),
+                                RoundedCornerShape(14.dp))
+                            .horizontalScroll(rememberScrollState())
+                            .padding(8.dp),
+                            horizontalArrangement =
+                                Arrangement.spacedBy(8.dp),
+                            verticalAlignment =
+                                Alignment.CenterVertically) {
+                            pendingAttachments.forEach { (pf, pm) ->
+                                Box {
+                                    if (pm.startsWith("image/")) {
+                                        val bmp = remember(
+                                            pf.absolutePath) {
+                                            try { BitmapFactory.decodeFile(
+                                                pf.absolutePath,
+                                                BitmapFactory.Options()
+                                                    .apply {
+                                                        inSampleSize = 8 })
+                                            } catch (e: Throwable) { null }
+                                        }
+                                        if (bmp != null) Image(
+                                            bmp.asImageBitmap(),
+                                            "معاينة المرفق",
+                                            Modifier.size(54.dp)
+                                                .clip(RoundedCornerShape(
+                                                    10.dp)),
+                                            contentScale =
+                                                ContentScale.Crop)
+                                    } else Box(Modifier.size(54.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(Color(0xFF1C1C28)),
+                                        contentAlignment =
+                                            Alignment.Center) {
+                                        Icon(Icons.Filled.AttachFile,
+                                            pf.name, tint = Bone)
+                                    }
+                                    IconButton(onClick = {
+                                        pendingAttachments =
+                                            pendingAttachments.filterNot {
+                                                it.first == pf }
+                                    }, modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .size(20.dp)
+                                        .clip(CircleShape)
+                                        .background(Color.Black
+                                            .copy(alpha = 0.65f))) {
+                                        Icon(Icons.Filled.Close,
+                                            "إزالة المرفق",
+                                            tint = Color.White,
+                                            modifier = Modifier
+                                                .size(13.dp))
+                                    }
                                 }
-                                if (bmp != null) Image(bmp.asImageBitmap(), "معاينة المرفق",
-                                    Modifier.size(44.dp).clip(RoundedCornerShape(8.dp)),
-                                    contentScale = ContentScale.Crop)
-                                Spacer(Modifier.width(8.dp))
                             }
-                            Text("📎 ${pf.name.substringAfter('_')} (${pf.length() / 1024}KB)",
-                                color = Bone, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                            IconButton(onClick = { pendingFile = null; pendingMime = "" }) {
-                                Icon(Icons.Filled.Close, "إزالة المرفق", tint = Dim) }
+                            Text("${pendingAttachments.size} مرفق",
+                                color = Dim, fontSize = 12.sp)
                         }
                     }
                     replyTo?.let { rt ->
                         Crow162QuoteBar(rt) { replyTo = null }
                     }
-                    // 1.69: luxurious crow composer bar — blood-glass
-                    // gradient, lit blood edge, deep shadow.
+                    // 1.69 luxurious crow composer bar; 1.72 its
+                    // red line travels around the frame, same
+                    // transparency/contrast, professional sweep.
+                    val composerPhase172 =
+                        rememberInfiniteTransition(
+                            label = "composerBorder")
+                            .animateFloat(0f, 1f,
+                                infiniteRepeatable(
+                                    tween(2800,
+                                        easing = LinearEasing),
+                                    RepeatMode.Restart),
+                                label = "composerPhase").value
                     Row(Modifier.fillMaxWidth().padding(8.dp)
                         .shadow(14.dp, RoundedCornerShape(28.dp),
                             clip = false)
@@ -1394,11 +1503,32 @@ fun CrowApp() {
                         .background(Brush.linearGradient(listOf(
                             Color(0xFF2A0712), Color(0xFF14060C),
                             Color(0xFF0D0D16))))
-                        .border(1.dp, Brush.linearGradient(listOf(
-                            Blood.copy(alpha = 0.85f),
-                            Color.White.copy(alpha = 0.14f),
-                            Blood.copy(alpha = 0.35f))),
-                            RoundedCornerShape(28.dp))
+                        .drawWithContent {
+                            drawContent()
+                            val stops = listOf(
+                                0f to Blood.copy(alpha = 0.30f),
+                                0.18f to Color(0xFFFF1F3D)
+                                    .copy(alpha = 0.95f),
+                                0.32f to Color.White
+                                    .copy(alpha = 0.20f),
+                                0.50f to Blood.copy(alpha = 0.35f),
+                                0.68f to Color(0xFFFF5C7A)
+                                    .copy(alpha = 0.85f),
+                                0.82f to Blood.copy(alpha = 0.30f),
+                                1f to Blood.copy(alpha = 0.30f))
+                            val shifted = stops.map { (pos, c) ->
+                                ((pos + composerPhase172) % 1f) to c
+                            }.sortedBy { it.first }
+                            drawRoundRect(
+                                brush = Brush.sweepGradient(
+                                    colorStops = shifted
+                                        .toTypedArray(),
+                                    center = center),
+                                cornerRadius = androidx.compose.ui
+                                    .geometry.CornerRadius(
+                                        28.dp.toPx(), 28.dp.toPx()),
+                                style = Stroke(width = 1.6.dp.toPx()))
+                        }
                         .padding(6.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         // The old attach button is gone: a + inside the
@@ -1490,7 +1620,7 @@ fun CrowApp() {
                         // with empty input it stays as the stop
                         // button so he can always stop the work.
                         val showSend = input.isNotBlank() ||
-                            pendingFile != null || busy
+                            pendingAttachments.isNotEmpty() || busy
                         if (showSend) {
                         Spacer(Modifier.width(6.dp))
                         FloatingActionButton(
@@ -1824,11 +1954,15 @@ fun MessageBubble(m: Msg, userName: String = "",
                     modifier = Modifier.size(20.dp))
             }
         }
-        val isImage = m.mime.startsWith("image/") && m.file.isNotBlank()
+        val gallery172 = crow172MessageFiles(m).size > 1 &&
+            crow172MessageMimes(m).all { it.startsWith("image/") }
+        val isImage = gallery172 ||
+            (m.mime.startsWith("image/") && m.file.isNotBlank())
         CompositionLocalProvider(LocalViewConfiguration provides vc164) {
         Column((Modifier.offset(x = swipeDp164.dp)) then
             (if (isImage) Modifier.widthIn(min = 56.dp,
-                max = CROW166_IMAGE_BUBBLE_MAX_DP.dp)
+                max = if (gallery172) 300.dp
+                    else CROW166_IMAGE_BUBBLE_MAX_DP.dp)
                 .wrapContentWidth()
             else Modifier.widthIn(min = 56.dp,
                 max = if (m.file.isNotBlank()) 348.dp else 320.dp)
@@ -1874,7 +2008,9 @@ fun MessageBubble(m: Msg, userName: String = "",
                 }
             }
             Crow162QuoteInBubble(m.quote, m.quoteRole)
-            if (m.file.isNotBlank()) AttachmentView(m) { menu = true }
+            if (gallery172) Crow172Gallery(m) { menu = true }
+            else if (m.file.isNotBlank())
+                AttachmentView(m) { menu = true }
             if (m.text.isNotBlank()) RichText(m.text, onOpenLink,
                 if (mine) "" else userName)
             Row(Modifier.align(Alignment.End), verticalAlignment = Alignment.CenterVertically) {
@@ -3002,6 +3138,70 @@ fun mimeFor(f: File, kind: String): String = when (f.extension.lowercase()) {
  * is an interactive viewer you rotate by hand, and a file opens on tap.
  */
 @OptIn(ExperimentalFoundationApi::class)
+/** 1.72 grouped images in chat, Muse-style: one bubble,
+ *  tidy grid, tap any tile for the full-screen viewer. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun Crow172Gallery(m: Msg, onLongPress: () -> Unit = {}) {
+    val ctx = LocalContext.current
+    val files = crow172MessageFiles(m)
+    val shown = files.take(crow172GalleryShown(files.size))
+    val overflow = crow172GalleryOverflow(files.size)
+    var viewer by remember { mutableStateOf<File?>(null) }
+    Column(Modifier.padding(bottom = if (m.text.isBlank()) 0.dp
+        else 6.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        shown.chunked(crow172GalleryColumns(files.size))
+            .forEachIndexed { rowIdx, rowFiles ->
+            Row(Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                rowFiles.forEachIndexed { colIdx, path ->
+                    val f = File(path)
+                    val bmp = remember(path) {
+                        try {
+                            val o = BitmapFactory.Options()
+                                .apply { inJustDecodeBounds = true }
+                            BitmapFactory.decodeFile(path, o)
+                            o.inSampleSize = maxOf(1,
+                                maxOf(o.outWidth, o.outHeight) / 720)
+                            o.inJustDecodeBounds = false
+                            BitmapFactory.decodeFile(path, o)
+                        } catch (e: Throwable) { null }
+                    }
+                    Box(Modifier.weight(1f).aspectRatio(1f)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Color(0xFF14141C))
+                        .combinedClickable(
+                            onClick = { viewer = f },
+                            onLongClick = onLongPress)) {
+                        if (bmp != null) Image(bmp.asImageBitmap(),
+                            f.name, Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Crop)
+                        val isLast = rowIdx * 2 + colIdx ==
+                            shown.lastIndex
+                        if (isLast && overflow > 0) Box(
+                            Modifier.fillMaxSize()
+                                .background(Color.Black
+                                    .copy(alpha = 0.55f)),
+                            contentAlignment = Alignment.Center) {
+                            Text("+$overflow", color = Color.White,
+                                fontSize = 26.sp,
+                                fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+                if (rowFiles.size == 1 && files.size > 1)
+                    Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+    viewer?.let { f ->
+        Crow162ImageViewer(f, onDismiss = { viewer = null },
+            onSave = { saveImageToGallery(ctx, f) },
+            onShare = { shareMsg(ctx, m.copy(file = f.absolutePath)) })
+    }
+}
+
 @Composable
 fun AttachmentView(m: Msg, onLongPress: () -> Unit = {}) {
     val ctx = LocalContext.current

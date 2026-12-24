@@ -21,7 +21,11 @@ data class Msg(val role: String, val text: String, val time: Long = System.curre
                val reaction: String = "",
                // 1.62 reply quote: the exact message آرام replied to.
                // Defaults keep every old chat.json readable unchanged.
-               val quote: String = "", val quoteRole: String = "")
+               val quote: String = "", val quoteRole: String = "",
+               // 1.72 grouped attachments (several images at once).
+               // Defaults keep every old chat.json readable unchanged.
+               val files: List<String> = emptyList(),
+               val mimes: List<String> = emptyList())
 
 /** Secrets are encrypted with an AndroidKeyStore AES-GCM key; never written in code or plain prefs. */
 class SecretStore(ctx: Context) {
@@ -102,7 +106,11 @@ class CrowStore(ctx: Context) {
             MutableList(arr.length()) { i -> val o = arr.getJSONObject(i)
                 Msg(o.optString("role"), o.optString("text"), o.optLong("time"), o.optString("kind", "text"),
                     o.optString("file"), o.optString("mime"), o.optString("reaction"),
-                    o.optString("quote"), o.optString("quoteRole")) }
+                    o.optString("quote"), o.optString("quoteRole"),
+                    o.optJSONArray("files")?.let { a ->
+                        List(a.length()) { a.optString(it) } } ?: emptyList(),
+                    o.optJSONArray("mimes")?.let { a ->
+                        List(a.length()) { a.optString(it) } } ?: emptyList()) }
         } catch (e: Exception) { mutableListOf() }
     }
     @Synchronized fun saveChat(msgs: List<Msg>) {
@@ -111,7 +119,9 @@ class CrowStore(ctx: Context) {
             // No cap: the first message and every request stay forever.
             msgs.forEach { arr.put(JSONObject().put("role", it.role).put("text", it.text).put("time", it.time).put("kind", it.kind).put("file", it.file).put("mime", it.mime)
                     .put("reaction", it.reaction)
-                    .put("quote", it.quote).put("quoteRole", it.quoteRole)) }
+                    .put("quote", it.quote).put("quoteRole", it.quoteRole)
+                    .put("files", JSONArray(it.files))
+                    .put("mimes", JSONArray(it.mimes))) }
             val tmp = File(chatFile.parentFile, "chat.json.tmp")
             tmp.writeText(arr.toString())
             if (!tmp.renameTo(chatFile)) { chatFile.writeText(arr.toString()); tmp.delete() }
