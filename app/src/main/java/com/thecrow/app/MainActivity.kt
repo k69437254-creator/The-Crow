@@ -2704,6 +2704,7 @@ fun mimeFor(f: File, kind: String): String = when (f.extension.lowercase()) {
  * screen on tap (and can be saved there), a video plays inline, a 3D model
  * is an interactive viewer you rotate by hand, and a file opens on tap.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun AttachmentView(m: Msg, onLongPress: () -> Unit = {}) {
     val ctx = LocalContext.current
