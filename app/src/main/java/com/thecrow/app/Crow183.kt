@@ -22,6 +22,13 @@ import kotlin.math.pow
  * asked, exactly like the composer bar alone moved in 1.82.
  */
 
+/** Addition during execution (آرام, composer screenshot):
+ * «اجعل الخط يتحرك مثلما كان سابقا» — the composer bar's
+ * line keeps moving exactly as it did before: same speed,
+ * transparency and contrast, unchanged. */
+const val CROW183_COMPOSER_MOTION_AS_BEFORE = CROW182_COMPOSER_MOTION
+const val CROW183_COMPOSER_SWEEP_MS = CROW182_COMPOSER_SWEEP_MS
+
 /** The taskbar line travels around its frame like the composer's. */
 const val CROW183_TASKBAR_MOTION = true
 

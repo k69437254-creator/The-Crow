@@ -3368,6 +3368,9 @@ class CrowTest {
         assertTrue(CROW183_TASKBAR_MOTION)
         assertEquals(CROW182_COMPOSER_SWEEP_MS,
             CROW183_TASKBAR_SWEEP_MS)
+        // composer line moves exactly as before (آرام addition)
+        assertTrue(CROW183_COMPOSER_MOTION_AS_BEFORE)
+        assertEquals(3200, CROW183_COMPOSER_SWEEP_MS)
         // dots are born on the taskbar line and end at the top
         assertEquals(CROW183_DOT_ORIGIN_Y, crow183DotY(0f), 0.001f)
         assertEquals(CROW183_DOT_TOP_Y, crow183DotY(1f), 0.001f)
