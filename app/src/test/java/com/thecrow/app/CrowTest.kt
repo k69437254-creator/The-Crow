@@ -3583,4 +3583,25 @@ class CrowTest {
         assertTrue(crow188NodeGlow(0.25f, 0) >
             crow188NodeGlow(0.75f, 0))
     }
+
+    @Test fun crow189HiddenInternalResume() {
+        assertTrue(CROW189_HIDE_INTERNAL_SYSTEM)
+        // Aram's literal screenshot bubble is internal, both variants.
+        val stall = crow189ResumeText(
+            "ابحث عن تطبيق متجر جاهز من غيتهوب", stall = true)
+        val relaunch = crow189ResumeText("مهمة محفوظة", stall = false)
+        assertTrue(crow189IsInternalSystemText(stall))
+        assertTrue(crow189IsInternalSystemText(relaunch))
+        assertFalse(crow189VisibleOnLoad("user", stall))
+        assertFalse(crow189VisibleOnLoad("user", relaunch))
+        // Aram's own words and Crow's notes stay visible.
+        assertTrue(crow189VisibleOnLoad("user",
+            "هسه اريد تسوي تطبيق متجر الكتروني احترافي"))
+        assertTrue(crow189VisibleOnLoad("crow", stall))
+        assertTrue(crow189ShowsUserBubble(internalSystem = false))
+        assertFalse(crow189ShowsUserBubble(internalSystem = true))
+        // Work path intact: saved task still rides the instruction.
+        assertTrue(stall.contains("ابحث عن تطبيق متجر جاهز"))
+        assertTrue(relaunch.contains("مهمة محفوظة"))
+    }
 }

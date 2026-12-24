@@ -1556,3 +1556,8 @@ build.gradle.kts؛ أُصلح وتحقق محلياً (8.7.3/2.0.21).
 - الدماغ المنقوش باقٍ، وداخله شبكة عصبية حية: جسم خلية متوهج بالمركز، تفرعات شجيرية إلى 8 عقد مشبكية بالنصفين، نبضات حمراء تسري من الجسم إلى المشابك، محور نازل بجذع الدماغ بمقاطع ميالين ونبضة سارية، وهالة تنفس دموية. نفس الزر ونفس قائمة Crow System، لا إيموجي.
 - اختبار وحدة crow188NeuronBrainEffect.
 - إصلاح 1.88.1: بناء 1.88.0 فشل بثلاثة اختبارات — مفتاح فئة «خرائط» لم يكن مطبّعاً فلم يطابق النص المطبّع (صار التطبيع على المفاتيح نفسها)، واختباران قديمان توقّعا رفض القالب المجهول الذي صار في 1.87 محرك مساحة عمل كاملاً يجتاز البوابة.
+
+
+## 1.89.0 — hidden internal auto-resume (2026-12-25)
+
+Aram live: «هاي الرسالة مو اني دزيتها» — the auto-resume turn was injected through the composer and persisted as a fake user bubble. Internal system turns now run hidden (`send(internalSystem = true)`, `Crow189.kt`): same instruction reaches the agent, checkpoint and task state unchanged, but no user bubble is shown or saved, reactions never land on Aram's previous real message, and old fake bubbles already in chat.json are filtered on load. General rule for every self-system turn. Aram's own messages and Crow's progress notes stay visible. Unit test `crow189HiddenInternalResume`.

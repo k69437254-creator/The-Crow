@@ -296,7 +296,10 @@ fun CrowApp() {
         }
     }
     val messages = remember { mutableStateListOf<Msg>().apply {
-        addAll(store.loadChat().map { m ->
+        // 1.89: fake user bubbles the system sent itself
+        // (auto-resume) never show again; work path unchanged.
+        addAll(store.loadChat().filter { m ->
+            crow189VisibleOnLoad(m.role, m.text) }.map { m ->
             if (m.role == "crow" && (m.text.contains("المجروح") || m.text.contains("Aram Aoyal")))
                 m.copy(text = CROW_WELCOME) else m
         })
@@ -572,7 +575,10 @@ fun CrowApp() {
         } catch (e: Throwable) { logHandledError(ctx, "notif-permission", e) }
     }
 
-    fun send() {
+    // 1.89: internalSystem turns (auto-resume and any self-system
+    // instruction) run exactly as before inside the agent, but
+    // never show or persist a fake user bubble as if آرام sent it.
+    fun send(internalSystem: Boolean = false) {
         val text = input.trim()
         val atts = pendingAttachments
         val att = atts.firstOrNull()?.first
@@ -588,13 +594,16 @@ fun CrowApp() {
             files = files, mimes = mimes,
             quote = replyTarget?.let { crow162QuoteText(it).take(600) } ?: "",
             quoteRole = replyTarget?.role ?: "")
+        fun addUser(m: Msg) {
+            if (crow189ShowsUserBubble(internalSystem)) {
+                messages.add(m); persist() } }
         // 1.34: new agent email/password from chat updates the
         // encrypted settings itself; values never reach history,
         // memory, logs or the model — only the sanitized text does.
         if (att == null && text.isNotEmpty()) {
             crow134ApplyCredentialUpdate(store, text)?.let { r ->
                 input = ""
-                messages.add(userMsg( r.sanitizedText)); persist()
+                addUser(userMsg( r.sanitizedText)); persist()
                 messages.add(Msg("crow", r.confirmation)); persist()
                 return
             }
@@ -603,7 +612,7 @@ fun CrowApp() {
         // queue behind a running task or be answered by the model.
         if (att == null && text.isNotEmpty() && isComputerCloseRequest(text)) {
             input = ""
-            messages.add(userMsg( text)); persist()
+            addUser(userMsg( text)); persist()
             closePopup()
             val verifiedClosed = !splitOpen && !CrowPresence.popupOpen.value
             messages.add(Msg("crow", if (verifiedClosed)
@@ -619,7 +628,7 @@ fun CrowApp() {
         if (att == null && text.isNotEmpty() &&
             crow141IsStopRequest(text)) {
             input = ""
-            messages.add(userMsg( text)); persist()
+            addUser(userMsg( text)); persist()
             stopWork(); return
         }
         // 1.44: progress question («اين وصلت بعملك») is answered
@@ -628,7 +637,7 @@ fun CrowApp() {
         if (att == null && text.isNotEmpty() &&
             crow144ProgressQuestion(text)) {
             input = ""
-            messages.add(userMsg( text)); persist()
+            addUser(userMsg( text)); persist()
             val lastStep = LiveWork.steps.lastOrNull()
             val plan147 = crow147PlanSummary(store)
             val where = when {
@@ -657,7 +666,7 @@ fun CrowApp() {
         // corrupted; a new instruction joins the running task.
         if (busy && att == null && text.isNotEmpty()) {
             input = ""
-            messages.add(userMsg( text)); persist()
+            addUser(userMsg( text)); persist()
             scope.launch {
                 val answer = try {
                     withContext(Dispatchers.IO) { agent.sideChat(
@@ -697,7 +706,7 @@ fun CrowApp() {
         val replyPrompt = crow162ReplyPrompt(replyTarget, text)
         // «أوقف الأغنية/الفيديو» يوقف المشغّل فعلاً فوراً.
         if (att == null && isPlaybackStopRequest(text)) {
-            messages.add(userMsg( text)); persist()
+            addUser(userMsg( text)); persist()
             CrowPlayback.stop()
             messages.add(Msg("crow", "أوقفت التشغيل يا آرام ⏸"))
             persist(); return
@@ -715,7 +724,7 @@ fun CrowApp() {
                 "ابحث", "سجل", "ادخل", "نزّل", "حمل").none {
                 text.lowercase().contains(it) }
             if (onlyOpen) {
-                messages.add(userMsg( text)); persist()
+                addUser(userMsg( text)); persist()
                 messages.add(Msg("crow",
                     "فتحت لك الكمبيوتر بالنافذة المنبثقة بالأعلى يا آرام — " +
                     "المحادثة باقية جواه، وقلّي «اغلقه» وأغلقه."))
@@ -730,7 +739,7 @@ fun CrowApp() {
             !screenshotNamesExternalPlace(text))
             isScreenshotRequest(text) else null
         if (shotTarget != null) {
-            messages.add(userMsg( text)); persist()
+            addUser(userMsg( text)); persist()
             scope.launch {
                 val result = try {
                     crow126Tool(store, "screenshot",
@@ -752,7 +761,7 @@ fun CrowApp() {
         val low = text.lowercase()
         val vpnIntent = if (att == null) parseVpnIntent(text) else null
         if (vpnIntent != null) {
-            messages.add(userMsg( text)); persist()
+            addUser(userMsg( text)); persist()
             when (vpnIntent.action) {
                 "stop" -> { messages.add(Msg("crow", stopCrowVpn(ctx))); store.vpnCountry = "" }
                 "check" -> scope.launch {
@@ -771,7 +780,7 @@ fun CrowApp() {
         val onionUrl = if (att == null) extractUrl(text) else null
         if (torIntent != null || (onionUrl != null && onionUrl.contains(".onion") &&
                 listOf("افتح", "اجلب", "تصفح", "fetch").any { low.contains(it) })) {
-            messages.add(userMsg( text)); persist()
+            addUser(userMsg( text)); persist()
             when {
                 onionUrl != null && listOf("افتح", "اجلب", "تصفح", "fetch")
                     .any { low.contains(it) } -> scope.launch {
@@ -791,7 +800,7 @@ fun CrowApp() {
         // «استعرض شاشة كمبيوترك» = الشاشة المفتوحة حالياً فقط بالنافذة
         // المنبثقة (1.32)، لا سطح المكتب كله ولا جدول نصي/لقطة قديمة.
         if (att == null && isDesktopShowRequest(text)) {
-            messages.add(userMsg( text)); persist()
+            addUser(userMsg( text)); persist()
             openSplit()
             messages.add(Msg("crow",
                 "هذه الشاشة المفتوحة بكمبيوتري هسه قدامك يا آرام بالنافذة المنبثقة، وقلّي «اغلقه» وأغلقها."))
@@ -804,12 +813,12 @@ fun CrowApp() {
                 "أدواتك المفعلة", "الادوات المفعلة", "استعرض قدرات", "عرض القدرات",
                 "شنو عندك أدوات", "system status", "your capabilities"
             ).any { low.contains(it) }) {
-            messages.add(userMsg( text)); persist(); showCaps = true; return
+            addUser(userMsg( text)); persist(); showCaps = true; return
         }
         if (att == null) parseSchedule(text)?.let { sched ->
             if (listOf("جدول", "جدولة", "ذكرني", "ذكّرني", "تذكير").any { low.contains(it) } ||
                 Regex("الساعة\\s*\\d").containsMatchIn(text)) {
-                messages.add(userMsg( text))
+                addUser(userMsg( text))
                 store.saveSchedule(sched); enqueueSchedule(ctx, sched)
                 messages.add(Msg("crow",
                     "⏰ بطاقة جدولة\nالمهمة: ${sched.task}\nالموعد: ${scheduleLabel(sched.atMillis)}\n" +
@@ -820,7 +829,7 @@ fun CrowApp() {
         }
         // 1.66: an attachment goes empty unless آرام typed words
         // himself — no invented caption; analysis stays internal.
-        messages.add(userMsg( crow166AttachmentCaption(text),
+        addUser(userMsg( crow166AttachmentCaption(text),
             kind = if (att == null) "text" else "attachment",
             file = att?.absolutePath ?: "", mime = attMime,
             files = atts.map { it.first.absolutePath },
@@ -841,7 +850,8 @@ fun CrowApp() {
             var reply = "تعثّرت لحظة. أعد الإرسال يا سيدي."
             val codeFiles = mutableListOf<CreatedMedia>()
             try {
-                val history = messages.dropLast(1)
+                val history = if (internalSystem) messages.toList()
+                    else messages.dropLast(1)
                 reply = withContext(Dispatchers.IO) {
                     agent.run(history, replyPrompt,
                         approval = { title, detail ->
@@ -867,7 +877,8 @@ fun CrowApp() {
                                 setActivity(ev) } },
                         attachment = att, attachmentMime = attMime,
                         attachments = atts,
-                        onReaction = { emoji -> scope.launch(Dispatchers.Main) {
+                        onReaction = { emoji -> if (!internalSystem)
+                            scope.launch(Dispatchers.Main) {
                             val i = messages.indexOfLast { it.role == "user" }
                             if (i >= 0) { messages[i] = messages[i].copy(reaction = emoji); persist() }
                         } },
@@ -981,9 +992,8 @@ fun CrowApp() {
                         "توقفت لحظة وسط مهمتك يا آرام فاستأنفتها " +
                         "بنفسي من حيث وقفت، وأكمل حتى النتيجة."))
                     persist()
-                    input = "أكمل مهمتي السابقة من حيث توقفت " +
-                        "حتى النتيجة دون إعادة من الصفر: $saved160"
-                    send()
+                    input = crow189ResumeText(saved160, stall = true)
+                    send(internalSystem = true)
                 }
             }
         }
@@ -1033,8 +1043,8 @@ fun CrowApp() {
                 "تلقائياً من حيث توقفت دون إعادة من الصفر: «${saved.take(160)}»"))
             persist()
             CrowNotify.done(ctx, "استأنفت مهمتك المحفوظة تلقائياً يا آرام.")
-            input = "أكمل مهمتي السابقة من حيث توقفت دون إعادة من الصفر: $saved"
-            send()
+            input = crow189ResumeText(saved, stall = false)
+            send(internalSystem = true)
         } else if (saved.isNotBlank() && age > 24 * 60 * 60 * 1000L) {
             store.clearCheckpoint()
         }
