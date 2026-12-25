@@ -1555,6 +1555,12 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
             // valid, else the guardian's; both conversations
             // are visible and recorded, applied only after
             // the real push below.
+            // 1.99.18 fix: patch/usedStrategy declarations were
+            // dropped by the 1.99.17 consult-plan edit, breaking
+            // compileDebugKotlin (unresolved references). They
+            // live per repair iteration, reset every failure.
+            var patch: Map<String, String> = emptyMap()
+            var usedStrategy = ""
             var guardianPatch: Map<String, String> = emptyMap()
             var deepseekPatch: Map<String, String> = emptyMap()
             for (who in crow19917ConsultPlan(repairsPushed1993,

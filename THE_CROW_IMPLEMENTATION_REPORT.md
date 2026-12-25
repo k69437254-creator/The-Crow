@@ -1940,3 +1940,10 @@ Attempt count is seeded from BOTH consult ledgers so a resume
 never resets it. Test `crow19917Batch` covers attempts
 0/1/2–9/10/11/25/100, timed_out, success/blank/stop, and that
 prompt notes carry the new rule not the old fifth.
+
+## تحديث 1.99.18 — إصلاح فشل بناء 1.99.17
+- فشل رأس 33ae887 حرفياً: Android #256 تشغيل 51764651635 Status Failure،
+  compileDebugKotlin، مراجع غير محلولة patch/usedStrategy في Power.kt.
+- الجذر: تعديل خطة الاستشارة 1.99.17 حذف تصريحي patch وusedStrategy.
+- الإصلاح: إعادتهما داخل كل دورة إصلاح (تتصفر كل فشل)، إصدار 1.99.18
+  (versionCode 133) بنفس مفتاح التوقيع، دون Release.
