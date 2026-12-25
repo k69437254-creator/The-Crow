@@ -461,6 +461,7 @@ fun androidProjectFiles(appName: String, feature: String,
         "timer" -> crow150TimerActivity(safeName)
         "converter" -> crow150ConverterActivity(safeName)
         "image_analysis" -> crow194ImageAnalysisActivity(safeName)
+        "cinema" -> crow19940CinemaActivity(safeName)
         "workspace" -> crow150WorkspaceActivity(safeName, spec)
         else -> crow150WorkspaceActivity(safeName, spec)
     }
@@ -1188,6 +1189,7 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
         crow193QualityProblems(planned, feature) +
         crow194PurposeProblems(feature, planned) +
         crow194DesignProblems(planned) +
+        crow19940Problems(feature, planned) +
         preflight.problems
     if (problems.isNotEmpty()) {
         // 1.97 self-repair in the SAME build (Somnia root): the
@@ -1205,7 +1207,8 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
              else emptyList()) +
             crow193QualityProblems(files, feature) +
             crow194PurposeProblems(feature, files) +
-            crow194DesignProblems(files) + extra
+            crow194DesignProblems(files) +
+            crow19940Problems(feature, files) + extra
         LiveWork.log("استرداد ذاتي دون تعطّل",
             "بوابة الجودة رفضت الأساس (${problems.joinToString("؛ ")})" +
                 " — أصلح بنفسي بنفس البناء: أضيف التنقل والشاشات " +
@@ -1214,7 +1217,7 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
         var repaired197 = false
         // Attempt 1: repair the current base in place.
         run {
-            val fixed = crow197RepairQuality(planned, appName)
+            val fixed = crow19940Repair(planned, appName, feature)
             val pf = crow159Preflight(fixed)
             val probs = gate197(pf.files,
                 upstream == null && !isFlutter, pf.problems)
@@ -1230,7 +1233,7 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
                     forceWorkspace = forceWs)
                 val pf = crow159Preflight(tpl)
                 val enhanced = crow193Enhance(pf.files, appName)
-                val fixed = crow197RepairQuality(enhanced, appName)
+                val fixed = crow19940Repair(enhanced, appName, feature)
                 val probs = gate197(fixed, true, pf.problems)
                 if (probs.isEmpty()) {
                     planned.clear(); planned.putAll(fixed)
@@ -1248,15 +1251,30 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
             // construction; purpose problems, if any remain,
             // are reported honestly at delivery instead of a
             // dead plan.
-            val tpl = androidProjectFiles(appName, feature198,
-                forceWorkspace = true)
+            val tpl = androidProjectFiles(appName, feature198)
             val pf = crow159Preflight(tpl)
-            val fixed = crow197RepairQuality(
-                crow193Enhance(pf.files, appName), appName)
+            val fixed = crow19940Repair(
+                crow193Enhance(pf.files, appName), appName, feature)
+            val lastProblems = gate197(fixed, true, pf.problems)
+            if (lastProblems.isNotEmpty()) {
+                // 1.99.40: never deliver a generic/poor app.
+                LiveWork.log("بوابة الغرض الاحترافية",
+                    "رفضت التسليم: " +
+                        lastProblems.joinToString("؛ "), "step")
+                return "بوابة الغرض الاحترافية رفضت تسليم " +
+                    "«$appName» لأنها لا تنفّذ غرضها فعلياً: " +
+                    lastProblems.joinToString("؛ ") +
+                    ". لم أسلّم قالباً عاماً. [تعليمات: اكتب " +
+                    "كود التطبيق الحقيقي بنفسك بوظائف فئته " +
+                    "وشاشات مختلفة وأزرار مربوطة وقوائم " +
+                    "وتصميم فخم، وارفعه بأداة app_build_custom " +
+                    "بنفس مستودع المهمة حتى تعبر البوابة.]"
+            }
             planned.clear(); planned.putAll(fixed)
             upstream = null
+            problems = emptyList()
             LiveWork.log("استرداد ذاتي دون تعطّل",
-                "أكمل بالقالب الغني متعدد الشاشات بنفس البناء " +
+                "أكمل بالقالب المثبت لفئته بنفس البناء " +
                     "والمستودع دون توقف", "step")
         }
     }

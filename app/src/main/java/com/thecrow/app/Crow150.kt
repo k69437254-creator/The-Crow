@@ -40,6 +40,8 @@ fun crow150AppKind(feature: String): String {
     val video = c150Has(f, "يوتيوب", "youtube", "فيديو", "video", "مقطع",
         "مقاطع", "clip", "ريلز", "reels")
     return when {
+        c150Has(f, "سينما", "أفلام", "افلام", "فيلم", "مسلسلات",
+            "انمي", "cinema", "movies", "movie") -> "cinema"
         c150Has(f, "تحليل صور", "تحليل الصور", "تحليل صورة",
             "image analysis", "photo analysis",
             "image recognition", "التعرف على الصور") ->
@@ -102,6 +104,15 @@ fun crow150SpecFromRequest(appName: String, feature: String): Crow150AppSpec {
                 "بيانات EXIF من الصورة نفسها",
                 "تقرير قابل للنسخ والمشاركة", "سجل تحليلات محفوظ")
             data += listOf("تقارير تحليل محفوظة")
+        }
+        "cinema" -> {
+            screens += listOf("الرئيسية", "بحث", "المفضلة", "المشغّل")
+            functions += listOf("كتالوج أفلام ببوسترات وتقييم",
+                "بحث وتصنيفات أنواع", "تفاصيل عمل ونبذة",
+                "مشغّل فيديو حقيقي بتحكم تشغيل وإيقاف وتقديم",
+                "مفضلة محفوظة")
+            data += listOf("كتالوج أعمال", "مفضلة محفوظة")
+            perms += "INTERNET"
         }
         "youtube_downloader" -> {
             screens += listOf("تحميل", "التحميلات", "السجل")
@@ -524,6 +535,10 @@ fun crow150WorkspaceActivity(name: String, spec: Crow150AppSpec): String {
                 "سريعة، بحث وتصنيفات وبطاقات احترافية",
                 16f, CrowDesign.text))
             content.addView(hero); animateIn(hero, 0)
+            // 1.99.40: each screen shows DIFFERENT content,
+            // never selection-only tabs over the same list.
+            if (screen == 1) { renderAdd(); renderBottom(); return }
+            if (screen == 2) { renderStats(); renderBottom(); return }
             // Search
             val search = EditText(this).apply {
                 hint = "ابحث هنا…"; setText(query)
@@ -674,6 +689,76 @@ fun crow150WorkspaceActivity(name: String, spec: Crow150AppSpec): String {
                 content.addView(row)
             }
             renderBottom()
+        }
+
+        private fun renderAdd() {
+            content.addView(label("إضافة جديدة", 22f,
+                CrowDesign.text, true))
+            val title = EditText(this).apply {
+                hint = "العنوان…"
+                setTextColor(CrowDesign.text)
+                setHintTextColor(CrowDesign.dim)
+                background = CrowDesign.input()
+                typeface = CrowDesign.arabicFont
+                setPadding(28, 22, 28, 22) }
+            val value = EditText(this).apply {
+                hint = "قيمة أو ملاحظة اختيارية"
+                setTextColor(CrowDesign.text)
+                setHintTextColor(CrowDesign.dim)
+                background = CrowDesign.input()
+                typeface = CrowDesign.arabicFont
+                setPadding(28, 22, 28, 22) }
+            content.addView(title); content.addView(value)
+            content.addView(Button(this).apply {
+                text = "إضافة وحفظ"; textSize = 18f
+                typeface = CrowDesign.arabicFontBold
+                setTextColor(CrowDesign.text)
+                background = CrowDesign.primary(); minHeight = 140
+                setCompoundDrawablesWithIntrinsicBounds(
+                    CrowDesign.iconDrawable("spark"), null, null, null)
+                setOnClickListener {
+                    val t = title.text.toString().trim()
+                    if (t.isNotEmpty()) {
+                        save(load() + t + "|" +
+                            value.text.toString().trim() +
+                            "|عام|0|")
+                        Toast.makeText(this@MainActivity,
+                            "انحفظ ✓", Toast.LENGTH_SHORT).show()
+                        screen = 0; render() } } })
+        }
+
+        private fun renderStats() {
+            val all = load()
+            val total = AppLogic.total(all.mapNotNull {
+                parts(it)[1].toDoubleOrNull() })
+            content.addView(label("إحصائياتك", 22f,
+                CrowDesign.text, true))
+            content.addView(label("العناصر: " + all.size +
+                " • المجموع: " + total + " • " + favLabel() +
+                ": " + all.count { parts(it)[3] == "1" },
+                18f, CrowDesign.success, true))
+            val search = EditText(this).apply {
+                hint = "ابحث في عناصرك…"; setText(query)
+                setTextColor(CrowDesign.text)
+                setHintTextColor(CrowDesign.dim)
+                background = CrowDesign.input()
+                typeface = CrowDesign.arabicFont
+                setPadding(28, 24, 28, 24) }
+            content.addView(search)
+            content.addView(Button(this).apply {
+                text = "بحث"; textSize = 17f
+                typeface = CrowDesign.arabicFontBold
+                setTextColor(CrowDesign.text)
+                background = CrowDesign.primary()
+                setCompoundDrawablesWithIntrinsicBounds(
+                    CrowDesign.iconDrawable("search"), null, null, null)
+                setOnClickListener {
+                    query = search.text.toString().trim()
+                    screen = 0; render() } })
+            all.map { parts(it)[2] }.distinct().forEach { cat ->
+                content.addView(label(cat + ": " +
+                    all.count { parts(it)[2] == cat },
+                    16f, CrowDesign.gold)) }
         }
 
         private fun toggleFav(item: String) {

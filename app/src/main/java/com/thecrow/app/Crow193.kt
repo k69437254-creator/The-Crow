@@ -668,7 +668,7 @@ val CROW193_BRAND_TOKENS: Set<String> = setOf(
     "meridian","orbit","tasks","aurora","weather","noor","times",
     "safa","quran","axiom","lingua","scanora","vaultiq","chrona",
     "atelier","estateiq","talentora","voyageur","delivra","kidora",
-    "playora","vireo","studio","visionara")
+    "playora","vireo","studio","visionara","cinema")
 
 fun crow193BrandName(categorySlug: String): String = when (categorySlug) {
     "ecommerce-store" -> "Velora Market"
@@ -702,6 +702,7 @@ fun crow193BrandName(categorySlug: String): String = when (categorySlug) {
     "kids" -> "Kidora"
     "game" -> "Playora"
     "video" -> "Vireo"
+    "cinema" -> "Velora Cinema"
     "dreams" -> "Somnia"
     else -> "Velora"
 }

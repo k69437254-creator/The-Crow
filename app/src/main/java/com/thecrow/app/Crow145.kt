@@ -934,7 +934,10 @@ fun crow145AppQualityGate(feature: String, filesJson: String): String {
         val o = org.json.JSONObject(filesJson)
         val map = mutableMapOf<String, String>()
         o.keys().forEach { map[it] = o.optString(it) }
-        verifyProjectCompleteness(map)
+        verifyProjectCompleteness(map) +
+            crow193QualityProblems(map, feature) +
+            crow194PurposeProblems(feature, map) +
+            crow19940Problems(feature, map)
     } catch (e: Throwable) { listOf("files ليست JSON صالحة: ${e.message}") }
     return buildString {
         append("بوابة جودة التطبيق لوظيفة «$feature»:\n")

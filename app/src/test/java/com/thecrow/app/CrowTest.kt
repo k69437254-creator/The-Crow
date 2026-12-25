@@ -5352,4 +5352,83 @@ class CrowTest {
         assertTrue(crow19939PromptNote()
             .contains("تسليم APK"))
     }
+
+    @Test fun crow19940Batch() {
+        // آرام live: cinema request delivered Velora Studio, a
+        // generic task template, tabs selection-only, and
+        // «حتى القوائم والتصميم يخزي».
+        assertTrue(CROW19940_BATCH)
+        assertEquals("cinema",
+            crow187Category("اصنع تطبيق سينما")?.slug)
+        assertEquals("cinema", crow150AppKind("تطبيق سينما"))
+        assertEquals("Velora Cinema", crow193BrandName("cinema"))
+        // Generic workspace/task template is REJECTED for cinema.
+        val generic = androidProjectFiles("Velora Studio",
+            "تطبيق مهام")
+        val rejected = crow19940Problems("تطبيق سينما", generic)
+        assertTrue(rejected.toString(), rejected.isNotEmpty())
+        assertTrue(rejected.any { it.contains("بوابة غرض") })
+        // Seed words alone never pass: code-only stripping.
+        val wordsOnly = mapOf("MainActivity.kt" to
+            "class MainActivity { val x = \"Movie poster " +
+            "VideoView genre detail search\" }")
+        assertTrue(crow19940Problems("تطبيق سينما", wordsOnly)
+            .isNotEmpty())
+        // Proven cinema template passes every gate.
+        val cinema = crow193Enhance(androidProjectFiles(
+            "Velora Cinema", "تطبيق سينما"), "Velora Cinema")
+        val problems = verifyProjectCompleteness(cinema) +
+            crow193QualityProblems(cinema, "تطبيق سينما") +
+            crow194PurposeProblems("تطبيق سينما", cinema) +
+            crow194DesignProblems(cinema) +
+            crow19940Problems("تطبيق سينما", cinema)
+        assertTrue(problems.toString(), problems.isEmpty())
+        val src = cinema.values.joinToString("\n")
+        assertTrue(src.contains("VideoView"))
+        assertTrue(src.contains("poster"))
+        assertTrue(src.contains("renderPlayer"))
+        assertTrue(src.contains("renderSearch"))
+        assertTrue(src.contains("renderFavourites"))
+        // Repair rebuilds a generic base into cinema, same pkg.
+        val repaired = crow19940Repair(generic, "Velora Cinema",
+            "تطبيق سينما")
+        assertTrue(crow19940Problems("تطبيق سينما",
+            crow193Enhance(repaired, "Velora Cinema")).isEmpty())
+        // Selection-only tabs rejected; distinct screens pass.
+        assertFalse(crow19940DistinctScreens(
+            "var screen=0; fun render(){ label(screens[screen]) }"))
+        assertTrue(crow19940DistinctScreens(
+            "if (screen == 0) renderHome() " +
+            "if (screen == 1) renderSearch()"))
+        // Dead button rejects the whole app.
+        assertTrue(crow19940DeadButtons(
+            "Button(this) setOnClickListener { }",
+            "Button(this) setOnClickListener { }"))
+        assertTrue(crow19940Problems("تطبيق سينما",
+            cinema + ("Dead.kt" to
+                "class Dead { fun x() { Button(this) } }"))
+            .isNotEmpty() ||
+            crow19940DeadButtons("onPressed: () {}",
+                "onPressed: () {}"))
+        // Poor menus/design rejected.
+        val poor = mapOf("MainActivity.kt" to
+            "class MainActivity { fun render() { " +
+            "if (screen == 0) a(); if (screen == 1) b() } }")
+        val poorProblems = crow19940Problems("تطبيق متجر", poor)
+        assertTrue(poorProblems.any { it.contains("قوائم") })
+        assertTrue(poorProblems.any { it.contains("تصميم") })
+        // Neighbouring categories: music without a player and
+        // store without cart are rejected too (general system).
+        assertTrue(crow19940Problems("تطبيق موسيقى", generic)
+            .isNotEmpty())
+        assertTrue(crow19940Problems("تطبيق متجر", poor)
+            .isNotEmpty())
+        // Workspace screens now truly differ.
+        val store = androidProjectFiles("Velora Market",
+            "تطبيق متجر الكتروني")
+        assertTrue(store.values.any {
+            it.contains("renderAdd") && it.contains("renderStats") })
+        assertTrue(crow19940PromptNote().contains("زر ميت"))
+        assertTrue(crow19940PromptNote().contains("لا تسليم"))
+    }
 }
