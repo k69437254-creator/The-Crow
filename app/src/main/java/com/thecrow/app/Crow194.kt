@@ -35,7 +35,7 @@ val CROW194_SETTINGS_DESCRIPTIONS = mapOf(
     "Device Files" to "ركن واحد من جهازك يراه الغراب وحده",
     "Model Keys" to "أصوات النماذج الأخرى في متناول الغراب",
     "Media Key" to "لمسة أسرع وأثبت لصناعة الصور والفيديو",
-    "Local Log" to "أثر آخر عثرة، محفوظ على جهازك فقط",
+    "Local Log" to "أثر آخر عثرة محفوظ في صمت جهازك",
     "Crow Skills" to "حرفة الغراب المتراكمة وخبرته الحية")
 
 fun crow194SettingsDescription(title: String): String =
