@@ -23,7 +23,9 @@ fun crow19912ShouldReact(seq: Int): Boolean {
 /**
  * Suitable reaction for this message's meaning. Broad intent
  * classes so the 60% that react always fit what was said:
- * emotion, then question/idea/agreement, then topic, then an
+ * strong emotion, then question, then complaint/success, then
+ * the actual topic (a generic praise adjective like فخم/حلو
+ * must never override the topic), then praise, then an
  * order/acknowledgement, then attentive crow-black fallback.
  */
 fun crow19912ReactionFor(text: String,
@@ -44,15 +46,16 @@ fun crow19912ReactionFor(text: String,
             "ابكي", "أبكي", "مللت", "ضايج") -> "🫂"
         // Anger.
         any("غاضب", "عصبي", "انقهر", "😡", "🤬") -> "🩸"
+        // Question: thinking.
+        t.contains("؟") || t.contains("?") ||
+            listOf("ليش", "لماذا", "شنو", "شلون", "كيف", "متى",
+                "وين", "هل ", "منو").any { t.startsWith(it) } -> "🤔"
         // Complaint / failure / bug: shared frustration.
         any("فشل", "خلل", "مشكلة", "مشكله", "يكذب", "يهلوس",
             "ما يشتغل", "لا يعمل", "خرب", "عطل", "خطأ") -> "😖"
         // Success / achievement.
         any("نجحت", "نجح", "اشتغل", "صار يشتغل", "مبروك",
             "فزت", "انتصار", "اكتمل", "خلصت", "🔥", "🎉") -> "🔥"
-        // Praise / amazement.
-        any("رائع", "مذهل", "عبقري", "اسطوري", "أسطوري",
-            "فخم", "جميل", "حلو", "😍", "🤩") -> "😍"
         // Greeting.
         listOf("مرحبا", "هلا", "سلام", "صباح الخير",
             "مساء الخير", "hello", "hi").any {
@@ -64,10 +67,6 @@ fun crow19912ReactionFor(text: String,
         // Idea / suggestion.
         any("فكرة", "فكره", "اقترح", "شنو رأيك", "ما رأيك",
             "idea") -> "💡"
-        // Question: thinking.
-        t.contains("؟") || t.contains("?") ||
-            listOf("ليش", "لماذا", "شنو", "شلون", "كيف", "متى",
-                "وين", "هل ", "منو").any { t.startsWith(it) } -> "🤔"
         // Link shared.
         any("http://", "https://", "www.") -> "🔗"
         // Media / image / video topic.
@@ -87,6 +86,9 @@ fun crow19912ReactionFor(text: String,
         // Code / app / build work.
         any("تطبيق", "كود", "بناء", "مستودع", "github",
             "غيتهوب", "برمجة", "ملف", "لينكس", "كمبيوتر") -> "💻"
+        // Praise / amazement.
+        any("رائع", "مذهل", "عبقري", "اسطوري", "أسطوري",
+            "فخم", "جميل", "حلو", "😍", "🤩") -> "😍"
         // Attachment with little/no text: seen it.
         hasAttachment -> "👀"
         // Short acknowledgement.

@@ -4568,5 +4568,13 @@ class CrowTest {
         // Model tool cannot break the rate unasked.
         assertTrue(!crow19912ToolReactionAllowed("اصنع تطبيق"))
         assertTrue(crow19912ToolReactionAllowed("حط تفاعل قلب"))
+        // 1.99.13: generic praise never overrides the topic,
+        // and a question form wins over its complaint words.
+        assertEquals("💻", crow19912ReactionFor(
+            "اصنع تطبيق خرائط فخم"))
+        assertEquals("🎵", crow19912ReactionFor(
+            "شغل موسيقى جميلة"))
+        assertEquals("🤔", crow19912ReactionFor("ليش البناء فشل؟"))
+        assertEquals("😍", crow19912ReactionFor("هذا رائع جدا"))
     }
 }
