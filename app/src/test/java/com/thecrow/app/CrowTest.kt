@@ -3944,7 +3944,7 @@ class CrowTest {
         assertTrue(crow140BannerLabels(false, "متوقف", "",
             "", false).isEmpty())
         // Formal professional Fusha settings writing.
-        CROW194_SECTION_DESCRIPTIONS.values.forEach { d ->
+        CROW194_SETTINGS_DESCRIPTIONS.values.forEach { d ->
             listOf("شنو", "هسه", "شلون", "كلش", "تقدر",
                 "عندك").forEach { w ->
                 assertFalse("$w in: $d", d.contains(w)) } }
