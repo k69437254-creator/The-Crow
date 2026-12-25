@@ -5511,5 +5511,14 @@ class CrowTest {
         assertTrue(crow145AppQualityGate("تطبيق غامض",
             org.json.JSONObject(androidProjectFiles(
                 "X", "غامض")).toString()).contains("اجتاز"))
+        // 1.99.43: nav shell carries real drawn icons, so a
+        // base with no icon calls of its own (YouTube
+        // downloader) still passes the icon gate.
+        val nav = crow197NavShellKt("com.crowbuilt.app",
+            "Velora")
+        assertTrue(Regex("iconDrawable\\s*\\(\\s*\"")
+            .findAll(nav).count() >= 3)
+        assertTrue(nav.contains("iconDrawable(\"home\"") ||
+            nav.contains("screenIcons"))
     }
 }
