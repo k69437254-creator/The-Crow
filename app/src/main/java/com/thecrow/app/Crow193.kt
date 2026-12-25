@@ -74,7 +74,7 @@ const val CROW193_BATCH = true
 
 /** Short luxurious English settings names (items 15+16). */
 val CROW193_SETTINGS_TITLES = listOf(
-    "Identity", "Crow Mind", "Vision", "GitHub Link", "Consent",
+    "Identity", "Crow Mind", "Crow Power", "Vision", "GitHub Link", "Consent",
     "Agent Phone", "Crow Mail", "Social Tokens", "Device Files",
     "Model Keys", "Media Key", "Local Log", "Crow Skills")
 

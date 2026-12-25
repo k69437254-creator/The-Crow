@@ -3721,8 +3721,8 @@ class CrowTest {
     @Test fun crow193Batch() {
         assertTrue(CROW193_BATCH)
         // Items 15+16: short luxurious English settings names.
-        assertEquals(listOf("Identity", "Crow Mind", "Vision",
-            "GitHub Link", "Consent", "Agent Phone", "Crow Mail",
+        assertEquals(listOf("Identity", "Crow Mind", "Crow Power",
+            "Vision", "GitHub Link", "Consent", "Agent Phone", "Crow Mail",
             "Social Tokens", "Device Files", "Model Keys",
             "Media Key", "Local Log", "Crow Skills"),
             CROW193_SETTINGS_TITLES)
@@ -4668,6 +4668,11 @@ class CrowTest {
         assertEquals(CROW19915_GUARDIAN_TITLE, CROW180_CAPS_TITLE)
         assertTrue(crow194DescriptionIsLuxury(
             crow194SettingsDescription("Crow Power")))
+        // 1.99.19: titles and descriptions enumerate the same
+        // slots — Crow Power added to both, never one alone.
+        assertEquals(CROW193_SETTINGS_TITLES.toSet(),
+            CROW194_SETTINGS_DESCRIPTIONS.keys)
+        assertTrue("Crow Power" in CROW193_SETTINGS_TITLES)
         // Guardian condition: from failed repair attempt 2
         // on every failure; DeepSeek joins at attempt 10.
         assertTrue(!crow1993ShouldConsultDeepSeek(5, "failure", false))
