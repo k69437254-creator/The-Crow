@@ -77,7 +77,7 @@ fun crow19923IsNegationOrCancel(text: String): Boolean {
     // unless a real cancel phrase also stands in the message.
     val dontStop = listOf("لا توقف", "لا تتوقف", "لاتوقف",
         "لا توقفه", "لا توقفها", "لا تنهي", "لا تغلق",
-        "dont stop", "do not stop")
+        "dont stop", "do not stop", "don t stop")
         .any { t.contains(crow141Normalize(it)) }
     var cancelEnd = -1
     // «لا/ما/مو + فعل تنفيذ» — negated execution verb class.
@@ -110,7 +110,12 @@ fun crow19923IsNegationOrCancel(text: String): Boolean {
             "do not want", "never build", "never make",
             "dont build", "do not build", "dont create",
             "do not create", "dont make", "do not make",
-            "dont continue", "do not continue")) {
+            "dont continue", "do not continue",
+            // 1.99.25: crow141Normalize turns "don't" into
+            // "don t", so the apostrophe forms never matched
+            // "dont …" and «don't build the app» failed CI.
+            "don t want", "don t build", "don t create",
+            "don t make", "don t continue")) {
         val np = crow141Normalize(p)
         val i = t.indexOf(np)
         // 1.99.24: «مو اريد تبني شي» — refusal + execution verb

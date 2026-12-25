@@ -1991,3 +1991,7 @@ prompt notes carry the new rule not the old fifth.
 ## 1.99.24 (versionCode 139) — build failure fix
 - آرام reported «فشل» for 1.99.23 head e1ab23c (2026-12-25 13:33 Asia/Baghdad). Actions page was stale (crawl 10:18 UTC, before the head), so failure was diagnosed from code: test case «مو اريد تبني شي» in crow19923Batch — refusal check required a work target noun, and «تبني شي» has none, so crow19923IsNegationOrCancel returned false.
 - Fix: refusal phrase («ما/مو/لا أريد» class) + execution verb or «شي» counts as work refusal. Version 1.99.24/139, same signing key, no Release.
+
+## 1.99.25 (versionCode 140) — build failure fix
+- آرام reported «فشل» for 1.99.24 head 6f0f0fb (2026-12-25 13:38 Asia/Baghdad). Actions page was stale (crawl 10:18 UTC, before the head), so failure was diagnosed from code by simulating crow19923Batch: «don't build the app» — crow141Normalize turns "don't" into "don t", so refusal phrases written "dont build" never matched and crow19923IsNegationOrCancel returned false.
+- Fix: apostrophe-split forms ("don t build/create/make/want/continue", "don t stop") added to the refusal/don't-stop classes. Version 1.99.25/140, same signing key, no Release.
