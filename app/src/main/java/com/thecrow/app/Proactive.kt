@@ -11,7 +11,7 @@ import java.util.concurrent.TimeUnit
 
 /** Crow's awareness: if a task stays pending he investigates and tells آرام
  *  himself; at respectful hours he suggests ideas from آرام's recent
- *  requests. Max 2 notifications a day, quiet 23:00–08:00, off in Settings. */
+ *  requests. Max 8 notifications a day (آرام 1.96), quiet 23:00–08:00, off in Settings. */
 class ProactiveWorker(ctx: Context, params: WorkerParameters) :
     CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result {
@@ -25,7 +25,7 @@ class ProactiveWorker(ctx: Context, params: WorkerParameters) :
         if (hour >= 23 || hour < 8) return Result.success()
         val today = Calendar.getInstance().get(Calendar.DAY_OF_YEAR)
         if (store.proactiveDay != today) { store.proactiveDay = today; store.proactiveCount = 0 }
-        if (store.proactiveCount >= 2) return Result.success()
+        if (store.proactiveCount >= CROW196_PROACTIVE_DAILY) return Result.success()
 
         // 1.40 item 1: self-review of tasks/projects/builds with
         // prepared fix, deduped; falls back to the 1.27 watch.
@@ -89,9 +89,11 @@ fun suggestionFor(recent: String): String? {
 
 fun scheduleProactive(ctx: Context) {
     try {
-        val req = PeriodicWorkRequestBuilder<ProactiveWorker>(6, TimeUnit.HOURS)
-            .setInitialDelay(3, TimeUnit.HOURS).build()
+        // 1.96: 8/day needs a 2-hour cadence inside the
+        // 15 waking hours; UPDATE so old installs pick it up.
+        val req = PeriodicWorkRequestBuilder<ProactiveWorker>(2, TimeUnit.HOURS)
+            .setInitialDelay(1, TimeUnit.HOURS).build()
         WorkManager.getInstance(ctx).enqueueUniquePeriodicWork(
-            "crow_proactive", ExistingPeriodicWorkPolicy.KEEP, req)
+            "crow_proactive", ExistingPeriodicWorkPolicy.UPDATE, req)
     } catch (e: Throwable) { /* battery policy may refuse; honest limit */ }
 }

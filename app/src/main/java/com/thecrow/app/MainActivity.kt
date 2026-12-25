@@ -390,6 +390,47 @@ fun CrowApp() {
     var vpnPermLauncherRef by remember {
         mutableStateOf<androidx.activity.result.ActivityResultLauncher<Intent>?>(null) }
     fun persist() { val snapshot = messages.toList(); CrowBackground.scope.launch(Dispatchers.IO) { store.saveChat(snapshot) } }
+    // 1.96 pinned work plan (آرام voice spec): each finished
+    // step replies to the pinned plan message itself with ✓,
+    // its evidence and what remains; the pinned message text
+    // updates in place. Tap on the pinned bar jumps to it.
+    var planJump196 by remember { mutableStateOf(0) }
+    LaunchedEffect(Unit) {
+        Crow196PlanBridge.listener = { plan, newly ->
+            CrowBackground.scope.launch(Dispatchers.Main) {
+                val i = messages.indexOfFirst {
+                    it.pinned && it.planId == plan.id }
+                val planText = crow196PlanText(plan)
+                if (i >= 0) messages[i] =
+                    messages[i].copy(text = planText)
+                newly.forEach { step ->
+                    messages.add(Msg("crow",
+                        crow196StepReply(plan, step),
+                        quote = planText.take(600),
+                        quoteRole = "crow"))
+                }
+                persist()
+            }
+        }
+        Crow196PlanBridge.failListener = { plan, reason ->
+            CrowBackground.scope.launch(Dispatchers.Main) {
+                val i = messages.indexOfFirst {
+                    it.pinned && it.planId == plan.id }
+                val planText = crow196PlanText(plan)
+                if (i >= 0) messages[i] =
+                    messages[i].copy(text = planText)
+                messages.add(Msg("crow",
+                    "توقفت الخطة المثبتة عند فشل مُثبت يا آرام: " +
+                        reason.take(300) + "\nالمتبقي: النقاط " +
+                        plan.remaining().joinToString("، ") +
+                        ". ما أدّعي نجاحاً ما صار؛ المهمة مفتوحة " +
+                        "وأصلح السبب بنفسي بنفس المستودع.",
+                    quote = planText.take(600),
+                    quoteRole = "crow"))
+                persist()
+            }
+        }
+    }
     fun connectVpn(countryAr: String, countryEn: String,
                    openAfter: String = "") {
         if (CrowVpnController.busy.value) {
@@ -684,6 +725,16 @@ fun CrowApp() {
         if (busy && att == null && text.isNotEmpty()) {
             input = ""
             addUser(userMsg( text)); persist()
+            // 1.96: an app order while busy joins the running
+            // task deterministically — no model questions.
+            if (crow187IsAppOrder(text, messages.takeLast(8)
+                    .joinToString("\n") { it.text })) {
+                Crow154Inbox.offer(text)
+                messages.add(Msg("crow",
+                    "وصل أمر التطبيق يا آرام وانضم لشغلي الجاري؛ " +
+                    "أنفّذه بنفسي دون أسئلة وأرجع لك بالدليل."))
+                persist(); return
+            }
             scope.launch {
                 val answer = try {
                     withContext(Dispatchers.IO) { agent.sideChat(
@@ -851,6 +902,26 @@ fun CrowApp() {
             file = att?.absolutePath ?: "", mime = attMime,
             files = atts.map { it.first.absolutePath },
             mimes = atts.map { it.second })); persist()
+        // 1.96: an app order posts the numbered luxury work
+        // plan PINNED in the chat (Telegram-style) before work
+        // starts; steps check off on real evidence only.
+        if (att == null && !internalSystem &&
+            crow187IsAppOrder(text, messages.takeLast(8)
+                .joinToString("\n") { it.text })) {
+            val u196 = crow187Understand(text, messages.takeLast(8)
+                .joinToString("\n") { it.text })
+            val plan196 = Crow196Plan(
+                id = "plan-" + System.currentTimeMillis(),
+                goal = text, appName = u196.appName)
+            store.plan196 = plan196
+            for (i in messages.indices)
+                if (messages[i].pinned)
+                    messages[i] = messages[i].copy(pinned = false)
+            messages.add(Msg("crow", crow196PlanText(plan196),
+                kind = "plan196", pinned = true,
+                planId = plan196.id))
+            persist()
+        }
         busy = true; activities.clear(); LiveWork.start(text)
         CrowTaskState.start(store, text)
         // 1.49: direct ordinary talk shows «يكتب» from the first
@@ -1258,6 +1329,13 @@ fun CrowApp() {
                                 screen = "computer" }
                         }
                     }
+                    // 1.96 Telegram-style pinned bar: the work
+                    // plan stays visible under the header; tap
+                    // jumps to its pinned message in the chat.
+                    store.plan196?.let { plan196 ->
+                        Crow196PinnedBar(plan196) {
+                            planJump196++ }
+                    }
                     if (crashLog.isNotBlank()) {
                         Card(Modifier.fillMaxWidth().padding(8.dp),
                             colors = CardDefaults.cardColors(containerColor = Color(0xFF2A0E18)),
@@ -1303,6 +1381,14 @@ fun CrowApp() {
                         LaunchedEffect(Unit) {
                             if (messages.isNotEmpty())
                                 listState.scrollToItem(messages.size - 1)
+                        }
+                        LaunchedEffect(planJump196) {
+                            if (planJump196 > 0) {
+                                val idx = messages.indexOfLast {
+                                    it.pinned }
+                                if (idx >= 0)
+                                    listState.animateScrollToItem(idx)
+                            }
                         }
                         LaunchedEffect(atBottom) {
                             if (atBottom) {
@@ -2141,7 +2227,8 @@ fun MessageBubble(m: Msg, userName: String = "",
             if (gallery172) Crow172Gallery(m) { menu = true }
             else if (m.file.isNotBlank())
                 AttachmentView(m) { menu = true }
-            if (m.text.isNotBlank()) RichText(if (mine) m.text else crow193CleanAgentText(m.text), onOpenLink,
+            if (m.kind == "plan196") Crow196PlanCard(m)
+            else if (m.text.isNotBlank()) RichText(if (mine) m.text else crow193CleanAgentText(m.text), onOpenLink,
                 if (mine) "" else userName)
             Row(Modifier.align(Alignment.End), verticalAlignment = Alignment.CenterVertically) {
                 Text(if (mine) "$time ✓✓" else time, color = Dim, fontSize = 10.sp)
@@ -2577,6 +2664,10 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
         Spacer(Modifier.height(16.dp))
         Crow162SettingsSection("👤", "Identity",
             crow194SettingsDescription("Identity"), initiallyExpanded = true) {
+        // 1.96 item 5: luxurious Identity card.
+        Crow195LuxuryPanel("هويتك عند الغراب",
+            if (store.userName.isNotBlank()) "محفوظة" else "غير محفوظة",
+            store.userName.isNotBlank()) {
         OutlinedTextField(userName, { userName = it },
             Modifier.fillMaxWidth(),
             label = { Text("اسمك") }, singleLine = true)
@@ -2589,11 +2680,16 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
         }, modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(
                 containerColor = Blood)) { Text("حفظ الاسم") }
+        }
         Crow193InlineNote(notes193["identity"].orEmpty())
         }
         Crow162SettingsSection("🧠", "Crow Mind",
             crow194SettingsDescription("Crow Mind"),
             initiallyExpanded = true) {
+        // 1.96 item 5: luxurious Crow Mind card.
+        Crow195LuxuryPanel("عقل الغراب",
+            if (store.secrets.has("azure_key")) "مختوم ومشفر" else "غير مكتمل",
+            store.secrets.has("azure_key")) {
         OutlinedTextField(azureEndpoint, { azureEndpoint = it }, Modifier.fillMaxWidth(),
             label = { Text("نقطة النهاية (Endpoint)") },
             placeholder = { Text("الرابط الكامل لنقطة النهاية", color = Dim) },
@@ -2628,10 +2724,18 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
                     azureKey.ifBlank { store.secrets.get("azure_key") }, model))
             }
         }) { Text("اختبار الاتصال") }
+        }
         Crow193InlineNote(notes193["mind"].orEmpty())
         }
         Crow162SettingsSection("👁️", "Vision",
             crow194SettingsDescription("Vision")) {
+        // 1.96 item 5: luxurious Vision card.
+        Crow195LuxuryPanel("رؤية الغراب",
+            when (store.visionSupport) {
+                "supported" -> "مدعومة ✓"
+                "unsupported" -> "غير مدعومة"
+                else -> "لم تُختبر بعد" },
+            store.visionSupport == "supported") {
         Text("الرؤية قدرة مستقلة عن نموذج النص: إن كان النموذج يدعم الصور فتُترك فارغة، " +
             "وإلا تُدخل نقطة نهاية نموذج الرؤية واسمه ومفتاحه هنا. تُحفظ مشفرة، " +
             "ويتحقق اختبار الرؤية من التوافق بصورة صغيرة دون افتراض.",
@@ -2670,6 +2774,7 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
                 }
             }) { Text("اختبار الرؤية") }
         }
+        }
         Crow193InlineNote(notes193["vision"].orEmpty())
         }
         Crow162SettingsSection("🐙", "GitHub Link",
@@ -2689,7 +2794,7 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
         }
         var proactive by remember { mutableStateOf(store.proactive) }
         Crow195ConsentRow("وعي الغراب ومبادرته",
-            "يبادر بالمراسلة عند بقاء مهمة معلّقة، ويقترح أفكاراً مستمدة من الطلبات الأخيرة عبر إشعارات مدروسة (مرتين يومياً كحد أقصى، مع سكون من الحادية عشرة ليلاً حتى الثامنة صباحاً).",
+            "يبادر بالمراسلة عند بقاء مهمة معلّقة، ويقترح أفكاراً مستمدة من الطلبات الأخيرة عبر إشعارات مدروسة (ثماني مرات يومياً كحد أقصى، مع سكون من الحادية عشرة ليلاً حتى الثامنة صباحاً).",
             proactive) {
             proactive = it; store.proactive = it
             note193("consent", if (it) "وعي الغراب ومبادرته مفعّلة ✓" else "وعي الغراب ومبادرته معطّلة")
@@ -2769,6 +2874,9 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
         }
         Crow162SettingsSection("🔗", "Social Tokens",
             crow194SettingsDescription("Social Tokens")) {
+        // 1.96 item 5: luxurious Social Tokens card.
+        Crow195LuxuryPanel("رموز منصات التواصل",
+            "مختومة ومشفرة", true) {
         Text("رموز الوصول الشخصية فقط، تُحفظ مشفرة ولا تظهر مطلقاً، وبها يستخدم الغراب واجهات تيليغرام وX وواتساب بدلاً من التصفح اليدوي. يُترك غير المطلوب فارغاً.",
             color = Dim, fontSize = 12.sp)
         var tgToken by remember { mutableStateOf("") }
@@ -2798,10 +2906,15 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
             note193("social", "حُفظت رموز التواصل مشفرة ✓")
         }, colors = ButtonDefaults.buttonColors(containerColor = Blood),
             modifier = Modifier.padding(top = 8.dp)) { Text("حفظ الرموز") }
+        }
         Crow193InlineNote(notes193["social"].orEmpty())
         }
         Crow162SettingsSection("📁", "Device Files",
             crow194SettingsDescription("Device Files")) {
+        // 1.96 item 5: luxurious Device Files card.
+        Crow195LuxuryPanel("ملفات الجهاز",
+            if (store.secrets.has("device_tree_uri")) "مجلد ممنوح" else "لا مجلد ممنوح",
+            store.secrets.has("device_tree_uri")) {
         Text("يُختار مجلد واحد من الجهاز يُمنح الغراب صلاحية قراءته (صور ومستندات ومشاريع)؛ ولا يصل إلى أي شيء خارجه، ويمكن إلغاء المنح من إعدادات أندرويد.",
             color = Dim, fontSize = 12.sp)
         val ctxSettings = LocalContext.current
@@ -2822,10 +2935,14 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
             modifier = Modifier.padding(top = 8.dp)) {
             Text(if (store.secrets.has("device_tree_uri"))
                 "تغيير مجلد الجهاز الممنوح" else "اختيار مجلد من الجهاز") }
+        }
         Crow193InlineNote(notes193["files"].orEmpty())
         }
         Crow162SettingsSection("🔑", "Model Keys",
             crow194SettingsDescription("Model Keys")) {
+        // 1.96 item 5: luxurious Model Keys card.
+        Crow195LuxuryPanel("مفاتيح النماذج",
+            "مختومة ومشفرة", true) {
         Text("تُلصق مفاتيح DeepSeek أو Gemini أو Qwen أو OpenAI هنا عند توفرها؛ تُحفظ مشفرة ولا تظهر مطلقاً، وبها يستشير الغراب النموذج مباشرة دون تصفح. يُترك غير المتوفر فارغاً، ودونها تتم الاستشارة عبر صفحات النماذج.",
             color = Dim, fontSize = 12.sp)
         var dsKey by remember { mutableStateOf("") }
@@ -2851,10 +2968,15 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
             note193("keys", "حُفظت مفاتيح API النماذج مشفرة ✓")
         }, colors = ButtonDefaults.buttonColors(containerColor = Blood),
             modifier = Modifier.padding(top = 8.dp)) { Text("حفظ مفاتيح النماذج") }
+        }
         Crow193InlineNote(notes193["keys"].orEmpty())
         }
         Crow162SettingsSection("🎨", "Media Key",
             crow194SettingsDescription("Media Key")) {
+        // 1.96 item 5: luxurious Media Key card.
+        Crow195LuxuryPanel("مفتاح الوسائط",
+            if (store.secrets.has("media_key")) "مختوم ومشفر" else "المجاني يعمل",
+            store.secrets.has("media_key")) {
         Text("تتوفر أكثر من عشرين أداة للصور والفيديو بتبديل تلقائي. دون مفتاح يُستخدم المجاني المتاح، " +
             "وعند إضافة مفتاح مجاني واحد (pollinations أو zhipu أو siliconflow أو together أو fal أو huggingface أو cloudflare:account) " +
             "تصبح الصور أسرع وأكثر استقراراً. يُحفظ المفتاح مشفراً.", color = Dim, fontSize = 12.sp)
@@ -2873,6 +2995,7 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
             mediaKey = ""; note193("media", "حُفظ مفتاح الوسائط مشفراً ✓")
         }, colors = ButtonDefaults.buttonColors(containerColor = Blood),
             modifier = Modifier.padding(top = 8.dp)) { Text("حفظ مفتاح الوسائط") }
+        }
         Crow193InlineNote(notes193["media"].orEmpty())
         }
         if (crash.isNotBlank()) {
@@ -2883,7 +3006,10 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
         }
         Crow162SettingsSection("🩸", "Crow Skills",
             crow194SettingsDescription("Crow Skills")) {
+        // 1.96 item 5: luxurious Crow Skills card.
+        Crow195LuxuryPanel("مهارات الغراب", "قابلة للتعديل", true) {
         SkillsSection(store)
+        }
         }
     }
 }

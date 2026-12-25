@@ -79,7 +79,9 @@ fun crow161Score(c: Crow161Candidate, keywords: String,
     // keywords must really appear in the project itself.
     if (matched * 2 < tokens.size) return -1
     var score = matched * 40
-    score += minOf(60, (Math.log10(c.stars + 1.0) * 20).toInt())
+    // 1.96 (آرام: «يستخدم قوالب من مستودعات فخمة»): luxury
+    // ranking — loved, design-led repos outrank bare ones.
+    score += crow196LuxuryRepoBonus(c)
     val year = c.pushedAt.take(4).toIntOrNull() ?: 0
     score += when {
         year >= currentYear -> 30

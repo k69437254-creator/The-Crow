@@ -702,6 +702,7 @@ fun crow193BrandName(categorySlug: String): String = when (categorySlug) {
     "kids" -> "Kidora"
     "game" -> "Playora"
     "video" -> "Vireo"
+    "dreams" -> "Somnia"
     else -> "Velora"
 }
 

@@ -99,6 +99,11 @@ val CROW187_CATEGORIES = listOf(
         "موسيقى الغراب", "music player", "music",
         "المكتبة،المشغل،قوائم التشغيل،المفضلة",
         "تشغيل وإيقاف وتقديم،قوائم تشغيل محفوظة،بحث،مفضلة"),
+    c187Cat("احلام|حلم|تفسير الاحلام|dream|dreams",
+        "أحلام الغراب", "dream interpretation journal diary",
+        "dreams",
+        "حلم الليلة،تفسير الحلم،مذكرة الأحلام،الرموز،الإعدادات",
+        "كتابة الحلم وحفظه،تفسير بالرموز والمعاني،بحث في الأحلام السابقة،مفضلة محفوظة،حالات فارغة مصممة"),
     c187Cat("صور|معرض|gallery|photo",
         "معرض الغراب", "photo gallery", "gallery",
         "الصور،الألبومات،المفضلة",
@@ -209,14 +214,18 @@ fun crow187IsAppOrder(text: String,
         return false
     if (raw.contains('?') && !c187Has(t, "سوي", "اصنع",
             "ابني", "انشئ", "انشي")) return false
-    val verb = c187Has(t, "سوي", "اصنع", "انشئ", "انشي",
-        "ابني", "ابن ", "صمم", "برمج", "جهز", "اعمل",
-        "اريد", "ريد ", "ابي", "بدي", "عايز", "ابغي",
+    // 1.96 (آرام live): «قم بصنع تطبيق أحلام فخم» matched NO
+    // verb («بصنع» is not «اصنع») and fell to clarifying
+    // questions. Every form of the creation-verb class counts.
+    val verb = c187Has(t, "سوي", "صنع", "نشئ", "انشاء",
+        "ابني", "ابن ", "بني", "صمم", "برمج", "جهز", "اعمل",
+        "قم ب", "قوم ب", "طور", "اخترع", "نفذ", "ابدأ ب",
+        "ابدا ب", "اريد", "ريد ", "ابي", "بدي", "عايز", "ابغي",
         "احتاج", "خلينا نسوي", "يلا نسوي", "create", "build",
         "make", "develop", "design")
     // Installing an existing app is its own path, not a build.
     if (c187Has(t, "ثبت", "نزل", "حمل") && !c187Has(t,
-            "اصنع", "سوي", "ابني", "انشئ", "انشي", "صمم",
+            "صنع", "سوي", "ابني", "نشئ", "صمم",
             "برمج", "create", "build")) return false
     val appNoun = c187Has(t, "تطبيق", "ابلكيشن", "برنامج",
         "مشروع") || Regex("\\b(app|application|apk)\\b")

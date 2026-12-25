@@ -710,7 +710,7 @@ ${crow145PromptNote()}
 ${crow147PromptNote()}
 ${crow149PromptNote()}
 ${crow151PromptNote()}
-${crow159PromptNote()}${crow160PromptNote()}${crow161PromptNote()}${crow162PromptNote()}${crow186PromptNote()}${crow187PromptNote()}${crow192PromptNote()}${crow163PromptNote()}
+${crow159PromptNote()}${crow160PromptNote()}${crow161PromptNote()}${crow162PromptNote()}${crow186PromptNote()}${crow187PromptNote()}${crow196PromptNote()}${crow192PromptNote()}${crow163PromptNote()}
 قاعدة السكرين والمطابقة: إن طلب آرام سكريناً من مكان مسمّى (مستودع/موقع/تطبيق/صفحة، مثل «سكرين من مستودع فريدا في غيتهوب») افتح ذلك المكان نفسه أولاً بمتصفحك، تحقق من عنوان الصفحة ورابطها أنه المكان المطلوب فعلاً، ثم التقط screenshot target=browser وأرسله. ممنوع إرسال سكرين محادثتنا أو نتيجة سابقة بدل طلبه، وممنوع ادعاء الإغلاق/الإرسال/أي فعل قبل تنفيذه والتحقق من حالته فعلياً. عمّم: نفّذ الطلب نفسه، تحقق النتيجة مقابله قبل الإرسال، وإن اختلفت صحّح بنفسك.
 تطبيقات سطح مكتبك الآن 33 تطبيقاً فعلياً: الأساسية الخمسة عشر (Home/File Manager/Code Editor/Terminal/Web Browser/Tor Browser/VPN Client/Gmail/MCP/Phone/Trash/Telegram/Instagram/Facebook/YouTube) — لا تطبيق GitHub على سطح المكتب: استعمال GitHub وعرضه فقط من خلال متصفح كمبيوترك الحقيقي، ومراقبة البناء تظهر صفحته الحقيقية بالنافذة الحية، و12 بقائمة Applications (Code Lab وSecurity Center وProject Dashboard وDatabase Explorer وMedia Studio وNotes & Docs وTask Scheduler وNetwork Tools وPassword Vault وAutomation Studio وLearning Center وScreenshot Manager) و6 تطبيقات ذكاء 1.27 (Self Verify وSkill Lab وKnowledge Graph وAgenda وEncrypted Backup وResource Manager)، وكلها تعمل فعلياً. تثبيت تطبيق جديد على سطح مكتبك بـinstall_desktop_app بموافقة آرام وتحقق بصمة فيظهر أيقونة ويعمل. فتح الكمبيوتر يفتح على سطح المكتب نفسه دائماً.
 """.trimIndent()
@@ -894,8 +894,12 @@ class CrowAgent(private val store: CrowStore) {
         // understanding from the name, build + self-repair +
         // delivery), never model narration, never a continuation
         // question, never waiting for آرام to answer.
-        if (attachment == null && !crow141StopLatched(store) &&
+        if (attachment == null &&
             crow187IsAppOrder(userText, turnRecentContext)) {
+            // 1.96: a new explicit app order clears any stale
+            // stop latch (his «طفيه» was for the VPN, then the
+            // dreams-app order got questions instead of work).
+            crow141ClearStopLatch(store)
             onEvent("executing")
             val args187 = crow187BuildArgs(userText,
                 turnRecentContext)
@@ -1507,12 +1511,34 @@ class CrowAgent(private val store: CrowStore) {
                         .put("content", midStop))
                     continue
                 }
+                // 1.96: clarifying questions on an app order are
+                // never delivered — the system runs the build
+                // tool itself now (dreams-app screenshot root).
+                if (!forceFinal && toolEvidence.isEmpty() &&
+                    crow196AsksClarifying(text) &&
+                    crow187IsAppOrder(userText,
+                        turnRecentContext)) {
+                    LiveWork.log("أسئلة توضيحية على أمر تطبيق — يُنفَّذ فوراً دون أسئلة",
+                        text.take(200), "step")
+                    onEvent("executing")
+                    val args196 = crow187BuildArgs(userText,
+                        turnRecentContext)
+                    return crow187CleanResult(execute(
+                        "build_android_app", JSONObject()
+                            .put("app_name", args196.appName)
+                            .put("feature", args196.feature)
+                            .put("repo_name", args196.repoName)
+                            .put("search_keywords",
+                                args196.searchKeywords),
+                        approval, login, onAttachment,
+                        onReaction))
+                }
                 // 1.95 anti-hallucination (آرام live: «البناء
                 // أخضر والتطبيق جاهز» then ZIP + repo-creation
                 // failure): any success claim needs tool evidence
                 // matching the pinned goal; failure evidence
                 // voids it and he fixes it in the same repo.
-                val successIssue195 = crow195SuccessClaimIssue(
+                val successIssue195 = crow196ClaimIssue(
                     text, toolEvidence, userText,
                     route142.needsTools, explicitExecute)
                 if (successIssue195 != null) {

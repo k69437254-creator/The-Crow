@@ -4018,4 +4018,86 @@ class CrowTest {
             "تمام يا سيدي، شلونك اليوم؟", emptyList(),
             "شلونك", false, false) == null)
     }
+
+    @Test fun crow196Batch() {
+        // Item 1: آرام's exact order executes, never questions.
+        assertTrue(crow187IsAppOrder("قم بصنع تطبيق أحلام فخم"))
+        assertTrue(crow187IsAppOrder("قوم ببناء تطبيق خرائط"))
+        assertTrue(crow187IsAppOrder("تطبيق أحلام فخم بكل المميزات نفذ"))
+        assertTrue(crow149MayResume("قم بصنع تطبيق أحلام فخم"))
+        // Dreams understood professionally, luxury brand, no crow name.
+        val u = crow187Understand("قم بصنع تطبيق أحلام فخم")
+        assertEquals("dreams", u.category)
+        assertEquals("Somnia", u.appName)
+        assertTrue(u.searchKeywords.contains("dream"))
+        // Repair never stops at one attempt.
+        assertTrue(crow196RepairStrategies().size >= 4)
+        assertEquals("log-patch", crow196RepairStrategies().first())
+        // Item 2: proactive 8/day.
+        assertEquals(8, CROW196_PROACTIVE_DAILY)
+        // Item 3: hallucination forbidden outright.
+        assertTrue(crow196AsksClarifying(
+            "شلون تطبيق أحلام فخم؟ عطني تفاصيل أكثر: " +
+                "تطبيق موبايل ولا موقع؟ شنو فكرة التطبيق بالضبط؟"))
+        assertTrue(crow196ClaimIssue(
+            "شلون تريده؟ عطني المواصفات؟", emptyList(),
+            "قم بصنع تطبيق أحلام فخم", true, true) != null)
+        assertTrue(crow196ClaimIssue("رفعته يا سيدي",
+            emptyList(), "اصنع تطبيق متجر", true, true) != null)
+        assertTrue(crow196ClaimIssue("البناء أخضر والتطبيق جاهز",
+            listOf("Repository creation failed HTTP 422"),
+            "اصنع تطبيق أحلام", true, true) != null)
+        // Real proof passes; ordinary talk untouched.
+        assertTrue(crow196ClaimIssue("البناء أخضر والتطبيق جاهز",
+            listOf("conclusion: success " +
+                "https://github.com/x/somnia"),
+            "اصنع تطبيق أحلام", true, true) == null)
+        assertTrue(crow196ClaimIssue("تمام يا سيدي، شلونك؟",
+            emptyList(), "شلونك", false, false) == null)
+        // Item 4: luxurious repos outrank bare ones.
+        fun cand(stars: Int, forks: Int, desc: String,
+                 topics: List<String>) = Crow161Candidate(
+            "x/dream-app", desc, "Kotlin", stars, forks,
+            "2026-01-01", "MIT", false, false, 5000, "main",
+            "https://github.com/x/dream-app", topics)
+        val luxury = cand(2400, 300,
+            "Beautiful modern dream journal with material design",
+            listOf("android", "jetpack-compose", "material"))
+        val bare = cand(0, 0, "dream", listOf("android"))
+        assertTrue(crow196LuxuryRepoBonus(luxury) >
+            crow196LuxuryRepoBonus(bare) + 50)
+        assertTrue(crow161Score(luxury, "dream journal") >
+            crow161Score(bare, "dream journal"))
+        assertTrue(crow162SearchQueries("dream journal")
+            .first().contains("stars:>"))
+        // Item 6: pinned plan, strict sequence, held evidence.
+        val plan = Crow196Plan("plan-1",
+            "قم بصنع تطبيق أحلام فخم", "Somnia")
+        assertEquals(5, CROW196_PLAN_STEPS.size)
+        // Evidence for 2/3 arrives first: held, not shown.
+        assertTrue(plan.complete(2, "قالب فخم").isEmpty())
+        assertTrue(plan.complete(3, "بوابات جودة").isEmpty())
+        assertEquals(listOf(1, 2, 3, 4, 5), plan.remaining())
+        // Step 1 lands: 1,2,3 flush in sequence.
+        assertEquals(listOf(1, 2, 3),
+            plan.complete(1, "https://github.com/x/somnia"))
+        assertEquals(listOf(4, 5), plan.remaining())
+        val reply = crow196StepReply(plan, 3)
+        assertTrue(reply.contains("✓"))
+        assertTrue(reply.contains("المتبقي"))
+        assertTrue(reply.contains("4"))
+        // Duplicate completion never re-checks.
+        assertTrue(plan.complete(3, "again").isEmpty())
+        plan.complete(4, "كوميت واحد")
+        assertEquals(listOf(5), plan.complete(5, "APK سُلّم"))
+        assertTrue(plan.finished)
+        val text = crow196PlanText(plan)
+        assertTrue(text.contains("خطة العمل المثبتة"))
+        assertTrue(text.contains("✓ 5."))
+        assertTrue(text.contains("اكتملت الخطة كلها"))
+        // Plan state round-trips through persistence JSON.
+        val back = Crow196Plan.fromJson(plan.toJson())
+        assertTrue(back != null && back.finished &&
+            back.done.size == 5)
+    }
 }

@@ -25,7 +25,11 @@ data class Msg(val role: String, val text: String, val time: Long = System.curre
                // 1.72 grouped attachments (several images at once).
                // Defaults keep every old chat.json readable unchanged.
                val files: List<String> = emptyList(),
-               val mimes: List<String> = emptyList())
+               val mimes: List<String> = emptyList(),
+               // 1.96 pinned work-plan message (Telegram-style).
+               // Defaults keep every old chat.json readable.
+               val pinned: Boolean = false,
+               val planId: String = "")
 
 /** Secrets are encrypted with an AndroidKeyStore AES-GCM key; never written in code or plain prefs. */
 class SecretStore(ctx: Context) {
@@ -110,7 +114,8 @@ class CrowStore(ctx: Context) {
                     o.optJSONArray("files")?.let { a ->
                         List(a.length()) { a.optString(it) } } ?: emptyList(),
                     o.optJSONArray("mimes")?.let { a ->
-                        List(a.length()) { a.optString(it) } } ?: emptyList()) }
+                        List(a.length()) { a.optString(it) } } ?: emptyList(),
+                    o.optBoolean("pinned"), o.optString("planId")) }
         } catch (e: Exception) { mutableListOf() }
     }
     @Synchronized fun saveChat(msgs: List<Msg>) {
@@ -121,7 +126,9 @@ class CrowStore(ctx: Context) {
                     .put("reaction", it.reaction)
                     .put("quote", it.quote).put("quoteRole", it.quoteRole)
                     .put("files", JSONArray(it.files))
-                    .put("mimes", JSONArray(it.mimes))) }
+                    .put("mimes", JSONArray(it.mimes))
+                    .put("pinned", it.pinned)
+                    .put("planId", it.planId)) }
             val tmp = File(chatFile.parentFile, "chat.json.tmp")
             tmp.writeText(arr.toString())
             if (!tmp.renameTo(chatFile)) { chatFile.writeText(arr.toString()); tmp.delete() }
@@ -324,6 +331,16 @@ class CrowStore(ctx: Context) {
         get() = prefs.getString("locked_repo_194", "") ?: ""
         set(v) { prefs.edit().putString("locked_repo_194", v)
             .apply() }
+    /** 1.96 pinned work plan state (steps checked on evidence). */
+    var plan196: Crow196Plan?
+        get() = prefs.getString("plan_196", "")
+            ?.takeIf { it.isNotBlank() }
+            ?.let { Crow196Plan.fromJson(it) }
+        set(v) {
+            if (v == null) prefs.edit().remove("plan_196").apply()
+            else prefs.edit().putString("plan_196", v.toJson())
+                .apply()
+        }
     val openTaskPhase: String get() = prefs.getString("open_task_phase", "") ?: ""
     val openTaskAt: Long get() = prefs.getLong("open_task_at", 0)
     val openTaskProgressAt: Long get() = prefs.getLong("open_task_progress_at", 0)

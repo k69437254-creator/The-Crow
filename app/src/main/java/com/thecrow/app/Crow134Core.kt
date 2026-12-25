@@ -982,7 +982,7 @@ fun crow134PendingDecision(
     val today = Calendar.getInstance().get(Calendar.DAY_OF_YEAR)
     val countToday = if (store.proactiveDay == today)
         store.proactiveCount else 0
-    if (countToday >= 2) return skip("بلغ حد إشعارين باليوم")
+    if (countToday >= CROW196_PROACTIVE_DAILY) return skip("بلغ حد 8 إشعارات باليوم")
 
     // The one owed task, most authoritative source first.
     val (task, since, lastProgress) = when {

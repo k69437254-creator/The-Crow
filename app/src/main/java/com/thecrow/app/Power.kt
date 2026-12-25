@@ -1183,12 +1183,31 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
             crow194DesignProblems(planned) +
             fbPreflight.problems
         upstream = null
-        if (problems.isNotEmpty())
+        if (problems.isNotEmpty()) {
+            Crow196PlanBridge.failed(store,
+                "بوابة الجودة رفضت الأساس والقالب معاً: " +
+                    problems.joinToString("؛ "))
             return "تعذّر بناء تطبيق «$appName» بصدق: بوابة الجودة " +
                 "رفضت الأساس الجاهز والقالب المثبت معاً " +
                 "(${problems.joinToString("؛ ")}). لم أسلّم قالباً " +
                 "فارغاً ولم أرفع شيئاً ناقصاً."
+        }
     }
+    // 1.96 pinned plan: files built from ready templates (2)
+    // and verified professional/luxurious (3) — real evidence,
+    // held by the plan engine until step 1 lands in sequence.
+    Crow196PlanBridge.stepDone(store, 2,
+        if (upstream != null)
+            "قالب جاهز من مستودع فخم ${upstream.candidate.fullName} " +
+                "★${upstream.candidate.stars} برخصة " +
+                "${upstream.candidate.licenseSpdx}، عُدّل بهويتنا " +
+                "ورخصته ومصدره ظاهران"
+        else "لا قالب مرخّص مناسب بعد بحث واسع — بُني من " +
+            "القالب المثبت الكامل بصدق دون اختلاق مصدر")
+    Crow196PlanBridge.stepDone(store, 3,
+        "اجتاز بوابات الغرض والجودة والتصميم: وظائف حقيقية " +
+            "للفكرة، أيقونات مرسومة، خط عربي، تصميم فخم، " +
+            "دون أزرار ميتة")
     val zip = run {
         val stamp = System.currentTimeMillis()
         val dir = File(store.computer,
@@ -1314,6 +1333,8 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
         val raceExists = createCode == 422 &&
             github.apiRaw("GET", "/repos/$login/$repo").first == 200
         if (createCode != 201 && !raceExists) {
+            Crow196PlanBridge.failed(store,
+                "إنشاء المستودع $repo فشل HTTP $createCode")
             crow192MarkRepo(store, identity192, "create_failed")
             return "صنعت مشروع «$appName» وأرسلته ZIP، لكن إنشاء مستودع " +
                 "«$repo» فشل (HTTP $createCode): " +
@@ -1322,6 +1343,10 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
                 "الفشل وكرر بنفس المستودع «$repo» حرفياً.]"
         }
     }
+    // 1.96 pinned plan step 1: the ONE repo exists, verified.
+    Crow196PlanBridge.stepDone(store, 1,
+        "المستودع الواحد https://github.com/$login/$repo " +
+            "موجود ومثبت لهذا التطبيق وحده")
     val (jarCode, jarBytes) = Http.bytes(
         "https://raw.githubusercontent.com/gradle/gradle/v8.9.0/gradle/wrapper/gradle-wrapper.jar")
     if (jarCode in 200..299 && jarBytes.size > 10_000)
@@ -1331,17 +1356,32 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
     planned.forEach { (path, content) -> filesObj.put(path, content) }
     val pushed = githubPushOneCommit(store, login, repo, "main",
         "Crow built app: complete project in one commit", filesObj.toString())
-    if (!pushed.contains("كوميتاً واحداً"))
+    if (!pushed.contains("كوميتاً واحداً")) {
+        Crow196PlanBridge.failed(store, "الرفع تعثّر: $pushed")
         return "المشروع مكتمل ومتحقق منه لكن الرفع تعثّر: $pushed " +
             "إن كان الرفض بصلاحية workflow فأعد ربط GitHub من الإعدادات."
+    }
+    // 1.96 pinned plan step 4: pushed in one complete commit.
+    Crow196PlanBridge.stepDone(store, 4,
+        "رُفع المشروع كاملاً بكوميت واحد إلى " +
+            "https://github.com/$login/$repo")
     // 1.48 self-repair loop: watch, read the real log on failure,
     // patch ALL causes in one commit, watch again — until green
     // or attempts exhausted. Never ask آرام «أستمر؟».
     val token = store.secrets.get("github_token")
     var runId = 0L; var conclusion = ""; var attempt = 0
     suspend fun watchAndRepair(files: MutableMap<String, String>) {
+        // 1.96 (آرام live): build failed after ONE self-repair
+        // attempt because an empty log patch broke the loop.
+        // Repair now escalates strategies until green: log
+        // patch -> proven luxury template -> proven plain
+        // template -> (original upstream handled by caller) ->
+        // proven template again. Never one attempt then stop,
+        // never a question, same repo throughout.
         attempt = 0
-        while (attempt < 5) {
+        val strategies = crow196RepairStrategies()
+        var strategyIdx = 0
+        while (attempt < 8) {
             attempt++
             val deadline = System.currentTimeMillis() + 12 * 60 * 1000
             conclusion = ""
@@ -1359,7 +1399,19 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
                     conclusion = run.optString("conclusion"); break
                 }
             }
-            if (conclusion == "success" || conclusion.isBlank()) break
+            if (conclusion == "success") break
+            if (conclusion.isBlank()) {
+                // Still building past the watch window: keep
+                // watching in the same repair ladder instead of
+                // giving up and reporting a non-result.
+                if (attempt < 8) {
+                    LiveWork.log("البناء ما زال يعمل",
+                        "أواصل مراقبته بنفس المستودع دون توقف",
+                        "step")
+                    continue
+                }
+                break
+            }
             val log = try { githubActionsLog(store, login, repo, runId) }
                 catch (e: Throwable) { "" }
             try {
@@ -1369,17 +1421,62 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
                     "$runId $conclusion attempt $attempt\n" +
                     log.take(2000) + "\n", Charsets.UTF_8)
             } catch (e: Throwable) { }
-            val patch = crow159RepairPatch(log, files)
-            if (patch.isEmpty() || attempt >= 5) break
+            // Pick the next strategy that yields a real change.
+            var patch: Map<String, String> = emptyMap()
+            var usedStrategy = ""
+            while (strategyIdx < strategies.size &&
+                patch.isEmpty()) {
+                val strategy = strategies[strategyIdx++]
+                patch = when (strategy) {
+                    "log-patch" -> crow159RepairPatch(log, files)
+                    "proven-template" -> {
+                        val tpl = androidProjectFiles(appName,
+                            feature).toMutableMap()
+                        val pf = crow159Preflight(tpl)
+                        val enh = crow193Enhance(pf.files, appName).toMutableMap()
+                        // Keep attribution/licenses visible.
+                        files.filterKeys {
+                            it == "CROW_NOTICE.md" ||
+                                it.startsWith("licenses/") }
+                            .forEach { (k, v) -> enh[k] = v }
+                        enh.filter { (k, v) -> files[k] != v }
+                    }
+                    "proven-template-plain" -> {
+                        val tpl = androidProjectFiles(appName,
+                            feature).toMutableMap()
+                        val pf = crow159Preflight(tpl).files
+                            .toMutableMap()
+                        files.filterKeys {
+                            it == "CROW_NOTICE.md" ||
+                                it.startsWith("licenses/") }
+                            .forEach { (k, v) -> pf[k] = v }
+                        pf.filter { (k, v) -> files[k] != v }
+                    }
+                    else -> emptyMap() // original-upstream: caller
+                }
+                if (patch.isNotEmpty()) usedStrategy = strategy
+            }
+            if (patch.isEmpty()) break
             files.putAll(patch)
             val patchObj = JSONObject()
             patch.forEach { (path, content) -> patchObj.put(path, content) }
             val repushed = githubPushOneCommit(store, login, repo, "main",
-                "Crow self-repair build failure (attempt $attempt)",
+                "Crow self-repair build failure (attempt $attempt, $usedStrategy)",
                 patchObj.toString())
-            if (!repushed.contains("كوميتاً واحداً")) break
+            if (!repushed.contains("كوميتاً واحداً")) {
+                // Push itself failed: retry once after a pause
+                // before conceding — transient, not a verdict.
+                kotlinx.coroutines.delay(15000)
+                val retry = githubPushOneCommit(store, login, repo,
+                    "main",
+                    "Crow self-repair build failure (attempt $attempt retry)",
+                    patchObj.toString())
+                if (!retry.contains("كوميتاً واحداً")) break
+            }
             LiveWork.log("يصلح فشل البناء بنفسه",
-                "محاولة $attempt على $login/$repo من سجل CI الحقيقي", "step")
+                "محاولة $attempt ($usedStrategy) على $login/$repo " +
+                    "من سجل CI الحقيقي — لا يتوقف عند محاولة واحدة",
+                "step")
         }
     }
     watchAndRepair(planned)
@@ -1415,6 +1512,9 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
         }
     }
     if (conclusion != "success") {
+        Crow196PlanBridge.failed(store,
+            "البناء انتهى بـ${conclusion.ifBlank { "مهلة" }} " +
+                "بعد $attempt محاولات إصلاح باستراتيجيات متصاعدة")
         crow192MarkRepo(store, identity192,
             if (conclusion.isBlank()) "building" else "build_failed")
         return "المشروع مرفوع إلى https://github.com/$login/$repo والبناء " +
@@ -1459,6 +1559,11 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
     val built = apk ?: return "نجح البناء لكن الأرتيفاكت بلا APK داخله. البناء: " +
         "https://github.com/$login/$repo/actions/runs/$runId"
     onAttachment(CreatedMedia(built, "file", ""))
+    // 1.96 pinned plan step 5: build proven, APK delivered.
+    Crow196PlanBridge.stepDone(store, 5,
+        "البناء نجح حرفياً https://github.com/$login/$repo" +
+            "/actions/runs/$runId والـAPK " +
+            "(${built.length() / 1024}KB) سُلّم هنا")
     val sourceNote = if (upstream == null) "" else
         " بنيته على تطبيق جاهز مفتوح المصدر " +
             "${upstream.candidate.fullName} (رخصة " +

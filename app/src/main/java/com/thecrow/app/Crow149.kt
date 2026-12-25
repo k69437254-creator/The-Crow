@@ -61,6 +61,10 @@ fun crow149MayResume(text: String, recent: String = "",
     if (crow141IsStopRequest(text)) return false
     if (crow144ProgressQuestion(text)) return false
     if (crow144ExplicitExecuteOrder(text, recent)) return true
+    // 1.96: an app order is a NEW explicit order — a stale stop
+    // latch (e.g. «طفيه» meant for the VPN) never swallows it
+    // into clarifying questions (آرام's dreams-app screenshot).
+    if (crow187IsAppOrder(text, recent)) return true
     if (crow141ExplicitNewConversationOrder(text)) return true
     if (explicitComputerRequest(text)) return true
     // Questions are talk, not orders («ليش توقفت؟» / «شنو هذا؟»).
@@ -71,6 +75,7 @@ fun crow149MayResume(text: String, recent: String = "",
     // Imperative task verbs, any dialect/language form of the class.
     val imperative = listOf(
         "افتح", "ابحث", "دور", "فتش", "سوي", "سو", "نفذ", "ابني",
+        "قم", "اصنع", "صنع", "انشئ",
         "ابن", "اصلح", "صلح", "ارسل", "راسل", "حاور", "ناقش",
         "شغل", "نزل", "حمل", "اكتب", "اقرا", "افحص", "تحقق",
         "تاكد", "جيب", "اعمل", "انشئ", "صمم", "ترجم", "حلل",

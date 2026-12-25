@@ -172,6 +172,8 @@ fun crow162SearchQueries(keywords: String): List<String> {
     if (kw.isBlank()) return emptyList()
     val tokens = crow161Tokens(kw)
     val out = linkedSetOf(
+        // 1.96: luxurious repos first (stars), then widen.
+        "$kw android stars:>20",
         "$kw android language:Kotlin",
         "$kw android language:Dart",
         "$kw android language:Java",
