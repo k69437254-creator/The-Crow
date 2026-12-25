@@ -2153,8 +2153,11 @@ fun MessageBubble(m: Msg, userName: String = "",
             // بأقصى اليسار. الرسم والخط من نظام الهاتف الحر، لا أصول
             // Apple محمية منسوخة.
             val pop by animateFloatAsState(1f, tween(280), label = "reactionPop")
+            // 1.95 (item 5, آرام's video): badge travels WITH
+            // its message while swiping, never fixed in place.
             Box(Modifier.align(Alignment.BottomStart)
-                .offset(x = (-8).dp, y = 10.dp).zIndex(2f).scale(pop)
+                .offset(x = crow195ReactionOffsetDp(swipeDp164).dp,
+                    y = 10.dp).zIndex(2f).scale(pop)
                 .shadow(4.dp, CircleShape)
                 .clip(CircleShape)
                 .background(Color(0xFF26262E))
@@ -2676,83 +2679,92 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
         }
         Crow162SettingsSection("🛡️", "Consent",
             crow194SettingsDescription("Consent")) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("الموافقة التلقائية", fontWeight = FontWeight.Bold, color = Bone)
-                Text("عند التفعيل ينفّذ الغراب الإجراءات الحساسة مباشرة دون بطاقة موافقة؛ وعند التعطيل تظهر البطاقة بجميع تفاصيل الإجراء والمحتوى والملفات قبل التنفيذ.",
-                    color = Dim, fontSize = 12.sp)
-            }
-            var approveAlways by remember { mutableStateOf(store.approveAlways) }
-            Switch(checked = approveAlways, onCheckedChange = {
-                approveAlways = it; store.approveAlways = it
-                note193("consent", if (it) "الموافقة التلقائية مفعّلة ✓" else "الموافقة التلقائية معطّلة — تظهر بطاقة الموافقة عند كل إجراء حساس")
-            })
+        // 1.95 item 3: luxurious consent card, animated switches.
+        var approveAlways by remember { mutableStateOf(store.approveAlways) }
+        Crow195ConsentRow("الموافقة التلقائية",
+            "عند التفعيل ينفّذ الغراب الإجراءات الحساسة مباشرة دون بطاقة موافقة؛ وعند التعطيل تظهر البطاقة بجميع تفاصيل الإجراء والمحتوى والملفات قبل التنفيذ.",
+            approveAlways) {
+            approveAlways = it; store.approveAlways = it
+            note193("consent", if (it) "الموافقة التلقائية مفعّلة ✓" else "الموافقة التلقائية معطّلة — تظهر بطاقة الموافقة عند كل إجراء حساس")
         }
-        Row(Modifier.fillMaxWidth().padding(top = 14.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("وعي الغراب ومبادرته", fontWeight = FontWeight.Bold, color = Bone)
-                Text("يبادر بالمراسلة عند بقاء مهمة معلّقة، ويقترح أفكاراً مستمدة من الطلبات الأخيرة عبر إشعارات مدروسة (مرتين يومياً كحد أقصى، مع سكون من الحادية عشرة ليلاً حتى الثامنة صباحاً).",
-                    color = Dim, fontSize = 12.sp)
-            }
-            var proactive by remember { mutableStateOf(store.proactive) }
-            Switch(checked = proactive, onCheckedChange = {
-                proactive = it; store.proactive = it
-                note193("consent", if (it) "وعي الغراب ومبادرته مفعّلة ✓" else "وعي الغراب ومبادرته معطّلة")
-                if (it) scheduleProactive(store.appContext)
-            })
+        var proactive by remember { mutableStateOf(store.proactive) }
+        Crow195ConsentRow("وعي الغراب ومبادرته",
+            "يبادر بالمراسلة عند بقاء مهمة معلّقة، ويقترح أفكاراً مستمدة من الطلبات الأخيرة عبر إشعارات مدروسة (مرتين يومياً كحد أقصى، مع سكون من الحادية عشرة ليلاً حتى الثامنة صباحاً).",
+            proactive) {
+            proactive = it; store.proactive = it
+            note193("consent", if (it) "وعي الغراب ومبادرته مفعّلة ✓" else "وعي الغراب ومبادرته معطّلة")
+            if (it) scheduleProactive(store.appContext)
         }
         Crow193InlineNote(notes193["consent"].orEmpty())
         }
         Crow162SettingsSection("📱", "Agent Phone",
             crow194SettingsDescription("Agent Phone")) {
-        Text("الرقم الحقيقي مع رمز الدولة (مثال: +964...). يُحفظ على الجهاز ويُستخدم لتعبئة نماذج تسجيل الدخول وإنشاء الحساب، ويُدخل رمز التحقق يدوياً. لا تُستخدم أرقام وهمية ولا يُتجاوز تحقق الرسائل النصية.",
-            color = Dim, fontSize = 12.sp)
+        // 1.95 item 2: luxurious phone card.
         var agentPhone by remember { mutableStateOf(store.agentPhone) }
+        Crow195LuxuryPanel("رقم هاتف الوكيل",
+            if (store.agentPhone.isNotBlank()) "محفوظ" else "غير محفوظ",
+            store.agentPhone.isNotBlank()) {
+        Text("الرقم الحقيقي مع رمز الدولة (مثال: +964...). يُحفظ على الجهاز ويُستخدم لتعبئة نماذج تسجيل الدخول وإنشاء الحساب، ويُدخل رمز التحقق يدوياً. لا تُستخدم أرقام وهمية ولا يُتجاوز تحقق الرسائل النصية.",
+            color = Dim, fontSize = 12.sp, lineHeight = 18.sp)
+        Spacer(Modifier.height(10.dp))
         OutlinedTextField(agentPhone, { agentPhone = it }, Modifier.fillMaxWidth(),
+            label = { Text("رقم الهاتف مع رمز الدولة") },
             placeholder = { Text("+9647xxxxxxxxx", color = Dim) }, singleLine = true)
-        Button(onClick = { store.agentPhone = agentPhone; note193("phone", "حُفظ رقم الهاتف ✓") },
-            colors = ButtonDefaults.buttonColors(containerColor = Blood),
-            modifier = Modifier.padding(top = 8.dp)) { Text("حفظ الرقم") }
+        Spacer(Modifier.height(12.dp))
+        Crow195LuxuryButton("حفظ الرقم", Modifier.fillMaxWidth()) {
+            store.agentPhone = agentPhone
+            note193("phone", "حُفظ رقم الهاتف ✓") }
+        }
         Crow193InlineNote(notes193["phone"].orEmpty())
         }
         Crow162SettingsSection("✉️", "Crow Mail",
             crow194SettingsDescription("Crow Mail")) {
-        Text("بريد Google مخصص للغراب. تُحفظ كلمة السر مشفرة عبر AndroidKeyStore ولا تظهر مطلقاً، ويستخدمه الغراب لتسجيل الدخول إلى المواقع؛ وعند طلب تحقق إضافي أو CAPTCHA تظهر نافذة لإكماله يدوياً دون تجاوز.",
-            color = Dim, fontSize = 12.sp)
+        // 1.95 item 1: luxurious mail card, two sealed panels.
         var agentEmail by remember { mutableStateOf(store.secrets.get("agent_email")) }
         var agentEmailPass by remember { mutableStateOf("") }
+        Crow195LuxuryPanel("بريد الغراب الخاص",
+            if (store.secrets.has("agent_email_pass")) "مختوم ومشفر" else "غير مكتمل",
+            store.secrets.has("agent_email_pass")) {
+        Text("بريد Google مخصص للغراب. تُحفظ كلمة السر مشفرة عبر AndroidKeyStore ولا تظهر مطلقاً، ويستخدمه الغراب لتسجيل الدخول إلى المواقع؛ وعند طلب تحقق إضافي أو CAPTCHA تظهر نافذة لإكماله يدوياً دون تجاوز.",
+            color = Dim, fontSize = 12.sp, lineHeight = 18.sp)
+        Spacer(Modifier.height(10.dp))
         OutlinedTextField(agentEmail, { agentEmail = it }, Modifier.fillMaxWidth(),
+            label = { Text("بريد الغراب") },
             placeholder = { Text("crow.agent@gmail.com", color = Dim) }, singleLine = true)
+        Spacer(Modifier.height(8.dp))
         OutlinedTextField(agentEmailPass, { agentEmailPass = it }, Modifier.fillMaxWidth(),
+            label = { Text("كلمة سر البريد") },
             placeholder = { Text(
                 if (store.secrets.has("agent_email_pass")) "كلمة السر محفوظة مشفرة — تُدخل جديدة للتغيير"
                 else "كلمة سر الإيميل", color = Dim) },
             singleLine = true,
             visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
-        Button(onClick = {
+        Spacer(Modifier.height(12.dp))
+        Crow195LuxuryButton("حفظ الإيميل", Modifier.fillMaxWidth()) {
             store.secrets.put("agent_email", agentEmail.trim())
             if (agentEmailPass.isNotBlank()) store.secrets.put("agent_email_pass", agentEmailPass)
-            agentEmailPass = ""; note193("mail", "حُفظ إيميل الغراب مشفراً ✓")
-        }, colors = ButtonDefaults.buttonColors(containerColor = Blood),
-            modifier = Modifier.padding(top = 8.dp)) { Text("حفظ الإيميل") }
-        Spacer(Modifier.height(10.dp))
-        Text("كلمة سر تطبيق Gmail (لقراءة الرسائل والأكواد مباشرة)", fontWeight = FontWeight.Bold, color = Bone)
-        Text("لا يقبل Google كلمة السر الاعتيادية عبر IMAP. من حساب الغراب: يُفعّل التحقق بخطوتين ثم تُنشأ كلمة سر تطبيق وتُلصق هنا؛ تُحفظ مشفرة ولا تظهر مطلقاً، وبها يقرأ الغراب رسائله ورموز التأكيد مباشرة دون متصفح.",
-            color = Dim, fontSize = 12.sp)
+            agentEmailPass = ""; note193("mail", "حُفظ إيميل الغراب مشفراً ✓") }
+        }
         var gmailAppPass by remember { mutableStateOf("") }
+        Crow195LuxuryPanel("كلمة سر تطبيق Gmail",
+            if (store.secrets.has("gmail_app_password")) "مختومة ومشفرة" else "غير محفوظة",
+            store.secrets.has("gmail_app_password")) {
+        Text("لقراءة الرسائل والأكواد مباشرة. لا يقبل Google كلمة السر الاعتيادية عبر IMAP. من حساب الغراب: يُفعّل التحقق بخطوتين ثم تُنشأ كلمة سر تطبيق وتُلصق هنا؛ تُحفظ مشفرة ولا تظهر مطلقاً، وبها يقرأ الغراب رسائله ورموز التأكيد مباشرة دون متصفح.",
+            color = Dim, fontSize = 12.sp, lineHeight = 18.sp)
+        Spacer(Modifier.height(10.dp))
         OutlinedTextField(gmailAppPass, { gmailAppPass = it }, Modifier.fillMaxWidth(),
+            label = { Text("كلمة سر التطبيق") },
             placeholder = { Text(
                 if (store.secrets.has("gmail_app_password")) "محفوظة مشفرة — تُدخل جديدة للتغيير"
                 else "App Password من حساب الغراب", color = Dim) },
             singleLine = true,
             visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
-        Button(onClick = {
+        Spacer(Modifier.height(12.dp))
+        Crow195LuxuryButton("حفظ كلمة سر التطبيق", Modifier.fillMaxWidth()) {
             if (gmailAppPass.isNotBlank())
                 store.secrets.put("gmail_app_password", gmailAppPass.replace(" ", ""))
-            gmailAppPass = ""; note193("mail", "حُفظت كلمة سر تطبيق Gmail مشفرة ✓")
-        }, colors = ButtonDefaults.buttonColors(containerColor = Blood),
-            modifier = Modifier.padding(top = 8.dp)) { Text("حفظ كلمة سر التطبيق") }
+            gmailAppPass = ""; note193("mail", "حُفظت كلمة سر تطبيق Gmail مشفرة ✓") }
+        }
         Crow193InlineNote(notes193["mail"].orEmpty())
         }
         Crow162SettingsSection("🔗", "Social Tokens",
@@ -2896,8 +2908,17 @@ fun GithubConnectCard(store: CrowStore, onNote: (String) -> Unit) {
     var manualToken by remember { mutableStateOf("") }
     var showManual by remember { mutableStateOf(false) }
     val clipboard = LocalClipboardManager.current
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel2),
-        shape = RoundedCornerShape(18.dp)) {
+    // 1.95 item 4: luxurious GitHub card frame.
+    Card(Modifier.fillMaxWidth()
+        .shadow(10.dp, RoundedCornerShape(20.dp),
+            ambientColor = Blood.copy(alpha = 0.4f),
+            spotColor = Blood.copy(alpha = 0.4f))
+        .border(1.dp, Brush.linearGradient(listOf(
+            Color(0xFFFF5C74).copy(alpha = 0.7f),
+            Blood.copy(alpha = 0.4f), Color(0xFF3D0A18))),
+            RoundedCornerShape(20.dp)),
+        colors = CardDefaults.cardColors(containerColor = Panel2),
+        shape = RoundedCornerShape(20.dp)) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Crow180ArtMedallion("🐙", 46, 36, 0.85f)
@@ -2912,17 +2933,17 @@ fun GithubConnectCard(store: CrowStore, onNote: (String) -> Unit) {
             Spacer(Modifier.height(12.dp))
             if (login.isNotBlank()) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(modifier = Modifier.weight(1f), onClick = {
+                    Crow195LuxuryButton("اختبار الاتصال",
+                        Modifier.weight(1f)) {
                         scope.launch {
                             onNote("جارٍ اختبار GitHub…")
                             onNote(testConnection("github", "",
                                 store.secrets.get("github_token"), ""))
-                        }
-                    }) { Text("اختبار الاتصال") }
-                    OutlinedButton(modifier = Modifier.weight(1f), onClick = {
+                        } }
+                    Crow195GhostButton("فصل الحساب",
+                        Modifier.weight(1f)) {
                         store.secrets.put("github_token", ""); store.githubLogin = ""
-                        login = ""; onNote("تم فصل GitHub.")
-                    }) { Text("فصل الحساب") }
+                        login = ""; onNote("تم فصل GitHub.") }
                 }
             } else if (userCode.isNotBlank()) {
                 Text("تُفتح صفحة GitHub ويُدخل هذا الرمز للموافقة:", color = Bone, fontSize = 14.sp)
@@ -2990,30 +3011,59 @@ fun GithubConnectCard(store: CrowStore, onNote: (String) -> Unit) {
                     colors = ButtonDefaults.buttonColors(containerColor = Blood)) {
                     Text(if (connecting) "جارٍ الاتصال…" else "ربط الحساب على GitHub") }
             }
-            Spacer(Modifier.height(10.dp))
-            TextButton(onClick = { showManual = !showManual }) {
-                Text(if (showManual) "إخفاء الطريقة البديلة" else "طريقة بديلة: رمز وصول يدوي",
-                    color = Dim, fontSize = 12.sp) }
+            Spacer(Modifier.height(12.dp))
+            // 1.95 item 4: impressive manual alternative,
+            // professional token entry with paste.
+            Crow195GhostButton(
+                if (showManual) "إخفاء الطريقة البديلة"
+                else "طريقة بديلة: رمز وصول يدوي",
+                Modifier.fillMaxWidth()) {
+                showManual = !showManual }
             if (showManual) {
-                OutlinedTextField(manualToken, { manualToken = it }, Modifier.fillMaxWidth(),
-                    label = { Text("GitHub Token") }, singleLine = true,
-                    visualTransformation = PasswordVisualTransformation())
+                Spacer(Modifier.height(10.dp))
+                Crow195LuxuryPanel("رمز الوصول اليدوي",
+                    if (store.secrets.has("github_token"))
+                        "محفوظ مشفراً" else "غير محفوظ",
+                    store.secrets.has("github_token")) {
+                Crow195ManualTokenSteps()
+                Row(Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End) {
+                    Crow195PasteButton {
+                        clipboard.getText()?.text?.trim()
+                            ?.takeIf { it.isNotBlank() }
+                            ?.let { manualToken = it } } }
                 Spacer(Modifier.height(8.dp))
-                OutlinedButton(onClick = {
-                    if (manualToken.isNotBlank()) {
-                        store.secrets.put("github_token", manualToken.trim())
-                        manualToken = ""; onNote("حُفظ رمز الوصول مشفراً ✓")
-                        scope.launch {
-                            val who = testConnection("github", "",
-                                store.secrets.get("github_token"), "")
-                            if (who.contains("الحساب:")) {
-                                login = who.substringAfter("الحساب: ").trim()
-                                store.githubLogin = login
-                            }
-                            onNote(who)
+                OutlinedTextField(manualToken, { manualToken = it },
+                    Modifier.fillMaxWidth(),
+                    label = { Text("GitHub Token") },
+                    placeholder = { Text("ghp_… أو github_pat_…",
+                        color = Dim) },
+                    singleLine = true,
+                    visualTransformation =
+                        PasswordVisualTransformation())
+                if (manualToken.isNotBlank())
+                    Text("طول الرمز: ${manualToken.trim().length} حرفاً — يُحفظ مشفراً ولا يظهر مطلقاً.",
+                        color = Dim, fontSize = 11.sp,
+                        modifier = Modifier.padding(top = 6.dp))
+                Spacer(Modifier.height(12.dp))
+                Crow195LuxuryButton("حفظ رمز الوصول واختباره",
+                    Modifier.fillMaxWidth(),
+                    enabled = manualToken.isNotBlank()) {
+                    store.secrets.put("github_token",
+                        manualToken.trim())
+                    manualToken = ""
+                    onNote("حُفظ رمز الوصول مشفراً ✓")
+                    scope.launch {
+                        val who = testConnection("github", "",
+                            store.secrets.get("github_token"), "")
+                        if (who.contains("الحساب:")) {
+                            login = who.substringAfter("الحساب: ")
+                                .trim()
+                            store.githubLogin = login
                         }
-                    }
-                }, modifier = Modifier.fillMaxWidth()) { Text("حفظ رمز الوصول واختباره") }
+                        onNote(who)
+                    } }
+                }
             }
         }
     }

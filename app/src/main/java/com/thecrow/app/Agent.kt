@@ -1507,6 +1507,31 @@ class CrowAgent(private val store: CrowStore) {
                         .put("content", midStop))
                     continue
                 }
+                // 1.95 anti-hallucination (آرام live: «البناء
+                // أخضر والتطبيق جاهز» then ZIP + repo-creation
+                // failure): any success claim needs tool evidence
+                // matching the pinned goal; failure evidence
+                // voids it and he fixes it in the same repo.
+                val successIssue195 = crow195SuccessClaimIssue(
+                    text, toolEvidence, userText,
+                    route142.needsTools, explicitExecute)
+                if (successIssue195 != null) {
+                    if (!forceFinal && completionForces < 6) {
+                        completionForces++
+                        forceToolRequired = true
+                        onEvent("executing")
+                        LiveWork.log(
+                            "ادعاء نجاح بلا دليل مطابق — يُجبر على الإصلاح بنفسه",
+                            text.take(200), "step")
+                        messages.put(msg)
+                        messages.put(JSONObject().put("role",
+                            "system").put("content",
+                            successIssue195))
+                        continue
+                    }
+                    onEvent("writing")
+                    return crow195HonestFailure()
+                }
                 // 1.64: no false completion. A completion claim
                 // (or a blank reply on a tool task — the old
                 // «خلصت يا سيدي» fallback) needs evidence matching

@@ -3975,4 +3975,47 @@ class CrowTest {
         assertEquals(2, crow194NextStep(0, setOf(0, 1), 6))
         assertEquals(6, crow194NextStep(5, setOf(5), 6))
     }
+
+    @Test fun crow195Batch() {
+        // Item 5: reaction badge travels with its message.
+        assertEquals(-8f, crow195ReactionOffsetDp(0f))
+        assertEquals(-68f, crow195ReactionOffsetDp(-60f))
+        // Item 6: آرام's exact hallucination is caught.
+        val lie = "تمام يا آرام، البناء أخضر والتطبيق جاهز. " +
+            "تريدني أكمل؟"
+        assertTrue(crow195ClaimsSuccess(lie))
+        assertTrue(crow195SuccessClaimIssue(lie, emptyList(),
+            "انشاء تطبيق دوّر", true, true) != null)
+        assertTrue(crow195SuccessClaimIssue(lie,
+            listOf("صنعت مشروع ZIP وأرسلته، لكن إنشاء مستودع " +
+                "فشل (HTTP 422) Repository creation failed."),
+            "انشاء تطبيق دوّر", true, true) != null)
+        // Unseen variant of the same class.
+        assertTrue(crow195SuccessClaimIssue(
+            "رفعته والتطبيق جاهز يا سيدي",
+            listOf("github_put_file ok"),
+            "اصنع تطبيق متجر", true, true) != null)
+        // Real proof passes; honest failure is not a claim.
+        assertTrue(crow195SuccessClaimIssue(
+            "البناء أخضر والتطبيق جاهز",
+            listOf("build conclusion: success " +
+                "https://github.com/x/velora-market"),
+            "اصنع تطبيق متجر", true, true) == null)
+        assertFalse(crow195ClaimsSuccess(
+            "فشل البناء يا آرام، أصلحه الآن"))
+        assertTrue(crow195EvidenceFailed(
+            listOf("conclusion: success",
+                "Repository creation failed HTTP 422")))
+        assertFalse(crow195EvidenceFailed(
+            listOf("Repository creation failed HTTP 422",
+                "conclusion: success")))
+        assertTrue(crow195HasBuildProof(
+            listOf("Status Success")))
+        assertFalse(crow195HasBuildProof(
+            listOf("build success mentioned in passing")))
+        // Ordinary talk is untouched.
+        assertTrue(crow195SuccessClaimIssue(
+            "تمام يا سيدي، شلونك اليوم؟", emptyList(),
+            "شلونك", false, false) == null)
+    }
 }
