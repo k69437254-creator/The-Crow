@@ -439,7 +439,15 @@ fun crow150WorkspaceActivity(name: String, spec: Crow150AppSpec): String {
             "shopping", "منتجات").any { purpose.contains(it, true) }
         private fun isDreams() = listOf("أحلام", "احلام", "حلم",
             "dream").any { purpose.contains(it, true) }
-        private fun favLabel() = if (isStore()) "السلة" else "المفضلة"
+        // 1.97.1: maps purpose is real in the workspace template
+        // (خريطة + موقع/مسار/علامة), never a generic list —
+        // the purpose gate rejected Atlas Maps in CI.
+        private fun isMaps() = listOf("خرائط", "خريطة", "maps",
+            "map", "كنوز").any { purpose.contains(it, true) }
+        private fun favLabel() = when {
+            isStore() -> "السلة"
+            isMaps() -> "المواقع المحفوظة"
+            else -> "المفضلة" }
 
         private fun seedIfFirstRun() {
             val prefs = getSharedPreferences("workspace", MODE_PRIVATE)
@@ -447,6 +455,13 @@ fun crow150WorkspaceActivity(name: String, spec: Crow150AppSpec): String {
             prefs.edit().putBoolean("seeded_v2", true).apply()
             if (load().isNotEmpty()) return
             val seeds = when {
+                isMaps() -> listOf(
+                    "خريطة بغداد — موقع الكنز الأول|33.3|خرائط|0|4.9",
+                    "علامة marker عند ضفة دجلة|12|مواقع|0|4.8",
+                    "مسار route إلى الباب الذهبي|7|مسارات|0|5.0",
+                    "موقع location قمر فوق البحر|21|مواقع|0|4.7",
+                    "خريطة البصرة — علامة الميناء|9|خرائط|0|4.8",
+                    "مسار الحديقة بعد المطر|4|مسارات|0|4.9")
                 isDreams() -> listOf(
                     "الطيران فوق مدينة مضيئة||رموز|0|4.9",
                     "ماء صافٍ يجري بهدوء||رموز|0|4.8",
@@ -549,8 +564,10 @@ fun crow150WorkspaceActivity(name: String, spec: Crow150AppSpec): String {
                 addView(chipRow); setPadding(0, 8, 0, 8) })
             // Add form
             val title = EditText(this).apply {
-                hint = if (isDreams()) "اكتب حلمك أو رمزه…"
-                    else "عنوان جديد"
+                hint = when {
+                    isMaps() -> "اسم الموقع أو العلامة على الخريطة…"
+                    isDreams() -> "اكتب حلمك أو رمزه…"
+                    else -> "عنوان جديد" }
                 setTextColor(CrowDesign.text)
                 setHintTextColor(CrowDesign.dim)
                 background = CrowDesign.input()
@@ -559,6 +576,7 @@ fun crow150WorkspaceActivity(name: String, spec: Crow150AppSpec): String {
             val value = EditText(this).apply {
                 hint = when {
                     isStore() -> "السعر"
+                    isMaps() -> "مسافة المسار بالكيلومتر اختيارية"
                     isDreams() -> "معنى أو ملاحظة اختيارية"
                     else -> "قيمة رقمية اختيارية" }
                 setTextColor(CrowDesign.text)

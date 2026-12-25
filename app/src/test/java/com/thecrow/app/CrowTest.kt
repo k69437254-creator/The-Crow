@@ -4119,7 +4119,8 @@ class CrowTest {
             "Velora" to "تطبيق محول وحدات",
             "Visionara" to "تطبيق تحليل صور",
             "Velora Market" to "تطبيق متجر إلكتروني",
-            "Atlas Maps" to "تطبيق خرائط كنوز العراق")
+            "Atlas Maps" to "تطبيق خرائط كنوز العراق",
+            "Atlas Maps" to "تطبيق خريطة كنوز بغداد")
         for ((name, feature) in cases) {
             val files = crow193Enhance(
                 androidProjectFiles(name, feature), name)
