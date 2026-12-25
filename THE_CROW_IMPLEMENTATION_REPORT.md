@@ -1774,3 +1774,15 @@ Unit test `crow194Batch` with آرام's exact DNS message. CI is not proof on h
   plan now says «بقيت مرحلتان: 4، 5». Test updated to the exact
   new wording; no app behavior changed. CI is not proof on آرام's
   phone.
+
+## 1.99.2 (versionCode 117) — 2026-12-25
+- آرام live screenshot: Somnia build ended failure after 8
+  self-repair attempts, plan stopped at stage 5. Root caps
+  removed: no attempt ceiling (was 12), repair strategies
+  cycle escalating forever (fresh log patch, proven
+  templates, rich workspace, rerun-failed), empty patch
+  forces rerun instead of breaking, push failures retry
+  with backoff. Only literal build success or آرام's stop
+  latch exits, same repo until green and APK delivered.
+  Test crow1992Batch covers attempts 8/9/12/13/50/500.
+  CI is not proof on آرام's phone.

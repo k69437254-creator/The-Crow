@@ -4318,4 +4318,26 @@ class CrowTest {
         assertTrue(crow160ShouldSelfResume(true, false,
             0L, 10_000_000L, 0L, false))
     }
+
+    @Test fun crow1992Batch() {
+        // آرام's live screenshot: Somnia stopped after 8
+        // self-repair attempts. No ceiling at any count.
+        for (n in listOf(1, 2, 8, 9, 12, 13, 50, 500)) {
+            assertTrue(crow1992RepairStrategy(n).isNotBlank())
+            assertTrue(crow1992ShouldKeepRepairing(
+                "failure", false))
+        }
+        // The ladder cycles: log patch and rerun recur past
+        // the old finite list, never exhausting.
+        val beyond = (13..36).map { crow1992RepairStrategy(it) }
+        assertTrue(beyond.contains("log-patch"))
+        assertTrue(beyond.contains("rerun-failed"))
+        assertTrue(beyond.contains("workspace-rich"))
+        // Only literal success or آرام's stop exits.
+        assertTrue(!crow1992ShouldKeepRepairing(
+            "success", false))
+        assertTrue(!crow1992ShouldKeepRepairing(
+            "failure", true))
+        assertTrue(crow1992ShouldKeepRepairing("", false))
+    }
 }

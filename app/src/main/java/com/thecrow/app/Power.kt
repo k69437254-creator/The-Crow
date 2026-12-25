@@ -1449,9 +1449,12 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
         // proven template again. Never one attempt then stop,
         // never a question, same repo throughout.
         attempt = 0
-        val strategies = crow198RepairStrategies()
         var strategyIdx = 0
-        while (attempt < 12) {
+        // 1.99.2 (آرام live): stopped after 8 attempts. No
+        // attempt ceiling ever — only literal success or
+        // آرام's stop latch exits, same repo throughout.
+        while (crow1992ShouldKeepRepairing(conclusion,
+                crow141StopLatched(store))) {
             attempt++
             val deadline = System.currentTimeMillis() + 12 * 60 * 1000
             conclusion = ""
@@ -1492,13 +1495,10 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
                 // Still building past the watch window: keep
                 // watching in the same repair ladder instead of
                 // giving up and reporting a non-result.
-                if (attempt < 12) {
-                    LiveWork.log("البناء ما زال يعمل",
-                        "أواصل مراقبته بنفس المستودع دون توقف",
-                        "step")
-                    continue
-                }
-                break
+                LiveWork.log("البناء ما زال يعمل",
+                    "أواصل مراقبته بنفس المستودع دون توقف",
+                    "step")
+                continue
             }
             val log = try { githubActionsLog(store, login, repo, runId) }
                 catch (e: Throwable) { "" }
@@ -1512,9 +1512,11 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
             // Pick the next strategy that yields a real change.
             var patch: Map<String, String> = emptyMap()
             var usedStrategy = ""
-            while (strategyIdx < strategies.size &&
-                patch.isEmpty()) {
-                val strategy = strategies[strategyIdx++]
+            var picks = 0
+            while (patch.isEmpty() && picks < 24) {
+                picks++
+                val strategy =
+                    crow1992RepairStrategy(++strategyIdx)
                 patch = when (strategy) {
                     "log-patch" -> crow159RepairPatch(log, files)
                     "proven-template" -> {
@@ -1569,23 +1571,38 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
                 }
                 if (patch.isNotEmpty()) usedStrategy = strategy
             }
-            if (patch.isEmpty()) break
+            if (patch.isEmpty()) {
+                // Never break on an empty patch: rerun the
+                // failed jobs of this run in the same repo.
+                try { github.apiRaw("POST",
+                    "/repos/$login/$repo/actions/runs/" +
+                        "$runId/rerun-failed-jobs",
+                    JSONObject()) } catch (e: Throwable) { }
+                patch = mapOf("CROW_REPAIR.txt" to
+                    "rerun attempt $attempt run $runId\n")
+                usedStrategy = "rerun-failed"
+            }
             files.putAll(patch)
             val patchObj = JSONObject()
             patch.forEach { (path, content) -> patchObj.put(path, content) }
             val repushed = githubPushOneCommit(store, login, repo, "main",
                 "Crow self-repair build failure (attempt $attempt, $usedStrategy)",
                 patchObj.toString())
-            if (!repushed.contains("كوميتاً واحداً")) {
-                // Push itself failed: retry once after a pause
-                // before conceding — transient, not a verdict.
-                kotlinx.coroutines.delay(15000)
+            var pushedOk = repushed.contains("كوميتاً واحداً")
+            var backoff = 15000L
+            while (!pushedOk &&
+                !crow141StopLatched(store)) {
+                // Push itself failed: retry with backoff until
+                // it lands — transient, never a verdict.
+                kotlinx.coroutines.delay(backoff)
+                backoff = minOf(backoff * 2, 120000L)
                 val retry = githubPushOneCommit(store, login, repo,
                     "main",
                     "Crow self-repair build failure (attempt $attempt retry)",
                     patchObj.toString())
-                if (!retry.contains("كوميتاً واحداً")) break
+                pushedOk = retry.contains("كوميتاً واحداً")
             }
+            if (!pushedOk) break
             LiveWork.log("يصلح فشل البناء بنفسه",
                 "محاولة $attempt ($usedStrategy) على $login/$repo " +
                     "من سجل CI الحقيقي — لا يتوقف عند محاولة واحدة",
@@ -1595,7 +1612,7 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
     watchAndRepair(planned)
     var fellBackToOriginal = false
     if (conclusion != "success" && conclusion.isNotBlank() &&
-        upstream != null) {
+        upstream != null && !crow141StopLatched(store)) {
         // 1.61: adapted build failed despite repairs — fall back
         // to the untouched original working files (plus only the
         // build workflow + attribution) and build those, rather
