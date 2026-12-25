@@ -718,6 +718,28 @@ fun crow145DesignTokensKt(): String = """
         fun input(): GradientDrawable = GradientDrawable().apply {
             setColor(Color.rgb(20, 10, 14)); cornerRadius = 14f
             setStroke(2, Color.rgb(90, 48, 62)) }
+        fun hero(): GradientDrawable = GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(Color.rgb(94, 10, 28), accent,
+                Color.rgb(212, 175, 55))).apply { cornerRadius = 28f }
+        fun chip(active: Boolean): GradientDrawable =
+            GradientDrawable().apply {
+                setColor(if (active) accent else surfaceHigh)
+                cornerRadius = 999f
+                setStroke(2, if (active) gold
+                    else Color.rgb(90, 48, 62)) }
+        fun art(seed: Int): GradientDrawable {
+            val palettes = arrayOf(
+                intArrayOf(Color.rgb(94,10,28), accent),
+                intArrayOf(Color.rgb(20,40,80), Color.rgb(40,140,220)),
+                intArrayOf(Color.rgb(60,30,110), Color.rgb(160,90,255)),
+                intArrayOf(Color.rgb(10,80,60), Color.rgb(40,200,150)),
+                intArrayOf(Color.rgb(120,70,10), gold),
+                intArrayOf(Color.rgb(90,20,70), Color.rgb(255,90,170)))
+            val pair = palettes[Math.abs(seed) % palettes.size]
+            return GradientDrawable(
+                GradientDrawable.Orientation.TL_BR, pair).apply {
+                cornerRadius = radius } }
         fun rtl(view: View) { view.layoutDirection = View.LAYOUT_DIRECTION_RTL }
     }
 """.trimIndent() + "\n"

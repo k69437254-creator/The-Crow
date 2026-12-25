@@ -385,7 +385,7 @@ fun crow159FlutterScaffold(appName: String,
     return linkedMapOf(
         "pubspec.yaml" to """
             name: $pkg
-            description: "Built by The Crow for Aram Aoyal"
+            description: "Crafted for آرام أويال"
             publish_to: 'none'
             version: 1.0.0+1
             environment:
@@ -582,8 +582,7 @@ fun crow159FlutterScaffold(appName: String,
             }
         """.trimIndent() + "\n",
         ".github/workflows/android.yml" to crow159FlutterWorkflowYaml(),
-        "README.md" to "# $appName\n\nBuilt by الغراب (The Crow) " +
-            "for آرام أويال.\nFeature: $feature\n")
+        "README.md" to "# $appName\n\nCrafted for آرام أويال.\nFeature: $feature\n")
 }
 
 // ------------------------------------------------------------------

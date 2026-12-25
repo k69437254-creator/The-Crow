@@ -481,7 +481,7 @@ fun Crow162SettingsSection(emoji: String, title: String, desc: String,
     // blood-glass; «اسمك»/«عقل الغراب» get a hero treatment (bigger
     // artwork medallion, larger title, blood accent). Same
     // sections/fields/functions; appearance only.
-    val hero = crow175HeroSection(title)
+    val hero = crow193HeroSection(title)
     // 1.79: static settings card — fixed sheen.
     val sheenPhase = CROW179_STATIC_PHASE
     val radius = RoundedCornerShape(CROW174_CARD_RADIUS_DP.dp)
@@ -495,8 +495,10 @@ fun Crow162SettingsSection(emoji: String, title: String, desc: String,
             .background(crow174CardBrush(expanded))
             .border(1.dp, Blood.copy(alpha = crow174BorderAlpha(expanded)),
                 radius)
-            .crow175Sheen(CROW174_CARD_RADIUS_DP, sheenPhase,
-                expanded || hero)
+            // 1.93 (item 17): the composer's travelling red line
+            // around every settings card frame.
+            .then(rememberCrow193TravellingBorder(
+                CROW174_CARD_RADIUS_DP))
             // 1.80: even more luxurious — double blood frame.
             .crow180LuxuryFrame(CROW174_CARD_RADIUS_DP)) {
             Row(Modifier.fillMaxWidth()
@@ -505,8 +507,15 @@ fun Crow162SettingsSection(emoji: String, title: String, desc: String,
                 verticalAlignment = Alignment.CenterVertically) {
                 // 1.80: real picture artwork 100% in a framed
                 // medallion — no emoji glyph on this screen.
-                Crow180ArtMedallion(emoji, if (hero) 64 else 58,
-                    if (hero) 52 else 47,
+                // 1.93 (items 1-11): آرام's chosen picture for
+                // this slot, redrawn fused into Crow's design.
+                if (crow193IconKind(title, emoji) == "github")
+                    Crow180ArtMedallion(emoji, if (hero) 64 else 58,
+                        if (hero) 52 else 47,
+                        crow174RingAlpha(expanded))
+                else Crow193IconMedallion(
+                    crow193IconKind(title, emoji),
+                    if (hero) 64 else 58, if (hero) 52 else 47,
                     crow174RingAlpha(expanded))
                 Spacer(Modifier.width(13.dp))
                 Column(Modifier.weight(1f)) {

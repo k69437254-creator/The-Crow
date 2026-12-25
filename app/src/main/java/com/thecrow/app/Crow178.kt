@@ -106,8 +106,11 @@ fun Crow178LuxuryBar(label: String, icon: ImageVector,
         .padding(horizontal = 10.dp, vertical = 11.dp),
         contentAlignment = Alignment.Center) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(26.dp).clip(CircleShape)
-                .background(Color.Black.copy(alpha = 0.28f))
+            // 1.93 (item 18): آرام's chosen Settings gears and
+            // hooded-computer pictures, fused into Crow's design.
+            Box(Modifier.size(34.dp).clip(CircleShape)
+                .background(Brush.radialGradient(listOf(
+                    Color(0xFF3D0714), Color(0xFF0D0509))))
                 .border(1.dp, Color.White.copy(alpha = 0.35f),
                     CircleShape)
                 .graphicsLayer {
@@ -116,7 +119,9 @@ fun Crow178LuxuryBar(label: String, icon: ImageVector,
                     scaleY = if (pressed) 1.18f else 1f
                 },
                 contentAlignment = Alignment.Center) {
-                Icon(icon, label, tint = Color.White,
+                if (label == "Settings" || label == "My Computer")
+                    Crow193IconArt(crow193IconKind(label), 30)
+                else Icon(icon, label, tint = Color.White,
                     modifier = Modifier.size(16.dp))
             }
             Spacer(Modifier.width(7.dp))

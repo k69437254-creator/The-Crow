@@ -823,7 +823,7 @@ fun crow162Notice(appName: String, base: Crow161Adapted,
     val b = base.candidate
     val sb = StringBuilder()
     sb.append("# $appName\n\n")
-    sb.append("تطبيق بهوية الغراب بناه الغراب لآرام أويال، " +
+    sb.append("تطبيق بهوية عربية فخمة صُنع لآرام أويال، " +
         "مبني على مشاريع مفتوحة المصدر مرخّصة. كل المصادر " +
         "والرخص ظاهرة هنا ولا تُخفى أبداً.\n\n")
     sb.append("## الأساس\n\n")

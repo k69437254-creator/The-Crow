@@ -266,10 +266,11 @@ fun crow187Understand(text: String, recentContext: String = "",
             "صمم|برمج|جهز|اعمل|تطبيق|ابلكيشن|احترافي|فخم|جديد|لي|لنا"),
             " ")
         .replace(Regex("\\s+"), " ").trim()
+    // 1.93: luxurious English brand name, never the agent's name
+    // (آرام's quality order); his explicit name always wins.
     val appName = explicit.ifBlank {
-        cat?.arabicName ?: derived.takeIf {
-            it.length in 2..40 }?.let { "تطبيق $it" }
-            ?: "تطبيق الغراب" }
+        cat?.let { crow193BrandName(it.slug) }
+            ?: "Velora Studio" }
     val keywords = cat?.keywords
         ?: crow162SuggestKeywords(source)
             .ifBlank { "android app" }
@@ -291,7 +292,7 @@ fun crow187Understand(text: String, recentContext: String = "",
         append("\nالشاشات: ").append(screens.joinToString("، "))
         append("\nالوظائف: ").append(features.joinToString("، "))
         append("\nقالب جاهز مفتوح المصدر أولاً يُعدَّل بهويتنا " +
-            "العربية الفخمة (اسم/أيقونة/حزمة/RTL) دون تخريب " +
+            "العربية الفخمة (اسم إنجليزي فخم دون اسم الوكيل، أيقونة/حزمة/RTL) دون تخريب " +
             "وظائفه الشغالة، رخصته ومصدره ظاهران، كل زر مربوط " +
             "بفعل حقيقي، بناء وإصلاح ذاتي حتى يخضرّ وتسليم APK " +
             "دون سؤال استمرار ودون انتظار جواب.")
@@ -317,7 +318,8 @@ fun crow187FlutterEntryOk(files: Map<String, String>): Boolean =
     }
 
 /** Internal instruction blocks never reach آرام's chat. Pure. */
-fun crow187CleanResult(text: String): String = text
+fun crow187CleanResult(text: String): String =
+    crow193CleanAgentText(text)
     .replace(Regex("(?s)\\[تعليمات[^\\]]*\\]"), "")
     .replace(Regex("(?s)\\[تعليمات للغراب:.*?\\]"), "")
     .replace(Regex("\n{3,}"), "\n\n").trim()

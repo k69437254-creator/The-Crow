@@ -46,7 +46,7 @@ fun crow186BuildArgs(userText: String, recentContext: String,
         .takeIf { it.isNotBlank() && blockedTool !=
             "github_create_repo" }
         ?: repo.takeIf { it.isNotBlank() }
-        ?: "تطبيق الغراب"
+        ?: "Velora Studio"
     val keywords = crow162SuggestKeywords(feature)
         .ifBlank { crow162SuggestKeywords(recentContext) }
     return Crow186BuildArgs(appName, feature, repo, keywords)

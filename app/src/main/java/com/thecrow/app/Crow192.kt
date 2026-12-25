@@ -75,7 +75,8 @@ fun crow192DistinctiveTokens(appName: String, feature: String): List<String> {
             val bare = token.removePrefix("ال")
             token.length >= 3 && token !in CROW192_GENERIC &&
                 bare !in CROW192_GENERIC && token !in catKeys &&
-                bare !in catKeys }
+                bare !in catKeys &&
+                token !in CROW193_BRAND_TOKENS }
         .distinct().take(6)
 }
 

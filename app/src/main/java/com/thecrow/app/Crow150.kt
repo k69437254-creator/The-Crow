@@ -157,7 +157,7 @@ fun crow150SpecFromRequest(appName: String, feature: String): Crow150AppSpec {
         "واجهة فخمة بنظام تصميم الغراب وRTL وخط عربي",
         "لا تسليم قبل نجاح البناء والاختبار، أو فشل صادق بسببه")
     return Crow150AppSpec(
-        appName = appName.ifBlank { "تطبيق الغراب" },
+        appName = appName.ifBlank { "Velora Studio" },
         purpose = feature.trim().take(400), kind = kind,
         screens = screens.distinct(), functions = functions.distinct(),
         dataEntities = data.distinct(),
@@ -312,7 +312,8 @@ fun crow150AppBuilderNote(): String =
         "للوظيفة الأساسية ينجح في CI. لا تسليم إلا تطبيق يعمل فعلاً " +
         "أو فشل صادق بسببه؛ ممنوع قالب وهمي أو زر شكلي أو ترقيع مثال. " +
         "إن كان التطبيق خارج القوالب الوظيفية اكتب كوده الحقيقي بنفسك " +
-        "وارفعه بأداة app_build_custom لتمر بنفس البوابة والبناء والإصلاح."
+        "وارفعه بأداة app_build_custom لتمر بنفس البوابة والبناء والإصلاح." +
+        crow193PromptNote()
 
 // ------------------------------------------------------------------
 // 4) Real functional templates on the one luxury design system
@@ -339,78 +340,194 @@ private fun c150Btn(label: String, primary: Boolean = false): String = """
         }
 """.trimIndent()
 
-/** General workspace engine: records the user creates/tracks/organises.
- *  Screens come from the spec; every screen really adds, lists,
- *  searches, deletes, persists and totals. No decorative buttons. */
+/** General workspace engine, 1.93 luxury edition: cinematic hero,
+ *  category chips, two-column professional cards with gradient
+ *  artwork, search, favourites/cart, detail sheet, bottom
+ *  navigation and entrance motion — over the same real functions
+ *  (add, list, search, delete, persist, total). Screens come from
+ *  the spec; seed content matches the app's own purpose. */
 fun crow150WorkspaceActivity(name: String, spec: Crow150AppSpec): String {
     val screens = spec.screens.ifEmpty { listOf("الرئيسية") }
         .joinToString(", ") { "\"$it\"" }
+    val purpose = spec.purpose.replace("\\", " ")
+        .replace("\"", " ").replace("\n", " ").take(300)
+    val safeName = name.replace("\"", " ")
     return """
     package com.crowbuilt.app
 
     import android.app.Activity
+    import android.app.AlertDialog
     import android.os.Bundle
     import android.view.Gravity
+    import android.view.View
     import android.widget.Button
     import android.widget.EditText
+    import android.widget.HorizontalScrollView
     import android.widget.LinearLayout
     import android.widget.ScrollView
     import android.widget.TextView
+    import android.widget.Toast
 
     class MainActivity : Activity() {
         private lateinit var content: LinearLayout
+        private lateinit var bottomBar: LinearLayout
         private val screens = listOf($screens)
+        private val purpose = "$purpose"
         private var screen = 0
+        private var category = "الكل"
+        private var query = ""
 
         override fun onCreate(savedInstanceState: Bundle?) {
             super.onCreate(savedInstanceState)
-${c150Header(name).prependIndent("            ")}
-            val tabs = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL }
-            screens.forEachIndexed { i, label ->
-                tabs.addView(Button(this).apply {
-                    text = label; textSize = 16f
-                    typeface = CrowDesign.arabicFontBold
-                    setTextColor(CrowDesign.text)
-                    background = CrowDesign.ghost()
-                    layoutParams = LinearLayout.LayoutParams(0,
-                        LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                    setOnClickListener { screen = i; render() }
-                })
-            }
-            root.addView(tabs)
+            val root = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setBackgroundColor(CrowDesign.bg)
+                CrowDesign.rtl(this) }
+            val scroll = ScrollView(this)
             content = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL }
-            root.addView(ScrollView(this).apply { addView(content) })
-            setContentView(root); render()
+                orientation = LinearLayout.VERTICAL
+                setPadding(36, 40, 36, 36) }
+            scroll.addView(content)
+            root.addView(scroll, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+            bottomBar = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(20, 14, 20, 22)
+                background = CrowDesign.card() }
+            root.addView(bottomBar)
+            setContentView(root)
+            seedIfFirstRun()
+            render()
         }
 
-        private fun key() = "items_" + screen
+        private fun key() = "items_v2"
         private fun load(): List<String> =
             getSharedPreferences("workspace", MODE_PRIVATE)
-                .getString(key(), "")!!.split("\n").filter { it.isNotBlank() }
+                .getString(key(), "")!!.split("\n")
+                .filter { it.isNotBlank() }
         private fun save(items: List<String>) =
             getSharedPreferences("workspace", MODE_PRIVATE).edit()
                 .putString(key(), items.joinToString("\n")).apply()
 
-        private fun label(t: String, size: Float = 16f,
-                          color: Int = CrowDesign.dim) =
-            TextView(this).apply { text = t; textSize = size
-                setTextColor(color); typeface = CrowDesign.arabicFont
-                setPadding(0, 14, 0, 6) }
+        // item = title|value|category|fav|rating
+        private fun parts(item: String): List<String> {
+            val p = item.split("|")
+            return listOf(p.getOrElse(0) { item },
+                p.getOrElse(1) { "" }, p.getOrElse(2) { "عام" },
+                p.getOrElse(3) { "0" }, p.getOrElse(4) { "" })
+        }
+        private fun isStore() = listOf("متجر", "تسوق", "store",
+            "shopping", "منتجات").any { purpose.contains(it, true) }
+        private fun favLabel() = if (isStore()) "السلة" else "المفضلة"
 
-        private fun render(query: String = "") {
+        private fun seedIfFirstRun() {
+            val prefs = getSharedPreferences("workspace", MODE_PRIVATE)
+            if (prefs.getBoolean("seeded_v2", false)) return
+            prefs.edit().putBoolean("seeded_v2", true).apply()
+            if (load().isNotEmpty()) return
+            val seeds = when {
+                isStore() -> listOf(
+                    "سماعات لاسلكية فاخرة|149|إلكترونيات|0|4.9",
+                    "ساعة ذكية رياضية|229|إلكترونيات|0|4.8",
+                    "حقيبة جلدية أنيقة|189|أزياء|0|4.9",
+                    "عطر شرقي فخم|119|جمال|0|5.0",
+                    "حذاء رياضي خفيف|139|أزياء|0|4.7",
+                    "مصباح مكتب ذكي|79|المنزل|0|4.8")
+                listOf("مطعم", "طعام", "أكل", "food", "restaurant")
+                    .any { purpose.contains(it, true) } -> listOf(
+                    "برغر لحم فاخر|18|رئيسي|0|4.9",
+                    "بيتزا نابوليتانا|22|رئيسي|0|4.8",
+                    "سلطة سيزر|12|مقبلات|0|4.7",
+                    "تشيز كيك التوت|9|حلويات|0|5.0",
+                    "عصير برتقال طازج|6|مشروبات|0|4.8",
+                    "باستا ألفريدو|20|رئيسي|0|4.9")
+                else -> listOf(
+                    "البدء بالمهمة الأولى|1|اليوم|0|",
+                    "مراجعة التقدم الأسبوعي|2|الأسبوع|0|",
+                    "هدف هذا الشهر|3|أهداف|0|",
+                    "فكرة تستحق التنفيذ|4|أفكار|0|")
+            }
+            save(seeds)
+        }
+
+        private fun label(t: String, size: Float = 16f,
+                          color: Int = CrowDesign.dim,
+                          bold: Boolean = false) =
+            TextView(this).apply { text = t; textSize = size
+                setTextColor(color)
+                typeface = if (bold) CrowDesign.arabicFontBold
+                    else CrowDesign.arabicFont
+                setPadding(0, 10, 0, 6) }
+
+        private fun animateIn(view: View, index: Int) {
+            view.alpha = 0f; view.translationY = 46f
+            view.animate().alpha(1f).translationY(0f)
+                .setDuration(420).setStartDelay(index * 55L).start()
+        }
+
+        private fun render() {
             content.removeAllViews()
-            content.addView(label(screens[screen], 22f, CrowDesign.gold))
-            val title = EditText(this).apply {
-                hint = "عنوان العنصر"; setTextColor(CrowDesign.text)
-                setHintTextColor(CrowDesign.dim); background = CrowDesign.input()
-                setPadding(24, 20, 24, 20) }
-            val value = EditText(this).apply {
-                hint = "قيمة رقمية اختيارية (مبلغ/عدد/وزن…)"
+            // Cinematic hero
+            val hero = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                background = CrowDesign.hero()
+                setPadding(40, 44, 40, 44) }
+            hero.addView(label("$safeName", 32f,
+                CrowDesign.text, true))
+            hero.addView(label(screens[screen] + " • تجربة فخمة " +
+                "سريعة، بحث وتصنيفات وبطاقات احترافية",
+                16f, CrowDesign.text))
+            content.addView(hero); animateIn(hero, 0)
+            // Search
+            val search = EditText(this).apply {
+                hint = "ابحث هنا…"; setText(query)
                 setTextColor(CrowDesign.text)
-                setHintTextColor(CrowDesign.dim); background = CrowDesign.input()
-                setPadding(24, 20, 24, 20) }
+                setHintTextColor(CrowDesign.dim)
+                background = CrowDesign.input()
+                typeface = CrowDesign.arabicFont
+                setPadding(28, 24, 28, 24) }
+            val searchRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(0, 22, 0, 6) }
+            searchRow.addView(search, LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            searchRow.addView(Button(this).apply {
+                text = "بحث"; textSize = 17f
+                typeface = CrowDesign.arabicFontBold
+                setTextColor(CrowDesign.text)
+                background = CrowDesign.primary()
+                setOnClickListener {
+                    query = search.text.toString().trim(); render() } })
+            content.addView(searchRow); animateIn(searchRow, 1)
+            // Category chips
+            val all = load()
+            val cats = listOf("الكل") + all.map { parts(it)[2] }
+                .distinct()
+            val chipRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL }
+            cats.forEach { cat ->
+                chipRow.addView(Button(this).apply {
+                    text = cat; textSize = 15f
+                    typeface = CrowDesign.arabicFontBold
+                    setTextColor(CrowDesign.text)
+                    background = CrowDesign.chip(cat == category)
+                    setOnClickListener { category = cat; render() } }) }
+            content.addView(HorizontalScrollView(this).apply {
+                addView(chipRow); setPadding(0, 8, 0, 8) })
+            // Add form
+            val title = EditText(this).apply {
+                hint = "عنوان جديد"; setTextColor(CrowDesign.text)
+                setHintTextColor(CrowDesign.dim)
+                background = CrowDesign.input()
+                typeface = CrowDesign.arabicFont
+                setPadding(28, 22, 28, 22) }
+            val value = EditText(this).apply {
+                hint = if (isStore()) "السعر" else "قيمة رقمية اختيارية"
+                setTextColor(CrowDesign.text)
+                setHintTextColor(CrowDesign.dim)
+                background = CrowDesign.input()
+                typeface = CrowDesign.arabicFont
+                setPadding(28, 22, 28, 22) }
             content.addView(title); content.addView(value)
             content.addView(Button(this).apply {
                 text = "إضافة وحفظ"; textSize = 18f
@@ -420,55 +537,128 @@ ${c150Header(name).prependIndent("            ")}
                 setOnClickListener {
                     val t = title.text.toString().trim()
                     if (t.isNotEmpty()) {
-                        val v = value.text.toString().trim()
-                        save(load() + if (v.isBlank()) t else t + " — " + v)
-                        render()
-                    }
-                }
-            })
-            val search = EditText(this).apply {
-                hint = "ابحث…"; setTextColor(CrowDesign.text)
-                setHintTextColor(CrowDesign.dim); background = CrowDesign.input()
-                setPadding(24, 20, 24, 20); setText(query) }
-            content.addView(search)
-            content.addView(Button(this).apply {
-                text = "بحث"; textSize = 17f
-                typeface = CrowDesign.arabicFontBold
-                setTextColor(CrowDesign.text); background = CrowDesign.ghost()
-                setOnClickListener { render(search.text.toString().trim()) }
-            })
-            val all = load()
-            val shown = all.filter { AppLogic.matches(query, it) }
+                        save(load() + t + "|" +
+                            value.text.toString().trim() + "|" +
+                            (if (category == "الكل") "عام"
+                                else category) + "|0|")
+                        Toast.makeText(this@MainActivity,
+                            "انحفظ ✓", Toast.LENGTH_SHORT).show()
+                        render() } } })
+            // Stats + states
+            val shown = all.filter {
+                (category == "الكل" || parts(it)[2] == category) &&
+                    AppLogic.matches(query, parts(it)[0]) }
             val total = AppLogic.total(all.mapNotNull {
-                Regex("[0-9]+(?:\\.[0-9]+)?").findAll(it)
-                    .lastOrNull()?.value?.toDoubleOrNull() })
-            content.addView(label(
-                "العناصر: " + all.size + " • المجموع الرقمي: " + total,
-                17f, CrowDesign.success))
+                parts(it)[1].toDoubleOrNull() })
+            content.addView(label("العناصر: " + all.size +
+                " • المجموع: " + total + " • " + favLabel() + ": " +
+                all.count { parts(it)[3] == "1" },
+                17f, CrowDesign.success, true))
             if (shown.isEmpty()) {
-                content.addView(label(
-                    if (all.isEmpty()) "لا عناصر بعد. أضف أول عنصر من الأعلى."
-                    else "لا نتائج مطابقة لبحثك."))
-                return
+                val empty = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    background = CrowDesign.card()
+                    setPadding(40, 60, 40, 60)
+                    gravity = Gravity.CENTER }
+                empty.addView(label("✦", 40f, CrowDesign.gold, true)
+                    .apply { gravity = Gravity.CENTER })
+                empty.addView(label(
+                    if (all.isEmpty()) "لا عناصر بعد — أضف أول عنصر"
+                    else "لا نتائج مطابقة — جرّب بحثاً أو تصنيفاً آخر",
+                    17f, CrowDesign.text, true)
+                    .apply { gravity = Gravity.CENTER })
+                content.addView(empty); animateIn(empty, 2)
             }
-            shown.forEach { item ->
+            // Two-column luxury card grid
+            shown.chunked(2).forEachIndexed { rowIndex, pair ->
                 val row = LinearLayout(this).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    background = CrowDesign.card(); setPadding(20, 16, 20, 16) }
-                row.addView(TextView(this).apply {
-                    text = item; textSize = 17f
-                    setTextColor(CrowDesign.text)
-                    typeface = CrowDesign.arabicFont
-                    layoutParams = LinearLayout.LayoutParams(0,
-                        LinearLayout.LayoutParams.WRAP_CONTENT, 1f) })
-                row.addView(Button(this).apply {
-                    text = "حذف"; setTextColor(CrowDesign.text)
-                    background = CrowDesign.ghost()
-                    setOnClickListener {
-                        save(load().filter { it != item }); render(query) }
-                })
+                    orientation = LinearLayout.HORIZONTAL }
+                pair.forEach { item ->
+                    val p = parts(item)
+                    val card = LinearLayout(this).apply {
+                        orientation = LinearLayout.VERTICAL
+                        background = CrowDesign.card()
+                        setPadding(18, 18, 18, 18)
+                        layoutParams = LinearLayout.LayoutParams(0,
+                            LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                            .apply { setMargins(8, 8, 8, 8) }
+                        setOnClickListener { detail(item) } }
+                    val art = TextView(this).apply {
+                        text = p[0].take(1); textSize = 34f
+                        gravity = Gravity.CENTER
+                        typeface = CrowDesign.arabicFontBold
+                        setTextColor(CrowDesign.text)
+                        background = CrowDesign.art(p[0].hashCode())
+                        setPadding(0, 44, 0, 44) }
+                    card.addView(art)
+                    card.addView(label(p[0], 18f,
+                        CrowDesign.text, true))
+                    card.addView(label(p[2] +
+                        if (p[4].isNotBlank()) " • ★ " + p[4] else "",
+                        14f, CrowDesign.gold))
+                    if (p[1].isNotBlank())
+                        card.addView(label(
+                            if (isStore()) "$" + p[1] else p[1],
+                            19f, CrowDesign.success, true))
+                    card.addView(Button(this).apply {
+                        text = if (p[3] == "1")
+                            "✓ في " + favLabel()
+                            else "أضف إلى " + favLabel()
+                        textSize = 15f
+                        typeface = CrowDesign.arabicFontBold
+                        setTextColor(CrowDesign.text)
+                        background = if (p[3] == "1")
+                            CrowDesign.primary()
+                            else CrowDesign.ghost()
+                        setOnClickListener { toggleFav(item) } })
+                    row.addView(card); animateIn(card, rowIndex + 2)
+                }
+                if (pair.size == 1) row.addView(View(this),
+                    LinearLayout.LayoutParams(0, 1, 1f))
                 content.addView(row)
             }
+            renderBottom()
+        }
+
+        private fun toggleFav(item: String) {
+            val p = parts(item).toMutableList()
+            p[3] = if (p[3] == "1") "0" else "1"
+            save(load().map { if (it == item) p.joinToString("|")
+                else it })
+            render()
+        }
+
+        private fun detail(item: String) {
+            val p = parts(item)
+            AlertDialog.Builder(this)
+                .setTitle(p[0])
+                .setMessage("التصنيف: " + p[2] +
+                    (if (p[1].isNotBlank())
+                        "\nالقيمة: " + p[1] else "") +
+                    (if (p[4].isNotBlank())
+                        "\nالتقييم: ★ " + p[4] else ""))
+                .setPositiveButton(
+                    if (p[3] == "1") "إزالة من " + favLabel()
+                    else "أضف إلى " + favLabel()) { _, _ ->
+                    toggleFav(item) }
+                .setNegativeButton("حذف") { _, _ ->
+                    save(load().filter { it != item }); render() }
+                .setNeutralButton("إغلاق", null)
+                .show()
+        }
+
+        private fun renderBottom() {
+            bottomBar.removeAllViews()
+            screens.forEachIndexed { i, label ->
+                bottomBar.addView(Button(this).apply {
+                    text = label; textSize = 15f
+                    typeface = CrowDesign.arabicFontBold
+                    setTextColor(CrowDesign.text)
+                    background = CrowDesign.chip(i == screen)
+                    layoutParams = LinearLayout.LayoutParams(0,
+                        LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                    setOnClickListener {
+                        screen = i; category = "الكل"; render() } }) }
         }
     }
 """.trimIndent() + "\n"

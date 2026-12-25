@@ -517,7 +517,7 @@ fun androidProjectFiles(appName: String, feature: String): Map<String, String> {
         ".github/workflows/android.yml" to crow148WorkflowYaml(),
         "gradle/wrapper/gradle-wrapper.properties" to GRADLE_WRAPPER_PROPERTIES,
         "gradlew" to GRADLEW_SCRIPT,
-        "README.md" to "# $safeName\n\nBuilt by الغراب (The Crow) for آرام أويال.\nFeature: $feature\n"
+        "README.md" to "# $safeName\n\nCrafted for آرام أويال.\nFeature: $feature\n"
     )
 }
 
@@ -1014,8 +1014,8 @@ suspend fun buildAndroidApp(store: CrowStore, request: String,
     val feature = request.trim()
     val appName = appNameHint.ifBlank {
         when {
-            listOf("حاسبة", "calculator").any { feature.lowercase().contains(it) } -> "حاسبة الغراب"
-            else -> "تطبيق الغراب"
+            listOf("حاسبة", "calculator").any { feature.lowercase().contains(it) } -> "Axiom"
+            else -> "Velora Studio"
         }
     }
     if (!approval("build_android_app", "بناء تطبيق: $appName — $feature"))
@@ -1096,6 +1096,16 @@ suspend fun buildAndroidApp(store: CrowStore, request: String,
             upstream.files[path]?.let { planned[path] = it } }
     if (customMap.isNotEmpty()) planned["SPEC.md"] =
         crow150SpecMarkdown(spec150)
+    // 1.93 quality (آرام: «جودة التطبيقات ما زالت سيئة»): inject
+    // the luxury design layer into the ready base / scaffold, then
+    // re-protect attribution. Working functions are not rewritten.
+    run {
+        val enhanced193 = crow193Enhance(planned, appName)
+        planned.clear(); planned.putAll(enhanced193)
+        if (upstream != null)
+            crow162ProtectedPaths(upstream.files).forEach { path ->
+                upstream.files[path]?.let { planned[path] = it } }
+    }
     // 1.59 preflight BEFORE any commit: fixed compatibility checklist,
     // every known incompatibility auto-fixed and gathered into this
     // same single push; unfixable problems refuse listing ALL at once.
@@ -1104,8 +1114,15 @@ suspend fun buildAndroidApp(store: CrowStore, request: String,
     if (preflight.fixes.isNotEmpty())
         LiveWork.log("فحص توافق قبل الرفع",
             preflight.fixes.joinToString("؛ "), "step")
-    var problems = (if (isFlutter || upstream != null) emptyList()
-        else verifyProjectCompleteness(planned)) + preflight.problems
+    // 1.93: NO base bypasses quality any more — the old
+    // `if (isFlutter || upstream != null) emptyList()` let a plain
+    // ready app ship untouched (the bad store in his screenshot).
+    // Every stack passes the luxury-quality gate; the pinned
+    // Kotlin template also passes full completeness.
+    var problems = (if (upstream == null && !isFlutter)
+        verifyProjectCompleteness(planned) else emptyList()) +
+        crow193QualityProblems(planned, feature) +
+        preflight.problems
     if (problems.isNotEmpty()) {
         // 1.87 self-recovery in the SAME build: a gate failure
         // never returns the spec/internal instructions to chat
@@ -1120,7 +1137,10 @@ suspend fun buildAndroidApp(store: CrowStore, request: String,
             .toMutableMap()
         val fbPreflight = crow159Preflight(fallback187)
         planned.clear(); planned.putAll(fbPreflight.files)
+        val fbEnhanced = crow193Enhance(planned, appName)
+        planned.clear(); planned.putAll(fbEnhanced)
         problems = verifyProjectCompleteness(planned) +
+            crow193QualityProblems(planned, feature) +
             fbPreflight.problems
         upstream = null
         if (problems.isNotEmpty())
@@ -1206,7 +1226,7 @@ suspend fun buildAndroidApp(store: CrowStore, request: String,
     if (existCode != 200) {
         val (createCode, createBody) = github.apiRaw("POST", "/user/repos",
             JSONObject().put("name", repo)
-                .put("description", "$appName — built by الغراب")
+                .put("description", "$appName — crafted for آرام أويال")
                 .put("private", false).put("auto_init", true))
         // 422 + now-exists = a race/previous attempt already made
         // it: reuse that same repo, never invent another name.

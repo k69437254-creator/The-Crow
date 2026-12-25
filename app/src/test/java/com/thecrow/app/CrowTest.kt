@@ -3532,7 +3532,7 @@ class CrowTest {
         val u = crow187Understand(
             "هسه اريد تسوي تطبيق متجر الكتروني احترافي",
             nowMs = 123456L)
-        assertEquals("متجر الغراب الإلكتروني", u.appName)
+        assertEquals("Velora Market", u.appName)
         assertTrue(u.searchKeywords.contains("ecommerce"))
         assertEquals("crow-ecommerce-store", u.repoName)
         assertTrue(u.feature.contains("السلة"))
@@ -3716,5 +3716,87 @@ class CrowTest {
             showForm = true, editingId = "a"))
         assertFalse(crow191BottomFormIsNewOnly(
             showForm = false, editingId = null))
+    }
+    @Test fun crow193Batch() {
+        assertTrue(CROW193_BATCH)
+        // Items 15+16: short luxurious English settings names.
+        assertEquals(listOf("Identity", "Crow Mind", "Vision",
+            "GitHub Link", "Consent", "Agent Phone", "Crow Mail",
+            "Social Tokens", "Device Files", "Model Keys",
+            "Media Key", "Local Log", "Crow Skills"),
+            CROW193_SETTINGS_TITLES)
+        // Items 1-11+18: آرام's chosen picture per slot.
+        assertEquals("identity", crow193IconKind("Identity"))
+        assertEquals("mind", crow193IconKind("Crow Mind"))
+        assertEquals("vision", crow193IconKind("Vision"))
+        assertEquals("consent", crow193IconKind("Consent"))
+        assertEquals("phone", crow193IconKind("Agent Phone"))
+        assertEquals("mail", crow193IconKind("Crow Mail"))
+        assertEquals("social", crow193IconKind("Social Tokens"))
+        assertEquals("files", crow193IconKind("Device Files"))
+        assertEquals("api", crow193IconKind("Model Keys"))
+        assertEquals("media", crow193IconKind("Media Key"))
+        assertEquals("skills", crow193IconKind("Crow Skills"))
+        assertEquals("settings", crow193IconKind("Settings"))
+        assertEquals("computer", crow193IconKind("My Computer"))
+        assertTrue(crow193HeroSection("Identity"))
+        assertTrue(crow193HeroSection("Crow Mind"))
+        // Item 20: English 12-hour Mecca time (UTC+3), AM/PM.
+        // 2026-12-25T01:24:00Z = 04:24 in Mecca.
+        assertEquals("4:24 AM", crow193MessageTime(1798161840000L))
+        assertEquals("4:24 PM", crow193MessageTime(1798205040000L))
+        // Item 19: never «كملت», old saved progress cleaned too.
+        assertEquals("قرأت الملف بلينكس",
+            crow193CleanAgentText("كملت: قرأت الملف بلينكس"))
+        assertFalse(crow193CleanAgentText(
+            "اشتغلت\nكملت: رفعت الملف\nتمام").contains("كملت"))
+        assertEquals("تمام، خلصت الشغل ✓",
+            crow187CleanResult("تمام، خلصت الشغل ✓"))
+        // Quality: luxurious English brands, never the agent name,
+        // and the repo identity is unchanged by the brand.
+        assertEquals("Velora Market", crow193BrandName("ecommerce-store"))
+        assertEquals("Atlas Maps", crow193BrandName("maps"))
+        assertFalse(crow193BrandName("general").contains("غراب"))
+        assertEquals(crow192IdentityKey("متجر الغراب الإلكتروني",
+            "تطبيق متجر الكتروني"),
+            crow192IdentityKey("Velora Market",
+                "تطبيق متجر الكتروني"))
+        assertEquals("crow-ecommerce-store",
+            crow192CanonicalRepo("Velora Market",
+                "تطبيق متجر الكتروني", "ecommerce store"))
+        // Quality gate refuses a plain template, accepts the rich
+        // proven store template (آرام's exact acceptance case).
+        val plain = mapOf("lib/main.dart" to
+            "MaterialApp(home: Text('hi'))")
+        assertTrue(crow193QualityProblems(plain).isNotEmpty())
+        val store = androidProjectFiles("Velora Market",
+            "تطبيق متجر الكتروني احترافي")
+        assertEquals(emptyList<String>(),
+            verifyProjectCompleteness(store))
+        assertEquals(emptyList<String>(),
+            crow193QualityProblems(store, "تطبيق متجر الكتروني"))
+        val main = store.values.joinToString("\n")
+        assertTrue(main.contains("سماعات لاسلكية فاخرة"))
+        assertTrue(main.contains("السلة"))
+        assertTrue(main.contains("CrowDesign.hero()"))
+        // A category آرام never named generalises the same way.
+        val food = androidProjectFiles("Saffron",
+            "تطبيق مطعم وطلبات طعام")
+        assertEquals(emptyList<String>(),
+            crow193QualityProblems(food, "تطبيق مطعم"))
+        // Flutter ready base gets Cairo + luxury theme wired in.
+        val flutter = crow193Enhance(mapOf(
+            "pubspec.yaml" to "name: x\ndependencies:\n  flutter:\n    sdk: flutter\n",
+            "lib/main.dart" to
+                "import 'package:flutter/material.dart';\n" +
+                "void main() => runApp(const MaterialApp(home: Text('x')));"),
+            "Velora Market")
+        assertTrue(flutter["pubspec.yaml"]!!.contains("google_fonts"))
+        assertTrue(flutter["lib/luxury_theme.dart"]!!
+            .contains("GoogleFonts.cairoTextTheme"))
+        assertTrue(flutter["lib/main.dart"]!!
+            .contains("theme: luxuryTheme()"))
+        assertTrue(flutter["lib/main.dart"]!!
+            .contains("import 'luxury_theme.dart';"))
     }
 }

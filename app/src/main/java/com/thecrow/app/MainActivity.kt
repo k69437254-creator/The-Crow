@@ -2000,7 +2000,7 @@ fun MessageBubble(m: Msg, userName: String = "",
     var shown by remember(m.time, m.text) { mutableStateOf(false) }
     LaunchedEffect(m.time, m.text) { shown = true }
     val enter by animateFloatAsState(if (shown) 1f else 0f, tween(320), label = "enter")
-    val time = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(m.time))
+    val time = crow193MessageTime(m.time)
     val mediaOnly = m.file.isNotBlank() && m.text.isBlank()
     val clipboard = LocalClipboardManager.current
     val ctx = LocalContext.current
@@ -2068,7 +2068,7 @@ fun MessageBubble(m: Msg, userName: String = "",
                     .wrapContentWidth())
             .clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp,
                 bottomStart = if (mine) 14.dp else 2.dp, bottomEnd = if (mine) 2.dp else 14.dp))
-            .background(if (mine) Brush.horizontalGradient(listOf(Color(0xFF3D0A18), UserBubble)) else Brush.horizontalGradient(listOf(CrowBubble, Color(0xFF1E0A12)))).border(1.dp, if (mine) Blood.copy(alpha = 0.55f) else Color(0xFF3A1220), RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp, bottomStart = if (mine) 14.dp else 2.dp, bottomEnd = if (mine) 2.dp else 14.dp))
+            .background(if (mine) Brush.horizontalGradient(listOf(Color(0xFF3D0A18), UserBubble)) else Brush.horizontalGradient(listOf(CrowBubble, Color(0xFF1E0A12)))).then(rememberCrow193TravellingBorder(14))
             .combinedClickable(onClick = {}, onLongClick = { menu = true })
             .padding(if (mediaOnly) 4.dp else 10.dp)) {
             if (menu) Crow162LongPressMenu(
@@ -2078,7 +2078,7 @@ fun MessageBubble(m: Msg, userName: String = "",
                 onDismiss = { menu = false },
                 onReact = { e -> onReact(e) },
                 onWrong = { onWrong() },
-                onCopy = { clipboard.setText(AnnotatedString(m.text)) },
+                onCopy = { clipboard.setText(AnnotatedString(if (mine) m.text else crow193CleanAgentText(m.text))) },
                 onSelect = { selecting = true },
                 onSaveFile = { saveFileToDownloads(ctx, File(m.file), m.mime) },
                 onOpenFile = { openFile(ctx, File(m.file), m.mime) })
@@ -2110,7 +2110,7 @@ fun MessageBubble(m: Msg, userName: String = "",
             if (gallery172) Crow172Gallery(m) { menu = true }
             else if (m.file.isNotBlank())
                 AttachmentView(m) { menu = true }
-            if (m.text.isNotBlank()) RichText(m.text, onOpenLink,
+            if (m.text.isNotBlank()) RichText(if (mine) m.text else crow193CleanAgentText(m.text), onOpenLink,
                 if (mine) "" else userName)
             Row(Modifier.align(Alignment.End), verticalAlignment = Alignment.CenterVertically) {
                 Text(if (mine) "$time ✓✓" else time, color = Dim, fontSize = 10.sp)
@@ -2529,14 +2529,19 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
     var model by remember { mutableStateOf(store.azureModel) }
     var azureKey by remember { mutableStateOf("") }
     var githubToken by remember { mutableStateOf("") }
-    var note by remember { mutableStateOf("") }
+    // 1.93 (items 12-14): every result appears inside its own
+    // slot, never in a banner at the list bottom.
+    var notes193 by remember {
+        mutableStateOf<Map<String, String>>(emptyMap()) }
+    fun note193(slot: String, msg: String) {
+        notes193 = notes193 + (slot to msg) }
     val crash = remember { readCrashLog(store.appContext) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
         .padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 48.dp)) {
         // 1.74: luxury crow hero header (avatar, title, lock line).
         Crow174SettingsHero(back)
         Spacer(Modifier.height(16.dp))
-        Crow162SettingsSection("👤", "اسمك",
+        Crow162SettingsSection("👤", "Identity",
             "الاسم الذي يناديك به الغراب دائماً", initiallyExpanded = true) {
         OutlinedTextField(userName, { userName = it },
             Modifier.fillMaxWidth(),
@@ -2545,13 +2550,14 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
         Button(onClick = {
             store.userName = userName
             userName = store.userName
-            note = "حُفظ اسمك ✓ يناديك الغراب: " +
-                crow163DisplayName(store.userName)
+            note193("identity", "حُفظ اسمك ✓ يناديك الغراب: " +
+                crow163DisplayName(store.userName))
         }, modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(
                 containerColor = Blood)) { Text("حفظ الاسم") }
+        Crow193InlineNote(notes193["identity"].orEmpty())
         }
-        Crow162SettingsSection("🧠", "عقل الغراب",
+        Crow162SettingsSection("🧠", "Crow Mind",
             "نقطة النهاية والمفتاح واسم النموذج — ثلاثة أشياء فقط كما وصلتك بالضبط",
             initiallyExpanded = true) {
         OutlinedTextField(azureEndpoint, { azureEndpoint = it }, Modifier.fillMaxWidth(),
@@ -2573,23 +2579,24 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
                 store.azureModel = model
                 if (azureKey.isNotBlank()) store.secrets.put("azure_key", azureKey.trim())
                 azureKey = ""
-                note = "حُفظ عقل الغراب مشفراً ✓"
+                note193("mind", "حُفظ عقل الغراب مشفراً ✓")
             } catch (e: Throwable) {
                 logHandledError(store.appContext, "settings-save", e)
-                note = "تعذّر الحفظ: ${e.message ?: e.javaClass.simpleName}. جرّب مجدداً."
+                note193("mind", "تعذّر الحفظ: ${e.message ?: e.javaClass.simpleName}. جرّب مجدداً.")
             }
         }, modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(containerColor = Blood)) { Text("حفظ") }
         Spacer(Modifier.height(8.dp))
         OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = {
             scope.launch {
-                note = "يختبر عقل الغراب…"
-                note = testConnection("azure", azureEndpoint,
-                    azureKey.ifBlank { store.secrets.get("azure_key") }, model)
+                note193("mind", "يختبر عقل الغراب…")
+                note193("mind", testConnection("azure", azureEndpoint,
+                    azureKey.ifBlank { store.secrets.get("azure_key") }, model))
             }
         }) { Text("اختبار الاتصال") }
+        Crow193InlineNote(notes193["mind"].orEmpty())
         }
-        Crow162SettingsSection("👁️", "نموذج الرؤية (اختياري)",
+        Crow162SettingsSection("👁️", "Vision",
             "قدرة منفصلة عن عقل النص لفهم الصور، باختبار توافق حقيقي") {
         Text("الرؤية قدرة منفصلة عن عقل النص: إن كان نموذجك يدعم الصور فعلاً اتركها فارغة، " +
             "وإن لم يدعمها ضع نقطة نهاية ونموذج رؤية ومفتاحه هنا. تُحفظ مشفرة، " +
@@ -2618,23 +2625,25 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
                 store.visionModel = visionModel
                 if (visionKey.isNotBlank()) store.secrets.put("vision_key", visionKey.trim())
                 visionKey = ""; store.visionSupport = ""
-                note = "حُفظ نموذج الرؤية مشفراً ✓"
+                note193("vision", "حُفظ نموذج الرؤية مشفراً ✓")
             }, colors = ButtonDefaults.buttonColors(containerColor = Blood)) {
                 Text("حفظ الرؤية") }
             Spacer(Modifier.width(8.dp))
             OutlinedButton(onClick = {
                 scope.launch {
-                    note = "يختبر توافق الرؤية فعلياً…"
-                    note = crow145VisionTest(store)
+                    note193("vision", "يختبر توافق الرؤية فعلياً…")
+                    note193("vision", crow145VisionTest(store))
                 }
             }) { Text("اختبار الرؤية") }
         }
+        Crow193InlineNote(notes193["vision"].orEmpty())
         }
-        Crow162SettingsSection("🐙", "ربط GitHub",
+        Crow162SettingsSection("🐙", "GitHub Link",
             "اربط حسابك مرة واحدة فيكتب الغراب ويرفع لمستودعاتك بنفسه") {
-        GithubConnectCard(store) { note = it }
+        GithubConnectCard(store) { note193("github", it) }
+        Crow193InlineNote(notes193["github"].orEmpty())
         }
-        Crow162SettingsSection("🛡️", "الموافقة والوعي",
+        Crow162SettingsSection("🛡️", "Consent",
             "الموافقة التلقائية على الإجراءات الحساسة، ومبادرة الغراب ووعيه") {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -2645,6 +2654,7 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
             var approveAlways by remember { mutableStateOf(store.approveAlways) }
             Switch(checked = approveAlways, onCheckedChange = {
                 approveAlways = it; store.approveAlways = it
+                note193("consent", if (it) "الموافقة التلقائية مفعّلة ✓" else "الموافقة التلقائية معطّلة — بطاقة سماح/رفض بكل إجراء حساس")
             })
         }
         Row(Modifier.fillMaxWidth().padding(top = 14.dp),
@@ -2657,22 +2667,25 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
             var proactive by remember { mutableStateOf(store.proactive) }
             Switch(checked = proactive, onCheckedChange = {
                 proactive = it; store.proactive = it
+                note193("consent", if (it) "وعي الغراب ومبادرته مفعّلة ✓" else "وعي الغراب ومبادرته معطّلة")
                 if (it) scheduleProactive(store.appContext)
             })
         }
+        Crow193InlineNote(notes193["consent"].orEmpty())
         }
-        Crow162SettingsSection("📱", "رقم هاتف الوكيل",
+        Crow162SettingsSection("📱", "Agent Phone",
             "رقمك أنت مع رمز الدولة لتعبئة نماذج الدخول، والتحقق بيدك") {
         Text("رقمك أنت مع رمز الدولة (مثل +964...). يُحفظ على جهازك ويُستعمل لتعبئة نماذج تسجيل الدخول/إنشاء الحساب، وأنت تدخل رمز التحقق بنفسك. لا أرقام وهمية ولا تجاوز تحقق SMS.",
             color = Dim, fontSize = 12.sp)
         var agentPhone by remember { mutableStateOf(store.agentPhone) }
         OutlinedTextField(agentPhone, { agentPhone = it }, Modifier.fillMaxWidth(),
             placeholder = { Text("+9647xxxxxxxxx", color = Dim) }, singleLine = true)
-        Button(onClick = { store.agentPhone = agentPhone; note = "حُفظ رقم الهاتف ✓" },
+        Button(onClick = { store.agentPhone = agentPhone; note193("phone", "حُفظ رقم الهاتف ✓") },
             colors = ButtonDefaults.buttonColors(containerColor = Blood),
             modifier = Modifier.padding(top = 8.dp)) { Text("حفظ الرقم") }
+        Crow193InlineNote(notes193["phone"].orEmpty())
         }
-        Crow162SettingsSection("✉️", "إيميل الغراب وGmail",
+        Crow162SettingsSection("✉️", "Crow Mail",
             "إيميل الغراب الخاص وكلمة سر تطبيق Gmail، مشفرة ولا تظهر أبداً") {
         Text("إيميل Google تصنعه أنت للغراب. كلمة السر تُحفظ مشفرة AndroidKeyStore ولا تظهر أبداً، ويستعمله الغراب لتسجيل الدخول للمواقع بنفسه؛ إن طلب موقع تحققاً إضافياً/CAPTCHA يعرض لك نافذة تكمله بنفسك دون تجاوز.",
             color = Dim, fontSize = 12.sp)
@@ -2689,7 +2702,7 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
         Button(onClick = {
             store.secrets.put("agent_email", agentEmail.trim())
             if (agentEmailPass.isNotBlank()) store.secrets.put("agent_email_pass", agentEmailPass)
-            agentEmailPass = ""; note = "حُفظ إيميل الغراب مشفراً ✓"
+            agentEmailPass = ""; note193("mail", "حُفظ إيميل الغراب مشفراً ✓")
         }, colors = ButtonDefaults.buttonColors(containerColor = Blood),
             modifier = Modifier.padding(top = 8.dp)) { Text("حفظ الإيميل") }
         Spacer(Modifier.height(10.dp))
@@ -2706,11 +2719,12 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
         Button(onClick = {
             if (gmailAppPass.isNotBlank())
                 store.secrets.put("gmail_app_password", gmailAppPass.replace(" ", ""))
-            gmailAppPass = ""; note = "حُفظت كلمة سر تطبيق Gmail مشفرة ✓"
+            gmailAppPass = ""; note193("mail", "حُفظت كلمة سر تطبيق Gmail مشفرة ✓")
         }, colors = ButtonDefaults.buttonColors(containerColor = Blood),
             modifier = Modifier.padding(top = 8.dp)) { Text("حفظ كلمة سر التطبيق") }
+        Crow193InlineNote(notes193["mail"].orEmpty())
         }
-        Crow162SettingsSection("🔗", "توكنات منصات التواصل (اختياري)",
+        Crow162SettingsSection("🔗", "Social Tokens",
             "توكنات تيليغرام وX وواتساب الخاصة بك، مشفرة ولا تظهر أبداً") {
         Text("توكناتك أنت فقط، تُحفظ مشفرة ولا تظهر أبداً، وبها يستعمل الغراب APIs تيليغرام/X/واتساب بدل التصفح اليدوي. اترك ما لا تحتاجه فارغاً.",
             color = Dim, fontSize = 12.sp)
@@ -2738,11 +2752,12 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
             if (waToken.isNotBlank()) store.secrets.put("whatsapp_token", waToken.trim())
             if (waPhoneId.isNotBlank()) store.secrets.put("whatsapp_phone_id", waPhoneId.trim())
             tgToken = ""; xBearer = ""; xAccess = ""; waToken = ""
-            note = "حُفظت توكنات التواصل مشفرة ✓"
+            note193("social", "حُفظت توكنات التواصل مشفرة ✓")
         }, colors = ButtonDefaults.buttonColors(containerColor = Blood),
             modifier = Modifier.padding(top = 8.dp)) { Text("حفظ التوكنات") }
+        Crow193InlineNote(notes193["social"].orEmpty())
         }
-        Crow162SettingsSection("📁", "مجلد ملفات جهازك (اختياري)",
+        Crow162SettingsSection("📁", "Device Files",
             "مجلد واحد من جهازك تمنح الغراب قراءته، ولا يصل لخارجه") {
         Text("اختر مجلداً واحداً من جهازك تمنح الغراب قراءته (صور/مستندات/مشاريع)؛ لا يصل لأي شيء خارجه، وتقدر تلغي المنح من إعدادات أندرويد.",
             color = Dim, fontSize = 12.sp)
@@ -2756,7 +2771,7 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
                             Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
                 } catch (_: Throwable) { }
                 store.secrets.put("device_tree_uri", uri.toString())
-                note = "مُنح مجلد الجهاز للغراب ✓"
+                note193("files", "مُنح مجلد الجهاز للغراب ✓")
             }
         }
         Button(onClick = { treeLauncher.launch(null) },
@@ -2764,8 +2779,9 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
             modifier = Modifier.padding(top = 8.dp)) {
             Text(if (store.secrets.has("device_tree_uri"))
                 "تغيير مجلد الجهاز الممنوح" else "اختيار مجلد من الجهاز") }
+        Crow193InlineNote(notes193["files"].orEmpty())
         }
-        Crow162SettingsSection("🔑", "مفاتيح API النماذج (اختياري)",
+        Crow162SettingsSection("🔑", "Model Keys",
             "مفاتيح DeepSeek وGemini وQwen وOpenAI لاستشارة مباشرة") {
         Text("إن عندك مفتاح DeepSeek أو Gemini أو Qwen أو OpenAI الصقه هنا بنفسك؛ يُحفظ مشفراً ولا يظهر أبداً، وبه يستشير الغراب النموذج مباشرة دون تصفح. اترك ما لا عندك فارغاً، وبدونها يستشير بصفحات النماذج.",
             color = Dim, fontSize = 12.sp)
@@ -2789,11 +2805,12 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
             if (qwKey.isNotBlank()) store.secrets.put("model_api_key_qwen", qwKey.trim())
             if (oaKey.isNotBlank()) store.secrets.put("model_api_key_openai", oaKey.trim())
             dsKey = ""; gmKey = ""; qwKey = ""; oaKey = ""
-            note = "حُفظت مفاتيح API النماذج مشفرة ✓"
+            note193("keys", "حُفظت مفاتيح API النماذج مشفرة ✓")
         }, colors = ButtonDefaults.buttonColors(containerColor = Blood),
             modifier = Modifier.padding(top = 8.dp)) { Text("حفظ مفاتيح النماذج") }
+        Crow193InlineNote(notes193["keys"].orEmpty())
         }
-        Crow162SettingsSection("🎨", "مفتاح وسائط مجاني (اختياري)",
+        Crow162SettingsSection("🎨", "Media Key",
             "مفتاح واحد يجعل توليد الصور والفيديو أسرع وأثبت") {
         Text("عندي أكثر من 20 أداة صور وفيديو بتبديل تلقائي. بلا مفتاح أستعمل المجاني المتاح، " +
             "وإن أضفت مفتاحاً مجانياً واحداً (pollinations أو zhipu أو siliconflow أو together أو fal أو huggingface أو cloudflare:account) " +
@@ -2810,18 +2827,18 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
         Button(onClick = {
             store.mediaProvider = mediaProvider
             if (mediaKey.isNotBlank()) store.secrets.put("media_key", mediaKey.trim())
-            mediaKey = ""; note = "حُفظ مفتاح الوسائط مشفراً ✓"
+            mediaKey = ""; note193("media", "حُفظ مفتاح الوسائط مشفراً ✓")
         }, colors = ButtonDefaults.buttonColors(containerColor = Blood),
             modifier = Modifier.padding(top = 8.dp)) { Text("حفظ مفتاح الوسائط") }
+        Crow193InlineNote(notes193["media"].orEmpty())
         }
-        Crow174NoteBanner(note)
         if (crash.isNotBlank()) {
-            Crow162SettingsSection("🐛", "سجل خطأ محلي",
+            Crow162SettingsSection("🐛", "Local Log",
                 "آخر خطأ محفوظ على الجهاز لتشخيصه") {
             Text(crash.take(1000), color = Dim, fontSize = 11.sp)
             }
         }
-        Crow162SettingsSection("🩸", "مهارات الغراب",
+        Crow162SettingsSection("🩸", "Crow Skills",
             "اضغط لعرض أسماء المهارات، واضغط أي مهارة لعرضها وتعديلها") {
         SkillsSection(store)
         }
@@ -3227,8 +3244,7 @@ fun SkillsSection(store: CrowStore) {
             onWhenToUse = { whenToUse = it },
             onSave = { saveSkillForm() },
             onCancel = { clearForm(); showForm = false })
-    if (note.isNotBlank()) Text(note, color = Dim,
-        modifier = Modifier.padding(top = 8.dp))
+    Crow193InlineNote(note)
 }
 
 @Composable

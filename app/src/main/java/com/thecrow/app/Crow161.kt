@@ -278,7 +278,7 @@ fun crow161Adapt(candidate: Crow161Candidate,
         }
         // 3) Our icon (adaptive, crow gold on dark) over theirs.
         crow159IconFiles(resPrefix).forEach { (k, v) -> files[k] = v }
-        changes += "أيقونة جديدة بهوية الغراب"
+        changes += "أيقونة جديدة بهوية عربية فخمة"
     }
     // 4) Manifest: label + icon + RTL, nothing else.
     if (manifestPath != null) {
@@ -309,7 +309,7 @@ fun crow161Adapt(candidate: Crow161Candidate,
                 it.value.contains("package:$oldName/") }
         var after = pub.replace(
             Regex("""(?m)^description:.*$"""),
-            "description: \"$appName — بهوية الغراب، مبني على " +
+            "description: \"$appName — بهوية عربية فخمة، مبني على " +
                 "مشروع مفتوح المصدر (${candidate.licenseSpdx})\"")
         if (!importsOld && oldName.isNotBlank()) {
             after = after.replace(Regex("""(?m)^name:\s*\S+"""),
@@ -332,7 +332,7 @@ fun crow161Adapt(candidate: Crow161Candidate,
     // 7) Attribution, visible forever. License file untouched.
     files["CROW_NOTICE.md"] =
         "# $appName\n\n" +
-        "تطبيق بهوية الغراب بناه الغراب لآرام أويال، مبني على " +
+        "تطبيق بهوية عربية فخمة صُنع لآرام أويال، مبني على " +
         "مشروع مفتوح المصدر:\n\n" +
         "- المصدر الأصلي: ${candidate.htmlUrl}\n" +
         "- الرخصة: ${candidate.licenseSpdx} " +
