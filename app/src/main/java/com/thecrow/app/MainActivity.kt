@@ -1002,6 +1002,7 @@ fun CrowApp() {
                                 }
                             }
                         },
+                        countReaction = !internalSystem,
                         onAttachment = { made ->
                             // 1.29 choke point: a screenshot reaches chat
                             // ONLY on Aram's explicit request this turn.

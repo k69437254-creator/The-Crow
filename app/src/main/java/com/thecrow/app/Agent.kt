@@ -468,7 +468,7 @@ private fun crowToolsPart4(all: JSONArray) {
         JSONObject().put("path", s("مسار الملف")).put("min_len", s("أدنى طول اختياري")), listOf("path")))
     .put(tool("file_type", "حدّد نوع ملف من توقيعه الثنائي",
         JSONObject().put("path", s("مسار الملف")), listOf("path")))
-    .put(tool("react_to_message", "ضع تفاعل إيموجي على رسالة آرام الأخيرة عند الضرورة وبمعنى حقيقي فقط (حب/ضحك/حزن/إنجاز)، لا على كل رسالة",
+    .put(tool("react_to_message", "التفاعلات تلقائية بنسبة 60% بتفاعل مناسب لمعنى الرسالة؛ لا تستعمل هذه الأداة إلا إذا طلب آرام تفاعلاً صراحة في رسالته",
         JSONObject().put("emoji", s("إيموجي واحد")), listOf("emoji")))
     .put(tool("build_android_app", "ابنِ تطبيق أندرويد حقيقياً — أول خطوة إلزامية عند أي طلب تطبيق جديد، والبوابة تمنع كتابة ملفات المشروع يدوياً قبلها: يبحث عن 10 مستودعات مرخّصة على الأقل بنفس الفكرة في GitHub، يكيّف أفضلها بهويتنا جراحياً (عربي/اسم/أيقونة/حزمة جديدة) دون تخريب وظائفه ويوحّد ملفاً جاهزاً من كل مانح مع نسخ رخص كل المصادر وإشعار ظاهر، وإن لم يوجد مناسب يبني من القالب المثبت مع ذكر العدد الحقيقي بصدق؛ مشروع كامل + APK عبر GitHub Actions (يحتاج موافقة آرام)",
         JSONObject().put("app_name", s("اسم التطبيق الجديد بهويتنا")).put("feature", s("وصف التطبيق ووظيفته كاملاً كما طلبه آرام حرفياً")).put("repo_name", s("اسم المستودع حرفياً إن سمّاه آرام، وإلا فارغ")).put("search_keywords", s("كلمات إنجليزية دقيقة للبحث عن تطبيق جاهز قريب، مثل youtube downloader أو pdf reader")),
@@ -806,7 +806,8 @@ class CrowAgent(private val store: CrowStore) {
                         emptyList(),
                     onAttachment: (CreatedMedia) -> Unit = {},
                     onReaction: (String) -> Unit = {},
-                    onProgress: (String) -> Unit = {}): String {
+                    onProgress: (String) -> Unit = {},
+                    countReaction: Boolean = true): String {
         lastHistory = history
         turnUserText = userText
         turnBuildToolRan = false
@@ -845,7 +846,16 @@ class CrowAgent(private val store: CrowStore) {
             attachment != null)
         val contract142 = crow142BeginContract(store, userText,
             route142)
-        reactionFor(userText)?.let(onReaction)
+        // 1.99.12: suitable reaction on exactly 60% of آرام's
+        // messages (deterministic 3-of-5, persisted sequence);
+        // internal/scheduled turns never consume the quota.
+        if (countReaction) {
+            val seq19912 = store.reactionSeq19912
+            store.reactionSeq19912 = seq19912 + 1
+            crow19912Decide(userText, seq19912,
+                attachment != null || attachments.isNotEmpty())
+                ?.let(onReaction)
+        }
         // 1.29: screenshots only on Aram's explicit request this turn.
         ScreenshotGate.beginTurn(userText)
         Crow134FailureGuard.beginTurn()
@@ -2426,8 +2436,11 @@ suspend fun execute(name: String, a: JSONObject,
                 "pro_services" -> PRO_SERVICES_LIST
                 "react_to_message" -> {
                     val emoji = a.optString("emoji").trim().take(4)
-                    if (emoji.isNotBlank()) onReaction(emoji)
-                    "وُضع التفاعل $emoji على رسالة آرام."
+                    if (emoji.isNotBlank() &&
+                        crow19912ToolReactionAllowed(turnUserText)) {
+                        onReaction(emoji)
+                        "وُضع التفاعل $emoji على رسالة آرام."
+                    } else "التفاعل تلقائي بنسبة 60% وبتفاعل مناسب لمعنى الرسالة؛ لم أضف تفاعلاً يدوياً."
                 }
                 "build_android_app" -> buildAndroidApp(store,
                     a.optString("feature").ifBlank { a.optString("app_name") },

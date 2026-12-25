@@ -334,6 +334,13 @@ class CrowStore(ctx: Context) {
     /** 1.99.5: plan id آرام unpinned with the × on the pinned
      *  bar — bar stays hidden for that plan across reopening,
      *  the plan itself keeps tracking. */
+    /** 1.99.12: user-message sequence for the 60% suitable-
+     *  reaction quota; persisted so the rate holds across
+     *  reopening instead of restarting at every launch. */
+    var reactionSeq19912: Int
+        get() = prefs.getInt("reaction_seq_19912", 0)
+        set(v) { prefs.edit()
+            .putInt("reaction_seq_19912", v).apply() }
     var plan196UnpinnedId: String
         get() = prefs.getString("plan_196_unpinned_id", "") ?: ""
         set(v) { prefs.edit()

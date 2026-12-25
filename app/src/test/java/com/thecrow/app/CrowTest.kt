@@ -4539,4 +4539,34 @@ class CrowTest {
         assertEquals(0, crow19910SeedFailedRepairs(ledger, "c/d"))
         assertTrue(crow1993ShouldConsultDeepSeek(5, "failure", false))
     }
+
+    @Test fun crow19912Batch() {
+        // آرام: react to 60% of messages, suitably. Exactly
+        // 3 of every 5 consecutive messages, any starting point.
+        for (start in 0..20) {
+            val n = (start until start + 5).count {
+                crow19912Decide("تمام", it) != null }
+            assertEquals(3, n)
+        }
+        assertEquals(60, (0 until 100).count {
+            crow19912ShouldReact(it) })
+        // Suitable emoji from the message meaning, not random.
+        assertEquals("❤️", crow19912ReactionFor("شكرا حبيبي"))
+        assertEquals("😂", crow19912ReactionFor("هههه يموت ضحك"))
+        assertEquals("🫂", crow19912ReactionFor("اني حزين اليوم"))
+        assertEquals("😖", crow19912ReactionFor("البناء فشل مرة ثانية"))
+        assertEquals("🔥", crow19912ReactionFor("نجح البناء واشتغل"))
+        assertEquals("🤔", crow19912ReactionFor("ليش ما يشتغل؟"))
+        assertEquals("💻", crow19912ReactionFor(
+            "اصنع تطبيق أحلام فخم"))
+        assertEquals("👋", crow19912ReactionFor("مرحبا كريتوس"))
+        assertEquals("✋", crow19912ReactionFor("توقف"))
+        assertEquals("👀", crow19912ReactionFor("", true))
+        // Unseen variants of the same classes.
+        assertEquals("💡", crow19912ReactionFor("عندي فكرة جديدة"))
+        assertEquals("🎵", crow19912ReactionFor("شغل اغنية حلوة"))
+        // Model tool cannot break the rate unasked.
+        assertTrue(!crow19912ToolReactionAllowed("اصنع تطبيق"))
+        assertTrue(crow19912ToolReactionAllowed("حط تفاعل قلب"))
+    }
 }

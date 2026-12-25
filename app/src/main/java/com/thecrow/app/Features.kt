@@ -216,7 +216,7 @@ class ScheduleWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
             val reply = agent.run(store.loadChat(), task,
                 approval = { _, _ -> true }, // آرام authorised it when scheduling
                 login = { _, _ -> false },
-                onEvent = {})
+                onEvent = {}, countReaction = false)
             val chat = store.loadChat().toMutableList()
             chat.add(Msg("crow", "⏰ نفّذت مهمتك المجدولة «$task»:\n$reply"))
             store.saveChat(chat)
