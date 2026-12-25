@@ -4483,4 +4483,13 @@ class CrowTest {
             mapOf("pubspec.yaml" to "name: old"),
             "pubspec.yaml error").size)
     }
+    @Test fun crow1997Batch() {
+        // آرام: live-window buttons clipped above the window;
+        // they must show fully inside its top.
+        assertTrue(CROW1997_BUTTONS_INSIDE_TOP)
+        assertTrue(crow1997ButtonsVisible(
+            CROW1997_BUTTONS_INSIDE_TOP,
+            CROW1997_BUTTON_SIZE_DP, CROW1997_BUTTON_ICON_DP))
+        assertTrue(!crow1997ButtonsVisible(false, 24, 14))
+    }
 }

@@ -1583,11 +1583,32 @@ fun CrowApp() {
                                 maxHeight * 0.96f
                             else maxHeight * splitFraction
                             Column(Modifier.fillMaxWidth()) {
-                                // 1.49 (Aram red circle): zoom/control/
-                                // close icons ABOVE the live window,
-                                // never below it where the arrows were.
-                                Row(Modifier.align(Alignment.End)
-                                    .padding(bottom = 3.dp, end = 4.dp)
+                                Box(Modifier.fillMaxWidth()
+                                    .height(popupHeight)
+                                    .shadow(18.dp, RoundedCornerShape(20.dp))
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .background(Color(0xFF0D0D14))
+                                    .border(1.dp, Blood.copy(alpha = 0.75f),
+                                        RoundedCornerShape(20.dp))
+                                    .clipToBounds()) {
+                                    // Only the currently open computer
+                                    // screen, never the desktop.
+                                    ComputerScreen(store, { closePopup() },
+                                        popupOnly = true) {
+                                        screen = "settings" }
+                                // 1.99.7 (آرام: «اجعل الازرار تظهر
+                                // هنا»): controls INSIDE the top of
+                                // the window on a visible pill —
+                                // full size, never clipped above it.
+                                Row(Modifier.align(Alignment.TopEnd)
+                                    .padding(top = CROW1997_BUTTONS_TOP_PADDING_DP.dp,
+                                        end = CROW1997_BUTTONS_END_PADDING_DP.dp)
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .background(Color(0xFF14060B)
+                                        .copy(alpha = 0.92f))
+                                    .border(1.dp, Blood.copy(alpha = 0.8f),
+                                        RoundedCornerShape(18.dp))
+                                    .padding(horizontal = 4.dp, vertical = 2.dp)
                                     .pointerInput(Unit) {
                                         detectVerticalDragGestures { change, drag ->
                                             change.consume()
@@ -1602,43 +1623,30 @@ fun CrowApp() {
                                     IconButton(onClick = {
                                         splitMax = if (splitMax == "computer")
                                             "none" else "computer" },
-                                        modifier = Modifier.size(24.dp)) {
+                                        modifier = Modifier.size(CROW1997_BUTTON_SIZE_DP.dp)) {
                                         Icon(if (splitMax == "computer")
                                             Icons.Filled.FullscreenExit
                                             else Icons.Filled.Fullscreen,
                                             "تكبير الكمبيوتر",
                                             tint = Bone,
-                                            modifier = Modifier.size(14.dp)) }
+                                            modifier = Modifier.size(CROW1997_BUTTON_ICON_DP.dp)) }
                                     IconButton(onClick = {
                                         CrowBrowser.userControl.value =
                                             !CrowBrowser.userControl.value },
-                                        modifier = Modifier.size(24.dp)) {
+                                        modifier = Modifier.size(CROW1997_BUTTON_SIZE_DP.dp)) {
                                         Icon(Icons.Filled.TouchApp,
                                             "التحكم اللمسي",
                                             tint = if (CrowBrowser
                                                 .userControl.value) Blood
                                                 else Bone,
-                                            modifier = Modifier.size(14.dp)) }
+                                            modifier = Modifier.size(CROW1997_BUTTON_ICON_DP.dp)) }
                                     IconButton(onClick = { closePopup() },
-                                        modifier = Modifier.size(24.dp)) {
+                                        modifier = Modifier.size(CROW1997_BUTTON_SIZE_DP.dp)) {
                                         Icon(Icons.Filled.Close,
                                             "إغلاق الكمبيوتر",
                                             tint = Color(0xFFE8A0B0),
-                                            modifier = Modifier.size(14.dp)) }
+                                            modifier = Modifier.size(CROW1997_BUTTON_ICON_DP.dp)) }
                                 }
-                                Box(Modifier.fillMaxWidth()
-                                    .height(popupHeight)
-                                    .shadow(18.dp, RoundedCornerShape(20.dp))
-                                    .clip(RoundedCornerShape(20.dp))
-                                    .background(Color(0xFF0D0D14))
-                                    .border(1.dp, Blood.copy(alpha = 0.75f),
-                                        RoundedCornerShape(20.dp))
-                                    .clipToBounds()) {
-                                    // Only the currently open computer
-                                    // screen, never the desktop.
-                                    ComputerScreen(store, { closePopup() },
-                                        popupOnly = true) {
-                                        screen = "settings" }
                                 }
                                 // 1.43 live label below/outside the
                                 // screen: where Crow is right now and
