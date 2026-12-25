@@ -1766,3 +1766,11 @@ Unit test `crow194Batch` with آرام's exact DNS message. CI is not proof on h
   mid-task for slow progress. Honest limit: force-stop/aggressive
   battery restrictions can still stop background work.
 - Test crow199Batch covers آرام's exact screenshots and variants.
+
+## 1.99.1 (versionCode 116) — 2026-12-25
+- Build fix: 1.99.0 runs failed literally (Status Failure,
+  testDebugUnitTest) at crow196Batch line 4087 — the older test
+  still asserted the pre-1.99 «المتبقي» wording while the pinned
+  plan now says «بقيت مرحلتان: 4، 5». Test updated to the exact
+  new wording; no app behavior changed. CI is not proof on آرام's
+  phone.

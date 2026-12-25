@@ -4084,7 +4084,7 @@ class CrowTest {
         assertEquals(listOf(4, 5), plan.remaining())
         val reply = crow196StepReply(plan, 3)
         assertTrue(reply.contains("✓"))
-        assertTrue(reply.contains("المتبقي"))
+        assertTrue(reply.contains("بقيت مرحلتان: 4، 5"))
         assertTrue(reply.contains("4"))
         // Duplicate completion never re-checks.
         assertTrue(plan.complete(3, "again").isEmpty())
