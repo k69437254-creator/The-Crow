@@ -4422,4 +4422,15 @@ class CrowTest {
             false))
         assertTrue(crow198ComputerInUse(true, "", "", true))
     }
+
+    @Test fun crow1995Batch() {
+        // آرام: small × right of the pinned bar unpins it.
+        assertTrue(crow1995PinnedBarVisible("plan-a", ""))
+        assertTrue(!crow1995PinnedBarVisible(
+            "plan-a", "plan-a"))
+        // The next new plan pins normally again.
+        assertTrue(crow1995PinnedBarVisible(
+            "plan-b", "plan-a"))
+        assertTrue(!crow1995PinnedBarVisible("", ""))
+    }
 }

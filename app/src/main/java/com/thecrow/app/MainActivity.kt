@@ -395,11 +395,15 @@ fun CrowApp() {
     // its evidence and what remains; the pinned message text
     // updates in place. Tap on the pinned bar jumps to it.
     var planJump196 by remember { mutableStateOf(0) }
+    // 1.99.5: × on the pinned bar unpins that plan (persisted
+    // per plan id); the message stays, the plan keeps tracking.
+    var unpinnedPlanId1995 by remember {
+        mutableStateOf(store.plan196UnpinnedId) }
     LaunchedEffect(Unit) {
         Crow196PlanBridge.listener = { plan, newly ->
             CrowBackground.scope.launch(Dispatchers.Main) {
                 val i = messages.indexOfFirst {
-                    it.pinned && it.planId == plan.id }
+                    it.planId == plan.id }
                 val planText = crow196PlanText(plan)
                 if (i >= 0) messages[i] =
                     messages[i].copy(text = planText)
@@ -415,7 +419,7 @@ fun CrowApp() {
         Crow196PlanBridge.failListener = { plan, reason ->
             CrowBackground.scope.launch(Dispatchers.Main) {
                 val i = messages.indexOfFirst {
-                    it.pinned && it.planId == plan.id }
+                    it.planId == plan.id }
                 val planText = crow196PlanText(plan)
                 if (i >= 0) messages[i] =
                     messages[i].copy(text = planText)
@@ -1373,9 +1377,23 @@ fun CrowApp() {
                     // 1.96 Telegram-style pinned bar: the work
                     // plan stays visible under the header; tap
                     // jumps to its pinned message in the chat.
-                    store.plan196?.let { plan196 ->
-                        Crow196PinnedBar(plan196) {
-                            planJump196++ }
+                    store.plan196?.takeIf {
+                        crow1995PinnedBarVisible(it.id,
+                            unpinnedPlanId1995) }?.let { plan196 ->
+                        Crow196PinnedBar(plan196,
+                            onJump = { planJump196++ },
+                            onUnpin = {
+                                unpinnedPlanId1995 = plan196.id
+                                store.plan196UnpinnedId =
+                                    plan196.id
+                                for (i in messages.indices)
+                                    if (messages[i].planId ==
+                                        plan196.id)
+                                        messages[i] =
+                                            messages[i].copy(
+                                                pinned = false)
+                                persist()
+                            })
                     }
                     if (crashLog.isNotBlank()) {
                         Card(Modifier.fillMaxWidth().padding(8.dp),

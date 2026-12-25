@@ -331,6 +331,13 @@ class CrowStore(ctx: Context) {
         get() = prefs.getString("locked_repo_194", "") ?: ""
         set(v) { prefs.edit().putString("locked_repo_194", v)
             .apply() }
+    /** 1.99.5: plan id آرام unpinned with the × on the pinned
+     *  bar — bar stays hidden for that plan across reopening,
+     *  the plan itself keeps tracking. */
+    var plan196UnpinnedId: String
+        get() = prefs.getString("plan_196_unpinned_id", "") ?: ""
+        set(v) { prefs.edit()
+            .putString("plan_196_unpinned_id", v).apply() }
     /** 1.96 pinned work plan state (steps checked on evidence). */
     var plan196: Crow196Plan?
         get() = prefs.getString("plan_196", "")

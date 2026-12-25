@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -272,9 +273,12 @@ fun Crow196PlanCard(m: Msg) {
 }
 
 /** Telegram-style pinned bar under the header: tap jumps to
- *  the pinned plan message in the chat. */
+ *  the pinned plan message in the chat; the small × on its
+ *  right unpins it (1.99.5, آرام) without deleting the
+ *  message or stopping the plan. */
 @Composable
-fun Crow196PinnedBar(plan: Crow196Plan, onJump: () -> Unit) {
+fun Crow196PinnedBar(plan: Crow196Plan, onJump: () -> Unit,
+                     onUnpin: () -> Unit = {}) {
     val shape = RoundedCornerShape(14.dp)
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)
         .padding(top = 6.dp)
@@ -318,6 +322,19 @@ fun Crow196PinnedBar(plan: Crow196Plan, onJump: () -> Unit) {
                     .border(0.5.dp, Color.White.copy(alpha = 0.25f),
                         CircleShape))
             }
+        }
+        // 1.99.5 (آرام): small × on the right of the pinned
+        // bar to unpin it; its own click, never a jump.
+        Spacer(Modifier.width(6.dp))
+        Box(Modifier.size(24.dp).clip(CircleShape)
+            .background(Color(0xFF2E0813))
+            .border(0.5.dp, Blood.copy(alpha = 0.55f),
+                CircleShape)
+            .clickable { onUnpin() },
+            contentAlignment = Alignment.Center) {
+            Icon(Icons.Filled.Close, "إلغاء تثبيت الرسالة",
+                tint = Color(0xFFFF5C74),
+                modifier = Modifier.size(14.dp))
         }
     }
 }
