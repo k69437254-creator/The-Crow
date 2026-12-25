@@ -1630,3 +1630,14 @@ Unit test `crow194Batch` with آرام's exact DNS message. CI is not proof on h
    (uXXXX[_YYYY].png) renders immediately; without one the
    bundled open Noto font remains the fallback. APK size is
    unchanged by artwork (none added).
+
+8. Using badges under his name (آرام live: «مو المفروض يظهر قرب
+   اسمه Use لينكس؟» + «كذلك يوسنغ vip وTor همين» + «اسفل
+   اسمه»): root — linuxActive was cleared by LiveWork.done()
+   the moment a command finished while the Linux session was
+   still open, and the badge row sat below the whole header
+   row. Now the Linux badge is set at linux_shell start and
+   stays while the session is live (start/stop clear it), and
+   Using Linux / Using VPN — country / Using Tor (verified
+   state only, Activating while trying) render directly under
+   Crow Agent's name/status in the header column.

@@ -3929,5 +3929,19 @@ class CrowTest {
             .none { it.isEmoji })
         assertTrue(crow194EmojiSegments("plain english")
             .none { it.isEmoji })
+        // Using badges under his name (آرام live): Linux/VPN/Tor
+        // labels from verified state, English badge text.
+        assertEquals(listOf("الغراب يستعمل Tor",
+            "الغراب يستعمل VPN — Germany",
+            "الغراب يستعمل لينكس"),
+            crow140BannerLabels(true, "", "Germany", "", true))
+        assertEquals("Using Linux",
+            crow185EnglishBadge("الغراب يستعمل لينكس"))
+        assertEquals("Using VPN — Germany",
+            crow185EnglishBadge("الغراب يستعمل VPN — Germany"))
+        assertEquals("Using Tor",
+            crow185EnglishBadge("الغراب يستعمل Tor"))
+        assertTrue(crow140BannerLabels(false, "متوقف", "",
+            "", false).isEmpty())
     }
 }

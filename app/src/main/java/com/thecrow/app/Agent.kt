@@ -2210,9 +2210,11 @@ suspend fun execute(name: String, a: JSONObject,
                 "computer_write" -> computer.write(a.optString("path"), a.optString("content"))
                 "computer_delete" -> computer.delete(a.optString("path"))
                 "terminal" -> computer.terminal(a.optString("command"))
-                "linux_shell" -> CrowLinux.shell(store.appContext,
-                    a.optString("command"),
-                    a.optString("timeout_sec").toIntOrNull() ?: 180)
+                "linux_shell" -> { LiveWork.linuxActive.value = true
+                    CrowLinux.shell(store.appContext,
+                        a.optString("command"),
+                        a.optString("timeout_sec").toIntOrNull()
+                            ?: 180) }
                 "linux_status" -> CrowLinux.status(store.appContext)
                 "parallel_work" -> parallelWork(store, a.optString("tasks"))
                 "digital_hands" -> digitalHands(store, a.optString("kind"),

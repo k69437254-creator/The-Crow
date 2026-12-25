@@ -70,6 +70,8 @@ object LiveWork {
      *  never sit static and empty while Crow works. */
     fun termActivity(line: String) {
         if (stopped.value || line.isBlank()) return
+        if (line.contains("linux", true) ||
+            line.contains("لينكس")) linuxActive.value = true
         activeSurface.value = "terminal"
         terminal.value = (terminal.value + "\n" + line).takeLast(20000)
         termBase = terminal.value
@@ -96,7 +98,14 @@ object LiveWork {
         log("أوقف آرام المهمة", "أُلغي العمل الجاري فوراً بأمان", "done")
     }
     fun done(summary: String) {
-        working.value = false; linuxActive.value = false
+        // 1.94 (آرام live): «مو المفروض يظهر قرب اسمه Use
+        // لينكس؟» — the Using Linux badge vanished the moment a
+        // command finished while the Linux session/window was
+        // still open in front of him. It now stays while the
+        // Linux session is the live surface; start()/stop()
+        // clear it. Same for the VPN/Tor badges (their own
+        // verified state), all rendered under his name.
+        working.value = false
         log("انتهى", summary.take(300), "done")
     }
 }

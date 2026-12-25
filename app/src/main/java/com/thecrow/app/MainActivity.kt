@@ -1169,71 +1169,71 @@ fun CrowApp() {
                                         else Color(0xFFE01B3C),
                                         maxLines = 1)
                                 }
+                            // Explicit top banner: «الوكيل يستخدم Tor/VPN» only
+                            // on verified connection; «يفعّل…» while trying.
+                            // 1.40 item 8: badges once, under his name,
+                            // «الغراب يستعمل Tor/VPN/لينكس», never repeated
+                            // beside the name.
+                            val netLabels = crow140BannerLabels(
+                                TorState.active.value, TorState.status.value,
+                                VpnState.activeCountry.value, VpnState.status.value,
+                                LiveWork.linuxActive.value)
+                            if (netLabels.isNotEmpty()) {
+                                Spacer(Modifier.height(8.dp))
+                                Row(Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    netLabels.forEach { label ->
+                                        // 1.85: English badge in a small
+                                        // luxurious crow mould.
+                                        val accent185 = when {
+                                            label.contains("Tor") ->
+                                                Color(0xFFB07BD9)
+                                            label.contains("لينكس") ->
+                                                Color(0xFF2ECC71)
+                                            else -> Color(0xFFFF5C74) }
+                                        Row(Modifier
+                                            .shadow(6.dp,
+                                                RoundedCornerShape(999.dp),
+                                                ambientColor = Blood
+                                                    .copy(alpha = 0.55f),
+                                                spotColor = Blood
+                                                    .copy(alpha = 0.55f))
+                                            .clip(RoundedCornerShape(999.dp))
+                                            .background(Brush.linearGradient(
+                                                listOf(Color(0xFF3A0A18),
+                                                    Color(0xFF12060B),
+                                                    Color(0xFF2A0E18))))
+                                            .border(1.dp, Brush.linearGradient(
+                                                listOf(Blood,
+                                                    accent185,
+                                                    Color(0xFF8F0A24))),
+                                                RoundedCornerShape(999.dp))
+                                            .padding(horizontal = 9.dp,
+                                                vertical = 3.dp),
+                                            verticalAlignment =
+                                                Alignment.CenterVertically) {
+                                            Box(Modifier.size(6.dp)
+                                                .clip(CircleShape)
+                                                .background(Brush
+                                                    .radialGradient(listOf(
+                                                        Color(0xFFFFD9E0),
+                                                        accent185,
+                                                        Color(0xFF5E0A1C)))))
+                                            Spacer(Modifier.width(5.dp))
+                                            Text(crow185EnglishBadge(label),
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color(0xFFFFD9E0),
+                                                maxLines = 1)
+                                        }
+                                    }
+                                }
+                            }
                             }
                             // 1.77: professional capabilities /
                             // system-status emblem (live gauge),
                             // fitting its function, crow style.
                             Crow188NeuronBrainButton { showCaps = true }
-                        }
-                        // Explicit top banner: «الوكيل يستخدم Tor/VPN» only
-                        // on verified connection; «يفعّل…» while trying.
-                        // 1.40 item 8: badges once, under his name,
-                        // «الغراب يستعمل Tor/VPN/لينكس», never repeated
-                        // beside the name.
-                        val netLabels = crow140BannerLabels(
-                            TorState.active.value, TorState.status.value,
-                            VpnState.activeCountry.value, VpnState.status.value,
-                            LiveWork.linuxActive.value)
-                        if (netLabels.isNotEmpty()) {
-                            Spacer(Modifier.height(8.dp))
-                            Row(Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                netLabels.forEach { label ->
-                                    // 1.85: English badge in a small
-                                    // luxurious crow mould.
-                                    val accent185 = when {
-                                        label.contains("Tor") ->
-                                            Color(0xFFB07BD9)
-                                        label.contains("لينكس") ->
-                                            Color(0xFF2ECC71)
-                                        else -> Color(0xFFFF5C74) }
-                                    Row(Modifier
-                                        .shadow(6.dp,
-                                            RoundedCornerShape(999.dp),
-                                            ambientColor = Blood
-                                                .copy(alpha = 0.55f),
-                                            spotColor = Blood
-                                                .copy(alpha = 0.55f))
-                                        .clip(RoundedCornerShape(999.dp))
-                                        .background(Brush.linearGradient(
-                                            listOf(Color(0xFF3A0A18),
-                                                Color(0xFF12060B),
-                                                Color(0xFF2A0E18))))
-                                        .border(1.dp, Brush.linearGradient(
-                                            listOf(Blood,
-                                                accent185,
-                                                Color(0xFF8F0A24))),
-                                            RoundedCornerShape(999.dp))
-                                        .padding(horizontal = 9.dp,
-                                            vertical = 3.dp),
-                                        verticalAlignment =
-                                            Alignment.CenterVertically) {
-                                        Box(Modifier.size(6.dp)
-                                            .clip(CircleShape)
-                                            .background(Brush
-                                                .radialGradient(listOf(
-                                                    Color(0xFFFFD9E0),
-                                                    accent185,
-                                                    Color(0xFF5E0A1C)))))
-                                        Spacer(Modifier.width(5.dp))
-                                        Text(crow185EnglishBadge(label),
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color(0xFFFFD9E0),
-                                            maxLines = 1)
-                                    }
-                                }
-                            }
                         }
                         Spacer(Modifier.height(6.dp))
                         Row(Modifier.fillMaxWidth(),
