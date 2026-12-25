@@ -48,10 +48,17 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.foundation.text.appendInlineContent
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.ui.text.PlaceholderVerticalAlign
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
@@ -103,11 +110,148 @@ fun crow162HasEmoji(text: String): Boolean {
     return false
 }
 
-/** One emoji (or short emoji run) rendered with the bundled open font. */
+/* ---- unified local emoji artwork renderer (1.94) ----
+ * آرام asked for the original Apple Color Emoji artwork inside
+ * chat/reactions only. Source inspection (2026-12-25):
+ * lzcapp/Emoji-PNG (Apple Emoji/PNG, 160x160, extracted from the
+ * font, sourced from Keinta15/Magisk-iOS-Emoji) carries NO
+ * licence for the artwork; Magisk-iOS-Emoji and
+ * PoomSmart/EmojiFonts are MIT for their scripts/module only —
+ * neither grants rights to Apple's copyrighted emoji artwork,
+ * and EmojiFonts itself requires copying Apple's font from your
+ * own macOS/iOS. So Apple artwork is NOT embedded/redistributed
+ * here. Instead the renderer is unified and pack-ready: a
+ * locally supplied, licensed PNG pack under assets/emoji/
+ * (uXXXX.png / uXXXX_YYYY.png naming, full sequence first, then
+ * without VS16, then base) is rendered as inline Compose images
+ * in chat text, the long-press reaction bar and reaction badges
+ * — and nowhere else. With no pack present the bundled open
+ * Noto font remains the honest fallback. Unicode is always
+ * stored/displayed as the original text; only rendering swaps.
+ */
+
+data class CrowEmojiSegment(val text: String, val isEmoji: Boolean)
+
+/** Emoji sequence segmentation: ZWJ chains, skin tones, VS16,
+ *  regional-indicator flags, keycaps and family sequences stay
+ *  one segment. Pure. */
+fun crow194EmojiSegments(text: String): List<CrowEmojiSegment> {
+    val out = mutableListOf<CrowEmojiSegment>()
+    val plain = StringBuilder()
+    fun flush() {
+        if (plain.isNotEmpty()) {
+            out += CrowEmojiSegment(plain.toString(), false)
+            plain.clear() } }
+    fun isEmojiBase(cp: Int) =
+        cp in 0x1F000..0x1FAFF || cp in 0x2600..0x27BF ||
+            cp == 0x2764 || cp == 0x2B50 || cp == 0x203C ||
+            cp == 0x2049 || cp == 0x3030 || cp == 0x303D ||
+            cp == 0x3297 || cp == 0x3299
+    var i = 0
+    while (i < text.length) {
+        val cp = Character.codePointAt(text, i)
+        val next = i + Character.charCount(cp)
+        val keycap = (cp in 0x30..0x39 || cp == 0x23 || cp == 0x2A) &&
+            next < text.length &&
+            (text[next] == '\uFE0F' || text[next] == '\u20E3')
+        if (!isEmojiBase(cp) && !keycap) {
+            plain.appendCodePoint(cp); i = next; continue }
+        flush()
+        val seg = StringBuilder()
+        var j = i
+        while (j < text.length) {
+            val c = Character.codePointAt(text, j)
+            seg.appendCodePoint(c)
+            j += Character.charCount(c)
+            // Absorb modifiers / VS16 / keycap / ZWJ + next base,
+            // and the second regional indicator of a flag.
+            var absorbed = true
+            while (absorbed && j < text.length) {
+                absorbed = false
+                val n = Character.codePointAt(text, j)
+                when {
+                    n == 0xFE0F || n == 0x20E3 ||
+                        n in 0x1F3FB..0x1F3FF -> {
+                        seg.appendCodePoint(n)
+                        j += Character.charCount(n); absorbed = true }
+                    n == 0x200D && j + 1 < text.length -> {
+                        seg.appendCodePoint(n); j += 1
+                        val b = Character.codePointAt(text, j)
+                        seg.appendCodePoint(b)
+                        j += Character.charCount(b); absorbed = true }
+                    c in 0x1F1E6..0x1F1FF &&
+                        n in 0x1F1E6..0x1F1FF &&
+                        seg.codePointCount(0, seg.length) == 1 -> {
+                        seg.appendCodePoint(n)
+                        j += Character.charCount(n); absorbed = true }
+                }
+            }
+            break
+        }
+        out += CrowEmojiSegment(seg.toString(), true)
+        i = j
+    }
+    flush()
+    return out
+}
+
+/** Asset file candidates for one emoji sequence, most specific
+ *  first. Never assumes a file name equals the Unicode without
+ *  trying the documented variants. Pure. */
+fun crow194EmojiAssetCandidates(sequence: String): List<String> {
+    val cps = mutableListOf<Int>()
+    var i = 0
+    while (i < sequence.length) {
+        val cp = Character.codePointAt(sequence, i)
+        cps += cp; i += Character.charCount(cp) }
+    fun name(list: List<Int>) = "emoji/u" + list.joinToString("_") {
+        it.toString(16).uppercase() } + ".png"
+    val out = linkedSetOf<String>()
+    out += name(cps)
+    val noVs = cps.filter { it != 0xFE0F }
+    if (noVs != cps) out += name(noVs)
+    if (cps.size > 1) out += name(listOf(cps.first()))
+    return out.toList()
+}
+
+private val crow194EmojiBitmapCache =
+    android.util.LruCache<String, android.graphics.Bitmap>(128)
+private val crow194EmojiMissing = mutableSetOf<String>()
+
+/** Decoded local artwork for a sequence, or null (fallback). */
+fun crow194EmojiBitmap(ctx: Context,
+                       sequence: String): android.graphics.Bitmap? {
+    for (path in crow194EmojiAssetCandidates(sequence)) {
+        crow194EmojiBitmapCache.get(path)?.let { return it }
+        if (path in crow194EmojiMissing) continue
+        try {
+            ctx.assets.open(path).use { input ->
+                val bmp = BitmapFactory.decodeStream(input)
+                if (bmp != null) {
+                    crow194EmojiBitmapCache.put(path, bmp)
+                    return bmp } }
+            crow194EmojiMissing += path
+        } catch (e: Throwable) { crow194EmojiMissing += path }
+    }
+    return null
+}
+
+/** One emoji (or short run): local artwork image when a licensed
+ *  pack provides it, else the bundled open font. Chat only. */
 @Composable
 fun CrowEmojiText(text: String, sizeSp: Int = 22) {
     val ctx = LocalContext.current
     LaunchedEffect(Unit) { crow162InitEmoji(ctx) }
+    val segments = remember(text) { crow194EmojiSegments(text) }
+    val single = segments.singleOrNull { it.isEmoji }
+    val bmp = remember(text) {
+        single?.let { crow194EmojiBitmap(ctx, it.text) } }
+    if (bmp != null) {
+        Image(bitmap = bmp.asImageBitmap(), contentDescription = text,
+            modifier = Modifier.size(sizeSp.dp),
+            contentScale = ContentScale.Fit)
+        return
+    }
     AndroidView(factory = { c ->
         TextView(c).apply {
             gravity = Gravity.CENTER
@@ -120,32 +264,66 @@ fun CrowEmojiText(text: String, sizeSp: Int = 22) {
     }, modifier = Modifier.wrapContentSize())
 }
 
-/** Plain message paragraph containing emoji, bundled-font rendered. */
+/** Plain message paragraph: emoji render as inline local artwork
+ *  when a licensed pack provides them (RTL/LTR, wrapping and the
+ *  original Unicode preserved); otherwise the bundled open font
+ *  paragraph exactly as before. */
 @Composable
 fun Crow162EmojiParagraph(text: String, color: Color, sizeSp: Int = 15,
                           lineHeightSp: Int = 22, rtl: Boolean = true) {
     val ctx = LocalContext.current
     LaunchedEffect(Unit) { crow162InitEmoji(ctx) }
-    AndroidView(factory = { c ->
-        TextView(c).apply {
-            includeFontPadding = false
-            setPadding(0, 0, 0, 0)
-            layoutParams = android.view.ViewGroup.LayoutParams(
-                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
-                android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
-        }
-    }, update = { tv ->
-        tv.textSize = sizeSp.toFloat()
-        tv.setTextColor(android.graphics.Color.argb(
-            (color.alpha * 255).toInt(), (color.red * 255).toInt(),
-            (color.green * 255).toInt(), (color.blue * 255).toInt()))
-        tv.gravity = if (rtl) Gravity.START or Gravity.RIGHT
-            else Gravity.START or Gravity.LEFT
-        tv.textDirection = if (rtl) android.view.View.TEXT_DIRECTION_RTL
-            else android.view.View.TEXT_DIRECTION_LTR
-        tv.setLineSpacing(0f, lineHeightSp.toFloat() / sizeSp.toFloat())
-        tv.text = crow162Process(text)
-    }, modifier = Modifier.fillMaxWidth())
+    val segments = remember(text) { crow194EmojiSegments(text) }
+    val bitmaps = remember(text) {
+        segments.filter { it.isEmoji }.associate {
+            it.text to crow194EmojiBitmap(ctx, it.text) } }
+    if (bitmaps.values.all { it == null }) {
+        AndroidView(factory = { c ->
+            TextView(c).apply {
+                includeFontPadding = false
+                setPadding(0, 0, 0, 0)
+                layoutParams = android.view.ViewGroup.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                    android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
+            }
+        }, update = { tv ->
+            tv.textSize = sizeSp.toFloat()
+            tv.setTextColor(android.graphics.Color.argb(
+                (color.alpha * 255).toInt(), (color.red * 255).toInt(),
+                (color.green * 255).toInt(), (color.blue * 255).toInt()))
+            tv.gravity = if (rtl) Gravity.START or Gravity.RIGHT
+                else Gravity.START or Gravity.LEFT
+            tv.textDirection = if (rtl)
+                android.view.View.TEXT_DIRECTION_RTL
+                else android.view.View.TEXT_DIRECTION_LTR
+            tv.setLineSpacing(0f,
+                lineHeightSp.toFloat() / sizeSp.toFloat())
+            tv.text = crow162Process(text)
+        }, modifier = Modifier.fillMaxWidth())
+        return
+    }
+    val annotated = remember(text) {
+        buildAnnotatedString {
+            segments.forEach { seg ->
+                if (seg.isEmoji && bitmaps[seg.text] != null)
+                    appendInlineContent(seg.text, seg.text)
+                else append(seg.text) } } }
+    val inline = remember(text) {
+        bitmaps.filterValues { it != null }.mapValues { (seq, bmp) ->
+            InlineTextContent(
+                Placeholder(1.15.em, 1.15.em,
+                    PlaceholderVerticalAlign.TextCenter)) {
+                Image(bitmap = bmp!!.asImageBitmap(),
+                    contentDescription = seq,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Fit) } } }
+    CompositionLocalProvider(
+        LocalLayoutDirection provides
+            if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+        Text(annotated, inlineContent = inline, color = color,
+            fontSize = sizeSp.sp, lineHeight = lineHeightSp.sp,
+            modifier = Modifier.fillMaxWidth())
+    }
 }
 
 /* ---------------- reply quotes (item 8) ---------------- */

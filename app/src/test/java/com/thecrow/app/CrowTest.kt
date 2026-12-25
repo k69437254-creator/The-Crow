@@ -3902,5 +3902,31 @@ class CrowTest {
         assertTrue(crow192ExistingRepoScore("Visionara",
             "تطبيق تحليل صور", "crow-image-analysis",
             "Visionara app") >= 35)
+        // Emoji artwork renderer: sequences stay whole (ZWJ,
+        // skin tone, flag, family, keycap, VS16), Arabic/English
+        // plain text untouched, asset candidates most-specific
+        // first. No Apple artwork is bundled (no licence found
+        // in the inspected sources); a licensed local pack under
+        // assets/emoji/ renders in chat/reactions only.
+        val segs = crow194EmojiSegments(
+            "مرحبا 😀 و ❤️ و 🥹 و 👨🏽‍💻 و 🏳️‍🌈 و 🇮🇶 و " +
+                "👨‍👩‍👧‍👦 و 1️⃣ hello")
+        val emojis = segs.filter { it.isEmoji }.map { it.text }
+        assertEquals(listOf("😀", "❤️", "🥹", "👨🏽‍💻",
+            "🏳️‍🌈", "🇮🇶", "👨‍👩‍👧‍👦", "1️⃣"), emojis)
+        assertEquals("مرحبا 😀 و ❤️ و 🥹 و 👨🏽‍💻 و 🏳️‍🌈 و 🇮🇶 و " +
+            "👨‍👩‍👧‍👦 و 1️⃣ hello",
+            segs.joinToString("") { it.text })
+        assertEquals(listOf("emoji/u2764_FE0F.png",
+            "emoji/u2764.png"),
+            crow194EmojiAssetCandidates("❤️"))
+        assertEquals("emoji/u1F1EE_1F1F6.png",
+            crow194EmojiAssetCandidates("🇮🇶").first())
+        assertEquals("emoji/u31_FE0F_20E3.png",
+            crow194EmojiAssetCandidates("1️⃣").first())
+        assertTrue(crow194EmojiSegments("نص عربي فقط")
+            .none { it.isEmoji })
+        assertTrue(crow194EmojiSegments("plain english")
+            .none { it.isEmoji })
     }
 }

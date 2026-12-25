@@ -1609,3 +1609,24 @@ Unit test `crow194Batch` with آرام's exact DNS message. CI is not proof on h
    crow-built category repo is adopted on name alone, and
    builds serialise on a mutex so parallel attempts cannot
    race into two repos.
+
+7. Emoji artwork (آرام: original Apple Color Emoji in chat/
+   reactions only): sources inspected 2026-12-25 —
+   lzcapp/Emoji-PNG (Apple Emoji/PNG 160x160 extracted from the
+   font, from Keinta15/Magisk-iOS-Emoji) has no artwork licence;
+   Magisk-iOS-Emoji and PoomSmart/EmojiFonts are MIT for
+   scripts/module only and EmojiFonts requires copying Apple's
+   font from your own macOS/iOS. No licence to redistribute
+   Apple's copyrighted artwork was found, so none is bundled
+   and it is not described as open. The existing system was
+   developed instead: unified local-pack renderer in
+   Crow162Ui.kt (crow194EmojiSegments for ZWJ/skin-tone/VS16/
+   flags/keycaps/families, crow194EmojiAssetCandidates,
+   LruCache-decoded bitmaps, inline Compose images preserving
+   RTL/LTR and original Unicode) used by CrowEmojiText and
+   Crow162EmojiParagraph — i.e. chat text, long-press reaction
+   bar and reaction badges only; settings/keyboard/input
+   untouched. A licensed pack dropped into assets/emoji/
+   (uXXXX[_YYYY].png) renders immediately; without one the
+   bundled open Noto font remains the fallback. APK size is
+   unchanged by artwork (none added).
