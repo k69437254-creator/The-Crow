@@ -1208,6 +1208,9 @@ fun CrowApp() {
                 loginReq != null -> LoginScreen(store, loginReq!!.first, loginReq!!.second) { done ->
                     loginDeferred?.complete(done); loginReq = null
                 }
+                screen == CROW19926_GUARDIAN_SCREEN ->
+                    Crow19926GuardianScreen(store) {
+                        screen = "chat" }
                 screen == "settings" -> SettingsScreen(store) { screen = "chat" }
                 screen == "computer" -> ComputerScreen(store, { screen = "chat" }, userDriven = true) { screen = "settings" }
                 screen == "live" -> LiveWorkScreen({ screen = "chat" }) {
@@ -1373,7 +1376,27 @@ fun CrowApp() {
                             // 1.77: professional capabilities /
                             // system-status emblem (live gauge),
                             // fitting its function, crow style.
-                            Crow188NeuronBrainButton { showCaps = true }
+                            // 1.99.26: green neural pulse
+                            // while the guardian talks, unread
+                            // badge for his replies.
+                            LaunchedEffect(Unit) {
+                                Crow19926GuardianState
+                                    .refresh(store)
+                                while (true) {
+                                    kotlinx.coroutines
+                                        .delay(3000)
+                                    Crow19926GuardianState
+                                        .refresh(store)
+                                }
+                            }
+                            Crow188NeuronBrainButton(
+                                onClick = { showCaps = true },
+                                guardianActive =
+                                    Crow19926GuardianState
+                                        .waiting.value,
+                                guardianUnread =
+                                    Crow19926GuardianState
+                                        .unread.value)
                         }
                         Spacer(Modifier.height(6.dp))
                         Row(Modifier.fillMaxWidth(),
@@ -1949,7 +1972,12 @@ fun CrowApp() {
                     if (showTor) TorCard(onResult = { result ->
                         messages.add(Msg("crow", result)); persist()
                     }) { showTor = false }
-                    if (showCaps) CapabilitiesCard(store, busy) { showCaps = false }
+                    if (showCaps) CapabilitiesCard(store, busy,
+                        onGuardian = {
+                            showCaps = false
+                            screen =
+                                CROW19926_GUARDIAN_SCREEN }) {
+                        showCaps = false }
                     }
                 }
             }
@@ -4621,7 +4649,8 @@ fun TorCard(onResult: (String) -> Unit = {}, onClose: () -> Unit) {
  *  enabled right now (VPN/Tor/Linux/GitHub), and Crow's own email/phone from
  *  Settings. The password value is never read or shown here. */
 @Composable
-fun CapabilitiesCard(store: CrowStore, busy: Boolean, onClose: () -> Unit) {
+fun CapabilitiesCard(store: CrowStore, busy: Boolean,
+        onGuardian: () -> Unit = {}, onClose: () -> Unit) {
     val ctx = LocalContext.current
     val email = remember { store.secrets.get("agent_email") }
     val skills = remember { store.loadSkills() }
@@ -4633,7 +4662,7 @@ fun CapabilitiesCard(store: CrowStore, busy: Boolean, onClose: () -> Unit) {
     val torOn = TorState.active.value
     // 1.99.20 (آرام): conversation hidden until Crow
     // Guardian itself is tapped, then it opens.
-    var guardianOpen by remember { mutableStateOf(false) }
+
     Dialog(onDismissRequest = onClose) {
         Column(Modifier.fillMaxWidth().heightIn(max = 680.dp)
             .shadow(18.dp, RoundedCornerShape(24.dp),
@@ -4651,15 +4680,11 @@ fun CapabilitiesCard(store: CrowStore, busy: Boolean, onClose: () -> Unit) {
             // Same real states/values; appearance only.
             // 1.80: only the title «Crow System» — talk under
             // it deleted, busy or not.
+            // 1.99.26 (آرام): tapping Crow Guardian opens
+            // his conversation as its own full section;
+            // phone back returns to the main section.
             Crow175CapsHero(busy, "", onClose,
-                onTap = { guardianOpen = !guardianOpen })
-            if (guardianOpen) {
-                Spacer(Modifier.height(14.dp))
-                // 1.99.20 (آرام): opened by tapping Crow
-                // Guardian; crow sender, guardian receiver,
-                // their pictures, his background, no title.
-                Crow19920GuardianConversation(store)
-            }
+                onTap = onGuardian)
             Spacer(Modifier.height(16.dp))
             Crow175CapSectionTitle("الأدوات المفعّلة الآن")
             Spacer(Modifier.height(9.dp))

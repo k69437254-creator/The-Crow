@@ -11,6 +11,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
@@ -59,23 +62,34 @@ fun crow188NodeGlow(phase: Float, index: Int): Float =
         2.0 * PI * (phase + index * 0.125f)).toFloat()
 
 @Composable
-fun Crow188NeuronBrainButton(onClick: () -> Unit) {
+fun Crow188NeuronBrainButton(onClick: () -> Unit,
+        guardianActive: Boolean = false,
+        guardianUnread: Int = 0) {
+    // 1.99.26 (آرام): green neural pulse while the guardian
+    // conversation runs; small luxurious unread badge for
+    // guardian replies, gone once opened.
+    val accent = if (guardianActive) Color(0xFF2ECC71)
+        else Blood
+    val accentLight = if (guardianActive)
+        Color(0xFFB9F5D2) else Color(0xFFFFD9E0)
+    val accentMid = if (guardianActive)
+        Color(0xFF5CE88F) else Color(0xFFFF5C73)
     val transition = rememberInfiniteTransition(
         label = "crow188neuron")
     val phase by transition.animateFloat(
         initialValue = 0f, targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            tween(2600, easing = LinearEasing),
+            tween(if (guardianActive) 1300 else 2600, easing = LinearEasing),
             RepeatMode.Restart), label = "crow188phase")
     Box(Modifier.size(42.dp)
         .shadow(12.dp, CircleShape,
-            ambientColor = Blood.copy(alpha = 0.75f),
-            spotColor = Blood.copy(alpha = 0.75f))
+            ambientColor = accent.copy(alpha = 0.75f),
+            spotColor = accent.copy(alpha = 0.75f))
         .clip(CircleShape)
         .background(Brush.radialGradient(listOf(
             Color(0xFF451626), Color(0xFF200A14),
             Color(0xFF0D0509))))
-        .border(1.5.dp, Blood.copy(alpha = 0.9f), CircleShape)
+        .border(1.5.dp, accent.copy(alpha = 0.9f), CircleShape)
         .clickable { onClick() },
         contentAlignment = Alignment.Center) {
         Box(Modifier.size(36.dp).clip(CircleShape)
@@ -130,8 +144,8 @@ fun Crow188NeuronBrainButton(onClick: () -> Unit) {
                 sin(2.0 * PI * phase).toFloat()
             drawCircle(
                 Brush.radialGradient(listOf(
-                    Blood.copy(alpha = 0.55f),
-                    Blood.copy(alpha = 0f))),
+                    accent.copy(alpha = 0.55f),
+                    accent.copy(alpha = 0f))),
                 w * halo, soma)
             nodes.forEachIndexed { i, (nx, ny) ->
                 val node = p(nx, ny)
@@ -144,11 +158,11 @@ fun Crow188NeuronBrainButton(onClick: () -> Unit) {
                     moveTo(soma.x, soma.y)
                     quadraticBezierTo(mid.x, mid.y, node.x, node.y)
                 }
-                drawPath(branch, Blood.copy(alpha = 0.35f),
+                drawPath(branch, accent.copy(alpha = 0.35f),
                     style = Stroke(w * 0.035f,
                         cap = StrokeCap.Round))
                 drawPath(branch,
-                    Color(0xFFFF5C73).copy(alpha = 0.8f),
+                    accentMid.copy(alpha = 0.8f),
                     style = Stroke(w * 0.016f,
                         cap = StrokeCap.Round))
                 // travelling pulse soma -> synapse
@@ -158,41 +172,64 @@ fun Crow188NeuronBrainButton(onClick: () -> Unit) {
                 val qy = (1 - t) * (1 - t) * soma.y +
                     2 * (1 - t) * t * mid.y + t * t * node.y
                 val alpha = crow188PulseAlpha(t)
-                drawCircle(Blood.copy(alpha = 0.45f * alpha),
+                drawCircle(accent.copy(alpha = 0.45f * alpha),
                     w * 0.055f, Offset(qx, qy))
                 drawCircle(
-                    Color(0xFFFFD9E0).copy(alpha = alpha),
+                    accentLight.copy(alpha = alpha),
                     w * 0.022f, Offset(qx, qy))
                 // synaptic node, glowing in turn
                 val glow = crow188NodeGlow(phase, i)
-                drawCircle(Blood.copy(alpha = 0.4f * glow),
+                drawCircle(accent.copy(alpha = 0.4f * glow),
                     w * 0.05f, node)
-                drawCircle(Color(0xFFFF8FA3)
+                drawCircle(accentMid
                     .copy(alpha = 0.65f + 0.35f * glow),
                     w * 0.024f, node)
             }
             // axon down the brain stem with myelin segments
-            drawLine(Blood.copy(alpha = 0.85f),
+            drawLine(accent.copy(alpha = 0.85f),
                 p(0.50f, 0.52f), p(0.50f, 0.90f),
                 strokeWidth = w * 0.03f, cap = StrokeCap.Round)
             listOf(0.60f, 0.70f, 0.80f).forEach { y ->
-                drawLine(Color(0xFFFFD9E0).copy(alpha = 0.75f),
+                drawLine(accentLight.copy(alpha = 0.75f),
                     p(0.465f, y), p(0.535f, y),
                     strokeWidth = w * 0.028f,
                     cap = StrokeCap.Round)
             }
             val axonT = crow188PulseT(phase, 0.5f)
-            drawCircle(Color(0xFFFFD9E0)
+            drawCircle(accentLight
                 .copy(alpha = crow188PulseAlpha(axonT)),
                 w * 0.026f, p(0.50f, 0.52f + 0.38f * axonT))
             // soma: bright nucleus
-            drawCircle(Blood, w * 0.075f, soma)
-            drawCircle(Color(0xFFFF5C73), w * 0.05f, soma)
-            drawCircle(Color(0xFFFFD9E0), w * 0.026f, soma)
+            drawCircle(accent, w * 0.075f, soma)
+            drawCircle(accentMid, w * 0.05f, soma)
+            drawCircle(accentLight, w * 0.026f, soma)
             // faint top light on the medallion
             drawOval(Color.White.copy(alpha = 0.10f),
                 topLeft = p(0.24f, 0.06f),
                 size = Size(w * 0.52f, h * 0.20f))
+        }
+        if (guardianUnread > 0) {
+            Box(Modifier.align(Alignment.TopEnd)
+                .offset(x = 5.dp, y = (-5).dp)
+                .shadow(8.dp, CircleShape,
+                    ambientColor = Blood, spotColor = Blood)
+                .clip(CircleShape)
+                .background(Brush.radialGradient(listOf(
+                    Color(0xFFFF2A4D), Color(0xFFC40F31),
+                    Color(0xFF5E0A1C))))
+                .border(1.dp,
+                    Color(0xFFFF8FA3).copy(alpha = 0.9f),
+                    CircleShape)
+                .padding(horizontal = 5.dp, vertical = 1.dp),
+                contentAlignment = Alignment.Center) {
+                androidx.compose.material3.Text(
+                    crow19926BadgeText(guardianUnread),
+                    color = Color.White,
+                    fontSize = 9.5.sp,
+                    fontWeight =
+                        androidx.compose.ui.text.font
+                            .FontWeight.Bold)
+            }
         }
     }
 }

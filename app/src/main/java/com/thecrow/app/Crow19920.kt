@@ -34,6 +34,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -867,118 +870,205 @@ data class Crow19920Chat(val ok: Boolean, val answer: String,
 /** One real guardian chat. Gemini through its native
  *  endpoint first (the OpenAI-compatible path returned 404
  *  on آرام's working key), then OpenAI-compatible; every
- *  provider walks its real model candidates on 404/400
- *  instead of dying on the first name. Direct, never
- *  VPN/Tor. The key rides only in headers. */
+ *  provider walks its real model candidates on 400/404.
+ *  1.99.26 (آرام live: Gemini HTTP 503 while the key
+ *  verified): transient refusals — 503 overload, 429, 5xx,
+ *  gateway, timeout, network — never kill the consult on
+ *  first sight. The whole model/endpoint walk retries with
+ *  growing backoff, so an overloaded free model answers on
+ *  a later round or a sibling model instead of «رفض
+ *  الطلب». Auth refusals stop at once (wrong key).
+ *  Direct, never VPN/Tor. The key rides only in headers. */
 suspend fun crow19920GuardianChat(key: String,
         provider: Crow19915Provider, storedModel: String,
         system: String, user: String,
         maxTokens: Int = 8192): Crow19920Chat {
-    var listed = emptyList<String>()
-    try {
-        val (c, b) = Http.request(provider.base + "/models",
-            "GET", null,
-            mapOf("Authorization" to "Bearer $key",
-                "x-goog-api-key" to key), 20000)
-        if (c in 200..299) listed = crow19915ParseModels(b)
-    } catch (e: Throwable) { }
-    val models = crow19920ModelCandidates(provider,
-        storedModel, listed)
     var lastCode = 0
     var lastDetail = ""
-    for (model in models) {
-        // Native Gemini first for the Gemini provider.
-        if (provider.id == "gemini") {
-            try {
-                val body = JSONObject()
-                    .put("systemInstruction", JSONObject()
-                        .put("parts", JSONArray().put(
-                            JSONObject().put("text", system))))
-                    .put("contents", JSONArray().put(
-                        JSONObject().put("role", "user")
+    var attempts = 0
+    for (round in 1..crow19926MaxRounds()) {
+        var listed = emptyList<String>()
+        try {
+            val (c, b) = Http.request(provider.base + "/models",
+                "GET", null,
+                mapOf("Authorization" to "Bearer $key",
+                    "x-goog-api-key" to key), 20000)
+            if (c in 200..299) listed = crow19915ParseModels(b)
+        } catch (e: Throwable) { }
+        val models = crow19920ModelCandidates(provider,
+            storedModel, listed)
+        var transientSeen = false
+        for (model in models) {
+            // Native Gemini first for the Gemini provider.
+            if (provider.id == "gemini") {
+                try {
+                    attempts++
+                    val gen = JSONObject()
+                        .put("temperature", 0)
+                        .put("maxOutputTokens", maxTokens)
+                    // 2.5 thinking eats the output budget and
+                    // can return empty/truncated JSON — the
+                    // guardian needs the patch, not musing.
+                    if (model.contains("2.5"))
+                        gen.put("thinkingConfig", JSONObject()
+                            .put("thinkingBudget", 0))
+                    val body = JSONObject()
+                        .put("systemInstruction", JSONObject()
                             .put("parts", JSONArray().put(
                                 JSONObject()
-                                    .put("text", user)))))
-                    .put("generationConfig", JSONObject()
-                        .put("temperature", 0)
-                        .put("maxOutputTokens", maxTokens))
+                                    .put("text", system))))
+                        .put("contents", JSONArray().put(
+                            JSONObject().put("role", "user")
+                                .put("parts", JSONArray().put(
+                                    JSONObject()
+                                        .put("text", user)))))
+                        .put("generationConfig", gen)
+                    val (code, resp) = Http.request(
+                        crow19920GeminiNativeUrl(model), "POST",
+                        body.toString(),
+                        mapOf("x-goog-api-key" to key,
+                            "Content-Type" to
+                                "application/json"),
+                        120000)
+                    if (code in 200..299) {
+                        val ans =
+                            crow19920ParseGeminiNative(resp)
+                        if (!ans.isNullOrBlank())
+                            return Crow19920Chat(true, ans,
+                                model, code, "")
+                        lastCode = code
+                        lastDetail = "رد فارغ من $model"
+                        transientSeen = true
+                    } else {
+                        lastCode = code
+                        lastDetail =
+                            redactSecrets(resp).take(300)
+                        if (crow19926IsAuthRefusal(code))
+                            return Crow19920Chat(false, "",
+                                storedModel, code, lastDetail)
+                        if (crow19926IsTransient(code))
+                            transientSeen = true
+                    }
+                } catch (e: Throwable) {
+                    lastDetail = "تعذّر الوصول إلى Gemini"
+                    transientSeen = true
+                }
+            }
+            // OpenAI-compatible path (all providers; Gemini
+            // too as its second road).
+            try {
+                attempts++
+                val body = JSONObject()
+                    .put("model", model)
+                    .put("messages", JSONArray()
+                        .put(JSONObject().put("role", "system")
+                            .put("content", system))
+                        .put(JSONObject().put("role", "user")
+                            .put("content", user)))
+                    .put("temperature", 0)
+                    .put("max_tokens", maxTokens)
                 val (code, resp) = Http.request(
-                    crow19920GeminiNativeUrl(model), "POST",
+                    chatUrlFor(provider.base), "POST",
                     body.toString(),
-                    mapOf("x-goog-api-key" to key,
+                    mapOf("Authorization" to "Bearer $key",
+                        "x-goog-api-key" to key,
                         "Content-Type" to "application/json"),
                     120000)
                 if (code in 200..299) {
-                    val ans = crow19920ParseGeminiNative(resp)
+                    val ans = parseAssistantText(resp)
                     if (!ans.isNullOrBlank())
                         return Crow19920Chat(true, ans, model,
                             code, "")
                     lastCode = code
                     lastDetail = "رد فارغ من $model"
+                    transientSeen = true
                 } else {
                     lastCode = code
                     lastDetail = redactSecrets(resp).take(300)
-                    if (code !in listOf(400, 404)) break
+                    if (crow19926IsAuthRefusal(code))
+                        return Crow19920Chat(false, "",
+                            storedModel, code, lastDetail)
+                    if (crow19926IsTransient(code))
+                        transientSeen = true
                 }
             } catch (e: Throwable) {
-                lastDetail = "تعذّر الوصول إلى Gemini"
+                lastDetail =
+                    "تعذّر الوصول إلى ${provider.label}"
+                transientSeen = true
             }
         }
-        // OpenAI-compatible path (all providers; Gemini too
-        // as its second road).
-        try {
-            val body = JSONObject()
-                .put("model", model)
-                .put("messages", JSONArray()
-                    .put(JSONObject().put("role", "system")
-                        .put("content", system))
-                    .put(JSONObject().put("role", "user")
-                        .put("content", user)))
-                .put("temperature", 0)
-                .put("max_tokens", maxTokens)
-            val (code, resp) = Http.request(
-                chatUrlFor(provider.base), "POST",
-                body.toString(),
-                mapOf("Authorization" to "Bearer $key",
-                    "x-goog-api-key" to key,
-                    "Content-Type" to "application/json"),
-                120000)
-            if (code in 200..299) {
-                val ans = parseAssistantText(resp)
-                if (!ans.isNullOrBlank())
-                    return Crow19920Chat(true, ans, model,
-                        code, "")
-                lastCode = code
-                lastDetail = "رد فارغ من $model"
-            } else {
-                lastCode = code
-                lastDetail = redactSecrets(resp).take(300)
-                if (code !in listOf(400, 404)) break
-            }
-        } catch (e: Throwable) {
-            lastDetail = "تعذّر الوصول إلى ${provider.label}"
-        }
+        // Whole walk done: retry only what can heal.
+        if (!transientSeen) break
+        if (round < crow19926MaxRounds())
+            kotlinx.coroutines.delay(
+                crow19926RetryDelayMs(round, lastCode))
     }
     return Crow19920Chat(false, "", storedModel, lastCode,
-        lastDetail)
+        (lastDetail + " (بعد $attempts محاولة)").trim())
 }
 
 /* -------- the conversation, as آرام ordered it -------- */
 
 /** Crow = sender, guardian = receiver, each with their
  *  picture, over آرام's own background. No title — only the
- *  luxurious description. Read-only: only the crow talks. */
+ *  luxurious description. Read-only: only the crow talks.
+ *  1.99.26: its own full-screen section, live messages,
+ *  grey down button like the main chat, crow-style effects,
+ *  opens at the newest message. */
 @Composable
 fun Crow19920GuardianConversation(store: CrowStore,
-        maxHeightDp: Int = 420) {
-    val chatStamp = crow19915ChatFile(store).let {
-        if (it.exists()) it.lastModified() to it.length()
-        else 0L to 0L }
-    val messages = remember(chatStamp) {
-        crow19915LoadMessages(store) }
+        maxHeightDp: Int = 420, fullScreen: Boolean = false) {
+    var messages by androidx.compose.runtime.remember {
+        androidx.compose.runtime.mutableStateOf(
+            crow19915LoadMessages(store)) }
+    // Live: the conversation updates as real messages land.
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        var stamp = crow19915ChatFile(store).let {
+            if (it.exists()) it.lastModified() to it.length()
+            else 0L to 0L }
+        while (true) {
+            kotlinx.coroutines.delay(1500)
+            val now = crow19915ChatFile(store).let {
+                if (it.exists())
+                    it.lastModified() to it.length()
+                else 0L to 0L }
+            if (now != stamp) {
+                stamp = now
+                messages = crow19915LoadMessages(store)
+            }
+        }
+    }
     val bg = remember { crow19920Bitmap(
         CROW19920_BG_JPEG_B64) }
-    Box(Modifier.fillMaxWidth()
+    val scroll = rememberScrollState()
+    val scope = androidx.compose.runtime
+        .rememberCoroutineScope()
+    val atBottom = !scroll.canScrollForward
+    var seenCount by androidx.compose.runtime.remember {
+        androidx.compose.runtime.mutableStateOf(
+            messages.size) }
+    // Open at the newest message; follow new ones while
+    // آرام is at the bottom, count them while he reads up.
+    // First open lands on the newest message.
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(350)
+        scroll.animateScrollTo(scroll.maxValue)
+        seenCount = messages.size
+    }
+    androidx.compose.runtime.LaunchedEffect(messages.size) {
+        if (messages.isNotEmpty() &&
+                (seenCount == 0 || atBottom ||
+                    messages.size <= seenCount)) {
+            scroll.animateScrollTo(scroll.maxValue)
+            seenCount = messages.size
+        }
+    }
+    androidx.compose.runtime.LaunchedEffect(atBottom) {
+        if (atBottom) seenCount = messages.size
+    }
+    val unseen = (messages.size - seenCount).coerceAtLeast(0)
+    Box((if (fullScreen) Modifier.fillMaxSize()
+            else Modifier.fillMaxWidth())
         .clip(RoundedCornerShape(20.dp))
         .border(1.dp, Brush.linearGradient(listOf(
             Color(0xFF9A9AA5).copy(alpha = 0.55f),
@@ -992,109 +1082,126 @@ fun Crow19920GuardianConversation(store: CrowStore,
             Brush.verticalGradient(listOf(
                 Color.Black.copy(alpha = 0.55f),
                 Color.Black.copy(alpha = 0.78f)))))
+        Crow19926GuardianEffects()
         Column(Modifier.fillMaxWidth()
             .padding(horizontal = 13.dp, vertical = 12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Crow19920GuardianPicture(38)
-                Spacer(Modifier.width(9.dp))
-                Text(CROW19920_GUARDIAN_DESCRIPTION,
-                    color = Color(0xFFD8D2C8),
-                    fontSize = 12.5.sp, lineHeight = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f))
+            if (!fullScreen) {
+                Row(verticalAlignment =
+                        Alignment.CenterVertically) {
+                    Crow19920GuardianPicture(38)
+                    Spacer(Modifier.width(9.dp))
+                    Text(CROW19920_GUARDIAN_DESCRIPTION,
+                        color = Color(0xFFD8D2C8),
+                        fontSize = 12.5.sp,
+                        lineHeight = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f))
+                }
+                Spacer(Modifier.height(10.dp))
             }
-            Spacer(Modifier.height(10.dp))
             if (messages.isEmpty()) {
                 Text("لا محادثة حقيقية بعد.",
                     color = Dim, fontSize = 12.sp)
             } else {
                 Column(Modifier.fillMaxWidth()
-                    .heightIn(max = maxHeightDp.dp)
-                    .verticalScroll(rememberScrollState()),
+                    .then(if (fullScreen)
+                        Modifier.weight(1f)
+                    else Modifier.heightIn(
+                        max = maxHeightDp.dp))
+                    .verticalScroll(scroll),
                     verticalArrangement =
                         Arrangement.spacedBy(10.dp)) {
-                    messages.forEach { m ->
-                        val isCrow = m.role == "crow"
-                        val isGuardian = m.role == "guardian"
-                        if (!isCrow && !isGuardian) {
-                            Row(Modifier.fillMaxWidth(),
-                                horizontalArrangement =
-                                    Arrangement.Center) {
-                                Text(m.text,
-                                    color = Color(0xFFC9C9D4),
-                                    fontSize = 11.5.sp,
-                                    lineHeight = 17.sp,
-                                    modifier = Modifier
-                                        .fillMaxWidth(0.94f)
-                                        .clip(RoundedCornerShape(
+                messages.forEach { m ->
+                    val isCrow = m.role == "crow"
+                    val isGuardian = m.role == "guardian"
+                    if (!isCrow && !isGuardian) {
+                        Row(Modifier.fillMaxWidth(),
+                            horizontalArrangement =
+                                Arrangement.Center) {
+                            Text(m.text,
+                                color = Color(0xFFC9C9D4),
+                                fontSize = 11.5.sp,
+                                lineHeight = 17.sp,
+                                modifier = Modifier
+                                    .fillMaxWidth(0.94f)
+                                    .clip(RoundedCornerShape(
+                                        14.dp))
+                                    .background(Color.Black
+                                        .copy(alpha = 0.55f))
+                                    .border(1.dp,
+                                        Color(0xFF3A3A44),
+                                        RoundedCornerShape(
                                             14.dp))
-                                        .background(Color.Black
-                                            .copy(alpha = 0.55f))
-                                        .border(1.dp,
-                                            Color(0xFF3A3A44),
-                                            RoundedCornerShape(
-                                                14.dp))
-                                        .padding(
-                                            horizontal = 11.dp,
-                                            vertical = 8.dp))
-                            }
-                        } else Row(Modifier.fillMaxWidth(),
-                            horizontalArrangement = if (isCrow)
-                                Arrangement.Start
-                                else Arrangement.End,
-                            verticalAlignment = Alignment.Top) {
-                            if (isCrow) {
-                                CrowAvatar(30)
-                                Spacer(Modifier.width(6.dp))
-                            }
-                            Column(Modifier.fillMaxWidth(0.82f)
-                                .clip(RoundedCornerShape(
-                                    topStart = 16.dp,
-                                    topEnd = 16.dp,
-                                    bottomStart = if (isCrow)
-                                        4.dp else 16.dp,
-                                    bottomEnd = if (isGuardian)
-                                        4.dp else 16.dp))
-                                .background(
-                                    if (isCrow) Brush
-                                        .linearGradient(listOf(
-                                            Color(0xFF2A0812)
-                                                .copy(alpha = 0.92f),
-                                            Color(0xFF160A10)
-                                                .copy(alpha = 0.92f)))
-                                    else Brush.linearGradient(
-                                        listOf(
-                                            Color(0xFF2E2E36)
-                                                .copy(alpha = 0.92f),
-                                            Color(0xFF17171E)
-                                                .copy(alpha = 0.92f))))
-                                .border(1.dp,
-                                    if (isCrow) Blood
-                                        .copy(alpha = 0.6f)
-                                    else Color(0xFF9A9AA5)
-                                        .copy(alpha = 0.5f),
-                                    RoundedCornerShape(16.dp))
-                                .padding(horizontal = 11.dp,
-                                    vertical = 9.dp)) {
-                                Text(if (isCrow) "الغراب"
-                                    else "راعي الغراب",
-                                    color = if (isCrow)
-                                        Color(0xFFFF8FA3)
-                                        else Color(0xFFC9C9D4),
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold)
-                                Spacer(Modifier.height(3.dp))
-                                Text(m.text, color = Bone,
-                                    fontSize = 12.sp,
-                                    lineHeight = 17.sp)
-                            }
-                            if (isGuardian) {
-                                Spacer(Modifier.width(6.dp))
-                                Crow19920GuardianPicture(30)
-                            }
+                                    .padding(
+                                        horizontal = 11.dp,
+                                        vertical = 8.dp))
+                        }
+                    } else Row(Modifier.fillMaxWidth(),
+                        horizontalArrangement = if (isCrow)
+                            Arrangement.Start
+                            else Arrangement.End,
+                        verticalAlignment = Alignment.Top) {
+                        if (isCrow) {
+                            CrowAvatar(30)
+                            Spacer(Modifier.width(6.dp))
+                        }
+                        Column(Modifier.fillMaxWidth(0.82f)
+                            .clip(RoundedCornerShape(
+                                topStart = 16.dp,
+                                topEnd = 16.dp,
+                                bottomStart = if (isCrow)
+                                    4.dp else 16.dp,
+                                bottomEnd = if (isGuardian)
+                                    4.dp else 16.dp))
+                            .background(
+                                if (isCrow) Brush
+                                    .linearGradient(listOf(
+                                        Color(0xFF2A0812)
+                                            .copy(alpha = 0.92f),
+                                        Color(0xFF160A10)
+                                            .copy(alpha = 0.92f)))
+                                else Brush.linearGradient(
+                                    listOf(
+                                        Color(0xFF2E2E36)
+                                            .copy(alpha = 0.92f),
+                                        Color(0xFF17171E)
+                                            .copy(alpha = 0.92f))))
+                            .border(1.dp,
+                                if (isCrow) Blood
+                                    .copy(alpha = 0.6f)
+                                else Color(0xFF9A9AA5)
+                                    .copy(alpha = 0.5f),
+                                RoundedCornerShape(16.dp))
+                            .padding(horizontal = 11.dp,
+                                vertical = 9.dp)) {
+                            Text(if (isCrow) "الغراب"
+                                else "راعي الغراب",
+                                color = if (isCrow)
+                                    Color(0xFFFF8FA3)
+                                    else Color(0xFFC9C9D4),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.height(3.dp))
+                            Text(m.text, color = Bone,
+                                fontSize = 12.sp,
+                                lineHeight = 17.sp)
+                        }
+                        if (isGuardian) {
+                            Spacer(Modifier.width(6.dp))
+                            Crow19920GuardianPicture(30)
                         }
                     }
                 }
+            }
+        }
+        Crow19926GreyDownButton(
+            visible = messages.isNotEmpty() && !atBottom,
+            unseen = unseen,
+            modifier = Modifier.align(Alignment.BottomCenter)
+                .padding(bottom = 14.dp)) {
+            scope.launch {
+                scroll.animateScrollTo(scroll.maxValue)
+                seenCount = messages.size
             }
         }
     }

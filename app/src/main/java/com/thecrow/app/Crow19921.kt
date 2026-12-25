@@ -20,12 +20,15 @@ object Crow19921GuardianWait {
 
     fun begin() {
         waiting = true
+        // 1.99.26: observable for the green neural pulse.
+        Crow19926GuardianState.waiting.value = true
         CrowTaskState.header.value =
             crow19921GuardianHeader()
     }
 
     fun end() {
         waiting = false
+        Crow19926GuardianState.waiting.value = false
         if (LiveWork.working.value &&
                 !LiveWork.stopped.value)
             CrowTaskState.header.value = "ينفّذ…"

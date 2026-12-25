@@ -4829,6 +4829,47 @@ class CrowTest {
             .contains("عند الضغط على Crow Guardian فقط"))
     }
 
+    @Test fun crow19926Batch() {
+        // آرام: guardian conversation is its own section,
+        // grey down button, crow-style effects, green neural
+        // brain pulse + unread badge, Gemini 503 retried.
+        assertTrue(CROW19926_BATCH)
+        assertEquals("guardian", CROW19926_GUARDIAN_SCREEN)
+        // 503 class is transient, never fatal first sight.
+        for (code in listOf(408, 429, 500, 502, 503, 504))
+            assertTrue(crow19926IsTransient(code))
+        for (code in listOf(200, 400, 401, 403, 404))
+            assertTrue(!crow19926IsTransient(code))
+        assertTrue(crow19926IsAuthRefusal(401))
+        assertTrue(crow19926IsAuthRefusal(403))
+        assertTrue(!crow19926IsAuthRefusal(503))
+        // Backoff grows, 429 waits longer, rounds bounded.
+        assertTrue(crow19926RetryDelayMs(2, 503) >
+            crow19926RetryDelayMs(1, 503))
+        assertTrue(crow19926RetryDelayMs(3, 503) >
+            crow19926RetryDelayMs(2, 503))
+        assertTrue(crow19926RetryDelayMs(1, 429) >
+            crow19926RetryDelayMs(1, 503))
+        assertTrue(crow19926MaxRounds() in 3..6)
+        // Unread: only guardian replies after last seen.
+        val msgs = listOf(
+            Crow19915Message("crow", "مشكلة", 100),
+            Crow19915Message("guardian", "إصلاح", 200),
+            Crow19915Message("system", "حالة", 300),
+            Crow19915Message("guardian", "إصلاح آخر", 400))
+        assertEquals(2, crow19926UnreadCount(msgs, 0))
+        assertEquals(1, crow19926UnreadCount(msgs, 200))
+        assertEquals(0, crow19926UnreadCount(msgs, 400))
+        assertEquals("", crow19926BadgeText(0))
+        assertEquals("3", crow19926BadgeText(3))
+        assertEquals("9+", crow19926BadgeText(12))
+        assertTrue(crow19926PromptNote()
+            .contains("قسم خاص"))
+        assertTrue(crow19926PromptNote().contains("503"))
+        assertTrue(crow19926PromptNote()
+            .contains("ينبض"))
+    }
+
     @Test fun crow19923Batch() {
         // آرام live video: «كلما اذكر التطبيق ينفذ» — mention /
         // negation / cancel NEVER builds, never resumes, and

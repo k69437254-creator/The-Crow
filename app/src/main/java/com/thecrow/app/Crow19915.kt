@@ -223,6 +223,10 @@ fun crow19915RecordMessage(store: CrowStore, role: String,
             .put("role", role)
             .put("text", redactSecrets(text).take(12000))
             .toString() + "\n", Charsets.UTF_8)
+        // 1.99.26: every guardian reply raises the unread
+        // badge over the brain emblem until opened.
+        if (role == "guardian")
+            Crow19926GuardianState.onReply(store)
     } catch (e: Throwable) { /* never crashes repair */ }
 }
 

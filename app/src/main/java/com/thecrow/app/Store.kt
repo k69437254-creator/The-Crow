@@ -113,6 +113,13 @@ class CrowStore(ctx: Context) {
     var crowPowerVerified: String
         get() = prefs.getString("crow_power_verified", "") ?: ""
         set(v) = prefs.edit().putString("crow_power_verified", v.trim()).apply()
+    /** 1.99.26 guardian unread badge: last reply آرام saw. */
+    var guardianLastSeenTs: Long
+        get() = prefs.getLong("guardian_last_seen_ts", 0L)
+        set(v) = prefs.edit().putLong("guardian_last_seen_ts", v).apply()
+    var guardianSeenInit: Boolean
+        get() = prefs.getBoolean("guardian_seen_init", false)
+        set(v) = prefs.edit().putBoolean("guardian_seen_init", v).apply()
     var visionSupport: String
         get() = prefs.getString("vision_support", "") ?: ""
         set(v) = prefs.edit().putString("vision_support", v.trim()).apply()
