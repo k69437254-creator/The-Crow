@@ -75,6 +75,9 @@ fun crow141IsStopRequest(text: String): Boolean {
     // stop order — Aram live: it was misread as «أوقف» and
     // everything stopped mid-build.
     if (crow144ProgressQuestion(text)) return false
+    // 1.99.23: cancelling the work («انسى امر التطبيق نهائياً» /
+    // «انسى التطبيق لا تصنع» / «ألغِ المهمة») IS a stop.
+    if (crow19923IsWorkCancel(text)) return true
     // "Don't stop" is the opposite order.
     if (crow141Contains(t, "لا توقف", "لا تتوقف", "لاتوقف",
             "لا توقفها", "لا توقفه", "لا تنهي", "لا تغلق"))
@@ -179,6 +182,12 @@ fun crow141LatchStop(store: CrowStore, reason: String) {
     store.stopLatchReason = reason
     store.pendingTask = ""
     store.clearCheckpoint()
+    // 1.99.23: stop CANCELS the pinned plan and the open task
+    // outright — a later mention can never reopen them; only
+    // a new explicit positive order starts new work.
+    store.plan196 = null
+    store.lockedRepo194 = ""
+    store.clearOpenTask()
     crow136MarkStopped(store, reason)
     Crow135Pending.clear()
     CrowPresence.close()

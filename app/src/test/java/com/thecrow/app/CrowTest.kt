@@ -4828,4 +4828,54 @@ class CrowTest {
         assertTrue(crow19915PromptNote()
             .contains("عند الضغط على Crow Guardian فقط"))
     }
+
+    @Test fun crow19923Batch() {
+        // آرام live video: «كلما اذكر التطبيق ينفذ» — mention /
+        // negation / cancel NEVER builds, never resumes, and
+        // cancelling work IS a stop. Literal scenario first.
+        assertTrue(CROW19923_BATCH)
+        for (cancel in listOf(
+                "انسى امر التطبيق نهائياً يا غبي",
+                "انسى التطبيق لا تصنع",
+                "انسى التطبيق",
+                "لا تصنع تطبيق",
+                "لا تسوي التطبيق",
+                "ما اريد التطبيق",
+                "مو اريد تبني شي",
+                "الغي المهمة",
+                "اترك التطبيق خلاص",
+                "عوف الشغل",
+                "forget the app",
+                "don't build the app",
+                "cancel the task")) {
+            assertTrue(cancel, crow19923IsNegationOrCancel(cancel))
+            assertTrue(cancel, crow19923IsWorkCancel(cancel))
+            assertTrue(cancel, crow141IsStopRequest(cancel))
+            assertFalse(cancel, crow187IsAppOrder(cancel))
+            assertFalse(cancel, crow162IsNewAppRequest(cancel))
+            assertEquals(cancel, 0, crow162NewAppScore(cancel))
+            assertFalse(cancel, crow149MayResume(cancel))
+            assertFalse(cancel,
+                crow144ExplicitExecuteOrder(cancel))
+            assertEquals(cancel, null, strictIntent(cancel))
+        }
+        // Mention / talk about an app executes nothing.
+        assertFalse(crow187IsAppOrder("التطبيق اللي سويته امس"))
+        assertFalse(crow19923IsNegationOrCancel(
+            "ابني تطبيق مذكرة ذكي بشكل فخم"))
+        // Positive explicit creation still executes at once,
+        // including after cancelling an OLD app and «لا توقف».
+        assertTrue(crow187IsAppOrder(
+            "ابني تطبيق مذكرة ذكي بشكل فخم"))
+        assertTrue(crow187IsAppOrder("تطبيق متجر الكتروني"))
+        assertTrue(crow187IsAppOrder(
+            "انسى ذاك التطبيق، سوي تطبيق مذكرة"))
+        assertTrue(crow187IsAppOrder(
+            "لا توقف، سوي تطبيق خرائط"))
+        assertTrue(crow149MayResume("ابني تطبيق مذكرة"))
+        assertFalse(crow141IsStopRequest(
+            "لا توقف، سوي تطبيق خرائط"))
+        assertTrue(crow19923PromptNote()
+            .contains("ذكر التطبيق"))
+    }
 }

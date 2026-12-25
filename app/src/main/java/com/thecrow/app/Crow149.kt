@@ -59,6 +59,9 @@ fun crow149MayResume(text: String, recent: String = "",
     val t = crow141Normalize(text)
     if (t.isBlank()) return false
     if (crow141IsStopRequest(text)) return false
+    // 1.99.23: negation/cancel never resumes, never clears
+    // the latch — «لا تصنع» contains «صنع» but orders nothing.
+    if (crow19923IsNegationOrCancel(text)) return false
     if (crow144ProgressQuestion(text)) return false
     if (crow144ExplicitExecuteOrder(text, recent)) return true
     // 1.96: an app order is a NEW explicit order — a stale stop

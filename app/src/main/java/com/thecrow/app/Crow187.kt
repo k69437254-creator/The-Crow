@@ -204,6 +204,14 @@ fun crow187IsAppOrder(text: String,
     val raw = text.trim()
     if (raw.isBlank() || raw.length > 400) return false
     val t = crow162Normalize(raw)
+    // 1.99.23: negation/cancel («انسى التطبيق لا تصنع») is
+    // NEVER a build order — mention alone executes nothing.
+    if (crow19923IsNegationOrCancel(raw)) return false
+    // 1.99.23: talking ABOUT an app already made («التطبيق
+    // اللي سويته امس») is mention, never a new build order.
+    if (c187Has(t, "سويته", "بنيته", "صنعته", "اللي سويت",
+            "الي سويت", "اللي بنيت", "الي بنيت", "امس",
+            "قبل شويه سويت", "سويته قبل")) return false
     if (crow162IsExistingAppFix(raw)) return false
     // Questions / discussion / statements are talk, not an order.
     if (c187Has(t, "؟", "شنو", "شلون", "ليش", "هل ", "كيف",

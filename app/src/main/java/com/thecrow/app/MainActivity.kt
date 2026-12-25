@@ -530,6 +530,10 @@ fun CrowApp() {
         // checkpoint, and no later turn/proactive/resume path can
         // reopen what Aram stopped. Popup closes, header idle.
         crow141LatchStop(store, "أوقف آرام المهمة بنفسه")
+        // 1.99.23: the pinned plan bar dies with the stop.
+        for (i in messages.indices)
+            if (messages[i].pinned)
+                messages[i] = messages[i].copy(pinned = false)
         // 1.47: stop parks the tracked plan stopped too — it
         // never auto-resumes behind آرام's back.
         crow147LoadPlan(store)?.let {

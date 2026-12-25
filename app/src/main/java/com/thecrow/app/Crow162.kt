@@ -39,6 +39,8 @@ private fun c162Has(t: String, vararg phrases: String): Boolean =
 
 /** Score for "create a NEW app/repo" intent. Pure. */
 fun crow162NewAppScore(text: String): Int {
+    // 1.99.23: negated/cancelled work scores zero, always.
+    if (crow19923IsNegationOrCancel(text)) return 0
     val t = crow162Normalize(text)
     var score = 0
     val appNoun = c162Has(t, "تطبيق", "ابلكيشن", "مشروع اندرويد",
@@ -101,6 +103,7 @@ fun crow162RecentShowsBuiltApp(recentContext: String): Boolean =
  *  new-app request in recent context not yet built. Pure. */
 fun crow162IsNewAppRequest(userText: String,
                            recentContext: String = ""): Boolean {
+    if (crow19923IsNegationOrCancel(userText)) return false
     if (crow162IsExistingAppFix(userText)) return false
     if (crow162NewAppScore(userText) > 0) return true
     val t = crow162Normalize(userText).trim()

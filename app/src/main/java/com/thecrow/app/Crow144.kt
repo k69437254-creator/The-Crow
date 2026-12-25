@@ -732,6 +732,7 @@ fun crow144ExplicitExecuteOrder(text: String,
             "مو هسه", "مو الان", "بعدين")
             .any { t.contains(crow141Normalize(it)) }) return false
     if (crow141IsStopRequest(text)) return false
+    if (crow19923IsNegationOrCancel(text)) return false
     val phrases = listOf("يلا نفذ", "نفذ الان", "نفذ هسه",
         "اي ارفعهن", "ارفعهن", "ارفعهم", "ارفعه", "اي نفذ",
         "نعم نفذ", "تمام نفذ", "نفذ تم", "ابدا التنفيذ",

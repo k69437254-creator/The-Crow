@@ -22,6 +22,8 @@ import java.util.zip.ZipOutputStream
 
 /** Explicit non-media intents that must never be answered with old media. */
 fun strictIntent(text: String): String? {
+    // 1.99.23: «لا تصنع تطبيق» is a refusal, not build_apk.
+    if (crow19923IsNegationOrCancel(text)) return null
     val t = text.lowercase()
     return when {
         listOf("apk", "تطبيق", "ابني", "ابنِ", "بناء تطبيق", "android studio", "اندرويد ستوديو", "أندرويد ستوديو")
