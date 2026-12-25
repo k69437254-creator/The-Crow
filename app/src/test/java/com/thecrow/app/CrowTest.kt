@@ -4765,4 +4765,45 @@ class CrowTest {
         assertTrue(!crow1996PromptNote().contains("الخامس"))
     }
 
+
+    @Test fun crow19920Batch() {
+        // آرام: exact picture/background, luxurious
+        // description with no feature explanation, no title.
+        assertTrue(CROW19920_BATCH)
+        assertTrue(CROW19920_GUARDIAN_DESCRIPTION
+            .contains("راعيه"))
+        assertTrue(!CROW19920_GUARDIAN_DESCRIPTION
+            .contains("محادثة راعي الغراب"))
+        assertTrue(!CROW19920_GUARDIAN_DESCRIPTION
+            .contains("للعرض فقط"))
+        // Native Gemini endpoint (the 404 fix).
+        assertEquals("https://generativelanguage.googleapis" +
+            ".com/v1beta/models/gemini-2.5-flash:generateContent",
+            crow19920GeminiNativeUrl("models/gemini-2.5-flash"))
+        assertEquals("{"files":{}}",
+            crow19920ParseGeminiNative("{\"candidates\":" +
+                "[{\"content\":{\"parts\":" +
+                "[{\"text\":\"{\\\"files\\\":{}}" +
+                "\"}]}}]}"))
+        assertEquals(null, crow19920ParseGeminiNative("{}"))
+        assertEquals(null, crow19920ParseGeminiNative("junk"))
+        // Model fallback: stored first, preferred next, real
+        // list after, non-chat models never tried.
+        val gemini = CROW19915_PROVIDERS
+            .first { it.id == "gemini" }
+        val cands = crow19920ModelCandidates(gemini,
+            "gemini-2.5-flash",
+            listOf("models/gemini-2.0-flash",
+                "models/text-embedding-004",
+                "models/gemini-1.5-flash"))
+        assertEquals("gemini-2.5-flash", cands.first())
+        assertTrue("gemini-2.0-flash" in cands)
+        assertTrue(cands.none { it.contains("embedding") })
+        assertEquals(cands.distinct(), cands)
+        // Neighbouring providers generalise the same way.
+        val groq = CROW19915_PROVIDERS.first { it.id == "groq" }
+        assertEquals("llama-3.3-70b-versatile",
+            crow19920ModelCandidates(groq, "",
+                listOf("whisper-large-v3")).first())
+    }
 }

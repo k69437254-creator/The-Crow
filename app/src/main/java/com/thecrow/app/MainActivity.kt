@@ -2889,9 +2889,9 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
         }
         }
         Spacer(Modifier.height(4.dp))
-        // 1.99.15 addition (آرام): entering Crow Power shows
-        // their real messages in full, same as Crow Guardian.
-        Crow19915GuardianConversation(store, maxHeightDp = 420)
+        // 1.99.20 (آرام): the guardian conversation never
+        // shows in Settings — only tapping Crow Guardian
+        // opens it.
         Crow193InlineNote(notes193["power"].orEmpty())
         }
         Crow162SettingsSection("👁️", "Vision",
@@ -4627,6 +4627,9 @@ fun CapabilitiesCard(store: CrowStore, busy: Boolean, onClose: () -> Unit) {
     val vpnOn = VpnState.activeCountry.value.isNotBlank() ||
         store.vpnCountry.isNotBlank() || vpnConnecting
     val torOn = TorState.active.value
+    // 1.99.20 (آرام): conversation hidden until Crow
+    // Guardian itself is tapped, then it opens.
+    var guardianOpen by remember { mutableStateOf(false) }
     Dialog(onDismissRequest = onClose) {
         Column(Modifier.fillMaxWidth().heightIn(max = 680.dp)
             .shadow(18.dp, RoundedCornerShape(24.dp),
@@ -4644,12 +4647,15 @@ fun CapabilitiesCard(store: CrowStore, busy: Boolean, onClose: () -> Unit) {
             // Same real states/values; appearance only.
             // 1.80: only the title «Crow System» — talk under
             // it deleted, busy or not.
-            Crow175CapsHero(busy, "", onClose)
-            Spacer(Modifier.height(14.dp))
-            // 1.99.15 (آرام): inside Crow Guardian the user
-            // cannot chat — only the crow talks to the backup
-            // brain, and their real messages show here in full.
-            Crow19915GuardianConversation(store)
+            Crow175CapsHero(busy, "", onClose,
+                onTap = { guardianOpen = !guardianOpen })
+            if (guardianOpen) {
+                Spacer(Modifier.height(14.dp))
+                // 1.99.20 (آرام): opened by tapping Crow
+                // Guardian; crow sender, guardian receiver,
+                // their pictures, his background, no title.
+                Crow19920GuardianConversation(store)
+            }
             Spacer(Modifier.height(16.dp))
             Crow175CapSectionTitle("الأدوات المفعّلة الآن")
             Spacer(Modifier.height(9.dp))

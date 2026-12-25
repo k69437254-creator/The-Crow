@@ -491,11 +491,13 @@ fun Modifier.crow175Sheen(radiusDp: Int, phase: Float,
 
 @Composable
 fun Crow175CapsHero(busy: Boolean, subtitle: String,
-                    onClose: () -> Unit) {
+                    onClose: () -> Unit,
+                    onTap: () -> Unit = {}) {
     // 1.79: static list — one fixed frame, no pulsing/breathing.
     val ring = CROW179_STATIC_PHASE
     val breathe = 1f
     Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+        .clickable { onTap() }
         .background(Brush.linearGradient(listOf(
             Color(0xFF3D0714), Color(0xFF1A1A26), Color(0xFF0D0509)),
             start = Offset(0f, 0f), end = Offset(900f, 500f)))
@@ -525,9 +527,9 @@ fun Crow175CapsHero(busy: Boolean, subtitle: String,
                 Box(Modifier.size(56.dp).clip(CircleShape)
                     .border(1.5.dp, Blood.copy(alpha = 0.85f),
                         CircleShape)) {
-                    // 1.99.15 (آرام): guardian picture here —
-                    // faceless figure, crow on its shoulder.
-                    Crow19915GuardianArt(
+                    // 1.99.20 (آرام): his OWN guardian picture
+                    // exactly as sent — no drawn approximation.
+                    Crow19920GuardianPicture(
                         (56 * breathe).toInt().coerceAtLeast(50))
                 }
             }

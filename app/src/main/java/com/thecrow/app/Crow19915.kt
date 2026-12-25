@@ -159,7 +159,7 @@ suspend fun crow19915VerifyKey(key: String): Crow19915Verify {
     if (k.isBlank()) return Crow19915Verify(false, "", "", "",
         "", "إتصال فاشل (المفتاح فارغ)")
     var lastReason = "لم يقبل أي مزود هذا المفتاح"
-    for (p in crow19915ProviderCandidates(k)) {
+    candidates@ for (p in crow19915ProviderCandidates(k)) {
         try {
             val (code, body) = Http.request(p.base + "/models",
                 "GET", null,
@@ -168,9 +168,20 @@ suspend fun crow19915VerifyKey(key: String): Crow19915Verify {
             if (code in 200..299) {
                 val model = crow19915PickModel(p,
                     crow19915ParseModels(body))
-                return Crow19915Verify(true, p.id, p.label,
-                    p.base, model,
-                    "تم التحقق، إتصال ناجح ✓ ${p.label} — $model")
+                // 1.99.20 (آرام): his key verified yet the
+                // chat died HTTP 404 — /models alone is not
+                // proof. Prove a real chat reply (native
+                // Gemini / model fallback inside) before
+                // ever saying «إتصال ناجح».
+                val ping = crow19920GuardianChat(k, p, model,
+                    "أجب بكلمة واحدة فقط.", "ping", 1024)
+                if (ping.ok) return Crow19915Verify(true,
+                    p.id, p.label, p.base, ping.model,
+                    "تم التحقق، إتصال ناجح ✓ ${p.label} — " +
+                        ping.model)
+                lastReason = "المفتاح مقبول عند ${p.label} " +
+                    "لكن المحادثة فشلت (HTTP ${ping.code})"
+                continue@candidates
             }
             if (code == 401 || code == 403)
                 lastReason = "المفتاح مرفوض من ${p.label} (HTTP $code)"
@@ -407,29 +418,25 @@ suspend fun crow19915ConsultGuardian(store: CrowStore,
         "عجز بعد $failedRepairs إصلاحات؛ رسالة واحدة " +
             "لأخذ التصحيح الدقيق فقط دون نقاش طويل", "step")
     return try {
-        val body = JSONObject()
-            .put("model", model)
-            .put("messages", JSONArray()
-                .put(JSONObject().put("role", "system")
-                    .put("content",
-                        "أنت راعي الغراب. وظيفتك الوحيدة إصلاح " +
-                            "فشل البناء بدقة برمجية تامة. أجب " +
-                            "بالتصحيح الدقيق فقط بصيغة JSON " +
-                            "المطلوبة، مختصراً بلا نقاش."))
-                .put(JSONObject().put("role", "user")
-                    .put("content", crow19915GuardianPrompt(
-                        appName, repo, failedRepairs, log,
-                        files))))
-            .put("temperature", 0)
-            .put("max_tokens", 6000)
-        val (code, resp) = Http.request(chatUrlFor(base),
-            "POST", body.toString(),
-            mapOf("Authorization" to "Bearer $key",
-                "x-goog-api-key" to key,
-                "Content-Type" to "application/json"), 120000)
-        if (code !in 200..299) {
+        // 1.99.20 (آرام): native Gemini endpoint + real
+        // model fallback — a working key must really answer,
+        // never die on one 404 model name.
+        val provider = CROW19915_PROVIDERS.firstOrNull {
+            it.base == base } ?: Crow19915Provider(
+            if (label == "Gemini") "gemini" else "custom",
+            label, base, listOf(model))
+        val chat = crow19920GuardianChat(key, provider, model,
+            "أنت راعي الغراب. وظيفتك الوحيدة إصلاح " +
+                "فشل البناء بدقة برمجية تامة. أجب " +
+                "بالتصحيح الدقيق فقط بصيغة JSON " +
+                "المطلوبة، مختصراً بلا نقاش.",
+            crow19915GuardianPrompt(appName, repo,
+                failedRepairs, log, files))
+        if (!chat.ok) {
+            val code = chat.code
             crow19915RecordConsult(store, repo, failedRepairs,
-                "failed", "HTTP $code من $label")
+                "failed", "HTTP $code من $label " +
+                    chat.detail.take(160))
             crow19915RecordMessage(store, "system",
                 "راعي الغراب ($label) رفض الطلب (HTTP $code)، " +
                     "فلا تصحيح منه. يكمل الغراب الإصلاح " +
@@ -442,7 +449,12 @@ suspend fun crow19915ConsultGuardian(store: CrowStore,
                 "step")
             return emptyMap()
         }
-        val answer = parseAssistantText(resp).orEmpty()
+        if (chat.model.isNotBlank() && chat.model != model) {
+            store.crowPowerModel = chat.model
+            model = chat.model
+        }
+        val resp = chat.answer
+        val answer = resp
         val patch = crow1996PatchRelevant(
             crow1993ParsePatch(answer, files), files, log)
         if (patch.isEmpty()) {
