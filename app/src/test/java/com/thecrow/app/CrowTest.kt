@@ -5498,5 +5498,18 @@ class CrowTest {
             .contains("خطوط عربية جميلة"))
         assertTrue(crow19941PromptNote()
             .contains("أيقونات وأسماء مميزة"))
+        // 1.99.42: cinema passes every gate (icon regex +
+        // screens), quality gate verdict after luxury repair.
+        val cinemaAll = verifyProjectCompleteness(cinema) +
+            crow193QualityProblems(cinema, "تطبيق سينما") +
+            crow19940Problems("تطبيق سينما", cinema)
+        assertTrue(cinemaAll.toString(), cinemaAll.isEmpty())
+        assertTrue(crow145AppQualityGate("تحميل يوتيوب",
+            org.json.JSONObject(androidProjectFiles(
+                "CrowTube", "تحميل فيديوهات يوتيوب"))
+                .toString()).contains("اجتاز"))
+        assertTrue(crow145AppQualityGate("تطبيق غامض",
+            org.json.JSONObject(androidProjectFiles(
+                "X", "غامض")).toString()).contains("اجتاز"))
     }
 }

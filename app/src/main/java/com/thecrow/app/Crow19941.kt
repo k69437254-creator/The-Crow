@@ -198,6 +198,26 @@ fun crow19941Repair(files: Map<String, String>, appName: String,
                     feature: String): Map<String, String> {
     val out = LinkedHashMap(crow193Enhance(
         crow19940Repair(files, appName, feature), appName))
+    // Distinctive name repair: a generic/Crow label becomes
+    // the category brand in the manifest itself.
+    val brand19941 = crow187Category(feature)?.let {
+        crow193BrandName(it.slug) } ?: "Velora"
+    val labelKey = out.keys.firstOrNull {
+        it.endsWith("AndroidManifest.xml") }
+    if (labelKey != null) {
+        val label = Regex("android:label=\"([^\"]+)\"")
+            .find(out[labelKey].orEmpty())
+            ?.groupValues?.get(1).orEmpty()
+        val generic19941 = listOf("my app", "app", "تطبيق",
+            "crow", "الغراب", "untitled", "new app", "x")
+        if (label.isBlank() ||
+                generic19941.any {
+                    label.equals(it, ignoreCase = true) } ||
+                label.contains("crow", ignoreCase = true))
+            out[labelKey] = out[labelKey].orEmpty().replace(
+                Regex("android:label=\"[^\"]*\""),
+                "android:label=\"$brand19941\"")
+    }
     val manifest = out.keys.firstOrNull {
         it.endsWith("AndroidManifest.xml") }
     if (manifest != null &&

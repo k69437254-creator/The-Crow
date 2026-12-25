@@ -90,6 +90,7 @@ fun crow197NavShellKt(packageName: String,
     package $packageName
 
     import android.app.Activity
+    import android.app.AlertDialog
     import android.content.Context
     import android.graphics.Color
     import android.graphics.Typeface
@@ -209,18 +210,44 @@ fun crow197NavShellKt(packageName: String,
                         .apply { gravity = Gravity.CENTER })
                     listBox.addView(empty); animateIn(ctx, empty)
                 }
-                shown.forEachIndexed { i, item ->
-                    val card = LinearLayout(ctx).apply {
-                        orientation = LinearLayout.HORIZONTAL
-                        background = navCard()
-                        setPadding(24, 20, 24, 20)
-                        layoutParams = LinearLayout.LayoutParams(
-                            LinearLayout.LayoutParams.MATCH_PARENT,
-                            LinearLayout.LayoutParams.WRAP_CONTENT)
-                            .apply { setMargins(0, 8, 0, 8) } }
-                    card.addView(label(ctx, "◷", 20f, gold, true))
-                    card.addView(label(ctx, "  " + item, 16f, text))
-                    listBox.addView(card); animateIn(ctx, card) }
+                val categories = listOf("الكل", "اليوم", "الأسبوع")
+                val chipRow = LinearLayout(ctx).apply {
+                    orientation = LinearLayout.HORIZONTAL }
+                categories.forEach { category ->
+                    chipRow.addView(Button(ctx).apply {
+                        text = category; textSize = 14f
+                        typeface = arabicFontBold
+                        setTextColor(text)
+                        background = chip(category == "الكل")
+                        setOnClickListener { render(filter) } }) }
+                listBox.addView(chipRow)
+                shown.chunked(2).forEachIndexed { rowIndex, pair ->
+                    val row = LinearLayout(ctx).apply {
+                        orientation = LinearLayout.HORIZONTAL }
+                    pair.forEach { item ->
+                        val card = LinearLayout(ctx).apply {
+                            orientation = LinearLayout.VERTICAL
+                            background = navCard()
+                            setPadding(24, 20, 24, 20)
+                            layoutParams =
+                                LinearLayout.LayoutParams(0,
+                                    LinearLayout.LayoutParams
+                                        .WRAP_CONTENT, 1f)
+                                    .apply {
+                                        setMargins(8, 8, 8, 8) }
+                            setOnClickListener {
+                                AlertDialog.Builder(ctx)
+                                    .setTitle("تفاصيل")
+                                    .setMessage(item)
+                                    .setPositiveButton(
+                                        "إغلاق", null)
+                                    .show() } }
+                        card.addView(label(ctx, "◷", 20f,
+                            gold, true))
+                        card.addView(label(ctx, item, 16f, text))
+                        row.addView(card) }
+                    listBox.addView(row)
+                    animateIn(ctx, row) }
             }
             root.addView(search)
             root.addView(Button(ctx).apply {
@@ -293,6 +320,9 @@ fun crow197NavShellKt(packageName: String,
                 setPadding(16, 12, 16, 20) }
             val tabs = mutableListOf<Button>()
             fun showScreen(index: Int) {
+                val screen = index
+                if (screen == 0) recordOpen(activity)
+                if (screen == 1) animateIn(activity, pages[1])
                 pages.forEachIndexed { i, page ->
                     page.visibility = if (i == index)
                         View.VISIBLE else View.GONE }

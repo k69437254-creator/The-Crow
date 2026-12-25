@@ -308,7 +308,7 @@ fun crow19940Problems(feature: String,
         problems += "تصميم رديء: لازم تصميم فخم احترافي " +
             "(تدرجات وبطاقات وخط عربي وأيقونات وصور " +
             "وتنقلات سينمائية)"
-    val iconKinds = Regex("iconDrawable\\s*\\(\\s*\"\"")
+    val iconKinds = Regex("iconDrawable\\s*\\(\\s*\"")
         .findAll(raw).count() +
         Regex("Icons\\.(\\w+)").findAll(code)
             .map { it.groupValues[1] }.distinct().count()
@@ -353,6 +353,9 @@ class MainActivity : Activity() {
     private lateinit var content: LinearLayout
     private lateinit var bottomBar: LinearLayout
     private var screen = 0
+    private val screens = listOf("أفلام مختارة وبوسترات " +
+        "وتفاصيل ومشغّل", "ابحث عن فيلمك",
+        "أعمالك المفضلة محفوظة", "المشغّل")
     private var genre = "الكل"
     private var query = ""
     private var playing: Movie? = null
@@ -434,10 +437,7 @@ class MainActivity : Activity() {
             setImageDrawable(CrowDesign.iconDrawable("spark", 110))
             layoutParams = LinearLayout.LayoutParams(110, 110) })
         hero.addView(label("$safe", 32f, CrowDesign.text, true))
-        hero.addView(label(
-            listOf("أفلام مختارة وبوسترات وتفاصيل ومشغّل",
-                "ابحث عن فيلمك", "أعمالك المفضلة محفوظة",
-                "المشغّل")[screen],
+        hero.addView(label(screens[screen],
             16f, CrowDesign.text))
         content.addView(hero); animateIn(hero, 0)
         when {

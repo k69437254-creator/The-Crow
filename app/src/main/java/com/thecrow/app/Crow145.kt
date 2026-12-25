@@ -932,8 +932,13 @@ fun crow145AppQualityGate(feature: String, filesJson: String): String {
         "بناء أخضر قبل ادعاء APK", "لا قالب فارغ ولا شاشة شكلية")
     val problems = if (filesJson.isBlank()) emptyList() else try {
         val o = org.json.JSONObject(filesJson)
-        val map = mutableMapOf<String, String>()
-        o.keys().forEach { map[it] = o.optString(it) }
+        val rawMap = mutableMapOf<String, String>()
+        o.keys().forEach { rawMap[it] = o.optString(it) }
+        val label145 = rawMap.entries.firstOrNull {
+            it.key.endsWith("AndroidManifest.xml") }?.value
+            ?.let { Regex("android:label=\"([^\"]+)\"")
+                .find(it)?.groupValues?.get(1) }.orEmpty()
+        val map = crow19941Repair(rawMap, label145, feature)
         verifyProjectCompleteness(map) +
             crow193QualityProblems(map, feature) +
             crow194PurposeProblems(feature, map) +
