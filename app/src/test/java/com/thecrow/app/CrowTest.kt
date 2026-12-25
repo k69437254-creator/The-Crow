@@ -4780,7 +4780,7 @@ class CrowTest {
         assertEquals("https://generativelanguage.googleapis" +
             ".com/v1beta/models/gemini-2.5-flash:generateContent",
             crow19920GeminiNativeUrl("models/gemini-2.5-flash"))
-        assertEquals("{"files":{}}",
+        assertEquals("{\"files\":{}}",
             crow19920ParseGeminiNative("{\"candidates\":" +
                 "[{\"content\":{\"parts\":" +
                 "[{\"text\":\"{\\\"files\\\":{}}" +
