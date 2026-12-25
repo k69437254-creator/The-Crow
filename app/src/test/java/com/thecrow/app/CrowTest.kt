@@ -4806,4 +4806,26 @@ class CrowTest {
             crow19920ModelCandidates(groq, "",
                 listOf("whisper-large-v3")).first())
     }
+
+    @Test fun crow19921Batch() {
+        // آرام: stop working while messaging the guardian,
+        // header exactly «يجري محادثة مع الراعي», resume
+        // applying his very answer verbatim.
+        assertTrue(CROW19921_BATCH)
+        assertEquals("يجري محادثة مع الراعي",
+            crow19921GuardianHeader())
+        assertTrue(!Crow19921GuardianWait.waiting)
+        Crow19921GuardianWait.begin()
+        assertTrue(Crow19921GuardianWait.waiting)
+        assertEquals("يجري محادثة مع الراعي",
+            CrowTaskState.header.value)
+        Crow19921GuardianWait.end()
+        assertTrue(!Crow19921GuardianWait.waiting)
+        assertTrue(crow19921PromptNote()
+            .contains("يجري محادثة مع الراعي"))
+        assertTrue(crow19921PromptNote()
+            .contains("بحذافيره"))
+        assertTrue(crow19915PromptNote()
+            .contains("عند الضغط على Crow Guardian فقط"))
+    }
 }

@@ -405,7 +405,10 @@ suspend fun crow19915ConsultGuardian(store: CrowStore,
     crow19915RecordConsult(store, repo, failedRepairs,
         "attempted", "رسالة واحدة بالتشخيص الحقيقي إلى $label")
     crow19915RecordMessage(store, "crow", crowMsg)
-    CrowTaskState.header.value = crow19914ConsultHeader()
+    // 1.99.21 (آرام): stop working while messaging the
+    // guardian; header «يجري محادثة مع الراعي» until his
+    // answer arrives, then resume applying it verbatim.
+    Crow19921GuardianWait.begin()
     CrowPresence.liveSurface.value = "terminal"
     CrowPresence.liveLabel.value =
         "الغراب يستعمل الكمبيوتر (يجري محادثة مع راعي الغراب " +
@@ -503,8 +506,7 @@ suspend fun crow19915ConsultGuardian(store: CrowStore,
             "step")
         emptyMap()
     } finally {
-        if (LiveWork.working.value && !LiveWork.stopped.value)
-            CrowTaskState.header.value = "ينفّذ…"
+        Crow19921GuardianWait.end()
     }
 }
 
@@ -518,7 +520,7 @@ fun crow19915PromptNote(): String =
     "التشخيص الحقيقي لراعي الغراب، تأخذ التصحيح الدقيق " +
     "فقط مختصراً، وتطبّقه بحذافيره ككوميت جديد بنفس " +
     "المستودع. هذا مدمج حتمياً في حلقة الإصلاح ومحادثته " +
-    "مسجلة وظاهرة في Crow Guardian وCrow Power؛ لا تدّعِ " +
+    "مسجلة وظاهرة عند الضغط على Crow Guardian فقط؛ لا تدّعِ " +
     "مراسلته دون سجلها.\n"
 
 /* -------- guardian art + read-only conversation UI -------- */
