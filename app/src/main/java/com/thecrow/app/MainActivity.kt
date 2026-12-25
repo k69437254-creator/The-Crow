@@ -1242,7 +1242,13 @@ fun CrowApp() {
                             // 1.40 item 8: badges once, under his name,
                             // «الغراب يستعمل Tor/VPN/لينكس», never repeated
                             // beside the name.
-                            val netLabels = crow198BadgeLabels(
+                            // 1.99.4 (آرام live): Using badges
+                            // only during actual use — hidden
+                            // the moment work stops/ends, even
+                            // if a surface/session/tunnel state
+                            // lingers behind it.
+                            val netLabels = crow1994VisibleBadgeLabels(
+                                crow198BadgeLabels(
                                 TorState.active.value, TorState.status.value,
                                 VpnState.activeCountry.value, VpnState.status.value,
                                 LiveWork.linuxActive.value,
@@ -1250,7 +1256,9 @@ fun CrowApp() {
                                     crow198ComputerInUse(busy,
                                         LiveWork.activeSurface.value,
                                         CrowDesktopState.openApp.value,
-                                        LiveWork.linuxActive.value))
+                                        LiveWork.linuxActive.value)),
+                                busy || LiveWork.working.value,
+                                LiveWork.stopped.value)
                             if (netLabels.isNotEmpty()) {
                                 Spacer(Modifier.height(8.dp))
                                 Row(Modifier.fillMaxWidth(),

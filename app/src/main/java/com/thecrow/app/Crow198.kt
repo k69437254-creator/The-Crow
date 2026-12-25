@@ -358,13 +358,15 @@ fun crow198BadgeLabels(torActive: Boolean, torStatus: String,
     return out
 }
 
-/** Computer is in use while work runs on a real surface, a
- *  desktop app is open, or Linux is active. Pure. */
+/** Computer is in use only while work actually runs on a
+ *  real surface, a desktop app, or Linux. An open app or a
+ *  lingering Linux session while idle/stopped is NOT use
+ *  (1.99.4, آرام live: badge shown while not working). Pure. */
 fun crow198ComputerInUse(working: Boolean, activeSurface: String,
                          desktopApp: String,
                          linuxActive: Boolean): Boolean =
-    linuxActive || desktopApp.isNotBlank() ||
-        (working && activeSurface.isNotBlank())
+    working && (linuxActive || desktopApp.isNotBlank() ||
+        activeSurface.isNotBlank())
 
 /** Generated-app build repair never exhausts its strategies:
  *  log patch with each new log, proven templates escalating,

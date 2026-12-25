@@ -4247,7 +4247,8 @@ class CrowTest {
             crow185EnglishBadge(it) == "Using Computer" })
         assertTrue(crow198ComputerInUse(true, "terminal", "",
             false))
-        assertTrue(crow198ComputerInUse(false, "", "files",
+        // 1.99.4: open app while idle is not actual use.
+        assertTrue(!crow198ComputerInUse(false, "", "files",
             false))
         assertTrue(!crow198ComputerInUse(false, "", "", false))
         // Generated-app repair never stops after two attempts.
@@ -4397,5 +4398,28 @@ class CrowTest {
         assertEquals("name: somnia\n", flutter["pubspec.yaml"])
         assertTrue(crow1993ParsePatch(
             "نقاش طويل بلا إصلاح", files).isEmpty())
+    }
+
+    @Test fun crow1994Batch() {
+        // آرام live: Using Computer visible while stopped,
+        // not working, plan at a proven failure.
+        val labels = listOf("الغراب يستعمل الكمبيوتر",
+            "الغراب يستعمل لينكس", "الغراب يستعمل Tor",
+            "الغراب يستعمل VPN — ألمانيا")
+        assertEquals(labels, crow1994VisibleBadgeLabels(
+            labels, working = true, stopped = false))
+        assertTrue(crow1994VisibleBadgeLabels(
+            labels, working = false, stopped = false).isEmpty())
+        assertTrue(crow1994VisibleBadgeLabels(
+            labels, working = true, stopped = true).isEmpty())
+        // Lingering surface/app/Linux while idle is not use;
+        // the same state during real work is.
+        assertTrue(!crow198ComputerInUse(false, "terminal",
+            "files", true))
+        assertTrue(crow198ComputerInUse(true, "terminal",
+            "", false))
+        assertTrue(crow198ComputerInUse(true, "", "files",
+            false))
+        assertTrue(crow198ComputerInUse(true, "", "", true))
     }
 }

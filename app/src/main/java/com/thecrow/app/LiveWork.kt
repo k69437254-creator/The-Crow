@@ -32,11 +32,11 @@ object LiveWork {
         currentTitle.value = "يبدأ العمل"; currentCode.value = ""
         currentFile.value = ""; terminal.value = ""; browserUrl.value = ""
         stopped.value = false
-        // 1.98 (آرام live): «من يستخدم لينكس مجاي يظهر فوگ
-        // يوسنغ لينكس» — start() cleared the badge at every
-        // message while the Linux session stayed open. The
-        // session badge now survives task starts; stop() and
-        // an explicit Linux stop clear it.
+        // 1.99.4 (آرام live): Using badges mean actual use
+        // only. A lingering Linux session/open surface from
+        // earlier work must not show a badge before this task
+        // actually uses it; the real tool sets it again.
+        linuxActive.value = false; computerActive.value = false
         lastCommand.value = ""
         activeSurface.value = ""; termBase = ""
         log("بدأ المهمة", task.take(300), "task")
@@ -76,7 +76,10 @@ object LiveWork {
     fun term(command: String, output: String = "") {
         // Real Linux commands arrive as "[linux root] <cmd>" from CrowLinux.
         val isLinux = command.startsWith("[linux")
-        if (isLinux) { linuxActive.value = true; computerActive.value = true }
+        // 1.99.4: late events after done/stop never resurrect
+        // a Using badge — actual work only.
+        if (isLinux && working.value && !stopped.value) {
+            linuxActive.value = true; computerActive.value = true }
         activeSurface.value = "terminal"
         lastCommand.value = command.removePrefix("[linux root] ").trim()
         terminal.value = (terminal.value + "\n$ $command" +
@@ -91,9 +94,11 @@ object LiveWork {
      *  never sit static and empty while Crow works. */
     fun termActivity(line: String) {
         if (stopped.value || line.isBlank()) return
-        if (line.contains("linux", true) ||
-            line.contains("لينكس")) linuxActive.value = true
-        computerActive.value = true
+        if (working.value) {
+            if (line.contains("linux", true) ||
+                line.contains("لينكس")) linuxActive.value = true
+            computerActive.value = true
+        }
         activeSurface.value = "terminal"
         terminal.value = (terminal.value + "\n" + line).takeLast(20000)
         termBase = terminal.value
@@ -101,13 +106,14 @@ object LiveWork {
     /** مخرجات لينكس حية أثناء تنفيذ الأمر (تُبث من ملف المخرجات). */
     fun streamOutput(text: String) {
         if (stopped.value || text.isBlank()) return
-        linuxActive.value = true; computerActive.value = true
+        if (working.value) {
+            linuxActive.value = true; computerActive.value = true }
         activeSurface.value = "terminal"
         terminal.value = (termBase + "\n" + text.trim()).takeLast(20000)
     }
     fun browser(url: String, via: String = "") {
         if (stopped.value) return
-        computerActive.value = true
+        if (working.value) computerActive.value = true
         activeSurface.value = "browser"
         // onPageStarted + onPageFinished fire for the same URL: update the
         // live address every time, but log the step only once per address.
@@ -122,18 +128,15 @@ object LiveWork {
         log("أوقف آرام المهمة", "أُلغي العمل الجاري فوراً بأمان", "done")
     }
     fun done(summary: String) {
-        // 1.94 (آرام live): «مو المفروض يظهر قرب اسمه Use
-        // لينكس؟» — the Using Linux badge vanished the moment a
-        // command finished while the Linux session/window was
-        // still open in front of him. It now stays while the
-        // Linux session is the live surface; start()/stop()
-        // clear it. Same for the VPN/Tor badges (their own
-        // verified state), all rendered under his name.
+        // 1.99.4 (آرام live): Using Computer stayed visible
+        // while he was stopped/not working with the plan at a
+        // proven failure — «لكنه متوقف لا يعمل». Badges mean
+        // actual use only, so every Using flag ends with the
+        // work, whatever surface/session remains open. This
+        // supersedes the 1.94 keep-while-open behaviour.
         working.value = false
-        // Computer badge ends with the work; the Linux session
-        // badge stays while its session/window is open (1.94).
-        if (activeSurface.value.isBlank())
-            computerActive.value = false
+        linuxActive.value = false; computerActive.value = false
+        activeSurface.value = ""
         log("انتهى", summary.take(300), "done")
     }
 }
