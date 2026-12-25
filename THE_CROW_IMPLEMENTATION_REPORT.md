@@ -1868,3 +1868,50 @@ Fix: every real consult is recorded in `memory/deepseek-consults.jsonl` (attempt
 ## 1.99.14 — Reaction meaning, live screen follows builds, smaller top-centre buttons, visible DeepSeek consult, strong stage-5 repair
 
 آرام batch + his uploaded fix package + mid-execution addition. (1) «ابني تطبيق مذكرة ذكي بشكل فخم» got ⚽ because «كرة» hides inside «مذكرة»: short topic words now match as whole words only, and app/code work is checked before topic words, so suitable reactions fit the actual meaning. (2) Computer screen stuck on run #1 while repairs reached 6: the internal build watch loop never navigated the live browser — it now shows each new run/status as it polls and moves to the Actions page after every real repair commit. (3) Live-window buttons smaller (28dp/15dp) and top-centre. (4) «لقد كذب قال انه راسل ديب سيك… لم يظهر "يجري محادثة" في الأعلى ولم يظهر في شاشة الكمبيوتر المحادثة»: the real consult now sets header «يجري محادثة…» and streams the actual conversation (sent failure reason redacted, reply patch file names or honest failure) on the computer terminal screen as it happens; fixed condition at the fifth failed build unchanged. (5) «يتعطل في الخطوة الخامسة: اجعل له نظام قوي يساعده في الاصلاح بشكل حقيقي واحترافي وليس مظهر»: stage-5 repair now diagnoses the failure class from the CI log (unresolved reference, resource linking, manifest, dependency, Java version, duplicate, lint, test, compile) and applies its targeted deterministic fix first in the same repo (missing Compose imports, missing resources created, exported added, repositories restored, Java 17 pinned, lint non-fatal), self-limiting, before the escalating ladder and the visible DeepSeek consult. His package targeted Apple Color Emoji PNG assets in chat/reactions only: its scripts were not run and Apple artwork was not embedded (protected artwork, no redistribution licence); the existing local emoji engine with open Noto fallback stays. Test `crow19914Batch`.
+
+## Crow Agent 1.99.15 — Crow Guardian + Crow Power (2026-12-25)
+
+آرام's idea, executed above 1.99.14 (`9074db1`): a backup brain
+(free Gemini or another OpenAI-compatible model) whose only job
+is repairing a failed build. DeepSeek stays the crow's brain and
+its fixed consult at the fifth failed repair stays; when the
+crow still cannot reach a successful build after that (sixth
+failed repair onward), it stops flailing, sends the real CI
+diagnosis to the guardian, takes the precise correction only
+(short, token-saving), and applies it exactly as a new commit in
+the same repo, continuing until literal success or آرام's stop.
+
+- «Crow System» renamed **Crow Guardian** (راعي الغراب in
+  English); its crow picture replaced by آرام's faceless
+  figure with a crow on its shoulder, drawn in-app
+  (`Crow19915GuardianArt`).
+- Inside Crow Guardian the user cannot chat — only the crow
+  talks. The read-only conversation is luxurious and stranger
+  than the main chat (grey mist, faceless guardian, blood rim)
+  and shows every real crow/guardian message in full from
+  `memory/guardian-chat.jsonl`; entering **Crow Power** in
+  settings shows the same real messages in full.
+- New settings slot **Crow Power** (قوة الغراب in English),
+  luxurious and matching the other slots, one key field only.
+  آرام drops the key himself (encrypted, never shown); the
+  system auto-connects to OpenAI-compatible providers
+  (Gemini first, then OpenAI/DeepSeek/OpenRouter/Groq/xAI/
+  Qwen/Mistral), proves which provider the key belongs to via
+  its real `/models`, picks its best model, and shows
+  «تم التحقق، إتصال ناجح» in green or «إتصال فاشل (السبب)» in
+  red. An existing Gemini/OpenAI model key is reused if the
+  Crow Power slot is empty. Guardian traffic is direct, never
+  VPN/Tor.
+- The guardian is programmed for precise programming answers
+  only: JSON patch, validated against the repo's real files and
+  failure log, irrelevant/placeholder replies rejected and never
+  claimed applied. Consult is visible as it happens
+  («يجري محادثة…» header + conversation on the computer
+  screen), recorded in chat + `memory/guardian-consults.jsonl`,
+  applied recorded only after the real push. No key: said
+  honestly, no fake conversation, ladder continues.
+- Claim gate: guardian/Gemini consult claims without a matching
+  guardian ledger are blocked in main and side replies.
+- Test `crow19915Batch`: names, guardian trigger after the
+  fixed DeepSeek fifth, key-shape provider order, model
+  picking/parsing, precise prompt, claim gate variants.

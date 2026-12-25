@@ -2808,6 +2808,92 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
         }
         Crow193InlineNote(notes193["mind"].orEmpty())
         }
+        Crow162SettingsSection("🩸", CROW19915_POWER_TITLE,
+            crow194SettingsDescription(CROW19915_POWER_TITLE)) {
+        // 1.99.15 (آرام): backup brain key only — the system
+        // auto-detects its provider/model by really connecting.
+        var powerKey by remember { mutableStateOf("") }
+        var powerStatus by remember {
+            mutableStateOf(store.crowPowerVerified) }
+        var powerBusy by remember { mutableStateOf(false) }
+        Crow195LuxuryPanel("قوة الغراب الاحتياطية",
+            when {
+                store.crowPowerVerified.startsWith("تم التحقق") ->
+                    "متصلة ✓"
+                store.secrets.has("crow_power_key") -> "محفوظة"
+                else -> "غير مربوطة" },
+            store.crowPowerVerified.startsWith("تم التحقق")) {
+        Text("عقل احتياطي وظيفته الوحيدة إصلاح فشل البناء " +
+            "حين يعجز الغراب بعد استشارة DeepSeek. يُوضع " +
+            "المفتاح وحده — Gemini المجاني من Google AI " +
+            "Studio أو أي نموذج متوافق مع OpenAI — فيتصل " +
+            "النظام به تلقائياً ويتأكد من مزوده ونموذجه. " +
+            "يُحفظ مشفراً ولا يظهر مطلقاً.",
+            color = Dim, fontSize = 12.sp, lineHeight = 18.sp)
+        Spacer(Modifier.height(10.dp))
+        OutlinedTextField(powerKey, { powerKey = it },
+            Modifier.fillMaxWidth(),
+            label = { Text(if (store.secrets.has("crow_power_key"))
+                "مفتاح قوة الغراب (محفوظ — فارغ للإبقاء والتحقق)"
+                else "مفتاح قوة الغراب") },
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation())
+        Spacer(Modifier.height(12.dp))
+        Crow195LuxuryButton(
+            if (powerBusy) "جارٍ الاتصال والتحقق…"
+            else "حفظ والتحقق التلقائي",
+            Modifier.fillMaxWidth(), enabled = !powerBusy) {
+            val candidate = powerKey.ifBlank {
+                store.secrets.get("crow_power_key") }
+            if (candidate.isBlank()) {
+                powerStatus = "إتصال فاشل (المفتاح فارغ)"
+            } else {
+                powerBusy = true
+                powerStatus = "جارٍ الاتصال بالمفتاح والتحقق " +
+                    "من مزوده ونموذجه…"
+                scope.launch {
+                    val v = crow19915VerifyKey(candidate)
+                    if (v.ok) {
+                        if (powerKey.isNotBlank())
+                            store.secrets.put("crow_power_key",
+                                powerKey.trim())
+                        store.crowPowerProvider = v.label
+                        store.crowPowerBase = v.base
+                        store.crowPowerModel = v.model
+                        store.crowPowerVerified = v.message
+                    } else {
+                        store.crowPowerVerified = v.message
+                    }
+                    powerKey = ""
+                    powerStatus = v.message
+                    powerBusy = false
+                }
+            }
+        }
+        if (powerStatus.isNotBlank()) {
+            Spacer(Modifier.height(10.dp))
+            Text(powerStatus,
+                color = if (powerStatus.startsWith("تم التحقق"))
+                    Color(0xFF2ECC71)
+                    else if (powerStatus.startsWith("إتصال فاشل"))
+                    Color(0xFFFF4D5E) else Dim,
+                fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                lineHeight = 19.sp)
+        }
+        if (store.crowPowerProvider.isNotBlank() &&
+            store.crowPowerModel.isNotBlank()) {
+            Spacer(Modifier.height(6.dp))
+            Text("المزود المكتشف: ${store.crowPowerProvider} — " +
+                "النموذج: ${store.crowPowerModel}",
+                color = Dim, fontSize = 12.sp)
+        }
+        }
+        Spacer(Modifier.height(4.dp))
+        // 1.99.15 addition (آرام): entering Crow Power shows
+        // their real messages in full, same as Crow Guardian.
+        Crow19915GuardianConversation(store, maxHeightDp = 420)
+        Crow193InlineNote(notes193["power"].orEmpty())
+        }
         Crow162SettingsSection("👁️", "Vision",
             crow194SettingsDescription("Vision")) {
         // 1.96 item 5: luxurious Vision card.
@@ -4559,6 +4645,11 @@ fun CapabilitiesCard(store: CrowStore, busy: Boolean, onClose: () -> Unit) {
             // 1.80: only the title «Crow System» — talk under
             // it deleted, busy or not.
             Crow175CapsHero(busy, "", onClose)
+            Spacer(Modifier.height(14.dp))
+            // 1.99.15 (آرام): inside Crow Guardian the user
+            // cannot chat — only the crow talks to the backup
+            // brain, and their real messages show here in full.
+            Crow19915GuardianConversation(store)
             Spacer(Modifier.height(16.dp))
             Crow175CapSectionTitle("الأدوات المفعّلة الآن")
             Spacer(Modifier.height(9.dp))

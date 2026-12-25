@@ -68,6 +68,10 @@ fun tunnelBypassHost(url: String): Boolean {
     return h.contains("cognitiveservices.azure.com") ||
         h.contains("openai.azure.com") || h.contains("api.openai.com") ||
         h.contains("deepseek.com") || h == "imap.gmail.com" ||
+        h.contains("generativelanguage.googleapis.com") ||
+        h.contains("openrouter.ai") || h.contains("groq.com") ||
+        h.contains("x.ai") || h.contains("dashscope") ||
+        h.contains("mistral.ai") ||
         h.contains("accounts.google.com")
 }
 

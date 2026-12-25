@@ -52,7 +52,7 @@ import kotlin.math.sin
  */
 
 /** System list title: «نظام الغراب» in English, nothing under it. */
-const val CROW180_CAPS_TITLE = "Crow System"
+const val CROW180_CAPS_TITLE = CROW19915_GUARDIAN_TITLE
 
 /** Identity section title, «من إعداداتك» deleted. */
 const val CROW180_IDENTITY_TITLE = "هوية الغراب"

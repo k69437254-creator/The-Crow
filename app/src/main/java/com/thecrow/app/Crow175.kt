@@ -525,7 +525,10 @@ fun Crow175CapsHero(busy: Boolean, subtitle: String,
                 Box(Modifier.size(56.dp).clip(CircleShape)
                     .border(1.5.dp, Blood.copy(alpha = 0.85f),
                         CircleShape)) {
-                    CrowAvatar((56 * breathe).toInt().coerceAtLeast(50))
+                    // 1.99.15 (آرام): guardian picture here —
+                    // faceless figure, crow on its shoulder.
+                    Crow19915GuardianArt(
+                        (56 * breathe).toInt().coerceAtLeast(50))
                 }
             }
             Spacer(Modifier.width(12.dp))

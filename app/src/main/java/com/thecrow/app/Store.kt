@@ -99,6 +99,20 @@ class CrowStore(ctx: Context) {
         get() = prefs.getString("vision_model", "") ?: ""
         set(v) = prefs.edit().putString("vision_model", v.trim()).apply()
     /** Last proven vision compatibility: "", "supported", "unsupported". */
+    /** 1.99.15 Crow Power: detected guardian provider/base/
+     *  model + verification line (non-secret; key encrypted). */
+    var crowPowerProvider: String
+        get() = prefs.getString("crow_power_provider", "") ?: ""
+        set(v) = prefs.edit().putString("crow_power_provider", v.trim()).apply()
+    var crowPowerBase: String
+        get() = prefs.getString("crow_power_base", "") ?: ""
+        set(v) = prefs.edit().putString("crow_power_base", v.trim()).apply()
+    var crowPowerModel: String
+        get() = prefs.getString("crow_power_model", "") ?: ""
+        set(v) = prefs.edit().putString("crow_power_model", v.trim()).apply()
+    var crowPowerVerified: String
+        get() = prefs.getString("crow_power_verified", "") ?: ""
+        set(v) = prefs.edit().putString("crow_power_verified", v.trim()).apply()
     var visionSupport: String
         get() = prefs.getString("vision_support", "") ?: ""
         set(v) = prefs.edit().putString("vision_support", v.trim()).apply()

@@ -1452,6 +1452,7 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
     var repairsPushed1993 = crow19910SeedFailedRepairs(
         crow1996LedgerText(store), "$login/$repo")
     var lastConsultRun1993 = 0L
+    var lastGuardianRun19915 = 0L
     // 1.99.14 (آرام live): computer screen stuck on run #1
     // while repairs reached 6 — track what the live browser
     // last showed so each new run/status navigates it.
@@ -1547,7 +1548,22 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
             // A failed consult falls through to the ladder.
             var patch: Map<String, String> = emptyMap()
             var usedStrategy = ""
-            if (crow1993ShouldConsultDeepSeek(repairsPushed1993,
+            // 1.99.15 (آرام): backup brain — when the crow is
+            // still stuck after the fixed DeepSeek consult at
+            // the fifth failed repair, it stops flailing and
+            // sends the real diagnosis to Crow Guardian, takes
+            // the precise correction only, applies it exactly.
+            if (crow19915ShouldConsultGuardian(repairsPushed1993,
+                    conclusion, crow141StopLatched(store)) &&
+                runId != lastGuardianRun19915) {
+                lastGuardianRun19915 = runId
+                patch = crow19915ConsultGuardian(store, appName,
+                    "$login/$repo", repairsPushed1993, log, files)
+                if (patch.isNotEmpty())
+                    usedStrategy = "guardian-consult"
+            }
+            if (patch.isEmpty() &&
+                crow1993ShouldConsultDeepSeek(repairsPushed1993,
                     conclusion, crow141StopLatched(store)) &&
                 runId != lastConsultRun1993) {
                 lastConsultRun1993 = runId
@@ -1674,6 +1690,12 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
                 crow1996RecordConsult(store, "$login/$repo",
                     repairsPushed1993, "applied",
                     "طُبّقت رقعة DeepSeek ورُفعت: " +
+                        patch.keys.joinToString("، "))
+            if (usedStrategy == "guardian-consult")
+                crow19915RecordConsult(store, "$login/$repo",
+                    repairsPushed1993, "applied",
+                    "طُبّق تصحيح راعي الغراب بحذافيره ورُفع " +
+                        "ككوميت جديد: " +
                         patch.keys.joinToString("، "))
             repairsPushed1993++
             Crow1999Progress.emit(

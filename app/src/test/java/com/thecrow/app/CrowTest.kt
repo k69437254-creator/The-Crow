@@ -3291,7 +3291,7 @@ class CrowTest {
 
     @Test fun crow179StaticScreensAndCapsTitle() {
         // title: «نظام الغراب», in English since 1.80
-        assertEquals("Crow System", CROW179_CAPS_TITLE)
+        assertEquals("Crow Guardian", CROW179_CAPS_TITLE)
         // decorative motion off, one fixed frame, no entrance delay
         assertFalse(CROW179_DECORATIVE_MOTION)
         assertTrue(CROW179_STATIC_PHASE in 0f..1f)
@@ -3303,7 +3303,7 @@ class CrowTest {
 
     @Test fun crow180LuxurySettingsBrainAndApps() {
         // system list: only «Crow System», no talk under it
-        assertEquals("Crow System", CROW180_CAPS_TITLE)
+        assertEquals("Crow Guardian", CROW180_CAPS_TITLE)
         assertEquals("هوية الغراب", CROW180_IDENTITY_TITLE)
         assertFalse(CROW180_IDENTITY_TITLE.contains("من إعداداتك"))
         assertEquals("قدرات الغراب", CROW180_CAPS_SECTION)
@@ -4660,4 +4660,70 @@ class CrowTest {
         assertTrue(crow19914RepairPatch(
             "some unknown failure", emptyMap()).isEmpty())
     }
+    @Test fun crow19915Batch() {
+        // Names in English as آرام ordered.
+        assertEquals("Crow Guardian", CROW19915_GUARDIAN_TITLE)
+        assertEquals("Crow Power", CROW19915_POWER_TITLE)
+        assertEquals(CROW19915_GUARDIAN_TITLE, CROW180_CAPS_TITLE)
+        assertTrue(crow194DescriptionIsLuxury(
+            crow194SettingsDescription("Crow Power")))
+        // Guardian only when truly stuck: DeepSeek fixed
+        // consult at 5 stays, guardian after it at 6+.
+        assertTrue(crow1993ShouldConsultDeepSeek(5, "failure", false))
+        assertTrue(!crow19915ShouldConsultGuardian(5, "failure", false))
+        assertTrue(crow19915ShouldConsultGuardian(6, "failure", false))
+        assertTrue(crow19915ShouldConsultGuardian(9, "timed_out", false))
+        assertTrue(!crow19915ShouldConsultGuardian(6, "success", false))
+        assertTrue(!crow19915ShouldConsultGuardian(6, "failure", true))
+        // Smart key detection order by shape; real connection
+        // still decides.
+        assertEquals("gemini",
+            crow19915ProviderCandidates("AIza-test").first().id)
+        assertEquals("openrouter",
+            crow19915ProviderCandidates("sk-or-test").first().id)
+        assertEquals("groq",
+            crow19915ProviderCandidates("gsk_test").first().id)
+        assertEquals("gemini",
+            crow19915ProviderCandidates("sk-unknown").first().id)
+        // Model picking from the provider's real list.
+        val gemini = CROW19915_PROVIDERS.first { it.id == "gemini" }
+        assertEquals("gemini-2.5-flash", crow19915PickModel(gemini,
+            listOf("models/gemini-2.0-flash",
+                "models/gemini-2.5-flash",
+                "models/text-embedding-004")))
+        assertEquals(listOf("gemini-2.5-flash"),
+            crow19915ParseModels(
+                "{\"data\":[{\"id\":\"gemini-2.5-flash\"}]}"))
+        // Guardian prompt: precise programming fix only,
+        // bounded, no secret from the log.
+        val files = mapOf(
+            "app/src/main/java/MainActivity.kt" to
+                "package x\nclass A",
+            "app/build.gradle.kts" to "android {}")
+        val prompt = crow19915GuardianPrompt("Lumen Notes",
+            "crow-notes-1", 6,
+            "e: MainActivity.kt:9 Unresolved reference 'Icon'",
+            files)
+        assertTrue(prompt.contains("راعي الغراب"))
+        assertTrue(prompt.contains("JSON"))
+        assertTrue(prompt.contains("MainActivity.kt"))
+        val crowMsg = crow19915CrowMessage("crow-notes-1", 6,
+            "error: unresolved reference")
+        assertTrue(crowMsg.contains("عجزت"))
+        assertTrue(crowMsg.contains("unresolved"))
+        // Claim gate: no guardian story without its ledger.
+        assertTrue(crow19915ClaimIssue(
+            "راسلت راعي الغراب وأخذت منه الإصلاح", "") != null)
+        assertTrue(crow19915ClaimIssue(
+            "راسلت جيمناي وطبّقت إصلاحه",
+            "{\"phase\":\"attempted\"}") != null)
+        assertTrue(crow19915ClaimIssue(
+            "راسلت راعي الغراب بالتشخيص",
+            "{\"phase\":\"attempted\"}") == null)
+        assertTrue(crow19915ClaimIssue(
+            "ما راسلت راعي الغراب بعد", "") == null)
+        assertTrue(crow19915ClaimIssue(
+            "البناء ما زال يعمل وأراقبه", "") == null)
+    }
+
 }

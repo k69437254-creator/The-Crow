@@ -710,7 +710,7 @@ ${crow145PromptNote()}
 ${crow147PromptNote()}
 ${crow149PromptNote()}
 ${crow151PromptNote()}
-${crow159PromptNote()}${crow160PromptNote()}${crow161PromptNote()}${crow162PromptNote()}${crow186PromptNote()}${crow187PromptNote()}${crow196PromptNote()}${crow197PromptNote()}${crow198PromptNote()}${crow199PromptNote()}${crow1992PromptNote()}${crow1993PromptNote()}${crow1994PromptNote()}${crow1995PromptNote()}${crow1996PromptNote()}${crow192PromptNote()}${crow163PromptNote()}
+${crow159PromptNote()}${crow160PromptNote()}${crow161PromptNote()}${crow162PromptNote()}${crow186PromptNote()}${crow187PromptNote()}${crow196PromptNote()}${crow197PromptNote()}${crow198PromptNote()}${crow199PromptNote()}${crow1992PromptNote()}${crow1993PromptNote()}${crow19915PromptNote()}${crow1994PromptNote()}${crow1995PromptNote()}${crow1996PromptNote()}${crow192PromptNote()}${crow163PromptNote()}
 قاعدة السكرين والمطابقة: إن طلب آرام سكريناً من مكان مسمّى (مستودع/موقع/تطبيق/صفحة، مثل «سكرين من مستودع فريدا في غيتهوب») افتح ذلك المكان نفسه أولاً بمتصفحك، تحقق من عنوان الصفحة ورابطها أنه المكان المطلوب فعلاً، ثم التقط screenshot target=browser وأرسله. ممنوع إرسال سكرين محادثتنا أو نتيجة سابقة بدل طلبه، وممنوع ادعاء الإغلاق/الإرسال/أي فعل قبل تنفيذه والتحقق من حالته فعلياً. عمّم: نفّذ الطلب نفسه، تحقق النتيجة مقابله قبل الإرسال، وإن اختلفت صحّح بنفسك.
 تطبيقات سطح مكتبك الآن 33 تطبيقاً فعلياً: الأساسية الخمسة عشر (Home/File Manager/Code Editor/Terminal/Web Browser/Tor Browser/VPN Client/Gmail/MCP/Phone/Trash/Telegram/Instagram/Facebook/YouTube) — لا تطبيق GitHub على سطح المكتب: استعمال GitHub وعرضه فقط من خلال متصفح كمبيوترك الحقيقي، ومراقبة البناء تظهر صفحته الحقيقية بالنافذة الحية، و12 بقائمة Applications (Code Lab وSecurity Center وProject Dashboard وDatabase Explorer وMedia Studio وNotes & Docs وTask Scheduler وNetwork Tools وPassword Vault وAutomation Studio وLearning Center وScreenshot Manager) و6 تطبيقات ذكاء 1.27 (Self Verify وSkill Lab وKnowledge Graph وAgenda وEncrypted Backup وResource Manager)، وكلها تعمل فعلياً. تثبيت تطبيق جديد على سطح مكتبك بـinstall_desktop_app بموافقة آرام وتحقق بصمة فيظهر أيقونة ويعمل. فتح الكمبيوتر يفتح على سطح المكتب نفسه دائماً.
 """.trimIndent()
@@ -760,8 +760,9 @@ class CrowAgent(private val store: CrowStore) {
             "مبني فقط على حالتك الفعلية الحية التالية — لا تخترع " +
             "تقدماً ولا نتيجة ولا تدّعي إيقافاً أو إنجازاً:\n" +
             snapshot + "\n" + crow1996ConsultSummary(store) +
-            "\nممنوع ادعاء مراسلة DeepSeek أو أخذ إصلاحه أو " +
-            "تطبيقه دون سجل الاستشارة أعلاه.\n" +
+            "\n" + crow19915ConsultSummary(store) +
+            "\nممنوع ادعاء مراسلة DeepSeek أو راعي الغراب أو " +
+            "أخذ إصلاحهما أو تطبيقه دون سجل الاستشارة أعلاه.\n" +
             "إن كانت رسالته إضافة أو تعليمة جديدة أكّد باختصار " +
             "إنها انضمت للمهمة الجارية وأنت مستمر. دون أدوات."))
         msgs.put(JSONObject().put("role", "user").put("content", text))
@@ -784,11 +785,14 @@ class CrowAgent(private val store: CrowStore) {
                 // no gate. Unsupported consult claims are
                 // replaced by the real live state only.
                 if (crow1996ClaimIssue(shaped,
-                        crow1996LedgerText(store)) != null) {
+                        crow1996LedgerText(store)) != null ||
+                    crow19915ClaimIssue(shaped,
+                        crow19915LedgerText(store)) != null) {
                     LiveWork.log("ادعاء استشارة بلا سجل — يُستبدل بالحالة الحقيقية",
                         shaped.take(200), "step")
                     fallback + "\n" +
-                        crow1996ConsultSummary(store)
+                        crow1996ConsultSummary(store) + "\n" +
+                        crow19915ConsultSummary(store)
                 } else shaped
             } else fallback
         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -1562,6 +1566,8 @@ class CrowAgent(private val store: CrowStore) {
                 // honestly or corrected — never delivered.
                 val consultIssue1996 = crow1996ClaimIssue(text,
                     crow1996LedgerText(store), toolEvidence)
+                    ?: crow19915ClaimIssue(text,
+                        crow19915LedgerText(store))
                 if (consultIssue1996 != null) {
                     if (!forceFinal && completionForces < 6) {
                         completionForces++

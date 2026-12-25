@@ -26,6 +26,7 @@ const val CROW194_BATCH = true
 val CROW194_SETTINGS_DESCRIPTIONS = mapOf(
     "Identity" to "حضورك الثابت في ذاكرة الغراب وندائه",
     "Crow Mind" to "قلب الغراب النابض بالتفكير والتنفيذ",
+    "Crow Power" to "قوة احتياطية صامتة لإنقاذ البناء العاثر",
     "Vision" to "عين الغراب التي تقرأ الصور وتفهمها",
     "GitHub Link" to "جسر الغراب إلى مستودعاتك وبنائها",
     "Consent" to "حدود ثقتك ومساحة مبادرة الغراب",
