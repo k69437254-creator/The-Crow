@@ -54,6 +54,7 @@ fun crow143AppForTool(name: String): String? {
         // البناء بغيتهوب»). GitHub has NO desktop app any more
         // (deleted by his order): GitHub is used and shown only
         // through the agent computer's real browser.
+        crow19910IsWritingTool(n) -> "terminal"
         crow158IsGithubBuildPageTool(n) -> "browser"
         // Other GitHub-API work (writing/pushing/reading files)
         // happens over the API: terminal feed, never a stale page.

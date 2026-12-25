@@ -1447,7 +1447,10 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
     // 1.99.3 (آرام): repairs actually pushed for THIS task/repo,
     // counted across the fallback too — the fifth failed one
     // triggers the one-shot DeepSeek consult.
-    var repairsPushed1993 = 0
+    // 1.99.10 fixed condition, no exception: seed from the
+    // consult ledger so resume/fallback never resets below 5.
+    var repairsPushed1993 = crow19910SeedFailedRepairs(
+        crow1996LedgerText(store), "$login/$repo")
     var lastConsultRun1993 = 0L
     suspend fun watchAndRepair(files: MutableMap<String, String>) {
         // 1.96 (آرام live): build failed after ONE self-repair

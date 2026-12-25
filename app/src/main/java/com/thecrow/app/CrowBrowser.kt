@@ -220,6 +220,7 @@ object CrowBrowser {
         return null
     }
 
+    @Volatile private var retriedLoad19910 = ""
     @Volatile private var pageDone: CompletableDeferred<Boolean>? = null
     @Volatile var onPageFinishedHook: ((String) -> Unit)? = null
 
@@ -287,9 +288,34 @@ object CrowBrowser {
             override fun onReceivedError(v: WebView?, req: WebResourceRequest?,
                                          err: WebResourceError?) {
                 if (req?.isForMainFrame == true) {
-                    lastError.value = err?.description?.toString() ?: "خطأ تحميل"
-                    loading.value = false
-                    pageDone?.complete(false)
+                    // 1.99.10: one automatic cache-bypass retry
+                    // so a transient/DNS/cache failure does not
+                    // leave a dead blank page.
+                    val code = err?.errorCode ?: 0
+                    val failing = req.url?.toString().orEmpty()
+                    if (crow19910ShouldRetryLoad(code,
+                            retriedLoad19910 == failing) &&
+                        failing.isNotBlank()) {
+                        retriedLoad19910 = failing
+                        lastError.value = "أعيد تحميل الصفحة…"
+                        v?.postDelayed({
+                            try {
+                                v.settings.cacheMode =
+                                    android.webkit.WebSettings
+                                        .LOAD_NO_CACHE
+                                v.loadUrl(failing)
+                                v.settings.cacheMode =
+                                    android.webkit.WebSettings
+                                        .LOAD_DEFAULT
+                            } catch (e: Throwable) { }
+                        }, 800)
+                    } else {
+                        lastError.value =
+                            err?.description?.toString()
+                                ?: "خطأ تحميل"
+                        loading.value = false
+                        pageDone?.complete(false)
+                    }
                 }
             }
         }
@@ -564,7 +590,10 @@ object CrowBrowser {
                          reload: Boolean = false,
                          label: String = "") =
         withContext(Dispatchers.Main) {
+            val target = crow19910NormalizeUrl(target)
             val wv = obtain(ctx)
+            try { wv.onResume(); wv.resumeTimers() }
+            catch (e: Throwable) { }
             userControl.value = false
             if (label.isNotBlank()) moveMouse(0.5f, 0.08f, label)
             when {
@@ -579,7 +608,10 @@ object CrowBrowser {
         }
 
     suspend fun open(ctx: Context, target: String): Boolean = withContext(Dispatchers.Main) {
+        val target = crow19910NormalizeUrl(target)
         val wv = obtain(ctx)
+        try { wv.onResume(); wv.resumeTimers() }
+        catch (e: Throwable) { }
         userControl.value = false // Crow drives when he opens a page himself
         url.value = target
         LiveWork.browser(target)

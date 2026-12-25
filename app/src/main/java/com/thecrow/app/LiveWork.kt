@@ -65,6 +65,14 @@ object LiveWork {
     }
     fun tool(name: String, detail: String) = log("يستعمل أداة: $name", detail, "tool")
     fun code(file: String, code: String) {
+        // 1.99.10: writing code shows the live Linux screen
+        // with what he writes + Using Linux badge.
+        if (working.value && !stopped.value) {
+            linuxActive.value = true; computerActive.value = true }
+        activeSurface.value = "terminal"
+        terminal.value = (terminal.value +
+            "\n$ cat > $file\n" + code.take(4000)).takeLast(20000)
+        termBase = terminal.value
         currentFile.value = file; currentCode.value = code.take(20000)
         log("يكتب كوداً: $file", code.lineSequence().take(6).joinToString("\n"), "code")
     }

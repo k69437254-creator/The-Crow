@@ -4513,4 +4513,25 @@ class CrowTest {
         assertTrue(!crow1999ProgressIsNew(
             "رفعت المشروع إلى مستودع crow-notes", listOf(msg)))
     }
+    @Test fun crow19910Batch() {
+        // Writing files/code -> Linux terminal surface.
+        assertTrue(crow19910IsWritingTool("create_file"))
+        assertTrue(crow19910IsWritingTool("file_write"))
+        assertTrue(crow19910IsWritingTool("build_android_app"))
+        assertEquals("terminal",
+            crow143AppForTool("github_put_file"))
+        assertTrue(!crow19910IsWritingTool("browser_open"))
+        // Web loading: normalise + one retry.
+        assertEquals("https://github.com/x",
+            crow19910NormalizeUrl("github.com/x"))
+        assertEquals("https://example.com",
+            crow19910NormalizeUrl("//example.com"))
+        assertTrue(crow19910ShouldRetryLoad(-2, false))
+        assertTrue(!crow19910ShouldRetryLoad(-2, true))
+        // DeepSeek at fifth failed build: fixed, seeded.
+        val ledger = "{\"repo\":\"a/b\",\"failedRepairs\":7}"
+        assertEquals(7, crow19910SeedFailedRepairs(ledger, "a/b"))
+        assertEquals(0, crow19910SeedFailedRepairs(ledger, "c/d"))
+        assertTrue(crow1993ShouldConsultDeepSeek(5, "failure", false))
+    }
 }
