@@ -54,11 +54,12 @@ import java.io.File
 const val CROW19915_BATCH = true
 const val CROW19915_GUARDIAN_TITLE = "Crow Guardian"
 const val CROW19915_POWER_TITLE = "Crow Power"
-const val CROW19915_GUARDIAN_AFTER_FAILED_REPAIRS = 6
+const val CROW19915_GUARDIAN_AFTER_FAILED_REPAIRS = 2
 
-/** Guardian enters only when the crow is truly stuck: the
- *  fixed DeepSeek consult already fired at the fifth failed
- *  repair and the build still failed after it. Pure. */
+/** Guardian condition (آرام): «يراسل قوة الغراب بشرط يفشل
+ *  من المحاولة رقم 2» — from the second failed repair, no
+ *  long flailing. DeepSeek's fixed fifth-repair consult
+ *  stays alongside. Pure. */
 fun crow19915ShouldConsultGuardian(failedRepairs: Int,
         conclusion: String, stopLatched: Boolean): Boolean =
     failedRepairs >= CROW19915_GUARDIAN_AFTER_FAILED_REPAIRS &&
@@ -497,9 +498,10 @@ suspend fun crow19915ConsultGuardian(store: CrowStore,
 
 fun crow19915PromptNote(): String =
     "\nقاعدة 1.99.15 الملزمة من آرام: راعي الغراب عقل " +
-    "احتياطي وظيفته الوحيدة إصلاح فشل البناء. DeepSeek " +
-    "عقلك وشرط مراسلته عند فشل الإصلاح الخامس ثابت؛ فإن " +
-    "عجزت بعده عن بناء ناجح تتوقف عن التخبط وترسل " +
+    "احتياطي وظيفته الوحيدة إصلاح فشل البناء. شرط ثابت: " +
+    "تراسل قوة الغراب عند فشل محاولة الإصلاح رقم 2، " +
+    "وشرط مراسلة DeepSeek عند فشل الإصلاح الخامس ثابت " +
+    "أيضاً؛ تتوقف عن التخبط وترسل " +
     "التشخيص الحقيقي لراعي الغراب، تأخذ التصحيح الدقيق " +
     "فقط مختصراً، وتطبّقه بحذافيره ككوميت جديد بنفس " +
     "المستودع. هذا مدمج حتمياً في حلقة الإصلاح ومحادثته " +
@@ -603,7 +605,7 @@ fun Crow19915GuardianConversation(store: CrowStore,
         Spacer(Modifier.height(10.dp))
         if (messages.isEmpty()) {
             Text("لا محادثة حقيقية بعد. حين يعجز الغراب عن " +
-                "إصلاح فشل البناء بعد استشارة DeepSeek، " +
+                "إصلاح فشل البناء من محاولة الإصلاح رقم 2، " +
                 "يرسل تشخيصه لراعي الغراب وتظهر رسائلهما " +
                 "الحقيقية هنا كاملة.",
                 color = Dim, fontSize = 12.sp,

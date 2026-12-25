@@ -4667,14 +4667,15 @@ class CrowTest {
         assertEquals(CROW19915_GUARDIAN_TITLE, CROW180_CAPS_TITLE)
         assertTrue(crow194DescriptionIsLuxury(
             crow194SettingsDescription("Crow Power")))
-        // Guardian only when truly stuck: DeepSeek fixed
-        // consult at 5 stays, guardian after it at 6+.
+        // Guardian condition: from failed repair attempt 2;
+        // DeepSeek fixed consult at 5 stays alongside.
         assertTrue(crow1993ShouldConsultDeepSeek(5, "failure", false))
-        assertTrue(!crow19915ShouldConsultGuardian(5, "failure", false))
-        assertTrue(crow19915ShouldConsultGuardian(6, "failure", false))
+        assertTrue(!crow19915ShouldConsultGuardian(1, "failure", false))
+        assertTrue(crow19915ShouldConsultGuardian(2, "failure", false))
+        assertTrue(crow19915ShouldConsultGuardian(5, "failure", false))
         assertTrue(crow19915ShouldConsultGuardian(9, "timed_out", false))
-        assertTrue(!crow19915ShouldConsultGuardian(6, "success", false))
-        assertTrue(!crow19915ShouldConsultGuardian(6, "failure", true))
+        assertTrue(!crow19915ShouldConsultGuardian(2, "success", false))
+        assertTrue(!crow19915ShouldConsultGuardian(2, "failure", true))
         // Smart key detection order by shape; real connection
         // still decides.
         assertEquals("gemini",

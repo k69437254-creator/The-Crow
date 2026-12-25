@@ -1548,29 +1548,50 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
             // A failed consult falls through to the ladder.
             var patch: Map<String, String> = emptyMap()
             var usedStrategy = ""
-            // 1.99.15 (آرام): backup brain — when the crow is
-            // still stuck after the fixed DeepSeek consult at
-            // the fifth failed repair, it stops flailing and
-            // sends the real diagnosis to Crow Guardian, takes
-            // the precise correction only, applies it exactly.
-            if (crow19915ShouldConsultGuardian(repairsPushed1993,
-                    conclusion, crow141StopLatched(store)) &&
-                runId != lastGuardianRun19915) {
-                lastGuardianRun19915 = runId
-                patch = crow19915ConsultGuardian(store, appName,
-                    "$login/$repo", repairsPushed1993, log, files)
-                if (patch.isNotEmpty())
-                    usedStrategy = "guardian-consult"
+            // 1.99.15/16 (آرام): backup brain condition —
+            // «الغراب لازم يراسل قوة الغراب بشرط يفشل من
+            // المحاولة رقم 2»: from the second failed repair
+            // the crow messages Crow Guardian with the real
+            // diagnosis and applies its precise correction
+            // exactly. DeepSeek's fixed consult at the fifth
+            // failed repair stays: at exactly 5 DeepSeek goes
+            // first, guardian right after if it yields nothing;
+            // every other failure guardian first, DeepSeek
+            // after if guardian yields nothing.
+            suspend fun guardianConsult19915() {
+                if (crow19915ShouldConsultGuardian(
+                        repairsPushed1993, conclusion,
+                        crow141StopLatched(store)) &&
+                    runId != lastGuardianRun19915) {
+                    lastGuardianRun19915 = runId
+                    patch = crow19915ConsultGuardian(store,
+                        appName, "$login/$repo",
+                        repairsPushed1993, log, files)
+                    if (patch.isNotEmpty())
+                        usedStrategy = "guardian-consult"
+                }
             }
-            if (patch.isEmpty() &&
-                crow1993ShouldConsultDeepSeek(repairsPushed1993,
-                    conclusion, crow141StopLatched(store)) &&
-                runId != lastConsultRun1993) {
-                lastConsultRun1993 = runId
-                patch = crow1993ConsultDeepSeek(store, appName,
-                    "$login/$repo", repairsPushed1993, log, files)
-                if (patch.isNotEmpty())
-                    usedStrategy = "deepseek-consult"
+            suspend fun deepseekConsult1993() {
+                if (patch.isEmpty() &&
+                    crow1993ShouldConsultDeepSeek(
+                        repairsPushed1993, conclusion,
+                        crow141StopLatched(store)) &&
+                    runId != lastConsultRun1993) {
+                    lastConsultRun1993 = runId
+                    patch = crow1993ConsultDeepSeek(store,
+                        appName, "$login/$repo",
+                        repairsPushed1993, log, files)
+                    if (patch.isNotEmpty())
+                        usedStrategy = "deepseek-consult"
+                }
+            }
+            if (repairsPushed1993 ==
+                CROW1993_CONSULT_AFTER_FAILED_REPAIRS) {
+                deepseekConsult1993()
+                if (patch.isEmpty()) guardianConsult19915()
+            } else {
+                guardianConsult19915()
+                deepseekConsult1993()
             }
             // 1.99.14 (آرام): strong real repair system for
             // stage 5 — diagnose the failure class from the

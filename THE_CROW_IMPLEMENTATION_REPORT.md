@@ -1915,3 +1915,12 @@ the same repo, continuing until literal success or آرام's stop.
 - Test `crow19915Batch`: names, guardian trigger after the
   fixed DeepSeek fifth, key-shape provider order, model
   picking/parsing, precise prompt, claim gate variants.
+
+### 1.99.16 addition — guardian from failed repair attempt 2
+
+آرام, during execution: «الغراب لازم يراسل قوة الغراب بشرط
+يفشل من المحاولة رقم 2». The guardian condition is now the
+second failed repair (not after long flailing); DeepSeek's
+fixed consult at the fifth failed repair stays — at exactly 5
+DeepSeek goes first and guardian right after if it yields
+nothing, every other failure guardian first.
