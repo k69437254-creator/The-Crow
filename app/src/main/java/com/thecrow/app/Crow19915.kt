@@ -326,38 +326,24 @@ fun crow19915ClaimIssue(text: String, ledger: String): String? {
  *  model's tokens are not drained. Pure. */
 fun crow19915GuardianPrompt(appName: String, repo: String,
         failedRepairs: Int, log: String,
-        files: Map<String, String>): String {
-    val ctx = crow1993ContextFiles(log, files)
-    return buildString {
-        append("أنت راعي الغراب: عقل احتياطي وظيفتك الوحيدة ")
-        append("إصلاح فشل بناء تطبيق أندرويد مولّد بدقة برمجية ")
-        append("تامة. عجز الغراب بعد ").append(failedRepairs)
-        append(" إصلاحات فاشلة. أجب بالإصلاح الدقيق فقط، ")
-        append("مختصراً، دون نقاش أو شرح أو مقدمات.\n")
-        append("التطبيق: ").append(appName)
-        append(" — المستودع نفسه: ").append(repo).append("\n\n")
-        append("تشخيص الفشل الحقيقي من سجل CI:\n")
-        append(crow1993FailureReason(log)).append("\n\n")
-        append("الملفات ذات الصلة (المحتوى الحالي):\n")
-        if (ctx.isEmpty()) append("(لا ملفات سياق متاحة)\n")
-        ctx.forEach { (path, body) ->
-            append("\n--- ").append(path).append(" ---\n")
-            append(body.take(6000)).append("\n")
-        }
-        append("\n").append(crow19934EditFormatNote())
-        append(" حافظ على هوية التطبيق ووظائفه.")
-    }
-}
+        files: Map<String, String>,
+        remaining: List<Crow19928Error> = emptyList()):
+        String =
+    // 1.99.35: error lines only + tiny excerpts.
+    crow19935ConsultPrompt("راعي الغراب Crow Guardian", appName, repo,
+        failedRepairs, log, files, remaining) +
+        "\nحافظ على هوية التطبيق ووظائفه."
 
 /** The crow's visible message to the guardian (full, real). */
 fun crow19915CrowMessage(repo: String, failedRepairs: Int,
-        reason: String): String =
-    "عجزت عن إصلاح بناء $repo بعد $failedRepairs إصلاحات " +
-        "فاشلة، وتوقفت عن التخبط. هذا تشخيص الفشل الحقيقي " +
-        "من سجل CI:\n" + redactSecrets(reason).take(3000) +
+        log: String): String =
+    // 1.99.35: error lines only, never the giant log.
+    "عجزت عن إصلاح ما لا أعرفه في بناء $repo بعد " +
+        "$failedRepairs إصلاحات فاشلة. أسطر الخطأ فقط:\n" +
+        crow19935ErrorLinesOnly(log) +
         "\nأريد التصحيح البرمجي الدقيق فقط بصيغة JSON، " +
-        "مختصراً دون نقاش، لأطبّقه بحذافيره ككوميت جديد " +
-        "بنفس المستودع."
+        "edits الفارغة مرفوضة فوراً، لأتحقق قبل الرفع " +
+        "أن الخطأ اختفى فعلاً."
 
 /** One real guardian consult. Returns the validated patch;
  *  empty on any failure so the ladder continues honestly.
@@ -402,7 +388,9 @@ suspend fun crow19915ConsultGuardian(store: CrowStore,
         store.crowPowerVerified = v.message
     }
     // 1.99.28: compact error only, never the giant log.
-    val crowMsg = crow19928CrowMessage(repo, failedRepairs, log)
+    val self19935 = crow19935SelfRepair(log, files)
+    val crowMsg = crow19935CrowMessage(repo, failedRepairs,
+        log, self19935.remaining)
     crow19915RecordConsult(store, repo, failedRepairs,
         "attempted", "رسالة واحدة بالتشخيص الحقيقي إلى $label")
     crow19915RecordMessage(store, "crow", crowMsg)
@@ -434,7 +422,7 @@ suspend fun crow19915ConsultGuardian(store: CrowStore,
         // per error, verified that every missing reference
         // is defined; one remaining error = no push, back
         // to the guardian in the same round.
-        var remaining19928 = emptyList<Crow19928Error>()
+        var remaining19928 = self19935.remaining
         var chat = Crow19920Chat(false, "", model, 0, "")
         var patch19928: Map<String, String> = emptyMap()
         var answer19928 = ""
@@ -458,7 +446,7 @@ suspend fun crow19915ConsultGuardian(store: CrowStore,
                     "فشل البناء بدقة تامة. أجب بتصحيح صغير " +
                     "لكل خطأ بصيغة JSON المطلوبة، مختصراً " +
                     "بلا نقاش.",
-                crow19928GuardianPrompt(appName, repo,
+                crow19915GuardianPrompt(appName, repo,
                     failedRepairs, log, files, remaining19928) +
                     crow19930LearningNote(store, repo))
             if (!chat.ok) break
@@ -469,12 +457,32 @@ suspend fun crow19915ConsultGuardian(store: CrowStore,
                 redactSecrets(answer19928).take(8000)
                     .ifBlank { "(رد فارغ)" },
                 reaction = CROW19930_LIKE)
+            // 1.99.35: empty edits refused IMMEDIATELY —
+            // same-round retry with the exact unknown
+            // remainder, never a silent break to rerun.
+            if (crow19935AnswerKind(answer19928) !=
+                    Crow19935AnswerKind.OK) {
+                remaining19928 = self19935.remaining
+                    .ifEmpty { listOf(Crow19928Error(
+                        "", 0, "",
+                        "edits فارغة مرفوضة فوراً")) }
+                patch19928 = emptyMap()
+                LiveWork.log("رفض edits الفارغة فوراً",
+                    "رد الراعي بلا تصحيح؛ أرجع إليه بنفس " +
+                        "الجولة بالمتبقي المجهول فقط",
+                    "step")
+                continue
+            }
             val rawPatch19930 = crow1996PatchRelevant(
                 crow1993ParsePatch(answer19928, files),
                 files, log)
             if (rawPatch19930.isEmpty()) {
+                remaining19928 = self19935.remaining
+                    .ifEmpty { listOf(Crow19928Error(
+                        "", 0, "",
+                        "تصحيح غير صالح مرفوض")) }
                 patch19928 = emptyMap()
-                break
+                continue
             }
             // 1.99.30: the crow itself repairs every missing
             // reference deterministically before any push,

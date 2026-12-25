@@ -183,7 +183,7 @@ fun crow19928GuardianPrompt(appName: String, repo: String,
         append("التطبيق: ").append(appName)
         append(" — المستودع: ").append(repo).append("\n\n")
         append("الأخطاء المختصرة الحقيقية:\n")
-        append(crow19928CompactErrorText(log)).append("\n")
+        append(crow19935ErrorLinesOnly(log)).append("\n")
         if (remaining.isNotEmpty()) {
             append("\nتصحيحك السابق لم يُتحقق منه: ما يزال ")
             append("ناقصاً ")
@@ -193,7 +193,7 @@ fun crow19928GuardianPrompt(appName: String, repo: String,
             append("ولا تعيد ملفاً يرجع بنفس النقص.\n")
         }
         append("\nمقتطفات دقيقة من الملفات المعنية فقط:\n")
-        append(crow19934Excerpts(log, files))
+        append(crow19935Excerpts(log, files))
         append("\n").append(crow19934EditFormatNote())
         append("\nكل مرجع ناقص يجب أن يصير معرّفاً أو ")
         append("مستورداً في تصحيحك نفسه، والمرجع المؤهل مثل ")

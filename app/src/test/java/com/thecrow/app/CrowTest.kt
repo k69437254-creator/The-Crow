@@ -5123,6 +5123,92 @@ class CrowTest {
             .contains("edits"))
     }
 
+    @Test fun crow19935Batch() {
+        // آرام live, 22 repairs: guardian returned EMPTY
+        // edits, crow resent a giant log. Final fix:
+        // empty refused at once, crow defines every missing
+        // reference himself first, error lines only,
+        // guardian only for the unknown, verified push.
+        assertTrue(CROW19935_BATCH)
+        assertTrue(crow19935IsEmptyEdits("{\"edits\":[]}"))
+        assertTrue(crow19935IsEmptyEdits("{}"))
+        assertEquals(Crow19935AnswerKind.FULL_REWRITE,
+            crow19935AnswerKind("{\"files\":{}}"))
+        assertEquals(Crow19935AnswerKind.NO_JSON,
+            crow19935AnswerKind("نقاش بلا إصلاح"))
+        assertEquals(Crow19935AnswerKind.OK,
+            crow19935AnswerKind(
+                "{\"edits\":[{\"path\":\"x\"}]}"))
+        val files = mapOf(
+            "app/src/main/AndroidManifest.xml" to
+                "<manifest package=\"com.crowbuilt.app\" />",
+            "app/src/main/java/com/crowbuilt/app/CrowDesign.kt" to
+                "package com.crowbuilt.app\n" +
+                "import androidx.compose.ui.graphics.Color\n" +
+                "object CrowDesign {\n" +
+                "    val ink = Color(0xFF101014)\n" +
+                "    val certs = R.array.certs\n}",
+            "app/src/main/java/com/crowbuilt/app/MainActivity.kt" to
+                "package com.crowbuilt.app\n" +
+                "class MainActivity {\n" +
+                "    val a = CrowDesign.hero\n" +
+                "    val b = CrowDesign.art\n" +
+                "    val c = CrowDesign.ghost\n}")
+        val giant = (1..400).joinToString("\n") {
+            "Run step $it downloading dependencies..." } +
+            "\ne: app/src/main/java/com/crowbuilt/app/" +
+            "CrowDesign.kt:5:20 Unresolved reference 'array'\n" +
+            "e: app/src/main/java/com/crowbuilt/app/" +
+            "MainActivity.kt:4:22 Unresolved reference 'hero'\n" +
+            "e: app/src/main/java/com/crowbuilt/app/" +
+            "MainActivity.kt:5:22 Unresolved reference 'art'\n" +
+            "e: app/src/main/java/com/crowbuilt/app/" +
+            "MainActivity.kt:6:22 Unresolved reference 'ghost'"
+        // Error lines only: bounded, no giant log.
+        val lines = crow19935ErrorLinesOnly(giant)
+        assertTrue(lines.length <= 1800)
+        assertTrue(lines.contains("hero"))
+        assertFalse(lines.contains("downloading"))
+        // Crow repairs himself FIRST and verifies: no
+        // guardian needed for known missing references.
+        val self = crow19935SelfRepair(giant, files)
+        assertTrue(self.remaining.isEmpty())
+        assertTrue(self.verified)
+        assertFalse(self.needsConsult)
+        assertTrue(self.patch.values.any {
+            it.contains("val hero") && it.contains("val art") &&
+                it.contains("val ghost") })
+        // Consult prompt: error lines only, empty refused.
+        val prompt = crow19935ConsultPrompt(
+            "راعي الغراب Crow Guardian", "Prism", "a/b", 22,
+            giant, files, self.remaining)
+        assertTrue(prompt.length < 7000)
+        assertFalse(prompt.contains("downloading"))
+        assertTrue(prompt.contains("edits الفارغة مرفوضة فوراً"))
+        assertTrue(prompt.contains("أسطر الخطأ فقط"))
+        assertTrue(crow19935CrowMessage("a/b", 22, giant)
+            .length < 2600)
+        // Unseen variant: Palette.mist self-repaired too.
+        val files2 = mapOf(
+            "app/src/main/AndroidManifest.xml" to
+                "<manifest package=\"x\" />",
+            "app/src/main/java/x/Palette.kt" to
+                "package x\nobject Palette {\n" +
+                "    val ink = 1\n}",
+            "app/src/main/java/x/Main.kt" to
+                "package x\nclass Main { val m = " +
+                "Palette.mist }")
+        val self2 = crow19935SelfRepair(
+            "e: app/src/main/java/x/Main.kt:2:30 " +
+                "Unresolved reference 'mist'", files2)
+        assertTrue(self2.remaining.isEmpty())
+        assertFalse(self2.needsConsult)
+        assertTrue(crow19935PromptNote()
+            .contains("edits الفارغة تُرفض فوراً"))
+        assertTrue(crow19935PromptNote()
+            .contains("إلا سطر الخطأ"))
+    }
+
     @Test fun crow19923Batch() {
         // آرام live video: «كلما اذكر التطبيق ينفذ» — mention /
         // negation / cancel NEVER builds, never resumes, and

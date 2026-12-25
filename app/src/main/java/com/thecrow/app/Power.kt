@@ -1594,7 +1594,27 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
             var usedStrategy = ""
             var guardianPatch: Map<String, String> = emptyMap()
             var deepseekPatch: Map<String, String> = emptyMap()
-            for (who in crow19917ConsultPlan(repairsPushed1993,
+            // 1.99.35 (آرام, final): the crow defines every
+            // missing reference himself FIRST, from its
+            // type, verified before any push. Guardian /
+            // DeepSeek are messaged ONLY for the unknown
+            // remainder — known errors never wait on a
+            // free model returning empty edits.
+            val self19935 = crow19935SelfRepair(log, files)
+            if (self19935.verified &&
+                    !crow19930IsRepeat(self19935.patch,
+                        seenPatches19930)) {
+                patch = self19935.patch
+                usedStrategy = "self-repair-19935"
+                LiveWork.log("عالج المراجع الناقصة بنفسه",
+                    "عرّف حتمياً من نوعها وتحقق أن الخطأ " +
+                        "اختفى قبل الرفع: " +
+                        self19935.fixed.joinToString("، ") +
+                        " — دون مراسلة الراعي", "step")
+            }
+            for (who in if (patch.isNotEmpty() ||
+                    !self19935.needsConsult) emptyList()
+                else crow19917ConsultPlan(repairsPushed1993,
                     conclusion, crow141StopLatched(store))) {
                 when (who) {
                     "guardian" -> if (runId != lastGuardianRun19915) {
@@ -1684,30 +1704,33 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
                         enh.filter { (k, v) -> files[k] != v }
                     }
                     "rerun-failed" -> {
-                        // No code change left: rerun the failed
-                        // jobs of THIS run in the same repo
-                        // instead of stopping.
-                        try { github.apiRaw("POST",
-                            "/repos/$login/$repo/actions/runs/" +
-                                "$runId/rerun-failed-jobs",
-                            JSONObject()) } catch (e: Throwable) { }
-                        mapOf("CROW_REPAIR.txt" to
-                            "rerun attempt $attempt run $runId\n")
+                        // 1.99.35: no rerun-marker push (the
+                        // 22-repair loop) — the crow's own
+                        // deterministic repair, or empty so
+                        // the ladder keeps escalating.
+                        self19935.patch
                     }
                     else -> emptyMap()
                 }
                 if (patch.isNotEmpty()) usedStrategy = strategy
             }
             if (patch.isEmpty()) {
-                // Never break on an empty patch: rerun the
-                // failed jobs of this run in the same repo.
-                try { github.apiRaw("POST",
-                    "/repos/$login/$repo/actions/runs/" +
-                        "$runId/rerun-failed-jobs",
-                    JSONObject()) } catch (e: Throwable) { }
-                patch = mapOf("CROW_REPAIR.txt" to
-                    "rerun attempt $attempt run $runId\n")
-                usedStrategy = "rerun-failed"
+                // 1.99.35: never break, never a rerun
+                // marker — proven workspace template diff.
+                val tpl19935 = androidProjectFiles(appName,
+                    feature198, forceWorkspace = true)
+                    .toMutableMap()
+                val enh19935 = crow197RepairQuality(
+                    crow193Enhance(
+                        crow159Preflight(tpl19935).files,
+                        appName), appName).toMutableMap()
+                files.filterKeys {
+                    it == "CROW_NOTICE.md" ||
+                        it.startsWith("licenses/") }
+                    .forEach { (k, v) -> enh19935[k] = v }
+                patch = enh19935.filter { (k, v) ->
+                    files[k] != v }
+                usedStrategy = "workspace-rich"
             }
             // 1.99.30: crow repairs every missing reference
             // deterministically + full build check BEFORE
@@ -1740,7 +1763,7 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
                 // broken code push.
                 if ((repair19930.remaining.isNotEmpty() ||
                         full19930.isNotEmpty()) &&
-                        usedStrategy != "rerun-failed") {
+                        patch.isNotEmpty()) {
                     val tpl19934 = androidProjectFiles(
                         appName, feature198).toMutableMap()
                     val enh19934 = crow193Enhance(
@@ -1762,11 +1785,15 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
                         usedStrategy =
                             "proven-template-verified"
                         alt19934.patch
+                    } else if (self19935.patch.isNotEmpty()) {
+                        // 1.99.35: never a rerun-marker push —
+                        // the crow's own deterministic repair
+                        // changes code toward the fix.
+                        usedStrategy = "self-repair-19935"
+                        self19935.patch
                     } else {
-                        usedStrategy = "rerun-unverified"
-                        mapOf("CROW_REPAIR.txt" to
-                            "rerun attempt $attempt " +
-                                "run $runId unverified\n")
+                        usedStrategy = "proven-template-verified"
+                        alt19934.patch
                     }
                     LiveWork.log("لا رفع إلا بعد تحقق",
                         "الخطأ لم يختفِ فعلاً فرفضت الرقعة " +
@@ -1785,11 +1812,32 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
                         usedStrategy =
                             "diagnosed-not-repeat"
                         alt19930
+                    } else if (self19935.patch.isNotEmpty() &&
+                            !crow19930IsRepeat(
+                                self19935.patch,
+                                seenPatches19930)) {
+                        usedStrategy = "self-repair-19935"
+                        self19935.patch
                     } else {
-                        usedStrategy = "rerun-not-repeat"
-                        mapOf("CROW_REPAIR.txt" to
-                            "rerun attempt $attempt " +
-                                "run $runId not-repeat\n")
+                        // 1.99.35: no rerun marker — proven
+                        // template diff, code that changes.
+                        val tpl19935 = androidProjectFiles(
+                            appName, feature198,
+                            forceWorkspace = true)
+                            .toMutableMap()
+                        val enh19935 = crow197RepairQuality(
+                            crow193Enhance(
+                                crow159Preflight(tpl19935)
+                                    .files, appName),
+                            appName).toMutableMap()
+                        files.filterKeys {
+                            it == "CROW_NOTICE.md" ||
+                                it.startsWith("licenses/") }
+                            .forEach { (k, v) ->
+                                enh19935[k] = v }
+                        usedStrategy = "workspace-rich"
+                        enh19935.filter { (k, v) ->
+                            files[k] != v }
                     }
                     LiveWork.log("منع تكرار نفس التصحيح",
                         "التصحيح نفسه جرّب وفشل من قبل — " +

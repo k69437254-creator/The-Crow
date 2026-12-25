@@ -75,27 +75,14 @@ fun crow1993ContextFiles(log: String,
 /** One-shot consult prompt: exact fix only, JSON patch only. */
 fun crow1993ConsultPrompt(appName: String, repo: String,
         failedRepairs: Int, log: String,
-        files: Map<String, String>): String {
-    val ctx = crow1993ContextFiles(log, files)
-    return buildString {
-        append("أنت DeepSeek، مرجع تقني دقيق لوكيل اسمه الغراب. ")
-        append("فشل إصلاح بناء تطبيق أندرويد مولّد ")
-        append(failedRepairs).append(" مرات. أريد الإصلاح ")
-        append("الدقيق فقط، دون أي نقاش أو شرح أو مقدمات.\n")
-        append("التطبيق: ").append(appName)
-        append(" — المستودع نفسه: ").append(repo).append("\n\n")
-        append("سبب الفشل الحقيقي من سجل CI:\n")
-        append(crow1993FailureReason(log)).append("\n\n")
-        append("ملفات المشروع ذات الصلة (المحتوى الحالي):\n")
-        if (ctx.isEmpty()) append("(لا ملفات سياق متاحة)\n")
-        ctx.forEach { (path, body) ->
-            append("\n--- ").append(path).append(" ---\n")
-            append(body).append("\n")
-        }
-        append("\n").append(crow19934EditFormatNote())
-        append(" حافظ على هوية التطبيق ووظائفه.")
-    }
-}
+        files: Map<String, String>,
+        remaining: List<Crow19928Error> = emptyList()):
+        String =
+    // 1.99.35: error lines only + tiny excerpts — never
+    // the giant log, never whole context files.
+    crow19935ConsultPrompt("DeepSeek", appName, repo,
+        failedRepairs, log, files, remaining) +
+        "\nدون أي نقاش. حافظ على هوية التطبيق ووظائفه."
 
 /** Validate an exact-fix answer before it touches the
  *  repo. 1.99.34: ONLY line edits are accepted — a
@@ -143,7 +130,7 @@ suspend fun crow1993ConsultDeepSeek(store: CrowStore,
         var httpCode19934 = 0
         for (round19934 in 1..crow19928MaxVerifyRounds()) {
             var prompt = crow1993ConsultPrompt(appName, repo,
-                failedRepairs, log, files)
+                failedRepairs, log, files, remaining19934)
             if (remaining19934.isNotEmpty())
                 prompt += "\nتصحيحك السابق لم يُتحقق منه: " +
                     "ما يزال ناقصاً " +
@@ -181,7 +168,7 @@ suspend fun crow1993ConsultDeepSeek(store: CrowStore,
             if (raw.isEmpty()) {
                 remaining19934 = listOf(Crow19928Error(
                     "", 0, "",
-                    "رد بلا تصحيح سطر بسطر صالح"))
+                    "edits فارغة أو رد بلا تصحيح سطر بسطر صالح — مرفوض فوراً"))
                 continue
             }
             val repair = crow19934AutoRepair(log, files, raw)
