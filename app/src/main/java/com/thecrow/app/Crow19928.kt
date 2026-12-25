@@ -179,7 +179,7 @@ fun crow19928GuardianPrompt(appName: String, repo: String,
         append("أنت Crow Guardian: وظيفتك الوحيدة إصلاح ")
         append("فشل بناء تطبيق أندرويد بدقة تامة. عجز ")
         append("Crow Agent بعد ").append(failedRepairs)
-        append(" إصلاحات. أجب بتصحيح صغير لكل خطأ فقط، ")
+        append(" إصلاحات. أجب تصحيحاً صغيراً لكل خطأ فقط، ")
         append("مختصراً، دون نقاش أو شرح.\n")
         append("التطبيق: ").append(appName)
         append(" — المستودع: ").append(repo).append("\n\n")
