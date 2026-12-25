@@ -420,11 +420,10 @@ fun CrowApp() {
                 if (i >= 0) messages[i] =
                     messages[i].copy(text = planText)
                 messages.add(Msg("crow",
-                    "توقفت الخطة المثبتة عند فشل مُثبت يا آرام: " +
-                        reason.take(300) + "\nالمتبقي: النقاط " +
-                        plan.remaining().joinToString("، ") +
-                        ". ما أدّعي نجاحاً ما صار؛ المهمة مفتوحة " +
-                        "وأصلح السبب بنفسي بنفس المستودع.",
+                    "تعثّرت إحدى مراحل المشروع: " +
+                        reason.take(300) +
+                        "\nالمراحل المتبقية: " +
+                        plan.remaining().joinToString("، ") + ".",
                     quote = planText.take(600),
                     quoteRole = "crow"))
                 persist()

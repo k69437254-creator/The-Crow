@@ -51,6 +51,10 @@ fun crow150AppKind(feature: String): String {
             "عد تنازلي", "countdown", "بومودورو", "pomodoro") -> "timer"
         c150Has(f, "محول", "محوّل", "تحويل وحدات", "converter",
             "convert units", "تحويل عملات", "currency") -> "converter"
+        // 1.97: dreams are a rich multi-screen journal, never
+        // the single-screen notes template («مذكرة الأحلام»
+        // fell into notes and the gate rejected the template).
+        c150Has(f, "أحلام", "احلام", "حلم", "dream") -> "workspace"
         c150Has(f, "ملاحظات", "notes", "مذكرة", "يوميات", "diary") ->
             "notes"
         // Games / media players / cameras need model-written code
@@ -433,6 +437,8 @@ fun crow150WorkspaceActivity(name: String, spec: Crow150AppSpec): String {
         }
         private fun isStore() = listOf("متجر", "تسوق", "store",
             "shopping", "منتجات").any { purpose.contains(it, true) }
+        private fun isDreams() = listOf("أحلام", "احلام", "حلم",
+            "dream").any { purpose.contains(it, true) }
         private fun favLabel() = if (isStore()) "السلة" else "المفضلة"
 
         private fun seedIfFirstRun() {
@@ -441,6 +447,13 @@ fun crow150WorkspaceActivity(name: String, spec: Crow150AppSpec): String {
             prefs.edit().putBoolean("seeded_v2", true).apply()
             if (load().isNotEmpty()) return
             val seeds = when {
+                isDreams() -> listOf(
+                    "الطيران فوق مدينة مضيئة||رموز|0|4.9",
+                    "ماء صافٍ يجري بهدوء||رموز|0|4.8",
+                    "باب ذهبي يُفتح على نور||رموز|0|5.0",
+                    "قمر مكتمل فوق البحر||رموز|0|4.7",
+                    "مفتاح فضي في يدك||رموز|0|4.8",
+                    "حديقة بعد المطر||رموز|0|4.9")
                 isStore() -> listOf(
                     "سماعات لاسلكية فاخرة|149|إلكترونيات|0|4.9",
                     "ساعة ذكية رياضية|229|إلكترونيات|0|4.8",
@@ -536,13 +549,18 @@ fun crow150WorkspaceActivity(name: String, spec: Crow150AppSpec): String {
                 addView(chipRow); setPadding(0, 8, 0, 8) })
             // Add form
             val title = EditText(this).apply {
-                hint = "عنوان جديد"; setTextColor(CrowDesign.text)
+                hint = if (isDreams()) "اكتب حلمك أو رمزه…"
+                    else "عنوان جديد"
+                setTextColor(CrowDesign.text)
                 setHintTextColor(CrowDesign.dim)
                 background = CrowDesign.input()
                 typeface = CrowDesign.arabicFont
                 setPadding(28, 22, 28, 22) }
             val value = EditText(this).apply {
-                hint = if (isStore()) "السعر" else "قيمة رقمية اختيارية"
+                hint = when {
+                    isStore() -> "السعر"
+                    isDreams() -> "معنى أو ملاحظة اختيارية"
+                    else -> "قيمة رقمية اختيارية" }
                 setTextColor(CrowDesign.text)
                 setHintTextColor(CrowDesign.dim)
                 background = CrowDesign.input()

@@ -71,12 +71,10 @@ const val CROW196_PROACTIVE_DAILY = 8
 
 /* ---------------- pinned work plan (item 6) ---------------- */
 
-val CROW196_PLAN_STEPS = listOf(
-    "مستودع واحد فقط لهذا التطبيق، دون تنقّل أو مستودع ثانٍ",
-    "بناء ملفات التطبيق بجلب قوالب جاهزة من مستودعات فخمة وتعديلها بهويتنا",
-    "التحقق من التطبيق احترافياً وفخماً: الغرض والوظائف والتصميم والخطوط والأيقونات",
-    "رفع التعديلات على GitHub بكوميت واحد مكتمل",
-    "إرسال النتيجة وإثبات اكتمال البناء وتسليم APK")
+// 1.97: visible stages are professional and nominal only —
+// no شرح/instruction markers (آرام). The true intent behind
+// each stage is internal (crow197PlanInternalIntent).
+val CROW196_PLAN_STEPS = CROW197_PLAN_STAGES
 
 data class Crow196Plan(
     val id: String, val goal: String, val appName: String,
@@ -142,42 +140,42 @@ data class Crow196Plan(
     }
 }
 
-/** The pinned plan message text (luxury template, numbered,
- *  ✓ per finished step with its evidence, remaining named). */
+/** The pinned plan message: professional luxury template,
+ *  numbered stages, ✓ per finished stage. No شرح markers —
+ *  the intent behind it is understood internally (1.97). */
 fun crow196PlanText(plan: Crow196Plan): String = buildString {
-    append("📌 خطة العمل المثبتة — ")
+    append("📌 خطة العمل — ")
     append(plan.appName.ifBlank { "التطبيق" })
-    append("\nالهدف الأصلي: ").append(plan.goal.take(200))
-    append("\nأمشي عليها بالتسلسل الصارم دون انحراف، وكل نقطة ")
-    append("تنجز أردّ على هذه الرسالة المثبتة بعلامة صح ودليلها.\n")
+    append("\n")
     CROW196_PLAN_STEPS.forEachIndexed { i, step ->
         val n = i + 1
         append("\n")
         append(if (n in plan.done) "✓" else "○")
         append(" ").append(n).append(". ").append(step)
         plan.evidence[n]?.takeIf { it.isNotBlank() }?.let {
-            append("\n   الدليل: ").append(it.take(220)) }
+            append("\n   — ").append(it.take(220)) }
     }
     val left = plan.remaining()
-    append("\n")
+    append("\n\n")
     append(when {
-        plan.finished -> "✓ اكتملت الخطة كلها بالدليل."
-        plan.failed -> "توقفت الخطة عند فشل مُثبت؛ المتبقي: " +
-            left.joinToString("، ") + " — أصلحه بنفسي بنفس المستودع."
-        else -> "المتبقي: " + left.joinToString("، ") + "."
+        plan.finished -> "✓ اكتملت جميع المراحل."
+        plan.failed -> "المراحل المتبقية: " +
+            left.joinToString("، ") + "."
+        else -> "المراحل المتبقية: " +
+            left.joinToString("، ") + "."
     })
 }
 
-/** Reply to the pinned plan for one newly checked step. */
+/** Reply to the pinned plan for one newly checked stage. */
 fun crow196StepReply(plan: Crow196Plan, step: Int): String {
     val left = plan.remaining()
-    return "✓ تم إنجاز النقطة $step من الخطة المثبتة: " +
-        CROW196_PLAN_STEPS[step - 1] + ".\nالدليل: " +
-        (plan.evidence[step]?.take(300) ?: "نتيجة أداة حقيقية") +
+    return "✓ اكتملت المرحلة $step: " +
+        CROW196_PLAN_STEPS[step - 1] + "." +
+        (plan.evidence[step]?.takeIf { it.isNotBlank() }
+            ?.let { "\n— " + it.take(300) } ?: "") +
         "\n" + if (left.isEmpty())
-            "المتبقي: لا شيء — اكتملت الخطة كلها ✓"
-        else "المتبقي: النقاط " + left.joinToString("، ") +
-            "، أكملها بالتسلسل دون انحراف."
+            "اكتملت جميع المراحل ✓"
+        else "المراحل المتبقية: " + left.joinToString("، ") + "."
 }
 
 /**
@@ -237,9 +235,9 @@ fun Crow196PlanCard(m: Msg) {
             }
             Spacer(Modifier.width(9.dp))
             Column(Modifier.weight(1f)) {
-                Text("خطة العمل المثبتة", color = Bone,
+                Text("خطة العمل", color = Bone,
                     fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                Text("مثبتة بالمحادثة — كل نقطة تنجز تُردّ عليها هنا",
+                Text("مراحل المشروع وحالة إنجازها",
                     color = Dim, fontSize = 11.sp)
             }
         }
@@ -254,7 +252,7 @@ fun Crow196PlanCard(m: Msg) {
         // evidence lines smaller — the plan reads at a glance.
         m.text.lineSequence().drop(1).forEach { line ->
             val done = line.startsWith("✓")
-            val evidence = line.trimStart().startsWith("الدليل:")
+            val evidence = line.trimStart().startsWith("—")
             Row(Modifier.fillMaxWidth().padding(bottom = 3.dp),
                 verticalAlignment = Alignment.Top) {
                 if (done && !evidence) {

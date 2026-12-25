@@ -4092,12 +4092,76 @@ class CrowTest {
         assertEquals(listOf(5), plan.complete(5, "APK سُلّم"))
         assertTrue(plan.finished)
         val text = crow196PlanText(plan)
-        assertTrue(text.contains("خطة العمل المثبتة"))
+        assertTrue(text.contains("خطة العمل"))
         assertTrue(text.contains("✓ 5."))
-        assertTrue(text.contains("اكتملت الخطة كلها"))
+        assertTrue(text.contains("اكتملت جميع المراحل"))
         // Plan state round-trips through persistence JSON.
         val back = Crow196Plan.fromJson(plan.toJson())
         assertTrue(back != null && back.finished &&
             back.done.size == 5)
+    }
+
+    @Test fun crow197Batch() {
+        // آرام's exact Somnia scenario: dreams never fall into
+        // the single-screen notes template.
+        assertEquals("workspace",
+            crow150AppKind("اصنع تطبيق تفسير أحلام فخم " +
+                "الشاشات: حلم الليلة،تفسير الحلم،مذكرة الأحلام"))
+        assertEquals("workspace",
+            crow150AppKind("تطبيق مذكرة أحلام"))
+        // Every proven template passes every gate by
+        // construction — it never rejects itself again.
+        val cases = listOf(
+            "Somnia" to "اصنع تطبيق تفسير أحلام فخم",
+            "Axiom" to "تطبيق حاسبة",
+            "Lumen Notes" to "تطبيق ملاحظات",
+            "Chrono" to "تطبيق مؤقت",
+            "Velora" to "تطبيق محول وحدات",
+            "Visionara" to "تطبيق تحليل صور",
+            "Velora Market" to "تطبيق متجر إلكتروني",
+            "Atlas Maps" to "تطبيق خرائط كنوز العراق")
+        for ((name, feature) in cases) {
+            val files = crow193Enhance(
+                androidProjectFiles(name, feature), name)
+            val problems = verifyProjectCompleteness(files) +
+                crow193QualityProblems(files, feature) +
+                crow194PurposeProblems(feature, files) +
+                crow194DesignProblems(files)
+            assertTrue("$name/$feature: $problems",
+                problems.isEmpty())
+        }
+        // Single-screen kinds carry the wired navigation shell.
+        val notes = androidProjectFiles("Lumen Notes",
+            "تطبيق ملاحظات")
+        assertTrue(notes.keys.any { it.endsWith("CrowNav.kt") })
+        assertTrue(notes.values.any {
+            it.contains("CrowNav.wrap(this, root)") })
+        // Repair injects real navigation into a bare Kotlin
+        // base in the same build, idempotently.
+        val bare = mapOf(
+            "app/src/main/java/com/x/app/MainActivity.kt" to
+                "package com.x.app\nclass MainActivity {\n" +
+                " fun onCreate() { setContentView(root) } }")
+        val fixed = crow197RepairQuality(bare, "Somnia")
+        assertTrue(fixed.keys.any { it.endsWith("CrowNav.kt") })
+        assertTrue(fixed.values.any {
+            it.contains("CrowNav.wrap(this, root)") })
+        assertEquals(fixed, crow197RepairQuality(fixed, "Somnia"))
+        // Professional plan wording: no شرح markers visible,
+        // true intent understood internally only.
+        val plan = Crow196Plan("p197",
+            "قم بصنع تطبيق أحلام فخم", "Somnia")
+        plan.complete(1, "https://github.com/x/somnia")
+        val text = crow196PlanText(plan)
+        assertTrue(crow197PlanTextClean(text))
+        assertTrue(text.contains("✓ 1. إنشاء مستودع المشروع"))
+        assertTrue(text.contains("المراحل المتبقية: 2، 3، 4، 5"))
+        val reply = crow196StepReply(plan, 1)
+        assertTrue(crow197PlanTextClean(reply))
+        assertTrue(reply.contains("اكتملت المرحلة 1"))
+        val internal = crow197PlanInternalIntent(plan)
+        assertTrue(internal.contains("مستودع واحد فقط"))
+        assertTrue(internal.contains("لا يُعرض أبداً"))
+        assertTrue(!text.contains("مستودع واحد فقط"))
     }
 }
