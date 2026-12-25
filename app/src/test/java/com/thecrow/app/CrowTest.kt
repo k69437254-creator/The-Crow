@@ -4502,4 +4502,15 @@ class CrowTest {
             CROW1997_BUTTONS_INSIDE_TOP,
             CROW1997_BUTTON_SIZE_DP, CROW1997_BUTTON_ICON_DP))
     }
+    @Test fun crow1999Batch() {
+        // آرام: build progress messages restored, evidence
+        // only, deduped.
+        val msg = crow1999ProgressMessage(
+            "رفعت المشروع إلى مستودع crow-notes")
+        assertTrue(msg.startsWith("✅ تقدّم الشغل يا آرام:"))
+        assertTrue(crow1999ProgressIsNew(
+            "رفعت المشروع إلى مستودع crow-notes", emptyList()))
+        assertTrue(!crow1999ProgressIsNew(
+            "رفعت المشروع إلى مستودع crow-notes", listOf(msg)))
+    }
 }

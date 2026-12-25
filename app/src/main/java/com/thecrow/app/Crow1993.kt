@@ -211,6 +211,9 @@ suspend fun crow1993ConsultDeepSeek(store: CrowStore,
             crow1993FailureReason(log).take(200),
             "استشر DeepSeek مرة واحدة بالسبب الحقيقي، خذ " +
                 "الإصلاح الدقيق فقط وطبّقه بنفس المستودع")
+        Crow1999Progress.emit(
+            "راسلت DeepSeek بسبب الفشل الحقيقي وأخذت منه " +
+                "الإصلاح الدقيق فقط — مسجل بسجل الاستشارة")
         crow1996RecordConsult(store, repo, failedRepairs,
             "replied", "رقعة ${patch.size} ملفاً: " +
                 patch.keys.joinToString("، "))

@@ -416,6 +416,19 @@ fun CrowApp() {
                 persist()
             }
         }
+        // 1.99.9: real build-step progress messages restored.
+        Crow1999Progress.listener = { line ->
+            CrowBackground.scope.launch(Dispatchers.Main) {
+                if (!crow141StopLatched(store) &&
+                    crow1999ProgressIsNew(line,
+                        messages.filter { it.role == "crow" }
+                            .map { it.text })) {
+                    messages.add(Msg("crow",
+                        crow1999ProgressMessage(line)))
+                    persist()
+                }
+            }
+        }
         Crow196PlanBridge.failListener = { plan, reason ->
             CrowBackground.scope.launch(Dispatchers.Main) {
                 val i = messages.indexOfFirst {

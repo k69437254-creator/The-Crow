@@ -1414,6 +1414,8 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
         }
     }
     // 1.96 pinned plan step 1: the ONE repo exists, verified.
+    Crow1999Progress.emit(
+        "اشتغلت على مستودع $repo — موجود ومثبت لهذا التطبيق وحده")
     Crow196PlanBridge.stepDone(store, 1,
         "المستودع الواحد https://github.com/$login/$repo " +
             "موجود ومثبت لهذا التطبيق وحده")
@@ -1432,6 +1434,8 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
             "إن كان الرفض بصلاحية workflow فأعد ربط GitHub من الإعدادات."
     }
     // 1.96 pinned plan step 4: pushed in one complete commit.
+    Crow1999Progress.emit(
+        "رفعت المشروع كاملاً بكوميت واحد إلى مستودع $repo")
     Crow196PlanBridge.stepDone(store, 4,
         "رُفع المشروع كاملاً بكوميت واحد إلى " +
             "https://github.com/$login/$repo")
@@ -1631,6 +1635,10 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
                     "طُبّقت رقعة DeepSeek ورُفعت: " +
                         patch.keys.joinToString("، "))
             repairsPushed1993++
+            Crow1999Progress.emit(
+                "فحصت بناء $repo على GitHub: انتهى $conclusion، " +
+                    "ورفعت إصلاحاً حقيقياً (محاولة $attempt، " +
+                    "$usedStrategy) بنفس المستودع وأراقب من جديد")
             LiveWork.log("يصلح فشل البناء بنفسه",
                 "محاولة $attempt ($usedStrategy) على $login/$repo " +
                     "من سجل CI الحقيقي — لا يتوقف عند محاولة واحدة",

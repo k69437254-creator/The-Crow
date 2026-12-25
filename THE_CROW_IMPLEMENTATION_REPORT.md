@@ -1843,3 +1843,7 @@ Fix: every real consult is recorded in `memory/deepseek-consults.jsonl` (attempt
 ## 1.99.8 — Live window higher by the pinned bar, professional gap
 
 آرام: «اجعل شاشة الكمبيوتر أعلى قليلا ملاصقة للرسالة المثبتة لكن بفراغ واضح احترافي ليس قليل». The live window now sits at the top of the chat area directly under the pinned bar with a clear 16dp professional gap, buttons fully visible inside its top (1.99.7). Test `crow1998Batch`.
+
+## 1.99.9 — Build progress messages restored (آرام screenshots)
+
+آرام: «سابقا كان الغراب يرسل رسائل ما اكمله في البناء تماما كما الصورة الثانية لكن حالياً لا يرسل». Root: progress messages emitted only at tool-round end, and the long build tool emits nothing during its internal steps. Real completed build steps now emit «✅ تقدّم الشغل يا آرام» immediately — repo verified, project pushed in one commit, each repair attempt pushed after a real CI conclusion, DeepSeek consult replied (ledger-recorded) — deduped, evidence only, no invented progress. Test `crow1999Batch`.

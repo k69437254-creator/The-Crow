@@ -21,3 +21,21 @@ fun crow1997ButtonsVisible(insideTop: Boolean,
 const val CROW1998_WINDOW_TOP_GAP_DP = 16
 fun crow1998GapProfessional(gapDp: Int): Boolean =
     gapDp in 12..24
+
+// 1.99.9 (آرام): «سابقا كان الغراب يرسل رسائل ما اكمله في
+// البناء تماما كما الصورة الثانية لكن حالياً لا يرسل» —
+// build progress messages stopped because the long build
+// tool emits nothing until its round ends. Real completed
+// build steps now emit «تقدّم الشغل» at once, evidence only.
+object Crow1999Progress {
+    @Volatile var listener: ((String) -> Unit)? = null
+    fun emit(line: String) {
+        val clean = redactSecrets(line).trim()
+        if (clean.isNotBlank()) listener?.invoke(clean)
+    }
+}
+fun crow1999ProgressMessage(line: String): String =
+    "✅ تقدّم الشغل يا آرام:\n" + line.trim()
+fun crow1999ProgressIsNew(line: String,
+        previous: List<String>): Boolean =
+    previous.none { it.contains(line.trim()) }
