@@ -1462,22 +1462,14 @@ private fun DesktopTerminal(store: CrowStore,
     }
     val termScroll = rememberScrollState()
     LaunchedEffect(output) { termScroll.scrollTo(termScroll.maxValue) }
-    // 1.82: live Linux screen complete in its rectangle — no
-    // clipped card, no luxury double frame, no inner output box
-    // nested inside it. The full desktop terminal keeps the
-    // framed luxurious look from 1.80.
+    // 1.94 (آرام live): «اجعل شاشة لينكس بالكامل بدون خطوط
+    // حمراء» — Linux fills its whole rectangle, plain terminal
+    // black/green, NO red frame/border/luxury frame anywhere.
     Column(Modifier.fillMaxSize()
-        .background(Brush.linearGradient(listOf(
-            Color(0xFF1C0A12), Color(0xFF0A120A),
-            Color(0xFF030503)),
-            start = Offset(0f, 0f), end = Offset(700f, 1000f)))
-        .then(if (popupOnly) Modifier
-            .padding(horizontal = 12.dp, vertical = 10.dp)
-        else Modifier.clip(RoundedCornerShape(20.dp))
-            .crow180LuxuryFrame(20)
-            .padding(14.dp))) {
+        .background(Color(0xFF030503))
+        .padding(horizontal = 12.dp, vertical = 10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            listOf(Color(0xFFE01B3C), Color(0xFFFFC94D),
+            listOf(Color(0xFF3A3A3A), Color(0xFFFFC94D),
                 Color(0xFF2ECC71)).forEach { c ->
                 Box(Modifier.size(10.dp).clip(CircleShape)
                     .background(c)
@@ -1495,13 +1487,7 @@ private fun DesktopTerminal(store: CrowStore,
                 color = Color(0xFF9BE29B), fontSize = 12.sp,
                 fontFamily = FontFamily.Monospace, lineHeight = 17.sp,
                 modifier = Modifier.weight(1f).fillMaxWidth()
-                    .then(if (popupOnly) Modifier.padding(top = 8.dp)
-                    else Modifier.clip(RoundedCornerShape(14.dp))
-                        .background(Brush.verticalGradient(listOf(
-                            Color(0xFF0A120A), Color(0xFF030503))))
-                        .border(1.dp, Blood.copy(alpha = 0.55f),
-                            RoundedCornerShape(14.dp))
-                        .padding(12.dp))
+                    .padding(top = 8.dp)
                     .verticalScroll(termScroll))
         }
         // 1.57 (Aram's arrow): the white transparent manual-command

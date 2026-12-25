@@ -117,6 +117,12 @@ object CrowPlayback {
 }
 
 class MainActivity : ComponentActivity() {
+    override fun onPause() {
+        super.onPause()
+        // 1.94: background music never interrupts (Spotify etc.)
+        CrowBrowser.keepMediaAlive()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         CrowWindow.activity = java.lang.ref.WeakReference(this)

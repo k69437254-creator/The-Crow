@@ -644,3 +644,42 @@ fun crow194AdaptiveIconXml(): String =
     "    <background android:drawable=\"@color/ic_launcher_bg\"/>\n" +
     "    <foreground android:drawable=" +
     "\"@drawable/ic_launcher_foreground\"/>\n</adaptive-icon>\n"
+
+/**
+ * Background music (آرام live): «اجعل تشغيل الاغاني مستمر بدون
+ * انقطاع في الخلفية حين استعمل تطبيق سبوتيفاي او غيره في سطح
+ * مكتب الغراب» — music from Spotify or any desktop web app
+ * keeps playing uninterrupted in the background while he uses
+ * other apps/screens. Root: leaving the desktop app detaches
+ * the shared WebView and Chromium pauses media + the page sees
+ * document.hidden and stops itself. Fix: on detach and on
+ * activity pause the WebView is resumed (onResume +
+ * resumeTimers), and this script keeps the page "visible" and
+ * re-plays any media element that was playing. The 1.91
+ * foreground service keeps the process alive.
+ */
+fun crow194KeepMediaJs(): String =
+    "(function(){try{" +
+    "Object.defineProperty(document,'hidden'," +
+    "{get:function(){return false;}});" +
+    "Object.defineProperty(document,'visibilityState'," +
+    "{get:function(){return 'visible';}});" +
+    "document.dispatchEvent(new Event('visibilitychange'));" +
+    "var els=document.querySelectorAll('audio,video');" +
+    "els.forEach(function(e){if(e.dataset.crowWasPlaying" +
+    "==='1'&&e.paused){e.play().catch(function(){});}});" +
+    "}catch(_){}})();"
+
+/** Remember which media was playing before backgrounding. */
+fun crow194MarkMediaJs(): String =
+    "(function(){try{document.querySelectorAll('audio,video')" +
+    ".forEach(function(e){e.dataset.crowWasPlaying=" +
+    "(!e.paused&&!e.ended)?'1':'0';});}catch(_){}})();"
+
+/** Media hosts whose playback must never be interrupted. */
+fun crow194IsMediaHost(url: String): Boolean {
+    val u = url.lowercase()
+    return listOf("spotify", "youtube", "music", "soundcloud",
+        "anghami", "deezer", "tidal", "apple.com/music")
+        .any { u.contains(it) }
+}

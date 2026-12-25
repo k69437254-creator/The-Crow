@@ -1650,3 +1650,17 @@ Unit test `crow194Batch` with آرام's exact DNS message. CI is not proof on h
    يُترك فارغاً للإبقاء عليه…); the description guard now
    also bans Iraqi colloquial markers. Chat dialect unchanged
    (Iraqi, as آرام ordered for conversation).
+
+10. Linux screen full without red lines (آرام live): the
+    terminal fills its whole rectangle in plain black/green —
+    no red luxury frame, no red inner border, no red dot —
+    in the chat popup and the desktop alike.
+11. Background music uninterrupted (آرام live: Spotify or
+    any desktop app): root was WebView detach pausing media
+    and the page seeing document.hidden. On detach and on
+    activity pause the shared WebView is resumed
+    (onResume + resumeTimers), the page is kept "visible",
+    and media that was playing is re-played; the 1.91
+    foreground service keeps the process alive. Honest
+    limit: a site that itself stops playback for account/
+    licence reasons cannot be overridden.

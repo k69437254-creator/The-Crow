@@ -3948,5 +3948,17 @@ class CrowTest {
             listOf("شنو", "هسه", "شلون", "كلش", "تقدر",
                 "عندك").forEach { w ->
                 assertFalse("$w in: $d", d.contains(w)) } }
+        // Background music: keep-alive script + media hosts.
+        assertTrue(crow194KeepMediaJs()
+            .contains("visibilityState"))
+        assertTrue(crow194KeepMediaJs().contains("play()"))
+        assertTrue(crow194MarkMediaJs()
+            .contains("crowWasPlaying"))
+        assertTrue(crow194IsMediaHost(
+            "https://open.spotify.com/track/x"))
+        assertTrue(crow194IsMediaHost(
+            "https://music.youtube.com/watch"))
+        assertFalse(crow194IsMediaHost(
+            "https://github.com/x/y"))
     }
 }

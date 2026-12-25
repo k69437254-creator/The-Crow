@@ -300,8 +300,26 @@ object CrowBrowser {
     fun detach(v: WebView) {
         // Keep the single WebView (and its cookies/session) alive for the
         // next surface; only unparent it, and flush cookies to disk.
+        // 1.94 (آرام live): music (Spotify or any desktop web
+        // app) keeps playing uninterrupted in the background —
+        // mark what was playing, unparent, then resume the
+        // WebView and keep the page "visible" so Chromium and
+        // the site do not pause playback.
+        try { v.evaluateJavascript(crow194MarkMediaJs(), null) }
+        catch (_: Throwable) { }
         try { CookieManager.getInstance().flush() } catch (e: Throwable) { }
         (v.parent as? ViewGroup)?.removeView(v)
+        keepMediaAlive(v)
+    }
+
+    /** Resume media playback after backgrounding/detach. */
+    fun keepMediaAlive(v: WebView? = view) {
+        val wv = v ?: return
+        try { wv.onResume() } catch (_: Throwable) { }
+        try { wv.resumeTimers() } catch (_: Throwable) { }
+        try {
+            wv.evaluateJavascript(crow194KeepMediaJs(), null)
+        } catch (_: Throwable) { }
     }
 
     /** One browser policy for the main WebView and every popup, so a
