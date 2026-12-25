@@ -2041,3 +2041,8 @@ prompt notes carry the new rule not the old fifth.
 - 1.99.30 failure literal: Android run 51789699112 Status Failure, testDebugUnitTest, crow19930Batch CrowTest.kt:4974 (repair.remaining not empty).
 - Root: resource-type symbol 'array' stayed "undefined" even after its R.array resource was created, since no `val array` exists; repair loop could never clear it.
 - Fix: crow19930SymbolResolved treats a resource type as resolved once every referenced resource of that type exists; version 1.99.31 (146), same signing key, no Release.
+
+## 1.99.32 (2026-12-25)
+- آرام reported 1.99.31 (5d91e39) build failure 2026-12-25 16:15 Asia/Baghdad; Actions list served stale (crawl 13:06 UTC, before the head), so no literal run conclusion extracted for that head.
+- Root by simulating crow19930Batch assertions in order: after the 1.99.31 remaining-fix, repair.fixed held only "R.array.certs", never "array" — the initial missing-resource pass repairs the resource-type symbol before the symbol loop, which then sees it resolved and never records it; assertTrue(repair.fixed.contains("array")) fails.
+- Fix: initial resource repair also records the resource type symbol as fixed; version 1.99.32 (147), same signing key, no Release.

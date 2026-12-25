@@ -636,8 +636,14 @@ fun crow19930AutoRepairMissing(log: String,
     val fixed = LinkedHashSet<String>()
     // Missing resources first, log or no log.
     crow19930MissingResources(files + out).forEach { (t, n) ->
-        if (crow19930MergeResource(out, files + out, t, n))
+        if (crow19930MergeResource(out, files + out, t, n)) {
             fixed += "R.$t.$n"
+            // The resource-type symbol itself ('array') is
+            // repaired by creating its resource; record it,
+            // since the symbol loop below then sees it
+            // already resolved and never adds it.
+            fixed += t
+        }
     }
     val symbols = crow19928CompactErrors(log)
         .map { it.symbol }.filter { it.isNotBlank() }
