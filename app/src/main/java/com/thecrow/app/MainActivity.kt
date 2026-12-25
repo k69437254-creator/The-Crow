@@ -1252,7 +1252,15 @@ fun CrowApp() {
                                     // three dots, in luxury crow
                                     // shimmer; idle stays Online/
                                     // Offline exactly as before.
-                                    if (busy) Crow177StatusWord(
+                                    // 1.99.30 (آرام): guardian
+                                    // conversation in green
+                                    // neural effect, directly
+                                    // under Crow Agent.
+                                    if (headerLine173 ==
+                                            crow19921GuardianHeader())
+                                        Crow19930GuardianStatusWord(
+                                            headerLine173, 12)
+                                    else if (busy) Crow177StatusWord(
                                         headerLine173, 12)
                                     else Text(headerLine173,
                                         fontSize = 12.sp,

@@ -214,7 +214,7 @@ fun crow19915LedgerFile(store: CrowStore): File =
 /** Append one REAL guardian message (crow/guardian/system).
  *  Full text, secret-redacted, durable across updates. */
 fun crow19915RecordMessage(store: CrowStore, role: String,
-        text: String) {
+        text: String, reaction: String = "") {
     try {
         val f = crow19915ChatFile(store)
         f.parentFile?.mkdirs()
@@ -222,6 +222,7 @@ fun crow19915RecordMessage(store: CrowStore, role: String,
             .put("ts", System.currentTimeMillis())
             .put("role", role)
             .put("text", redactSecrets(text).take(12000))
+            .put("reaction", reaction)
             .toString() + "\n", Charsets.UTF_8)
         // 1.99.26: every guardian reply raises the unread
         // badge over the brain emblem until opened.
@@ -231,7 +232,7 @@ fun crow19915RecordMessage(store: CrowStore, role: String,
 }
 
 data class Crow19915Message(val role: String, val text: String,
-    val ts: Long)
+    val ts: Long, val reaction: String = "")
 
 /** Every real guardian message, oldest first, bounded. */
 fun crow19915LoadMessages(store: CrowStore,
@@ -244,7 +245,8 @@ fun crow19915LoadMessages(store: CrowStore,
             try {
                 val o = JSONObject(line)
                 Crow19915Message(o.optString("role"),
-                    o.optString("text"), o.optLong("ts"))
+                    o.optString("text"), o.optLong("ts"),
+                    o.optString("reaction"))
             } catch (e: Throwable) { null }
         }
 } catch (e: Throwable) { emptyList() }
@@ -441,12 +443,17 @@ suspend fun crow19915ConsultGuardian(store: CrowStore,
         var chat = Crow19920Chat(false, "", model, 0, "")
         var patch19928: Map<String, String> = emptyMap()
         var answer19928 = ""
+        // 1.99.30: attempt ledger it learns from — the same
+        // correction is never accepted twice.
+        val seen19930 = crow19930LoadAttempts(store, repo)
+            .map { it.fingerprint }.toMutableSet()
         for (round19928 in 1..crow19928MaxVerifyRounds()) {
             if (round19928 > 1) {
                 val back = "لم يُتحقق من تصحيحك: ما يزال " +
                     "ناقصاً " + remaining19928.joinToString("، ") {
                         it.symbol.ifBlank { it.text } } +
-                    ". لن أرفع؛ عرّف كل مرجع ناقص فعلاً."
+                    ". لن أرفع ولن أكرر نفس التصحيح؛ " +
+                    "عرّف كل مرجع ناقص فعلاً."
                 crow19915RecordMessage(store, "crow", back)
                 LiveWork.termActivity(
                     "الغراب ← راعي الغراب: $back")
@@ -457,21 +464,57 @@ suspend fun crow19915ConsultGuardian(store: CrowStore,
                     "لكل خطأ بصيغة JSON المطلوبة، مختصراً " +
                     "بلا نقاش.",
                 crow19928GuardianPrompt(appName, repo,
-                    failedRepairs, log, files, remaining19928))
+                    failedRepairs, log, files, remaining19928) +
+                    crow19930LearningNote(store, repo))
             if (!chat.ok) break
             answer19928 = chat.answer
-            patch19928 = crow1996PatchRelevant(
+            // 1.99.30 (آرام): the crow likes every guardian
+            // answer, recorded as it really arrives.
+            crow19915RecordMessage(store, "guardian",
+                redactSecrets(answer19928).take(8000)
+                    .ifBlank { "(رد فارغ)" },
+                reaction = CROW19930_LIKE)
+            val rawPatch19930 = crow1996PatchRelevant(
                 crow1993ParsePatch(answer19928, files),
                 files, log)
-            if (patch19928.isEmpty()) break
-            remaining19928 = crow19928RemainingErrors(
-                log, files, patch19928)
-            if (remaining19928.isEmpty() &&
-                    crow19928PatchVerified(log, files,
-                        patch19928)) break
-            if (remaining19928.isEmpty())
+            if (rawPatch19930.isEmpty()) {
+                patch19928 = emptyMap()
+                break
+            }
+            // 1.99.30: the crow itself repairs every missing
+            // reference deterministically before any push,
+            // then re-checks until nothing is missing.
+            val repair19930 = crow19930AutoRepairMissing(
+                log, files, rawPatch19930)
+            patch19928 = repair19930.patch
+            if (repair19930.fixed.isNotEmpty())
+                LiveWork.log("عالج المراجع الناقصة بنفسه",
+                    "عرّف/استبدل حتمياً قبل الرفع: " +
+                        repair19930.fixed.joinToString("، "),
+                    "step")
+            crow19930RecordAttempt(store, repo, patch19928,
+                "guardian-round-$round19928",
+                crow19928CompactErrors(log)
+                    .map { it.symbol }
+                    .filter { it.isNotBlank() }
+                    .joinToString("، "))
+            if (crow19930IsRepeat(patch19928, seen19930)) {
                 remaining19928 = listOf(Crow19928Error(
-                    "", 0, "", "فحص ما قبل الرفع لم يمر"))
+                    "", 0, "",
+                    "نفس التصحيح السابق مكرراً — مرفوض"))
+                patch19928 = emptyMap()
+                continue
+            }
+            seen19930 += crow19930Fingerprint(patch19928)
+            remaining19928 = repair19930.remaining
+            val fullProblems19930 =
+                crow19930FullBuildProblems(files + patch19928)
+            if (remaining19928.isEmpty() &&
+                    fullProblems19930.isEmpty()) break
+            if (remaining19928.isEmpty())
+                remaining19928 = fullProblems19930.map {
+                    Crow19928Error("", 0, "", it) }
+            patch19928 = emptyMap()
         }
         if (!chat.ok) {
             val code = chat.code
@@ -494,20 +537,19 @@ suspend fun crow19915ConsultGuardian(store: CrowStore,
             store.crowPowerModel = chat.model
             model = chat.model
         }
-        val answer = answer19928
         // Unverified after every round: refused whole,
-        // never pushed, honestly recorded.
-        val patch = if (crow19928PatchVerified(
-                log, files, patch19928)) patch19928
+        // never pushed, honestly recorded. 1.99.30: full
+        // build check + auto-repaired references decide.
+        val patch = if (patch19928.isNotEmpty() &&
+                crow19930PatchVerified(
+                    log, files, patch19928)) patch19928
             else emptyMap()
         if (patch.isEmpty()) {
             crow19915RecordConsult(store, repo, failedRepairs,
                 "rejected", "رد بلا تصحيح صالح ذي صلة")
-            crow19915RecordMessage(store, "guardian",
-                redactSecrets(answer).take(4000)
-                    .ifBlank { "(رد فارغ)" } +
-                    "\n— لم يحمل الرد تصحيحاً قابلاً للتطبيق، " +
-                    "فلا يُدّعى تطبيقه.")
+            crow19915RecordMessage(store, "system",
+                "لم يحمل رد الراعي تصحيحاً متحققاً منه " +
+                    "قابلاً للتطبيق، فلا يُدّعى تطبيقه.")
             LiveWork.termActivity(
                 "راعي الغراب ← الغراب: رد بلا تصحيح صالح " +
                     "ذي صلة — يكمل الإصلاح المتصاعد")
@@ -516,10 +558,10 @@ suspend fun crow19915ConsultGuardian(store: CrowStore,
                     "الإصلاح المتصاعد بنفس المستودع", "step")
             return emptyMap()
         }
-        crow19915RecordMessage(store, "guardian",
-            "التصحيح الدقيق (${patch.size} ملفاً: " +
-                patch.keys.joinToString("، ") + "):\n" +
-                redactSecrets(answer).take(8000))
+        crow19915RecordMessage(store, "system",
+            "التصحيح الدقيق متحقق منه (${patch.size} ملفاً: " +
+                patch.keys.joinToString("، ") +
+                ") — يُطبّق ككوميت جديد الآن.")
         crow19915RecordConsult(store, repo, failedRepairs,
             "replied", "تصحيح ${patch.size} ملفاً من $label: " +
                 patch.keys.joinToString("، "))

@@ -309,12 +309,14 @@ fun Crow19926GuardianScreen(store: CrowStore,
                 Text(CROW19915_GUARDIAN_TITLE,
                     color = Bone, fontSize = 18.sp,
                     fontWeight = FontWeight.Bold)
-                Text(
-                    if (waiting) crow19921GuardianHeader()
+                if (waiting)
+                    Crow19930GuardianStatusWord(
+                        crow19921GuardianHeader(), 12)
+                else Text(
+                    if (crow19930ConversationClosed(store))
+                        "محادثة مغلقة — اكتمل البناء بنجاح"
                     else CROW19920_GUARDIAN_DESCRIPTION,
-                    color = if (waiting)
-                        Color(0xFF2ECC71)
-                    else Color(0xFFB8B2A8),
+                    color = Color(0xFFB8B2A8),
                     fontSize = 12.sp, maxLines = 1)
             }
             if (waiting) Box(Modifier.size(10.dp)

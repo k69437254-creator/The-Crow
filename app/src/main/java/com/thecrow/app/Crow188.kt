@@ -239,11 +239,14 @@ fun Crow188NeuronBrainButton(onClick: () -> Unit,
                 .shadow(8.dp, CircleShape,
                     ambientColor = Blood, spotColor = Blood)
                 .clip(CircleShape)
+                // 1.99.30 (آرام): white number inside a
+                // black-glass circle, blood-red frame,
+                // light glow, hugging the brain's corner.
                 .background(Brush.radialGradient(listOf(
-                    Color(0xFFFF2A4D), Color(0xFFC40F31),
-                    Color(0xFF5E0A1C))))
-                .border(1.dp,
-                    Color(0xFFFF8FA3).copy(alpha = 0.9f),
+                    Color(0xFF3A3A44), Color(0xFF141419),
+                    Color(0xFF050507))))
+                .border(1.5.dp,
+                    Color(0xFFE01B3C).copy(alpha = 0.95f),
                     CircleShape)
                 .padding(horizontal = 6.dp, vertical = 2.dp),
                 contentAlignment = Alignment.Center) {

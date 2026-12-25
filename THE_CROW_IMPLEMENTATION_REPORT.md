@@ -2018,3 +2018,21 @@ prompt notes carry the new rule not the old fifth.
 - Guardian conversation fully open edge-to-edge full-screen, no rounded frame or inset.
 - New luxurious phrase under Crow Guardian: «في حضرة الراعي تُولد الإصلاحات من رماد الفشل».
 - Professional guardian fix: compact error only + involved files, small correction per error, verify before push that every missing reference is defined; one remaining error = no push, back to the guardian in the same round (up to 4 rounds), unverified patch refused whole. No 0% promise.
+
+## 1.99.29 (2026-12-25)
+- Head e1702deea45b7a1dfd56d8afe51ac714cf76dfcb over 398a15b.
+- 1.99.28 failure literal: Android run 51783463827 Status Failure, testDebugUnitTest, crow19928Batch CrowTest.kt:4928.
+- Root: guardian prompt said «بتصحيح صغير» while test required «تصحيحاً صغيراً لكل خطأ».
+- Fix: prompt wording corrected; version 1.99.29 (144), same signing key, no Release.
+- CI literal Success for e1702de not extracted (Actions page stale); no local tests (no gradlew/Java).
+
+## 1.99.30 (versionCode 145) — تعديلات آرام الثمانية (2026-12-25)
+- شارة رد الراعي: رقم أبيض صغير داخل دائرة سوداء زجاجية بإطار أحمر دموي وتوهج خفيف، ملتصقة بزاوية الدماغ دون قص.
+- صورة الراعي أقصى اليمين داخل فقاعته واسمه Crow Guardian يسارها.
+- «يجري محادثة مع الراعي» بتأثير أخضر عصبي (لمعة مسافرة ونقاط مشبكية) تحت Crow Agent مباشرة، وبقسم الراعي أيضاً.
+- الغراب يعالج كل مرجع ناقص قبل الرفع حتمياً (Crow19930): معروف نوعه يعرّفه تلقائياً (لون/نص/رقم/منطقي/مجموعة/دالة/كلاس/موارد R.array وغيرها)، غير معروف يستبدل سطره ببديل آمن موجود، ويعيد الفحص حتى يصفر الناقص. جذر array الحي: مورد R.array مفقود يُنشأ فعلياً.
+- الغراب يحط تفاعل لايك 👍 على كل جواب من الراعي، مسجلاً مع الرسالة وظاهراً بشارة فخمة.
+- كل محاولة تطبيق جديد تحذف محادثة الراعي وتبدأ محادثة جديدة (سجل التعلم يبقى).
+- منع تكرار نفس التصحيح ببصمة SHA-256 وسجل محاولات memory/build-attempts.jsonl يتعلم منه الغراب والراعي (بصمات محظورة ومراجع ظلت تفشل)، وفحص بناء كامل قبل الرفع (preflight + موارد ناقصة + توازن أقواس + ملفات فارغة) لكل رقعة وكل استراتيجية.
+- بعد نجاح البناء حرفياً، إن شارك الراعي فعلاً، يرسل الغراب «لقد انجزت المهمة، شكرًا لك على مساعدتي أيُها الراعي ♥» والراعي يحط تفاعل قلب ❤️ وتُغلق المحادثة.
+- اختبار crow19930Batch يغطي array/hero/primary والمرجع المجهول ومنع التكرار والفحص الكامل ونص الشكر والتفاعلات. لا وعد 100%. بنفس مفتاح التوقيع، دون Release.

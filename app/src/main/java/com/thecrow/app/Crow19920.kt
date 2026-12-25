@@ -1175,11 +1175,19 @@ fun Crow19920GuardianConversation(store: CrowStore,
                                 vertical = 9.dp)) {
                             // 1.99.28: English name beside
                             // his picture, both of them.
-                            Row(verticalAlignment =
+                            // 1.99.30 (آرام): guardian picture
+                            // far right, his name to its left.
+                            Row(Modifier.fillMaxWidth(),
+                                horizontalArrangement =
+                                    if (isGuardian)
+                                        Arrangement.End
+                                    else Arrangement.Start,
+                                verticalAlignment =
                                     Alignment.CenterVertically) {
-                                if (isCrow) CrowAvatar(26)
-                                else Crow19920GuardianPicture(26)
-                                Spacer(Modifier.width(7.dp))
+                                if (isCrow) {
+                                    CrowAvatar(26)
+                                    Spacer(Modifier.width(7.dp))
+                                }
                                 Text(if (isCrow)
                                         CROW19928_CROW_NAME
                                     else CROW19928_GUARDIAN_NAME,
@@ -1188,11 +1196,43 @@ fun Crow19920GuardianConversation(store: CrowStore,
                                         else Color(0xFFC9C9D4),
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold)
+                                if (isGuardian) {
+                                    Spacer(Modifier.width(7.dp))
+                                    Crow19920GuardianPicture(26)
+                                }
                             }
                             Spacer(Modifier.height(3.dp))
                             Text(m.text, color = Bone,
                                 fontSize = 12.sp,
                                 lineHeight = 17.sp)
+                            // 1.99.30: like on the guardian's
+                            // answer, heart on the crow's
+                            // thanks — small luxurious chip.
+                            if (m.reaction.isNotBlank()) {
+                                Spacer(Modifier.height(4.dp))
+                                Row(Modifier.fillMaxWidth(),
+                                    horizontalArrangement =
+                                        Arrangement.End) {
+                                    Box(Modifier
+                                        .clip(CircleShape)
+                                        .background(
+                                            Brush.radialGradient(
+                                                listOf(
+                                                    Color(0xFF3A3A44),
+                                                    Color(0xFF141419),
+                                                    Color(0xFF050507))))
+                                        .border(1.dp,
+                                            Blood.copy(
+                                                alpha = 0.85f),
+                                            CircleShape)
+                                        .padding(
+                                            horizontal = 6.dp,
+                                            vertical = 2.dp)) {
+                                        Text(m.reaction,
+                                            fontSize = 12.sp)
+                                    }
+                                }
+                            }
                         }
                     }
                     }

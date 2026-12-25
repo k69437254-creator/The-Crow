@@ -1056,6 +1056,9 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
     }
     if (!approval("build_android_app", "بناء تطبيق: $appName — $feature"))
         return "رفض آرام الموافقة على بناء التطبيق. لم يُبنَ شيء."
+    // 1.99.30 (آرام): every new app attempt deletes the
+    // guardian conversation and starts a fresh one.
+    crow19930ResetConversation(store, appName)
     // 1.50 pipeline: SPEC first, then code, then acceptance gate —
     // before writing/pushing anything. Custom model-written files
     // merge over the scaffold and pass the SAME gate/build/repair.
@@ -1256,6 +1259,28 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
                 "أكمل بالقالب الغني متعدد الشاشات بنفس البناء " +
                     "والمستودع دون توقف", "step")
         }
+    }
+    // 1.99.30: deterministic missing-resource repair + full
+    // build check BEFORE the first push, never after failure.
+    run {
+        val repair19930 = crow19930AutoRepairMissing(
+            "", planned, emptyMap())
+        if (repair19930.patch.isNotEmpty()) {
+            planned.putAll(repair19930.patch)
+            LiveWork.log("عالج المراجع الناقصة قبل الرفع",
+                "عرّف حتمياً: " +
+                    repair19930.fixed.joinToString("، "),
+                "step")
+        }
+        val full19930 = crow19930FullBuildProblems(planned)
+        LiveWork.log("فحص بناء كامل قبل الرفع",
+            if (full19930.isEmpty())
+                "اجتاز الفحص الكامل: موارد كاملة وأقواس " +
+                    "متوازنة ولا وظائف غير منفذة"
+            else "مشاكل قبل الرفع: " +
+                full19930.joinToString("؛ ") +
+                " — حلقة الإصلاح تعالجها بنفس المستودع",
+            "step")
     }
     // 1.96 pinned plan: files built from ready templates (2)
     // and verified professional/luxurious (3) — real evidence,
@@ -1464,6 +1489,10 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
     // last showed so each new run/status navigates it.
     var lastShownRun19914 = 0L
     var lastShownStatus19914 = ""
+    // 1.99.30: attempt ledger — never push the same
+    // correction twice on this repo, learn across attempts.
+    val seenPatches19930 = crow19930LoadAttempts(store,
+        "$login/$repo").map { it.fingerprint }.toMutableSet()
     suspend fun watchAndRepair(files: MutableMap<String, String>) {
         // 1.96 (آرام live): build failed after ONE self-repair
         // attempt because an empty log patch broke the loop.
@@ -1680,6 +1709,53 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
                     "rerun attempt $attempt run $runId\n")
                 usedStrategy = "rerun-failed"
             }
+            // 1.99.30: crow repairs every missing reference
+            // deterministically + full build check BEFORE
+            // pushing any strategy's patch; a repeated
+            // correction is replaced, never re-pushed.
+            run {
+                val repair19930 = crow19930AutoRepairMissing(
+                    log, files, patch)
+                patch = repair19930.patch
+                if (repair19930.fixed.isNotEmpty())
+                    LiveWork.log(
+                        "عالج المراجع الناقصة قبل الرفع",
+                        "عرّف/استبدل حتمياً: " +
+                            repair19930.fixed
+                                .joinToString("، ") +
+                            "، وأعاد الفحص حتى صفر الناقص",
+                        "step")
+                val full19930 = crow19930FullBuildProblems(
+                    files + patch)
+                if (full19930.isNotEmpty())
+                    LiveWork.log("فحص بناء كامل قبل الرفع",
+                        "مشاكل متبقية: " +
+                            full19930.joinToString("؛ "),
+                        "step")
+                if (crow19930IsRepeat(patch,
+                        seenPatches19930)) {
+                    val diagnosed19930 =
+                        crow19914RepairPatch(log, files)
+                    val alt19930 = crow19930AutoRepairMissing(
+                        log, files, diagnosed19930).patch
+                    patch = if (alt19930.isNotEmpty() &&
+                            !crow19930IsRepeat(alt19930,
+                                seenPatches19930)) {
+                        usedStrategy =
+                            "diagnosed-not-repeat"
+                        alt19930
+                    } else {
+                        usedStrategy = "rerun-not-repeat"
+                        mapOf("CROW_REPAIR.txt" to
+                            "rerun attempt $attempt " +
+                                "run $runId not-repeat\n")
+                    }
+                    LiveWork.log("منع تكرار نفس التصحيح",
+                        "التصحيح نفسه جرّب وفشل من قبل — " +
+                            "استُبدل بمسار آخر بنفس المستودع",
+                        "step")
+                }
+            }
             files.putAll(patch)
             val patchObj = JSONObject()
             patch.forEach { (path, content) -> patchObj.put(path, content) }
@@ -1701,6 +1777,14 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
                 pushedOk = retry.contains("كوميتاً واحداً")
             }
             if (!pushedOk) break
+            // 1.99.30: learn from this attempt forever.
+            seenPatches19930 += crow19930Fingerprint(patch)
+            crow19930RecordAttempt(store, "$login/$repo",
+                patch, usedStrategy,
+                crow19928CompactErrors(log)
+                    .map { it.symbol }
+                    .filter { it.isNotBlank() }
+                    .joinToString("، "))
             // 1.99.6: applied is recorded only after the real
             // push landed — never claimed before its evidence.
             if (usedStrategy == "deepseek-consult")
@@ -1780,6 +1864,9 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
             "آرام «أستمر؟» وهو أمرك بالتنفيذ.]"
     }
     crow192MarkRepo(store, identity192, "success")
+    // 1.99.30 (آرام): build succeeded — thank the guardian,
+    // he hearts it, and the conversation closes.
+    crow19930ThankAndClose(store, "$login/$repo")
     val (ac, ab) = github.apiRaw("GET", "/repos/$login/$repo/actions/runs/$runId/artifacts")
     val artifacts = if (ac == 200) JSONObject(ab).optJSONArray("artifacts") else null
     if (artifacts == null || artifacts.length() == 0)

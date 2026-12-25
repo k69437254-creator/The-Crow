@@ -4936,6 +4936,90 @@ class CrowTest {
             .contains("لا رفع إلا بعد تحقق"))
     }
 
+    @Test fun crow19930Batch() {
+        // آرام: black-glass badge, guardian picture far
+        // right name left, green neural header, crow repairs
+        // every missing reference himself, like on guardian
+        // answer, new conversation per app, no repeated
+        // correction + attempt ledger, full check before
+        // push, thanks + heart + close on success.
+        assertTrue(CROW19930_BATCH)
+        assertEquals(
+            "لقد انجزت المهمة، شكرًا لك على مساعدتي أيُها الراعي ♥",
+            CROW19930_THANKS)
+        assertEquals("👍", CROW19930_LIKE)
+        assertEquals("❤️", CROW19930_HEART)
+        // Live root: unresolved 'array' + hero/primary.
+        val log = "e: app/src/main/java/com/crowbuilt/app/" +
+            "CrowDesign.kt:45:55 Unresolved reference 'array'\n" +
+            "e: app/src/main/java/com/crowbuilt/app/" +
+            "MainActivity.kt:42:9 Unresolved reference 'hero'\n" +
+            "e: app/src/main/java/com/crowbuilt/app/" +
+            "MainActivity.kt:50:9 Unresolved reference 'primary'"
+        val files = mapOf(
+            "app/src/main/AndroidManifest.xml" to
+                "<manifest package=\"com.crowbuilt.app\" />",
+            "app/src/main/java/com/crowbuilt/app/CrowDesign.kt" to
+                "package com.crowbuilt.app\n" +
+                "import androidx.compose.ui.graphics.Color\n" +
+                "object CrowDesign { val certs = " +
+                "R.array.certs }",
+            "app/src/main/java/com/crowbuilt/app/MainActivity.kt" to
+                "package com.crowbuilt.app\n" +
+                "import androidx.compose.ui.graphics.Color\n" +
+                "class MainActivity { val a = hero; " +
+                "val b = primary }")
+        val repair = crow19930AutoRepairMissing(
+            log, files, emptyMap())
+        assertTrue(repair.remaining.isEmpty())
+        assertTrue(repair.fixed.contains("array"))
+        assertTrue(repair.patch.keys.any {
+            it.contains("crow_guardian_arrays") })
+        assertTrue(repair.patch.values.any {
+            it.contains("val hero") &&
+                it.contains("val primary") })
+        assertTrue(crow19930FullBuildProblems(
+            files + repair.patch).isEmpty())
+        assertTrue(crow19930PatchVerified(
+            log, files, repair.patch))
+        // Unknown reference: line replaced by safe alternative.
+        val log2 = "e: app/src/main/java/com/crowbuilt/app/" +
+            "MainActivity.kt:9:9 Unresolved reference " +
+            "'mysteryThing'"
+        val files2 = mapOf(
+            "app/src/main/AndroidManifest.xml" to
+                "<manifest package=\"com.crowbuilt.app\" />",
+            "app/src/main/java/com/crowbuilt/app/MainActivity.kt" to
+                "package com.crowbuilt.app\n" +
+                "class MainActivity { val x = mysteryThing }")
+        val repair2 = crow19930AutoRepairMissing(
+            log2, files2, emptyMap())
+        assertTrue(repair2.remaining.isEmpty())
+        // Never repeat the same correction.
+        val patch = mapOf("a.kt" to "val x = 1")
+        val seen = setOf(crow19930Fingerprint(patch))
+        assertTrue(crow19930IsRepeat(patch, seen))
+        assertFalse(crow19930IsRepeat(
+            mapOf("a.kt" to "val x = 2"), seen))
+        assertEquals(crow19930Fingerprint(patch),
+            crow19930Fingerprint(mapOf("a.kt" to "val x = 1")))
+        // Full check catches a missing resource.
+        assertTrue(crow19930FullBuildProblems(files)
+            .any { it.contains("R.array.certs") })
+        assertTrue(crow19930MissingResources(files)
+            .contains("array" to "certs"))
+        assertTrue(crow19930PromptNote()
+            .contains("أقصى اليمين"))
+        assertTrue(crow19930PromptNote()
+            .contains("أخضر عصبي"))
+        assertTrue(crow19930PromptNote()
+            .contains("محادثة راعٍ جديدة"))
+        assertTrue(crow19930PromptNote()
+            .contains("منع تكرار"))
+        assertTrue(crow19930PromptNote()
+            .contains("فحص البناء كاملاً"))
+    }
+
     @Test fun crow19923Batch() {
         // آرام live video: «كلما اذكر التطبيق ينفذ» — mention /
         // negation / cancel NEVER builds, never resumes, and
