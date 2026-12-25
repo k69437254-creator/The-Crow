@@ -319,6 +319,11 @@ class CrowStore(ctx: Context) {
      *  result/failure is delivered. */
     val openTaskId: String get() = prefs.getString("open_task_id", "") ?: ""
     val openTaskText: String get() = prefs.getString("open_task_text", "") ?: ""
+    /** 1.94 plan lock: the one repo this task is pinned to. */
+    var lockedRepo194: String
+        get() = prefs.getString("locked_repo_194", "") ?: ""
+        set(v) { prefs.edit().putString("locked_repo_194", v)
+            .apply() }
     val openTaskPhase: String get() = prefs.getString("open_task_phase", "") ?: ""
     val openTaskAt: Long get() = prefs.getLong("open_task_at", 0)
     val openTaskProgressAt: Long get() = prefs.getLong("open_task_progress_at", 0)

@@ -1298,6 +1298,7 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
             discovered192, repoNameHint,
             crow192CanonicalRepo(appName, feature, searchKeywords)),
         appName)
+    store.lockedRepo194 = repo
     if (registered192.isNotBlank() || discovered192.isNotBlank())
         LiveWork.log("مستودع المهمة نفسه",
             "أكمل بنفس مستودع هذا التطبيق $login/$repo — " +
@@ -2029,6 +2030,7 @@ suspend fun buildFromArchive(store: CrowStore, archivePath: String,
             archiveIdentity192), "", "",
             crow192ArchiveRepo(archiveIdentity192)),
         archive.name)
+    store.lockedRepo194 = repo
     val (existCode192, _) = github.apiRaw("GET",
         "/repos/$login/$repo")
     if (existCode192 != 200) {

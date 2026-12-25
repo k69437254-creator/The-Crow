@@ -683,3 +683,71 @@ fun crow194IsMediaHost(url: String): Boolean {
         "anghami", "deezer", "tidal", "apple.com/music")
         .any { u.contains(it) }
 }
+
+/**
+ * Plan lock (آرام live): «خطة بدماغه تثبت العمل والهدف الأصلي
+ * حتى لا يهلوس ولا ينتقل لمستودع آخر، وتجبره يثبت عليها ولا
+ * يغيّر مساره» — generalised to EVERY task, his app example
+ * is the acceptance case: ١ one repo only, never a second,
+ * never wandering ٢ build files from ready templates adapted
+ * ٣ verify the app/features/technical quality ٤ conditions
+ * met ٥ push ٦ verify build success, on failure report and
+ * fix it himself. Each finished step ✓, never return to a
+ * completed step, strict sequence only.
+ */
+fun crow194AppPlanSteps(): List<String> = listOf(
+    "إنشاء مستودع واحد فقط — ممنوع أكثر، وممنوع العمل في مستودع ثانٍ أو التنقل بين المستودعات",
+    "بناء ملفات التطبيق بجلب قوالب جاهزة وتعديلها بهويته",
+    "التحقق من التطبيق ومزاياه وخصائصه وفنيته",
+    "التأكد من استيفاء جميع الشروط",
+    "رفع التطبيق إلى المستودع نفسه",
+    "التحقق من نجاح البناء — وإن فشل يُخبر ويرجع يصلحه بنفسه حتى ينجح")
+
+/** Locked-goal context injected for every explicit task. */
+fun crow194PlanLockContext(goal: String,
+                           isAppTask: Boolean): String {
+    val steps = if (isAppTask) crow194AppPlanSteps()
+        else listOf(
+            "تثبيت الهدف الأصلي كما قاله آرام حرفياً",
+            "تنفيذ الخطوة الحالية فقط بأداة حقيقية",
+            "التحقق من نتيجة الخطوة بدليل قبل التالية",
+            "إكمال بقية الخطوات بنفس التسلسل",
+            "التحقق النهائي من استيفاء الهدف كاملاً")
+    return "\n[خطة مقفلة في دماغك — الهدف الأصلي ثابت لا يتغير " +
+        "ولا تهلوس ولا تنتقل لمستودع أو مهمة أخرى ولا تغيّر " +
+        "مسارك: «${goal.take(300)}»\n" +
+        steps.mapIndexed { i, s -> "${i + 1}- $s" }
+            .joinToString("\n") +
+        "\nكل خطوة منتهية بعلامة صح ✓ بدليلها، ممنوع الرجوع " +
+        "لخطوة مكتملة أو إعادة تنفيذها، وممنوع القفز لخطوة " +
+        "لاحقة قبل إتمام الحالية — مشي بتسلسل صحيح صارم " +
+        "خطوة خطوة حتى الهدف.]\n"
+}
+
+/** Repo lock: once a task pins its repo, writes to any other
+ *  repo are refused deterministically. Pure. */
+fun crow194RepoLockViolation(lockedRepo: String,
+                             toolName: String,
+                             repoArg: String): String? {
+    if (lockedRepo.isBlank() || repoArg.isBlank()) return null
+    if (toolName !in setOf("github_put_file",
+            "github_create_branch", "github_delete_file",
+            "github_create_repo")) return null
+    val locked = lockedRepo.substringAfterLast('/')
+        .lowercase()
+    val target = repoArg.substringAfterLast('/').lowercase()
+    return if (target != locked)
+        "قفل الخطة: مهمتك مثبتة على المستودع «$lockedRepo» " +
+            "فقط — ممنوع العمل في مستودع آخر «$repoArg» أو " +
+            "التنقل بين المستودعات. أكمل خطوتك الحالية في " +
+            "مستودعك المثبت."
+    else null
+}
+
+/** Steps advance forward only; a done step never reopens. */
+fun crow194NextStep(current: Int, done: Set<Int>,
+                     total: Int): Int {
+    var i = current.coerceIn(0, total)
+    while (i < total && i in done) i++
+    return i
+}

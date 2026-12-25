@@ -1197,6 +1197,11 @@ class CrowAgent(private val store: CrowStore) {
         // 1.51: any task Aram bounds by time runs on a real deadline.
         context += crow151TimedContext(userText)
         genericPlan147?.let { context += crow147PlanContext(it) }
+        // 1.94 plan lock (آرام): goal pinned, strict sequence,
+        // ✓ per finished step, never back, never another repo.
+        if (explicitExecute) context += crow194PlanLockContext(
+            userText, crow187IsAppOrder(userText,
+                turnRecentContext))
         // 1.43: consult advisor speaks up front on a complex
         // programming problem, before rounds are burned.
         crow143ConsultAdvice(userText, failureCount = 0,
@@ -1696,7 +1701,12 @@ class CrowAgent(private val store: CrowStore) {
                     name, args)
                 val hit152 = if (crow152IsExternalTool(name))
                     crow152LedgerHit(store, key152) else null
-                var result = if (hit152 != null)
+                val repoLock194 = crow194RepoLockViolation(
+                    store.lockedRepo194, name,
+                    args.optString("repo").ifBlank {
+                        args.optString("name") })
+                var result = if (repoLock194 != null) repoLock194
+                else if (hit152 != null)
                     "منع تكرار أثر خارجي: نُفّذ سابقاً بنفس " +
                         "المدخلات في هذه المهمة. الدليل: $hit152"
                 else execute(name, args, approval, login,

@@ -1664,3 +1664,15 @@ Unit test `crow194Batch` with آرام's exact DNS message. CI is not proof on h
     foreground service keeps the process alive. Honest
     limit: a site that itself stops playback for account/
     licence reasons cannot be overridden.
+
+12. Plan lock in his brain (آرام live), generalised to every
+    task: the original goal is pinned verbatim in context
+    with a strict numbered sequence — for app tasks his six
+    steps (one repo only/never wander, ready templates
+    adapted, verify app/features/technical quality,
+    conditions met, push, verify build and fix failures
+    himself) — each finished step ✓ with evidence, never
+    returning to a completed step, never skipping ahead.
+    Deterministic repo lock: once a build pins its repo,
+    github write tools to any other repo are refused with
+    the locked repo named.

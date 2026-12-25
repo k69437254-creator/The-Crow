@@ -3960,5 +3960,19 @@ class CrowTest {
             "https://music.youtube.com/watch"))
         assertFalse(crow194IsMediaHost(
             "https://github.com/x/y"))
+        // Plan lock: six app steps, repo lock, forward only.
+        assertEquals(6, crow194AppPlanSteps().size)
+        assertTrue(crow194AppPlanSteps()[0]
+            .contains("مستودع واحد فقط"))
+        assertTrue(crow194PlanLockContext("تطبيق متجر", true)
+            .contains("ممنوع الرجوع"))
+        assertTrue(crow194RepoLockViolation("velora-market",
+            "github_put_file", "other-repo") != null)
+        assertTrue(crow194RepoLockViolation("velora-market",
+            "github_put_file", "velora-market") == null)
+        assertTrue(crow194RepoLockViolation("",
+            "github_put_file", "x") == null)
+        assertEquals(2, crow194NextStep(0, setOf(0, 1), 6))
+        assertEquals(6, crow194NextStep(5, setOf(5), 6))
     }
 }
