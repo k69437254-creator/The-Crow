@@ -2076,3 +2076,6 @@ prompt notes carry the new rule not the old fifth.
 - آرام قال «فشل» 2026-12-25 18:12 Asia/Baghdad. صفحة Actions مخزنة قديمة (آخر زحف 15:04 UTC قبل رأس a2c0f78) فلم يُستخرج نص Failure الحرفي لتشغيلاته؛ لا ادعاء تشغيل بعينه.
 - الجذر بمحاكاة تأكيدات crow19935Batch: ذيل برومبت الاستشارة غير المشروط قال «edits الفارغة {"edits":[]} مرفوضة فوراً» فالعبارة المشترطة «edits الفارغة مرفوضة فوراً» غير متصلة، فيفشل CrowTest.kt:5187 نفسه رغم إصلاح 1.99.36.
 - الإصلاح: العبارة متصلة في الذيل دائماً وJSON بعدها. بنفس مفتاح التوقيع، دون Release.
+
+## 1.99.38 — step deadline, no silent hang (2026-12-25)
+آرام live: Lumen Notes stage 5 hung 40 minutes, nothing sent to guardian (repairs < 2). Root: 12-minute watch window silently reset forever. Fix: 6-minute deadline per watch/push step, visible heartbeat every minute, on expiry resume with verified self-repair or message guardian at once regardless of repair count (DeepSeek still at 10); timeout diagnosis log lines only. Test crow19938Batch.

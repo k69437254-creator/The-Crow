@@ -1509,10 +1509,31 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
         while (crow1992ShouldKeepRepairing(conclusion,
                 crow141StopLatched(store))) {
             attempt++
-            val deadline = System.currentTimeMillis() + 12 * 60 * 1000
+            // 1.99.38 (آرام live, 40-minute hang): every step
+            // has a deadline and a visible heartbeat; expiry
+            // resumes or messages the guardian at once —
+            // never a silently resetting watch window.
+            val watchStarted19938 = System.currentTimeMillis()
+            val deadline = watchStarted19938 +
+                CROW19938_WATCH_DEADLINE_MS
+            var lastHeartbeat19938 = watchStarted19938
+            var lastStatus19938 = ""
             conclusion = ""
-            while (System.currentTimeMillis() < deadline) {
-                kotlinx.coroutines.delay(20000)
+            while (System.currentTimeMillis() < deadline &&
+                !crow141StopLatched(store)) {
+                kotlinx.coroutines.delay(15000)
+                if (crow19938HeartbeatDue(lastHeartbeat19938,
+                        System.currentTimeMillis())) {
+                    lastHeartbeat19938 =
+                        System.currentTimeMillis()
+                    LiveWork.log("يراقب البناء على GitHub",
+                        "مرّت " + ((lastHeartbeat19938 -
+                            watchStarted19938) / 60000) +
+                            " دقيقة، الحالة: " +
+                            lastStatus19938.ifBlank { "بانتظار التشغيل" } +
+                            " — عند انتهاء مهلة الخطوة أستأنف " +
+                            "أو أراسل الراعي فوراً", "step")
+                }
                 val (c, b) = github.apiRaw("GET",
                     "/repos/$login/$repo/actions/runs?per_page=10")
                 if (c != 200) continue
@@ -1542,6 +1563,7 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
                 // 1.99.14: live computer screen follows the
                 // REAL current run/status, every commit/step.
                 val status19914 = run.optString("status")
+                lastStatus19938 = status19914
                 if (crow19914ShouldRefreshBuildScreen(
                         lastShownRun19914, lastShownStatus19914,
                         runId, status19914)) {
@@ -1557,17 +1579,28 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
                 }
             }
             if (conclusion == "success") break
-            if (conclusion.isBlank()) {
-                // Still building past the watch window: keep
-                // watching in the same repair ladder instead of
-                // giving up and reporting a non-result.
-                LiveWork.log("البناء ما زال يعمل",
-                    "أواصل مراقبته بنفس المستودع دون توقف",
-                    "step")
-                continue
+            if (crow141StopLatched(store)) break
+            // 1.99.38: deadline expired with no conclusion =
+            // a hang, itself the diagnosis. Fall through to
+            // self-repair / guardian NOW — never reset the
+            // watch window and wait silently again.
+            val timedOut19938 = conclusion.isBlank()
+            if (timedOut19938) {
+                conclusion = "timeout"
+                LiveWork.log("انتهت مهلة خطوة المراقبة",
+                    "لا نتيجة بعد " +
+                        (CROW19938_WATCH_DEADLINE_MS / 60000) +
+                        " دقائق (آخر حالة: " +
+                        lastStatus19938.ifBlank { "غير معروفة" } +
+                        ") — أستأنف بإصلاحي أو أراسل الراعي " +
+                        "فوراً بدل الانتظار الصامت", "step")
             }
-            val log = try { githubActionsLog(store, login, repo, runId) }
+            var log = try { githubActionsLog(store, login, repo, runId) }
                 catch (e: Throwable) { "" }
+            if (timedOut19938 && log.isBlank())
+                log = crow19938TimeoutLog("$login/$repo", runId,
+                    lastStatus19938,
+                    CROW19938_WATCH_DEADLINE_MS / 60000)
             try {
                 val mem = File(store.computer, "memory/build-errors.md")
                 mem.parentFile?.mkdirs()
@@ -1613,8 +1646,9 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
                         " — دون مراسلة الراعي", "step")
             }
             for (who in if (patch.isNotEmpty() ||
-                    !self19935.needsConsult) emptyList()
-                else crow19917ConsultPlan(repairsPushed1993,
+                    (!self19935.needsConsult &&
+                        conclusion != "timeout")) emptyList()
+                else crow19938ConsultPlan(repairsPushed1993,
                     conclusion, crow141StopLatched(store))) {
                 when (who) {
                     "guardian" -> if (runId != lastGuardianRun19915) {
@@ -1853,8 +1887,12 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
                 patchObj.toString())
             var pushedOk = repushed.contains("كوميتاً واحداً")
             var backoff = 15000L
+            val pushStarted19938 = System.currentTimeMillis()
             while (!pushedOk &&
-                !crow141StopLatched(store)) {
+                !crow141StopLatched(store) &&
+                !crow19938StepTimedOut(pushStarted19938,
+                    System.currentTimeMillis(),
+                    CROW19938_PUSH_DEADLINE_MS)) {
                 // Push itself failed: retry with backoff until
                 // it lands — transient, never a verdict.
                 kotlinx.coroutines.delay(backoff)

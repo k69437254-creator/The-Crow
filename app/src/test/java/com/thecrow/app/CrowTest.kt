@@ -5258,4 +5258,45 @@ class CrowTest {
         assertTrue(crow19923PromptNote()
             .contains("ذكر التطبيق"))
     }
+
+    @Test fun crow19938Batch() {
+        // آرام live: stage 5 hung 40 minutes, nothing sent
+        // to the guardian (repairs had not reached 2).
+        assertTrue(CROW19938_BATCH)
+        val start = 1_000_000L
+        assertFalse(crow19938StepTimedOut(start,
+            start + 5 * 60_000L))
+        assertTrue(crow19938StepTimedOut(start,
+            start + 40 * 60_000L))
+        assertEquals("wait", crow19938TimeoutAction(start,
+            start + 60_000L, false, false))
+        assertEquals("guardian-now",
+            crow19938TimeoutAction(start,
+                start + 40 * 60_000L, false, false))
+        assertEquals("resume-self",
+            crow19938TimeoutAction(start,
+                start + 40 * 60_000L, false, true))
+        assertEquals("stop", crow19938TimeoutAction(start,
+            start + 40 * 60_000L, true, false))
+        // Hang messages guardian even at repair 0/1.
+        assertEquals(listOf("guardian"),
+            crow19938ConsultPlan(0, "timeout", false))
+        assertEquals(listOf("guardian"),
+            crow19938ConsultPlan(1, "timeout", false))
+        assertEquals(listOf("guardian", "deepseek"),
+            crow19938ConsultPlan(10, "timeout", false))
+        assertTrue(crow19938ConsultPlan(0, "timeout", true)
+            .isEmpty())
+        // Normal failure keeps the repair-2 gate.
+        assertTrue(crow19938ConsultPlan(0, "failure", false)
+            .isEmpty())
+        assertTrue(crow19938HeartbeatDue(start,
+            start + CROW19938_HEARTBEAT_MS))
+        assertFalse(crow19938HeartbeatDue(start, start + 1000))
+        assertTrue(crow19938TimeoutLog("a/b", 7, "queued", 6)
+            .contains("timed out"))
+        assertTrue(crow19938PromptNote()
+            .contains("بدل الانتظار الصامت"))
+        assertTrue(crow19938PromptNote().contains("المهلة"))
+    }
 }
