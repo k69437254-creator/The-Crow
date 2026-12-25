@@ -455,6 +455,7 @@ fun androidProjectFiles(appName: String, feature: String): Map<String, String> {
         "notes" -> notesActivity(safeName)
         "timer" -> crow150TimerActivity(safeName)
         "converter" -> crow150ConverterActivity(safeName)
+        "image_analysis" -> crow194ImageAnalysisActivity(safeName)
         "workspace" -> crow150WorkspaceActivity(safeName, spec)
         else -> crow150WorkspaceActivity(safeName, spec)
     }
@@ -498,7 +499,7 @@ fun androidProjectFiles(appName: String, feature: String): Map<String, String> {
             <manifest xmlns:android="http://schemas.android.com/apk/res/android">
                 ${spec.permissions.joinToString("\n                ") {
                     "<uses-permission android:name=\"android.permission.$it\" />" }}
-                <application android:label="$safeName" android:theme="@android:style/Theme.Material.NoActionBar"
+                <application android:label="$safeName" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round" android:theme="@android:style/Theme.Material.NoActionBar"
                     android:supportsRtl="true" android:usesCleartextTraffic="false">
                     <activity android:name=".MainActivity" android:exported="true">
                         <intent-filter>
@@ -509,6 +510,10 @@ fun androidProjectFiles(appName: String, feature: String): Map<String, String> {
                 </application>
             </manifest>
         """.trimIndent() + "\n",
+        "app/src/main/res/drawable/ic_launcher_foreground.xml" to crow194LauncherForegroundXml(),
+        "app/src/main/res/values/colors.xml" to "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources><color name=\"ic_launcher_bg\">#14060C</color></resources>\n",
+        "app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml" to crow194AdaptiveIconXml(),
+        "app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml" to crow194AdaptiveIconXml(),
         "app/src/main/java/com/crowbuilt/app/MainActivity.kt" to main,
         "app/src/main/java/com/crowbuilt/app/CrowDesign.kt" to crow145DesignTokensKt(),
         "app/src/main/java/com/crowbuilt/app/AppLogic.kt" to crow150AppLogicKt(kind),
@@ -1010,6 +1015,24 @@ suspend fun buildAndroidApp(store: CrowStore, request: String,
                             onAttachment: (CreatedMedia) -> Unit,
                             appNameHint: String = "", repoNameHint: String = "",
                             customFilesJson: String = "",
+                            searchKeywords: String = ""): String =
+    // 1.94 (آرام: «سوى مستودعين !!»): builds of one app never
+    // race in parallel into two repos — one build at a time,
+    // the next attempt reuses the same registered repo.
+    CROW194_BUILD_MUTEX.let { mutex ->
+        mutex.lock()
+        try {
+            buildAndroidAppLocked(store, request, approval,
+                onAttachment, appNameHint, repoNameHint,
+                customFilesJson, searchKeywords)
+        } finally { mutex.unlock() }
+    }
+
+private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
+                            approval: suspend (String, String) -> Boolean,
+                            onAttachment: (CreatedMedia) -> Unit,
+                            appNameHint: String = "", repoNameHint: String = "",
+                            customFilesJson: String = "",
                             searchKeywords: String = ""): String {
     val feature = request.trim()
     val appName = appNameHint.ifBlank {
@@ -1135,6 +1158,8 @@ suspend fun buildAndroidApp(store: CrowStore, request: String,
     var problems = (if (upstream == null && !isFlutter)
         verifyProjectCompleteness(planned) else emptyList()) +
         crow193QualityProblems(planned, feature) +
+        crow194PurposeProblems(feature, planned) +
+        crow194DesignProblems(planned) +
         preflight.problems
     if (problems.isNotEmpty()) {
         // 1.87 self-recovery in the SAME build: a gate failure
@@ -1154,6 +1179,8 @@ suspend fun buildAndroidApp(store: CrowStore, request: String,
         planned.clear(); planned.putAll(fbEnhanced)
         problems = verifyProjectCompleteness(planned) +
             crow193QualityProblems(planned, feature) +
+            crow194PurposeProblems(feature, planned) +
+            crow194DesignProblems(planned) +
             fbPreflight.problems
         upstream = null
         if (problems.isNotEmpty())

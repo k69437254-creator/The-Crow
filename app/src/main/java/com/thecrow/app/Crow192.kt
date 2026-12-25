@@ -51,7 +51,14 @@ private val CROW192_GENERIC = setOf(
     "مرخص", "رخصه", "دون", "سؤال", "استمرار", "انتظار", "جواب",
     "وحده", "نفسه", "نفس", "مهمتي", "السابقه", "توقفت", "نتيجه",
     "اعاده", "صفر", "حتى", "من", "عن", "في", "على", "الى",
-    "مع", "ما", "لا", "هو", "هي", "ان", "اذا", "ثم", "بعد")
+    "مع", "ما", "لا", "هو", "هي", "ان", "اذا", "ثم", "بعد",
+    // Purpose-description words vary per phrasing of the SAME app
+    // («تحليل صور» / «نظام ذكي يحلل الصور ويكشف معلوماتها بدقة»)
+    // and must not split one task into two identities/repos.
+    "تحليل", "يحلل", "صور", "الصوره", "صوره", "ذكي", "ذكاء",
+    "معلوماتها", "معلومات", "بدقه", "دقه", "نظام", "واجهه",
+    "فكره", "فكرته", "يكشف", "ويكشف", "يكشفها", "ويحلل", "ادمج", "فيه", "احترافيه", "فخمه",
+    "جميله", "سريعه", "قوي", "متطور", "حديث", "شامل", "كاملا")
 
 /** Distinctive identity tokens of an app request: normalized words
  *  that are neither generic build-talk nor the category's own keys.
@@ -145,9 +152,12 @@ fun crow192ResolveRepo(explicitRepo: String, registeredRepo: String,
     if (registered.isNotBlank()) return registered
     val discovered = crow192SanitizeRepoName(discoveredRepo)
     if (discovered.isNotBlank()) return discovered
-    val hint = crow192SanitizeRepoName(hintRepo)
-    if (hint.isNotBlank() && !crow192IsRandomRepoName(hint))
-        return hint
+    // 1.94 (آرام: «سوى مستودعين !!»): a model hint is NEVER
+    // adopted — each retry hints a different name and that was
+    // one root of two repos for one app. Deterministic canonical
+    // only, so every attempt derives the same repo.
+    @Suppress("UNUSED_VARIABLE") val hint =
+        crow192SanitizeRepoName(hintRepo)
     return crow192SanitizeRepoName(canonicalRepo)
         .ifBlank { "crow-app" }
 }
@@ -193,6 +203,12 @@ fun crow192ExistingRepoScore(appName: String, feature: String,
     // an unrelated repo with a coincidental word is never adopted.
     if (!name.startsWith("crow") && !desc.contains("الغراب"))
         return 0
+    // 1.94: a crow-built repo whose name carries the category
+    // slug is this app's repo even when its description was
+    // written differently on the first attempt.
+    if (cat != null && name.startsWith("crow") &&
+        cat.slug.split("-").filter { it.length >= 3 }
+            .any { name.contains(it) }) score += 35
     return if (score >= 35) score else 0
 }
 

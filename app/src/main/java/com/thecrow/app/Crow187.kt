@@ -44,6 +44,15 @@ private fun c187Cat(keys: String, name: String, kw: String,
 
 // Keys are crow162Normalize()d forms (ة->ه، إ/أ/آ->ا، ى->ي).
 val CROW187_CATEGORIES = listOf(
+    // 1.94 (آرام live): «تطبيق تحليل صور» matched the gallery
+    // category on «صور» and shipped Prism Gallery with no image
+    // analysis at all. Purpose categories that contain another
+    // category's word come FIRST, general for every such request.
+    c187Cat("تحليل صور|تحليل الصور|تحليل صوره|التعرف على الصور|image analysis|photo analysis|image recognition",
+        "تحليل الصور", "image analysis photo analyzer exif colors",
+        "image-analysis",
+        "تحليل صورة،الألوان،البيانات،السجل",
+        "اختيار صورة من الجهاز أو الكاميرا،أبعاد وحجم ونوع الصورة،ألوان مهيمنة وسطوع وتباين،بيانات EXIF الحقيقية،تقرير قابل للنسخ والمشاركة،سجل تحليلات محفوظ"),
     c187Cat("متجر|تسوق|ecommerce|e-commerce|store|shop",
         "متجر الغراب الإلكتروني", "ecommerce store shopping",
         "ecommerce-store",

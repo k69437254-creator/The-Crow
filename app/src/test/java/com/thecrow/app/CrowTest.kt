@@ -3855,5 +3855,52 @@ class CrowTest {
         assertFalse(crow194ShouldResumeBuild(true, pending,
             busy = false, stopLatched = false, 100L, 100L))
         assertTrue(CROW194_BUILD_RETRY_DELAYS_MS.isNotEmpty())
+        // 6 (آرام live): «تطبيق تحليل صور» is image analysis,
+        // never Prism Gallery; the template really analyses.
+        assertEquals("image-analysis",
+            crow187Category("اصنع تطبيق تحليل صور")?.slug)
+        assertEquals("Visionara",
+            crow193BrandName("image-analysis"))
+        assertEquals("image_analysis",
+            crow150AppKind("تطبيق تحليل الصور"))
+        val analysis = androidProjectFiles("Visionara",
+            "تطبيق تحليل صور ادمج فيه نظام ذكي يحلل الصور " +
+                "ويكشف معلوماتها بدقة")
+        assertTrue(crow194PurposeProblems(
+            "تطبيق تحليل صور", analysis).isEmpty())
+        assertTrue(crow194DesignProblems(analysis).isEmpty())
+        val mainKt = analysis.values.joinToString("\n")
+        assertTrue(mainKt.contains("ACTION_OPEN_DOCUMENT"))
+        assertTrue(mainKt.contains("ExifInterface"))
+        assertTrue(mainKt.contains("getPixel"))
+        assertTrue(mainKt.contains("Cairo"))
+        assertTrue(mainKt.contains("iconDrawable"))
+        assertTrue(analysis.keys.any {
+            it.contains("ic_launcher") })
+        // A generic gallery template fails the purpose gate.
+        val generic = mapOf("MainActivity.kt" to
+            "class MainActivity { /* gallery grid cards */ }")
+        assertTrue(crow194PurposeProblems(
+            "تطبيق تحليل صور", generic).isNotEmpty())
+        assertTrue(crow194DesignProblems(generic).isNotEmpty())
+        // 7 (آرام: «سوى مستودعين !!»): same app, any phrasing or
+        // model hint -> same identity and same repo.
+        val id1 = crow192IdentityKey("Visionara",
+            "اصنع تطبيق تحليل صور")
+        val id2 = crow192IdentityKey("Visionara",
+            "ابني تطبيق فكرته عن تحليل الصور ادمج فيه نظام " +
+                "ذكي يحلل الصور ويكشف معلوماتها بدقة")
+        assertEquals(id1, id2)
+        assertEquals(
+            crow192ResolveRepo("", "", "", "prism-gallery-app",
+                "crow-image-analysis"),
+            crow192ResolveRepo("", "", "", "visionara-2",
+                "crow-image-analysis"))
+        assertEquals("crow-image-analysis",
+            crow192CanonicalRepo("Visionara",
+                "تطبيق تحليل صور", "image analysis"))
+        assertTrue(crow192ExistingRepoScore("Visionara",
+            "تطبيق تحليل صور", "crow-image-analysis",
+            "Visionara app") >= 35)
     }
 }

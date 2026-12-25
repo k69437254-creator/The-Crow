@@ -40,6 +40,10 @@ fun crow150AppKind(feature: String): String {
     val video = c150Has(f, "يوتيوب", "youtube", "فيديو", "video", "مقطع",
         "مقاطع", "clip", "ريلز", "reels")
     return when {
+        c150Has(f, "تحليل صور", "تحليل الصور", "تحليل صورة",
+            "image analysis", "photo analysis",
+            "image recognition", "التعرف على الصور") ->
+            "image_analysis"
         download && video -> "youtube_downloader"
         c150Has(f, "حاسبة", "calculator", "حسابية", "حساب", "arithmetic") ->
             "calculator"
@@ -86,6 +90,15 @@ fun crow150SpecFromRequest(appName: String, feature: String): Crow150AppSpec {
     val data = mutableListOf<String>()
     val perms = mutableListOf<String>()
     when (kind) {
+        "image_analysis" -> {
+            screens += listOf("تحليل صورة", "الألوان", "البيانات", "السجل")
+            functions += listOf("اختيار صورة من الجهاز وعرضها",
+                "أبعاد وحجم ونوع الصورة الحقيقي",
+                "ألوان مهيمنة وسطوع وتباين محسوب من البكسلات",
+                "بيانات EXIF من الصورة نفسها",
+                "تقرير قابل للنسخ والمشاركة", "سجل تحليلات محفوظ")
+            data += listOf("تقارير تحليل محفوظة")
+        }
         "youtube_downloader" -> {
             screens += listOf("تحميل", "التحميلات", "السجل")
             functions += listOf("لصق رابط والتحقق منه", "اختيار جودة",
@@ -363,6 +376,7 @@ fun crow150WorkspaceActivity(name: String, spec: Crow150AppSpec): String {
     import android.widget.Button
     import android.widget.EditText
     import android.widget.HorizontalScrollView
+    import android.widget.ImageView
     import android.widget.LinearLayout
     import android.widget.ScrollView
     import android.widget.TextView
@@ -379,6 +393,7 @@ fun crow150WorkspaceActivity(name: String, spec: Crow150AppSpec): String {
 
         override fun onCreate(savedInstanceState: Bundle?) {
             super.onCreate(savedInstanceState)
+            CrowDesign.loadArabicFont(this)
             val root = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 setBackgroundColor(CrowDesign.bg)
@@ -472,6 +487,9 @@ fun crow150WorkspaceActivity(name: String, spec: Crow150AppSpec): String {
                 orientation = LinearLayout.VERTICAL
                 background = CrowDesign.hero()
                 setPadding(40, 44, 40, 44) }
+            hero.addView(ImageView(this).apply {
+                setImageDrawable(CrowDesign.iconDrawable("spark", 110))
+                layoutParams = LinearLayout.LayoutParams(110, 110) })
             hero.addView(label("$safeName", 32f,
                 CrowDesign.text, true))
             hero.addView(label(screens[screen] + " • تجربة فخمة " +
@@ -496,6 +514,8 @@ fun crow150WorkspaceActivity(name: String, spec: Crow150AppSpec): String {
                 typeface = CrowDesign.arabicFontBold
                 setTextColor(CrowDesign.text)
                 background = CrowDesign.primary()
+                setCompoundDrawablesWithIntrinsicBounds(
+                    CrowDesign.iconDrawable("search"), null, null, null)
                 setOnClickListener {
                     query = search.text.toString().trim(); render() } })
             content.addView(searchRow); animateIn(searchRow, 1)
@@ -583,13 +603,13 @@ fun crow150WorkspaceActivity(name: String, spec: Crow150AppSpec): String {
                             LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                             .apply { setMargins(8, 8, 8, 8) }
                         setOnClickListener { detail(item) } }
-                    val art = TextView(this).apply {
-                        text = p[0].take(1); textSize = 34f
-                        gravity = Gravity.CENTER
-                        typeface = CrowDesign.arabicFontBold
-                        setTextColor(CrowDesign.text)
+                    val art = ImageView(this).apply {
+                        setImageDrawable(CrowDesign.iconDrawable(
+                            if (isStore()) "cart" else "star", 120))
+                        scaleType = ImageView.ScaleType.CENTER
                         background = CrowDesign.art(p[0].hashCode())
-                        setPadding(0, 44, 0, 44) }
+                        layoutParams = LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.MATCH_PARENT, 220) }
                     card.addView(art)
                     card.addView(label(p[0], 18f,
                         CrowDesign.text, true))
@@ -655,6 +675,11 @@ fun crow150WorkspaceActivity(name: String, spec: Crow150AppSpec): String {
                     typeface = CrowDesign.arabicFontBold
                     setTextColor(CrowDesign.text)
                     background = CrowDesign.chip(i == screen)
+                    setCompoundDrawablesWithIntrinsicBounds(
+                        CrowDesign.iconDrawable(
+                            listOf("home", "chart", "heart",
+                                "spark").getOrElse(i) { "spark" }),
+                        null, null, null)
                     layoutParams = LinearLayout.LayoutParams(0,
                         LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                     setOnClickListener {

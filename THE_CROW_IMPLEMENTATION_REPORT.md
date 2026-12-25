@@ -1587,3 +1587,25 @@ Quality (stopped batch): root found — ready/Flutter bases bypassed the quality
 4. App builds survive DNS/network failure. Root: the project ZIP was attached BEFORE any network call, so «Unable to resolve host api.github.com» still delivered a ZIP instead of a built app, and the raw tool failure told the model to try an alternative. Now (`Power.kt`, `Agent.kt`, `MainActivity.kt`): no attachment until the outcome is known; ready-search or GitHub-login transient failures retry in the same build (5/15/30/60s) then checkpoint the exact build; any transient failure anywhere in a build tool (push/watch/download) checkpoints instead of raw failure; the build resumes itself when connectivity returns (and on relaunch via the existing checkpoint path), same repo, until green APK. A ZIP is delivered only when GitHub was never linked — never as a network substitute. General for every app request and transient cause.
 5. Chat bubble frames no longer rotate: fixed blood-gradient border (`crow194StaticBubbleBorder`); settings cards keep their travelling line from 1.93.
 Unit test `crow194Batch` with آرام's exact DNS message. CI is not proof on his phone.
+
+6. Purpose fidelity (آرام live: «طلبت منه انشاء تطبيق تحليل صور ..
+   صنع Prism Gallery قالباً عاماً بلا تحليل صور حقيقي» + «جودة
+   عمله زبالة ... بدون ايقونات وبدون خطوط عربية حلوة وبدون
+   تصاميم فخمة» + «سوى مستودعين !!» + «جودة التطبيقات محرجة
+   وخايسة كلش»): image-analysis is its own category before
+   gallery (Visionara); a deterministic purpose gate requires
+   every named family's real capability signals in code and a
+   design gate requires real icons, a real Arabic font and a
+   luxury layer for EVERY base (ready/Flutter/template) — a
+   generic template fails and falls back in the same build.
+   The proven template now ships a real image-analysis app
+   (pick photo, dimensions/size/MIME, dominant colours,
+   brightness/contrast from pixels, EXIF, copy/share report,
+   history), Cairo Arabic font via Google Fonts downloadable
+   provider, drawn vector icons in hero/search/cards/bottom
+   nav, and a luxury adaptive launcher icon. One repo: model
+   hints are never adopted (canonical deterministic only),
+   purpose-description words no longer split identity, a
+   crow-built category repo is adopted on name alone, and
+   builds serialise on a mutex so parallel attempts cannot
+   race into two repos.
