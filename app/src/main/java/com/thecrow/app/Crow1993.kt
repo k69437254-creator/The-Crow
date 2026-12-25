@@ -163,6 +163,11 @@ suspend fun crow1993ConsultDeepSeek(store: CrowStore,
     }
     crow1996RecordConsult(store, repo, failedRepairs,
         "attempted", "رسالة واحدة بسبب الفشل الحقيقي من سجل CI")
+    // 1.99.14 (آرام): the consult is VISIBLE as it happens —
+    // «يجري محادثة» in the header and the actual conversation
+    // on the computer screen. No claim without this.
+    crow19914ShowConsult(repo, failedRepairs,
+        crow1993FailureReason(log))
     LiveWork.log("يراسل DeepSeek بسبب الفشل",
         "فشل الإصلاح الخامس؛ رسالة واحدة بالسبب الحقيقي " +
             "لأخذ الإصلاح الدقيق فقط دون نقاش طويل", "step")
@@ -188,6 +193,7 @@ suspend fun crow1993ConsultDeepSeek(store: CrowStore,
         if (code !in 200..299) {
             crow1996RecordConsult(store, repo, failedRepairs,
                 "failed", "HTTP $code")
+            crow19914ShowConsultReply(emptyList(), "HTTP $code")
             LiveWork.log("استشارة DeepSeek تعذّرت",
                 "رفض العقل الطلب (HTTP $code)؛ أكمل " +
                     "الإصلاح المتصاعد بنفس المستودع", "step")
@@ -201,6 +207,7 @@ suspend fun crow1993ConsultDeepSeek(store: CrowStore,
         if (patch.isEmpty()) {
             crow1996RecordConsult(store, repo, failedRepairs,
                 "rejected", "رد بلا رقعة صالحة ذات صلة بالمستودع وسبب الفشل")
+            crow19914ShowConsultReply(emptyList())
             LiveWork.log("استشارة DeepSeek بلا رقعة صالحة",
                 "الرد لم يحمل إصلاحاً قابلاً للتطبيق؛ أكمل " +
                     "الإصلاح المتصاعد بنفس المستودع", "step")
@@ -217,6 +224,7 @@ suspend fun crow1993ConsultDeepSeek(store: CrowStore,
         crow1996RecordConsult(store, repo, failedRepairs,
             "replied", "رقعة ${patch.size} ملفاً: " +
                 patch.keys.joinToString("، "))
+        crow19914ShowConsultReply(patch.keys.toList())
         LiveWork.log("أخذ الإصلاح الدقيق من DeepSeek",
             "رقعة ${patch.size} ملفاً: " +
                 patch.keys.joinToString("، ") +
@@ -225,6 +233,8 @@ suspend fun crow1993ConsultDeepSeek(store: CrowStore,
     } catch (e: Throwable) {
         crow1996RecordConsult(store, repo, failedRepairs,
             "failed", "تعذّر الاتصال بالعقل")
+        crow19914ShowConsultReply(emptyList(),
+            "تعذّر الاتصال بالعقل")
         LiveWork.log("استشارة DeepSeek تعذّرت",
             "تعذّر الاتصال بالعقل؛ أكمل الإصلاح المتصاعد " +
                 "بنفس المستودع دون توقف", "step")

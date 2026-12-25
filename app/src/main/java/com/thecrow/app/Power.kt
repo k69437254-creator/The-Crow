@@ -1452,6 +1452,11 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
     var repairsPushed1993 = crow19910SeedFailedRepairs(
         crow1996LedgerText(store), "$login/$repo")
     var lastConsultRun1993 = 0L
+    // 1.99.14 (آرام live): computer screen stuck on run #1
+    // while repairs reached 6 — track what the live browser
+    // last showed so each new run/status navigates it.
+    var lastShownRun19914 = 0L
+    var lastShownStatus19914 = ""
     suspend fun watchAndRepair(files: MutableMap<String, String>) {
         // 1.96 (آرام live): build failed after ONE self-repair
         // attempt because an empty log patch broke the loop.
@@ -1498,6 +1503,19 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
                 }
                 if (run == null) continue
                 runId = run.optLong("id")
+                // 1.99.14: live computer screen follows the
+                // REAL current run/status, every commit/step.
+                val status19914 = run.optString("status")
+                if (crow19914ShouldRefreshBuildScreen(
+                        lastShownRun19914, lastShownStatus19914,
+                        runId, status19914)) {
+                    lastShownRun19914 = runId
+                    lastShownStatus19914 = status19914
+                    crow158ShowGithubBuildPage(store, login, repo,
+                        runId, status19914,
+                        run.optString("conclusion"),
+                        reload = true)
+                }
                 if (run.optString("status") == "completed") {
                     conclusion = run.optString("conclusion"); break
                 }
@@ -1537,6 +1555,26 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
                     "$login/$repo", repairsPushed1993, log, files)
                 if (patch.isNotEmpty())
                     usedStrategy = "deepseek-consult"
+            }
+            // 1.99.14 (آرام): strong real repair system for
+            // stage 5 — diagnose the failure class from the
+            // CI log and apply its targeted fix first, same
+            // repo, before the generic ladder. Self-limiting:
+            // once applied, the same diagnosis yields no new
+            // change and the ladder/consult takes over.
+            if (patch.isEmpty()) {
+                val diagnosed = crow19914RepairPatch(log, files)
+                if (diagnosed.isNotEmpty()) {
+                    patch = diagnosed
+                    usedStrategy = "diagnosed-" +
+                        crow19914ClassifyBuildFailure(log)
+                    LiveWork.log("شخّص سبب فشل البناء ويصلحه",
+                        "الصنف: " +
+                            crow19914ClassifyBuildFailure(log) +
+                            " — إصلاح مستهدف في " +
+                            diagnosed.keys.joinToString("، ") +
+                            " بنفس المستودع", "step")
+                }
             }
             // Pick the next strategy that yields a real change.
             var picks = 0
@@ -1642,6 +1680,12 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
                 "فحصت بناء $repo على GitHub: انتهى $conclusion، " +
                     "ورفعت إصلاحاً حقيقياً (محاولة $attempt، " +
                     "$usedStrategy) بنفس المستودع وأراقب من جديد")
+            // 1.99.14: a real repair commit just landed —
+            // the computer screen moves to the Actions page
+            // now, then to the new run when it appears.
+            lastShownRun19914 = 0L; lastShownStatus19914 = ""
+            crow158ShowGithubBuildPage(store, login, repo,
+                0L, "in_progress", "", reload = true)
             LiveWork.log("يصلح فشل البناء بنفسه",
                 "محاولة $attempt ($usedStrategy) على $login/$repo " +
                     "من سجل CI الحقيقي — لا يتوقف عند محاولة واحدة",

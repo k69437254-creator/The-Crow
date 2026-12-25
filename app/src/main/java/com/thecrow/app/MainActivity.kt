@@ -1614,7 +1614,7 @@ fun CrowApp() {
                                 // هنا»): controls INSIDE the top of
                                 // the window on a visible pill —
                                 // full size, never clipped above it.
-                                Row(Modifier.align(Alignment.TopEnd)
+                                Row(Modifier.align(Alignment.TopCenter)
                                     .padding(top = CROW1997_BUTTONS_TOP_PADDING_DP.dp,
                                         end = CROW1997_BUTTONS_END_PADDING_DP.dp)
                                     .clip(RoundedCornerShape(18.dp))

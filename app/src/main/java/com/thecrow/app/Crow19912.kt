@@ -32,6 +32,12 @@ fun crow19912ReactionFor(text: String,
                          hasAttachment: Boolean = false): String {
     val t = text.lowercase().trim()
     fun any(vararg words: String) = words.any { t.contains(it) }
+    // 1.99.14 (آرام live): «ابني تطبيق مذكرة ذكي» got ⚽
+    // because «كرة» hides inside «مذكرة». Short topic words
+    // match as WHOLE words only, never inside another word.
+    fun wordAny(vararg words: String) = words.any { w ->
+        Regex("(?<![\\p{L}])" + Regex.escape(w) +
+            "(?![\\p{L}])").containsMatchIn(t) }
     return when {
         // Stop / refusal of work: a clear hand, never cheerful.
         t == "توقف" || t == "وقف" || t == "stop" ||
@@ -71,21 +77,23 @@ fun crow19912ReactionFor(text: String,
         any("http://", "https://", "www.") -> "🔗"
         // Media / image / video topic.
         any("صورة", "صور", "فيديو", "مقطع", "لقطة", "سكرين") -> "👀"
+        // Code / app / build work — before topic words, so
+        // «تطبيق مذكرة/كرة قدم» is app work, not sport.
+        any("تطبيق", "كود", "بناء", "مستودع", "github",
+            "غيتهوب", "برمجة", "ملف", "لينكس", "كمبيوتر") -> "💻"
         // Music.
         any("اغنية", "أغنية", "اغاني", "موسيقى", "سبوتيفاي",
             "spotify") -> "🎵"
         // Sport.
-        any("مباراة", "كرة", "هدف", "ريال", "برشلونة",
-            "football") -> "⚽"
+        wordAny("مباراة", "كرة", "هدف", "ريال", "برشلونة",
+            "football") || any("كرة القدم", "كرة قدم") -> "⚽"
         // Food.
-        any("اكل", "أكل", "جوعان", "مطعم", "قهوة") -> "🍽️"
+        wordAny("اكل", "أكل", "جوعان", "مطعم", "قهوة") -> "🍽️"
         // Money / cost.
-        any("فلوس", "سعر", "كلفة", "دولار", "دينار", "money") -> "💰"
+        wordAny("فلوس", "سعر", "كلفة", "دولار", "دينار",
+            "money") -> "💰"
         // Time / schedule.
         any("باجر", "غدا", "غداً", "الساعة", "موعد", "تذكير") -> "⏳"
-        // Code / app / build work.
-        any("تطبيق", "كود", "بناء", "مستودع", "github",
-            "غيتهوب", "برمجة", "ملف", "لينكس", "كمبيوتر") -> "💻"
         // Praise / amazement.
         any("رائع", "مذهل", "عبقري", "اسطوري", "أسطوري",
             "فخم", "جميل", "حلو", "😍", "🤩") -> "😍"

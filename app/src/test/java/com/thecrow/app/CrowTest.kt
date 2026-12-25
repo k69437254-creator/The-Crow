@@ -4577,4 +4577,87 @@ class CrowTest {
         assertEquals("🤔", crow19912ReactionFor("ليش البناء فشل؟"))
         assertEquals("😍", crow19912ReactionFor("هذا رائع جدا"))
     }
+    @Test fun crow19914Batch() {
+        // آرام live: «ابني تطبيق مذكرة ذكي بشكل فخم» got ⚽
+        // because «كرة» hides inside «مذكرة» — whole words only,
+        // app work before topic words.
+        assertEquals("💻", crow19912ReactionFor(
+            "ابني تطبيق مذكرة ذكي بشكل فخم"))
+        assertEquals("💻", crow19912ReactionFor(
+            "اصنع تطبيق كرة قدم فخم"))
+        assertEquals("⚽", crow19912ReactionFor(
+            "شفت مباراة كرة القدم اليوم"))
+        assertEquals("⚽", crow19912ReactionFor("ريال فاز بهدف"))
+        // Unseen substring traps of the same class.
+        assertTrue(crow19912ReactionFor("عندي مشاكل كثيرة") != "🍽️")
+        // Buttons smaller, top-centre, still fully visible.
+        assertTrue(CROW19914_BUTTONS_TOP_CENTER)
+        assertTrue(crow1997ButtonsVisible(
+            CROW1997_BUTTONS_INSIDE_TOP,
+            CROW1997_BUTTON_SIZE_DP, CROW1997_BUTTON_ICON_DP))
+        assertTrue(CROW1997_BUTTON_SIZE_DP < 34)
+        // DeepSeek consult visible: header + conversation lines
+        // carry the real reason, never a secret.
+        assertEquals("يجري محادثة…", crow19914ConsultHeader())
+        val sent = crow19914ConsultSentLines(
+            "crow-notes-1", 5, "error: unresolved reference")
+        assertTrue(sent.first().contains("يجري محادثة"))
+        assertTrue(sent.any { it.contains("unresolved") })
+        assertTrue(crow19914ConsultReplyLine(
+            listOf("app/build.gradle.kts"))
+            .contains("build.gradle.kts"))
+        assertTrue(crow19914ConsultReplyLine(
+            emptyList(), "HTTP 500").contains("تعذّرت"))
+        // Computer screen follows each new run/status, no
+        // stuck run #1, no flicker on unchanged polls.
+        assertTrue(crow19914ShouldRefreshBuildScreen(
+            1L, "completed", 2L, "in_progress"))
+        assertTrue(crow19914ShouldRefreshBuildScreen(
+            2L, "in_progress", 2L, "completed"))
+        assertTrue(!crow19914ShouldRefreshBuildScreen(
+            2L, "in_progress", 2L, "in_progress"))
+        assertTrue(!crow19914ShouldRefreshBuildScreen(
+            0L, "", 0L, "in_progress"))
+        // Strong stage-5 repair: diagnose class, targeted fix.
+        assertEquals("unresolved-reference",
+            crow19914ClassifyBuildFailure(
+                "e: MainActivity.kt:9 Unresolved reference 'Icon'"))
+        val imp = crow19914RepairPatch(
+            "e: app/src/main/java/MainActivity.kt:9:5 " +
+                "Unresolved reference 'Icon'",
+            mapOf("app/src/main/java/MainActivity.kt" to
+                "package x\n\nimport a.B\nclass A"))
+        assertTrue(imp.values.first().contains(
+            "import androidx.compose.material3.Icon"))
+        assertEquals("resource-linking",
+            crow19914ClassifyBuildFailure(
+                "Android resource linking failed: " +
+                    "resource string/app_name not found"))
+        val res = crow19914RepairPatch(
+            "resource linking failed @string/app_name",
+            mapOf("app/src/main/AndroidManifest.xml" to
+                "<manifest/>"))
+        assertTrue(res.keys.any {
+            it.endsWith("crow_missing_strings.xml") })
+        assertEquals("manifest",
+            crow19914ClassifyBuildFailure(
+                "Manifest merger failed: android:exported"))
+        val man = crow19914RepairPatch(
+            "Manifest merger failed android:exported",
+            mapOf("app/src/main/AndroidManifest.xml" to
+                "<manifest><application>" +
+                    "<activity android:name=\".Main\">" +
+                    "</activity></application></manifest>"))
+        assertTrue(man.values.first()
+            .contains("android:exported=\"true\""))
+        assertEquals("dependency",
+            crow19914ClassifyBuildFailure(
+                "Could not resolve all files for configuration"))
+        assertEquals("java-version",
+            crow19914ClassifyBuildFailure(
+                "Unsupported class file major version 65"))
+        // No safe mechanical fix -> empty, ladder takes over.
+        assertTrue(crow19914RepairPatch(
+            "some unknown failure", emptyMap()).isEmpty())
+    }
 }

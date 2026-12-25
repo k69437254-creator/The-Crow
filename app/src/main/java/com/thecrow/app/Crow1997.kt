@@ -7,14 +7,17 @@ package com.thecrow.app
 // never clipped.
 const val CROW1997_BATCH = true
 const val CROW1997_BUTTONS_INSIDE_TOP = true
-const val CROW1997_BUTTON_SIZE_DP = 34
-const val CROW1997_BUTTON_ICON_DP = 18
+const val CROW1997_BUTTON_SIZE_DP = 28
+const val CROW1997_BUTTON_ICON_DP = 15
 const val CROW1997_BUTTONS_TOP_PADDING_DP = 6
 const val CROW1997_BUTTONS_END_PADDING_DP = 8
 
+// 1.99.14 (آرام): «صغرهن شوية وخليهن أعلى المنتصف» —
+// smaller pill, top-centre of the live window.
+const val CROW19914_BUTTONS_TOP_CENTER = true
 fun crow1997ButtonsVisible(insideTop: Boolean,
         sizeDp: Int, iconDp: Int): Boolean =
-    insideTop && sizeDp >= 32 && iconDp >= 16
+    insideTop && sizeDp in 26..30 && iconDp in 14..16
 
 // 1.99.8 (آرام): live window higher, adjacent to the pinned
 // bar, with a clear professional gap — not a small one.
