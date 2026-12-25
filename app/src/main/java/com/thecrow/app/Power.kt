@@ -1623,6 +1623,13 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
                 pushedOk = retry.contains("كوميتاً واحداً")
             }
             if (!pushedOk) break
+            // 1.99.6: applied is recorded only after the real
+            // push landed — never claimed before its evidence.
+            if (usedStrategy == "deepseek-consult")
+                crow1996RecordConsult(store, "$login/$repo",
+                    repairsPushed1993, "applied",
+                    "طُبّقت رقعة DeepSeek ورُفعت: " +
+                        patch.keys.joinToString("، "))
             repairsPushed1993++
             LiveWork.log("يصلح فشل البناء بنفسه",
                 "محاولة $attempt ($usedStrategy) على $login/$repo " +

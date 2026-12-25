@@ -154,11 +154,15 @@ suspend fun crow1993ConsultDeepSeek(store: CrowStore,
     val endpoint = store.azureEndpoint.trim()
         .replace(Regex("\\s+"), "")
     if (key.isBlank() || endpoint.isBlank()) {
+        crow1996RecordConsult(store, repo, failedRepairs,
+            "failed", "عقل الغراب غير مربوط بعد")
         LiveWork.log("استشارة DeepSeek تعذّرت",
             "عقل الغراب غير مربوط بعد؛ أكمل الإصلاح " +
                 "المتصاعد بنفس المستودع دون توقف", "step")
         return emptyMap()
     }
+    crow1996RecordConsult(store, repo, failedRepairs,
+        "attempted", "رسالة واحدة بسبب الفشل الحقيقي من سجل CI")
     LiveWork.log("يراسل DeepSeek بسبب الفشل",
         "فشل الإصلاح الخامس؛ رسالة واحدة بالسبب الحقيقي " +
             "لأخذ الإصلاح الدقيق فقط دون نقاش طويل", "step")
@@ -182,14 +186,21 @@ suspend fun crow1993ConsultDeepSeek(store: CrowStore,
                 "Authorization" to "Bearer $key",
                 "Content-Type" to "application/json"), 120000)
         if (code !in 200..299) {
+            crow1996RecordConsult(store, repo, failedRepairs,
+                "failed", "HTTP $code")
             LiveWork.log("استشارة DeepSeek تعذّرت",
                 "رفض العقل الطلب (HTTP $code)؛ أكمل " +
                     "الإصلاح المتصاعد بنفس المستودع", "step")
             return emptyMap()
         }
         val answer = parseAssistantText(resp).orEmpty()
-        val patch = crow1993ParsePatch(answer, files)
+        // 1.99.6: irrelevant/placeholder patches (build.rs/
+        // proto for an Android app) are rejected whole.
+        val patch = crow1996PatchRelevant(
+            crow1993ParsePatch(answer, files), files, log)
         if (patch.isEmpty()) {
+            crow1996RecordConsult(store, repo, failedRepairs,
+                "rejected", "رد بلا رقعة صالحة ذات صلة بالمستودع وسبب الفشل")
             LiveWork.log("استشارة DeepSeek بلا رقعة صالحة",
                 "الرد لم يحمل إصلاحاً قابلاً للتطبيق؛ أكمل " +
                     "الإصلاح المتصاعد بنفس المستودع", "step")
@@ -200,12 +211,17 @@ suspend fun crow1993ConsultDeepSeek(store: CrowStore,
             crow1993FailureReason(log).take(200),
             "استشر DeepSeek مرة واحدة بالسبب الحقيقي، خذ " +
                 "الإصلاح الدقيق فقط وطبّقه بنفس المستودع")
+        crow1996RecordConsult(store, repo, failedRepairs,
+            "replied", "رقعة ${patch.size} ملفاً: " +
+                patch.keys.joinToString("، "))
         LiveWork.log("أخذ الإصلاح الدقيق من DeepSeek",
             "رقعة ${patch.size} ملفاً: " +
                 patch.keys.joinToString("، ") +
                 " — يذهب يصلحها بنفس المستودع الآن", "step")
         patch
     } catch (e: Throwable) {
+        crow1996RecordConsult(store, repo, failedRepairs,
+            "failed", "تعذّر الاتصال بالعقل")
         LiveWork.log("استشارة DeepSeek تعذّرت",
             "تعذّر الاتصال بالعقل؛ أكمل الإصلاح المتصاعد " +
                 "بنفس المستودع دون توقف", "step")

@@ -1827,3 +1827,11 @@ Unit test `crow194Batch` with آرام's exact DNS message. CI is not proof on h
   لكل خطة فلا يعود الشريط عند إعادة الفتح، والخطة الجديدة التالية تُثبّت عادياً.
 - اختبار وحدة `crow1995Batch`: ظهور الشريط، إخفاؤه للخطة الملغاة، وعودته
   للخطة الجديدة.
+
+## 1.99.6 — DeepSeek consult claims need a real ledger (آرام live video)
+
+آرام: «الوكيل يكذب لم يراسل ديب سيك رغم ادعاءه بذلك مرارا وتكرارا» — repeated claims of messaging DeepSeek, taking/applying its exact fix and committing, with an invented build.rs/proto reply for an Android app, placeholder text and an email claim, while the build still failed at plan stage 5.
+
+Root: the deterministic consult (1.99.3) lived inside the build-repair loop, but side-chat/progress replies while busy had no claim gate, so the model invented consult stories; no durable consult ledger existed to check claims against; patch validation accepted irrelevant new files.
+
+Fix: every real consult is recorded in `memory/deepseek-consults.jsonl` (attempted/replied/rejected/failed/applied, time, repo, failed-repair count, no secrets) and summarised honestly; `applied` is recorded only after the real push lands. Any claim of messaging DeepSeek / taking / applying its fix / committing without a matching ledger phase is blocked in both the main loop (forced honest execution/correction) and side-chat while busy (replaced by real live state + ledger summary). DeepSeek patches are validated against the repo's actual files and failure log; irrelevant (build.rs/.proto with no such files/log) or placeholder patches are rejected whole and never claimed applied. Progress replies derive from real task state only. Test `crow1996Batch` covers آرام's literal claims, honest negation, ledger-phase matching, irrelevant/placeholder rejection and a Flutter variant.

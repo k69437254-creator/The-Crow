@@ -4433,4 +4433,54 @@ class CrowTest {
             "plan-b", "plan-a"))
         assertTrue(!crow1995PinnedBarVisible("", ""))
     }
+    @Test fun crow1996Batch() {
+        // آرام live video: repeated DeepSeek consult claims
+        // with no real consult — build.rs/proto story for an
+        // Android app, placeholder, email claim.
+        val lie = "راسلت ديب سيك وأخذت منه الإصلاح الدقيق " +
+            "وطبّقته وكومّت build.rs"
+        assertTrue(crow1996ClaimsConsult(lie))
+        assertTrue(crow1996ClaimIssue(lie, "") != null)
+        assertTrue(crow1996ClaimIssue(
+            "راسلته على إيميله وأخذت الحل", "") != null)
+        // Honest negation/future is not a claim.
+        assertTrue(!crow1996ClaimsConsult(
+            "ما راسلت ديب سيك بعد؛ سأراسله عند فشل الإصلاح الخامس"))
+        assertTrue(crow1996ClaimIssue(
+            "ما عندي سجل استشارة ديب سيك بعد", "") == null)
+        // Ledger phases prove matching claims only.
+        val attempted = "{\"phase\":\"attempted\"}"
+        val replied = attempted + "\n{\"phase\":\"replied\"}"
+        val applied = replied + "\n{\"phase\":\"applied\"}"
+        assertTrue(crow1996ClaimIssue(
+            "راسلت ديب سيك بسبب الفشل", attempted) == null)
+        assertTrue(crow1996ClaimIssue(
+            "أخذت منه الإصلاح الدقيق", attempted) != null)
+        assertTrue(crow1996ClaimIssue(
+            "أخذت منه الإصلاح الدقيق", replied) == null)
+        assertTrue(crow1996ClaimIssue(
+            "طبّقت إصلاح ديب سيك وكومّت", replied) != null)
+        assertTrue(crow1996ClaimIssue(
+            "طبّقت إصلاح ديب سيك وكومّت", applied) == null)
+        // Irrelevant/placeholder patches rejected whole;
+        // real repo files pass. Unseen variant: Flutter.
+        val files = mapOf(
+            "app/src/main/java/x/MainActivity.kt" to "old",
+            "app/build.gradle.kts" to "plugins {}")
+        val log = "e: MainActivity.kt Unresolved reference"
+        assertTrue(crow1996PatchRelevant(mapOf(
+            "build.rs" to "fn main() {}",
+            "proto/app.proto" to "syntax"), files, log).isEmpty())
+        assertTrue(crow1996PatchRelevant(mapOf(
+            "app/src/main/java/x/MainActivity.kt" to
+                "// placeholder TODO: your-code"), files, log)
+            .isEmpty())
+        assertEquals(1, crow1996PatchRelevant(mapOf(
+            "app/src/main/java/x/MainActivity.kt" to "fixed"),
+            files, log).size)
+        assertEquals(1, crow1996PatchRelevant(mapOf(
+            "pubspec.yaml" to "name: somnia"),
+            mapOf("pubspec.yaml" to "name: old"),
+            "pubspec.yaml error").size)
+    }
 }
