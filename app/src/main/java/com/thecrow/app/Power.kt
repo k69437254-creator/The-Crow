@@ -1157,24 +1157,69 @@ suspend fun buildAndroidApp(store: CrowStore, request: String,
         ?: return "صنعت مشروع تطبيق «$appName» كاملاً متحققاً من اكتماله وأرسلته ZIP (${zip.length() / 1024}KB). " +
             "لبناء APK فعلياً اربط GitHub من الإعدادات واطلب البناء من جديد. " +
             "داخل الهاتف وحده لا يوجد Android SDK/Gradle فلا أدّعي بناءً محلياً وهمياً."
-    // 1.48: آرام's exact requested repo name, never a random substitute
-    // (he asked Youtubecrowmax, got crow-app-72668). Random only unnamed.
-    val requestedRepo = repoNameHint.ifBlank {
-        crow148RequestedRepoName(feature) }
-    val repo = requestedRepo.ifBlank {
-        "crow-app-" + System.currentTimeMillis().toString().takeLast(8) }
+    // 1.92 ONE repo per app task (آرام's screenshot: four repos
+    // for the same e-store). Root: the name was re-invented per
+    // attempt (timestamp suffix, random crow-app-<time> fallback,
+    // a different model hint each retry) and nothing remembered
+    // the task's repo. Now: explicit name آرام gave > durable
+    // registry pin > an existing same-app repo already in the
+    // account (adopted, never a fifth created) > sane first hint
+    // > deterministic canonical. The pin is reserved BEFORE any
+    // creation, so failure/death/retry all continue in it.
+    val explicitRepo192 = crow148RequestedRepoName(feature)
+    val identity192 = crow192IdentityKey(appName, feature,
+        explicitRepo192)
+    val registered192 = crow192RegisteredRepo(store, identity192)
+    var discovered192 = ""
+    if (explicitRepo192.isBlank() && registered192.isBlank()) {
+        try {
+            val (lc, lb) = github.apiRaw("GET",
+                "/user/repos?per_page=100&sort=updated&direction=desc")
+            if (lc == 200) {
+                val arr = org.json.JSONArray(lb)
+                var bestScore = 0
+                for (i in 0 until arr.length()) {
+                    val r = arr.optJSONObject(i) ?: continue
+                    val score = crow192ExistingRepoScore(appName,
+                        feature, r.optString("name"),
+                        r.optString("description"))
+                    // List is most-recent-first; strict > keeps the
+                    // most recently pushed match on ties.
+                    if (score > bestScore) {
+                        bestScore = score
+                        discovered192 = r.optString("name")
+                    }
+                }
+            }
+        } catch (e: Throwable) { /* discovery is best-effort */ }
+    }
+    val repo = crow192ReserveRepo(store, identity192,
+        crow192ResolveRepo(explicitRepo192, registered192,
+            discovered192, repoNameHint,
+            crow192CanonicalRepo(appName, feature, searchKeywords)),
+        appName)
+    if (registered192.isNotBlank() || discovered192.isNotBlank())
+        LiveWork.log("مستودع المهمة نفسه",
+            "أكمل بنفس مستودع هذا التطبيق $login/$repo — " +
+                "لا مستودع جديد لنفس التطبيق", "step")
     val (existCode, _) = github.apiRaw("GET", "/repos/$login/$repo")
     if (existCode != 200) {
         val (createCode, createBody) = github.apiRaw("POST", "/user/repos",
             JSONObject().put("name", repo)
                 .put("description", "$appName — built by الغراب")
                 .put("private", false).put("auto_init", true))
-        if (createCode != 201)
+        // 422 + now-exists = a race/previous attempt already made
+        // it: reuse that same repo, never invent another name.
+        val raceExists = createCode == 422 &&
+            github.apiRaw("GET", "/repos/$login/$repo").first == 200
+        if (createCode != 201 && !raceExists) {
+            crow192MarkRepo(store, identity192, "create_failed")
             return "صنعت مشروع «$appName» وأرسلته ZIP، لكن إنشاء مستودع " +
-                "«$repo» بالاسم الذي طلبه آرام فشل (HTTP $createCode): " +
+                "«$repo» فشل (HTTP $createCode): " +
                 createBody.take(250) +
-                " [تعليمات: لا تنشئ اسماً بديلاً عشوائياً؛ عالج سبب " +
-                "الفشل وكرر بنفس الاسم المطلوب حرفياً.]"
+                " [تعليمات: لا تنشئ اسماً بديلاً؛ عالج سبب " +
+                "الفشل وكرر بنفس المستودع «$repo» حرفياً.]"
+        }
     }
     val (jarCode, jarBytes) = Http.bytes(
         "https://raw.githubusercontent.com/gradle/gradle/v8.9.0/gradle/wrapper/gradle-wrapper.jar")
@@ -1268,7 +1313,9 @@ suspend fun buildAndroidApp(store: CrowStore, request: String,
             watchAndRepair(planned)
         }
     }
-    if (conclusion != "success")
+    if (conclusion != "success") {
+        crow192MarkRepo(store, identity192,
+            if (conclusion.isBlank()) "building" else "build_failed")
         return "المشروع مرفوع إلى https://github.com/$login/$repo والبناء " +
             (if (conclusion.isBlank()) "ما زال يعمل بعد 12 دقيقة"
              else "انتهى بـ$conclusion بعد $attempt محاولة إصلاح ذاتي") +
@@ -1278,6 +1325,8 @@ suspend fun buildAndroidApp(store: CrowStore, request: String,
             "بنفسك الآن من github_actions_log وgithub_build_repair " +
             "وارفع وكرر حتى يخضرّ ويسلّم APK فعلياً؛ ممنوع سؤال " +
             "آرام «أستمر؟» وهو أمرك بالتنفيذ.]"
+    }
+    crow192MarkRepo(store, identity192, "success")
     val (ac, ab) = github.apiRaw("GET", "/repos/$login/$repo/actions/runs/$runId/artifacts")
     val artifacts = if (ac == 200) JSONObject(ab).optJSONArray("artifacts") else null
     if (artifacts == null || artifacts.length() == 0)
@@ -1870,12 +1919,27 @@ suspend fun buildFromArchive(store: CrowStore, archivePath: String,
     val login = github.login()
         ?: return "فككت الأرشيف وفحصته: مشروع $kind فيه $count ملفاً في ${projectRoot.name}/. " +
             "لبنائه اربط GitHub من الإعدادات أولاً، ثم قل «ارفعه واصنع تطبيق» من جديد."
-    val repo = "crow-archive-app-" + System.currentTimeMillis().toString().takeLast(8)
-    val (createCode, createBody) = github.apiRaw("POST", "/user/repos",
-        JSONObject().put("name", repo).put("description", "App built by الغراب from آرام's archive")
-            .put("private", false).put("auto_init", true))
-    if (createCode != 201)
-        return "فحصت المشروع ($kind، $count ملفاً) لكن إنشاء المستودع فشل (HTTP $createCode): ${createBody.take(250)}"
+    // 1.92: same archive retried = same repo (deterministic name
+    // from the archive identity + durable registry pin), never a
+    // fresh timestamped repo per attempt.
+    val archiveIdentity192 = "archive:" + archive.name.lowercase() +
+        ":" + archive.length() + ":" + kind.lowercase()
+    val repo = crow192ReserveRepo(store, archiveIdentity192,
+        crow192ResolveRepo("", crow192RegisteredRepo(store,
+            archiveIdentity192), "", "",
+            crow192ArchiveRepo(archiveIdentity192)),
+        archive.name)
+    val (existCode192, _) = github.apiRaw("GET",
+        "/repos/$login/$repo")
+    if (existCode192 != 200) {
+        val (createCode, createBody) = github.apiRaw("POST", "/user/repos",
+            JSONObject().put("name", repo).put("description", "App built by الغراب from آرام's archive")
+                .put("private", false).put("auto_init", true))
+        val raceExists192 = createCode == 422 &&
+            github.apiRaw("GET", "/repos/$login/$repo").first == 200
+        if (createCode != 201 && !raceExists192)
+            return "فحصت المشروع ($kind، $count ملفاً) لكن إنشاء المستودع «$repo» فشل (HTTP $createCode): ${createBody.take(250)} — كرر بنفس المستودع لا باسم جديد."
+    }
     val filesObj = JSONObject()
     textFiles.forEach { f ->
         filesObj.put(f.relativeTo(projectRoot).path.replace('\\', '/'),

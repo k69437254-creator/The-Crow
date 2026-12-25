@@ -273,13 +273,11 @@ fun crow187Understand(text: String, recentContext: String = "",
     val keywords = cat?.keywords
         ?: crow162SuggestKeywords(source)
             .ifBlank { "android app" }
+    // 1.92: deterministic repo name, NO timestamp suffix — the
+    // suffix made every retry invent a new repo for the same app
+    // (four e-store repos in آرام's screenshot).
     val repo = crow148RequestedRepoName(source).ifBlank {
-        val slug = (cat?.slug ?: keywords.split(" ")
-            .take(2).joinToString("-"))
-            .lowercase().replace(Regex("[^a-z0-9-]"), "")
-            .trim('-').ifBlank { "app" }
-        "crow-$slug-" +
-            (nowMs % 1000000).toString().padStart(6, '0') }
+        crow192CanonicalRepo(appName, source, keywords) }
     val screens = cat?.screens ?: listOf("الرئيسية",
         "التفاصيل", "البحث", "المفضلة", "الإعدادات")
     val features = cat?.features ?: listOf(

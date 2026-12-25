@@ -3534,7 +3534,7 @@ class CrowTest {
             nowMs = 123456L)
         assertEquals("متجر الغراب الإلكتروني", u.appName)
         assertTrue(u.searchKeywords.contains("ecommerce"))
-        assertTrue(u.repoName.startsWith("crow-ecommerce-store-"))
+        assertEquals("crow-ecommerce-store", u.repoName)
         assertTrue(u.feature.contains("السلة"))
         assertTrue(u.feature.contains("قالب جاهز"))
         assertTrue(u.feature.contains("دون سؤال استمرار"))
@@ -3620,6 +3620,86 @@ class CrowTest {
             ignoring = true, askedBefore = false))
         assertFalse(crow190ShouldAskBatteryExemption(
             ignoring = false, askedBefore = true))
+    }
+
+    @Test fun crow192OneRepoPerApp() {
+        assertTrue(CROW192_ONE_REPO_PER_APP)
+        // آرام's screenshot: four repos for the same e-store.
+        // Identity is stable across phrasings/retries/expansions.
+        val k1 = crow192IdentityKey("متجر الغراب الإلكتروني",
+            "هسه اريد تسوي تطبيق متجر الكتروني احترافي")
+        val k2 = crow192IdentityKey("متجر الغراب الإلكتروني",
+            "تطبيق متجر الكتروني\nفهم احترافي من الاسم وحده — " +
+                "الشاشات: الرئيسية،السلة")
+        val k3 = crow192IdentityKey("تطبيق الغراب",
+            "ابحث عن تطبيق متجر جاهز من غيتهوب وجيبه وعدّله")
+        assertEquals(k1, k2)
+        assertEquals(k1, k3)
+        // Canonical name deterministic, no timestamp suffix.
+        assertEquals("crow-ecommerce-store",
+            crow192CanonicalRepo("متجر الغراب الإلكتروني",
+                "تطبيق متجر الكتروني احترافي",
+                "ecommerce store shopping"))
+        assertEquals(
+            crow192CanonicalRepo("متجر الغراب الإلكتروني",
+                "متجر الكتروني", "ecommerce"),
+            crow192CanonicalRepo("متجر الغراب الإلكتروني",
+                "هسه اريد تسوي تطبيق متجر الكتروني احترافي",
+                "ecommerce store"))
+        // Distinct apps keep distinct identities/repos.
+        val clothes = crow192IdentityKey("متجر الغراب الإلكتروني",
+            "تطبيق متجر ملابس")
+        assertTrue(clothes != k1)
+        assertTrue(crow192CanonicalRepo("متجر الغراب الإلكتروني",
+            "تطبيق متجر ملابس", "ecommerce") !=
+            "crow-ecommerce-store")
+        assertTrue(crow192IdentityKey("خرائط الغراب",
+            "خرائط العراق") != k1)
+        // Resolution: explicit > registered > discovered > hint >
+        // canonical; a differing retry hint never wins over the pin.
+        assertEquals("Youtubecrowmax", crow192ResolveRepo(
+            "Youtubecrowmax", "crow-store", "crow-store-app",
+            "other", "crow-ecommerce-store"))
+        assertEquals("crow-store", crow192ResolveRepo(
+            "", "crow-store", "crow-store-app",
+            "crow-ecommerce-store-317531",
+            "crow-ecommerce-store"))
+        assertEquals("crow-store-app", crow192ResolveRepo(
+            "", "", "crow-store-app", "new-name",
+            "crow-ecommerce-store"))
+        assertEquals("my-first-hint", crow192ResolveRepo(
+            "", "", "", "my-first-hint", "crow-ecommerce-store"))
+        // Random/timestamp hints from old attempts are never adopted.
+        assertTrue(crow192IsRandomRepoName("crow-app-54023146"))
+        assertTrue(crow192IsRandomRepoName(
+            "crow-ecommerce-store-317531"))
+        assertFalse(crow192IsRandomRepoName("crow-store"))
+        assertEquals("crow-ecommerce-store", crow192ResolveRepo(
+            "", "", "", "crow-app-54023146",
+            "crow-ecommerce-store"))
+        // Existing same-app repos in the account are recognised
+        // (screenshot descriptions), unrelated ones are not.
+        assertTrue(crow192ExistingRepoScore(
+            "متجر الغراب الإلكتروني", "تطبيق متجر الكتروني",
+            "crow-ecommerce-store-317531",
+            "متجر الغراب الإلكتروني built by — الغراب") >= 35)
+        assertTrue(crow192ExistingRepoScore(
+            "متجر الغراب الإلكتروني", "تطبيق متجر الكتروني",
+            "crow-store",
+            "متجر الغراب - تطبيق متجر إلكتروني محلي offline-first")
+            >= 35)
+        assertEquals(0, crow192ExistingRepoScore(
+            "متجر الغراب الإلكتروني", "تطبيق متجر الكتروني",
+            "The-Crow", "Crow Agent"))
+        assertEquals(0, crow192ExistingRepoScore(
+            "متجر الغراب الإلكتروني", "تطبيق متجر ملابس",
+            "crow-store",
+            "متجر الغراب - تطبيق متجر إلكتروني محلي"))
+        // Same archive -> same repo; different archive -> different.
+        assertEquals(crow192ArchiveRepo("archive:a.zip:10:flutter"),
+            crow192ArchiveRepo("archive:a.zip:10:flutter"))
+        assertTrue(crow192ArchiveRepo("archive:a.zip:10:flutter") !=
+            crow192ArchiveRepo("archive:b.zip:20:flutter"))
     }
 
     @Test fun crow191EditInPlace() {
