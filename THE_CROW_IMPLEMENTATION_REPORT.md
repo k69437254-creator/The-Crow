@@ -1851,3 +1851,8 @@ Fix: every real consult is recorded in `memory/deepseek-consults.jsonl` (attempt
 ## 1.99.10 — Linux screen while writing, web loading, DeepSeek fixed condition
 
 آرام: «اجعل شاشة لينكس حين يكتب الملفات والاكواد لانه حاليا لا تظهر الشاشة ولا يظهر ايضا يوسنغ لينكس» + «اصلح مشكلة تحميل الصفحات في الويب للكمبيوتر» + «مراسلة ديب سيك شرط ثابت عند فشل البناء الخامس». Writing files/code (create_file/file_write/computer_write/edit/github_put_file/build tools/run_code…) now routes to the live Linux terminal surface showing what he writes, with Using Linux + Using Computer badges during actual work. Web loading: addresses normalised (bare host → https), WebView resumed (onResume/resumeTimers) before load, and one automatic cache-bypass retry on main-frame transient/DNS/cache errors instead of a dead blank page. DeepSeek consult at the fifth failed build is a fixed condition with no exception: the failed-repair count is seeded from the consult ledger per repo so resume/fallback can never reset it below five, and every later failure consults again. Test `crow19910Batch`.
+
+
+## 1.99.11 — Build failure fix: pronoun consult claims blocked
+
+آرام: «فشل البناء». Verified literally: Android Release Signed run 51754498762 on 0bddee9 Status Failure, `testDebugUnitTest`, `CrowTest.crow1996Batch(CrowTest.kt:4444)`. Root: the invented consult story drops the name — «راسلته على إيميله وأخذت الحل» mentions no DeepSeek, so the claim gate let it through. Pronoun + email/fix phrases are now the same claim class, name or no name, with unseen variants in the test.

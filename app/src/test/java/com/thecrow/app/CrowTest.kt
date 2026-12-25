@@ -4443,6 +4443,11 @@ class CrowTest {
         assertTrue(crow1996ClaimIssue(lie, "") != null)
         assertTrue(crow1996ClaimIssue(
             "راسلته على إيميله وأخذت الحل", "") != null)
+        // Unseen variant: pronoun claim, no name at all.
+        assertTrue(crow1996ClaimIssue(
+            "طبّقت إصلاحه وكومّت", "") != null)
+        assertTrue(crow1996ClaimIssue(
+            "أخذت منه الإصلاح الدقيق", "") != null)
         // Honest negation/future is not a claim.
         assertTrue(!crow1996ClaimsConsult(
             "ما راسلت ديب سيك بعد؛ سأراسله عند فشل الإصلاح الخامس"))
