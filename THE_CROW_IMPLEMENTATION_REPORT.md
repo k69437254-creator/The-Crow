@@ -2111,3 +2111,8 @@ prompt notes carry the new rule not the old fifth.
 - آرام قال «فشل مرة ثانية» 2026-12-25 22:19 Asia/Baghdad عن رأس 6fde58f (1.99.43)، وأمر «اصلحه وراقبه ان فشل». الفشل مؤكد حرفياً: Android #282 تشغيل 51834625898 Status Failure، testDebugUnitTest، اختبارا crow19941Batch عند CrowTest.kt:5507 وcrow145DesignSkillsAndQualityGate عند 1728 — كلاهما بوابة جودة قالب تحميل يوتيوب.
 - الجذر: قالب يوتيوب وقشرة التنقل بلا عمل فني حقيقي (لا ImageView ولا elevation/shadow)، فإشارات التصميم/الفخامة على حد السكين لقاعدة بلا أعمالها الخاصة.
 - الإصلاح: قالب يوتيوب صار يحمل بطولة فنية ImageView بأيقونة مرسومة وخلفية art وelevation، وقشرة CrowNav حالة فارغة بـImageView وelevation، وتأكيدا البوابة يحملان نص الحكم نفسه رسالةً للتشخيص. بنفس مفتاح التوقيع، دون Release.
+
+## 1.99.45 (versionCode 160) — إصلاح فشل 1.99.44 (2026-12-25)
+- آرام قال «فشل» 2026-12-25 22:30 Asia/Baghdad. الفشل مؤكد حرفياً: Android #283 تشغيل 51836400623 Status Failure، testDebugUnitTest، اختبارا crow19941Batch عند CrowTest.kt:5511 وcrow145DesignSkillsAndQualityGate عند 1730، ورسالة الحكم: «files ليست JSON صالحة: null».
+- الجذر: كتلة try في بوابة الجودة تشمل الإصلاح والبوابات كلها، فأي استثناء برسالة null (انهيار regex حذف النصوص crow19940CodeOnly على مصدر قالب كبير) يُسمّى خطأ JSON زوراً.
+- الإصلاح: crow19940CodeOnly صار ماسحاً خطياً بلا regex، وخطأ البوابة يُبلَّغ باسمه الحقيقي (نوع الاستثناء) لا «JSON غير صالحة»، مع اختبار انحدار بنص 200 ألف حرف. بنفس مفتاح التوقيع، دون Release.

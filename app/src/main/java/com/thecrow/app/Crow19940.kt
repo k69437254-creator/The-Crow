@@ -17,12 +17,42 @@ const val CROW19940_BATCH = true
 
 /** Code with string literals and comments removed: capability
  *  must exist as code, never as seed/label words. Pure. */
-fun crow19940CodeOnly(src: String): String = src
-    .replace(Regex("\"\"\"[\\s\\S]*?\"\"\""), "\"\"")
-    .replace(Regex("\"(?:\\\\.|[^\"\\\\])*\""), "\"\"")
-    .replace(Regex("'(?:\\\\.|[^'\\\\])*'"), "''")
-    .replace(Regex("//[^\\n]*"), "")
-    .replace(Regex("/\\*[\\s\\S]*?\\*/"), "")
+fun crow19940CodeOnly(src: String): String {
+    // Linear scanner, never regex: the old regex version
+    // stack-overflowed (message null) on a large template
+    // source and the gate mislabelled it invalid JSON.
+    val out = StringBuilder(src.length)
+    var i = 0
+    val n = src.length
+    while (i < n) {
+        val c = src[i]
+        when {
+            src.startsWith("\"\"\"", i) -> {
+                val end = src.indexOf("\"\"\"", i + 3)
+                out.append("\"\"")
+                i = if (end < 0) n else end + 3
+            }
+            c == '"' || c == '\'' -> {
+                out.append(c).append(c)
+                i++
+                while (i < n && src[i] != c && src[i] != '\n') {
+                    if (src[i] == '\\' && i + 1 < n) i++
+                    i++
+                }
+                if (i < n && src[i] == c) i++
+            }
+            c == '/' && i + 1 < n && src[i + 1] == '/' -> {
+                while (i < n && src[i] != '\n') i++
+            }
+            c == '/' && i + 1 < n && src[i + 1] == '*' -> {
+                val end = src.indexOf("*/", i + 2)
+                i = if (end < 0) n else end + 2
+            }
+            else -> { out.append(c); i++ }
+        }
+    }
+    return out.toString()
+}
 
 private fun c19940Src(files: Map<String, String>): String =
     files.filterKeys {

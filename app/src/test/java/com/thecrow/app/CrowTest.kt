@@ -5532,5 +5532,15 @@ class CrowTest {
         assertTrue(ytMain.contains("elevation"))
         assertTrue(nav.contains("ImageView"))
         assertTrue(nav.contains("elevation"))
+
+        // 1.99.45: code-only stripping is a linear scanner;
+        // a huge string literal must never stack-overflow
+        // the gate (old regex died with message null and
+        // was mislabelled invalid JSON).
+        val huge = "val x = \"" + "أ".repeat(200000) +
+            "\"\nval y = VideoView() // تعليق\n"
+        val stripped = crow19940CodeOnly(huge)
+        assertTrue(stripped.contains("VideoView"))
+        assertFalse(stripped.contains("أأأ"))
     }
 }
