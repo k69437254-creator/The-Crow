@@ -3655,8 +3655,9 @@ class CrowTest {
             "crow-ecommerce-store")
         assertTrue(crow192IdentityKey("خرائط الغراب",
             "خرائط العراق") != k1)
-        // Resolution: explicit > registered > discovered > hint >
-        // canonical; a differing retry hint never wins over the pin.
+        // Resolution: explicit > registered > discovered >
+        // canonical. 1.94 (آرام: «سوى مستودعين !!»): a model hint
+        // is never adopted — each retry hints a different name.
         assertEquals("Youtubecrowmax", crow192ResolveRepo(
             "Youtubecrowmax", "crow-store", "crow-store-app",
             "other", "crow-ecommerce-store"))
@@ -3667,7 +3668,7 @@ class CrowTest {
         assertEquals("crow-store-app", crow192ResolveRepo(
             "", "", "crow-store-app", "new-name",
             "crow-ecommerce-store"))
-        assertEquals("my-first-hint", crow192ResolveRepo(
+        assertEquals("crow-ecommerce-store", crow192ResolveRepo(
             "", "", "", "my-first-hint", "crow-ecommerce-store"))
         // Random/timestamp hints from old attempts are never adopted.
         assertTrue(crow192IsRandomRepoName("crow-app-54023146"))
