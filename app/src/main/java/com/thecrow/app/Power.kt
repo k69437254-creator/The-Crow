@@ -735,6 +735,7 @@ private fun youtubeDownloaderActivity(name: String): String = """
     import android.widget.ArrayAdapter
     import android.widget.Button
     import android.widget.EditText
+    import android.widget.ImageView
     import android.widget.LinearLayout
     import android.widget.ProgressBar
     import android.widget.ScrollView
@@ -758,6 +759,14 @@ private fun youtubeDownloaderActivity(name: String): String = """
                 orientation = LinearLayout.VERTICAL
                 setBackgroundColor(CrowDesign.bg); setPadding(36, 48, 36, 36)
             }
+            root.addView(ImageView(this).apply {
+                setImageDrawable(CrowDesign.iconDrawable("spark", 140))
+                scaleType = ImageView.ScaleType.CENTER
+                background = CrowDesign.art(7)
+                elevation = 12f
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, 280)
+            })
             root.addView(TextView(this).apply {
                 text = "$name"; textSize = 30f
                 setTextColor(CrowDesign.accent); gravity = Gravity.CENTER

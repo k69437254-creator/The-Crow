@@ -1725,8 +1725,9 @@ class CrowTest {
         assertTrue(yt.keys.any { it.endsWith("CrowDesign.kt") })
         assertTrue(yt.values.joinToString("\n").contains("supportsRtl"))
         val filesJson = org.json.JSONObject(yt).toString()
-        assertTrue(crow145AppQualityGate("تحميل يوتيوب", filesJson)
-            .contains("اجتاز"))
+        val ytVerdict = crow145AppQualityGate("تحميل يوتيوب",
+            filesJson)
+        assertTrue(ytVerdict, ytVerdict.contains("اجتاز"))
         assertTrue(crow145AppQualityGate("تطبيق غامض",
             org.json.JSONObject(androidProjectFiles("X", "غامض")).toString())
             .contains("اجتاز"))
@@ -5504,10 +5505,10 @@ class CrowTest {
             crow193QualityProblems(cinema, "تطبيق سينما") +
             crow19940Problems("تطبيق سينما", cinema)
         assertTrue(cinemaAll.toString(), cinemaAll.isEmpty())
-        assertTrue(crow145AppQualityGate("تحميل يوتيوب",
+        val ytVerdict41 = crow145AppQualityGate("تحميل يوتيوب",
             org.json.JSONObject(androidProjectFiles(
-                "CrowTube", "تحميل فيديوهات يوتيوب"))
-                .toString()).contains("اجتاز"))
+                "CrowTube", "تحميل فيديوهات يوتيوب")).toString())
+        assertTrue(ytVerdict41, ytVerdict41.contains("اجتاز"))
         assertTrue(crow145AppQualityGate("تطبيق غامض",
             org.json.JSONObject(androidProjectFiles(
                 "X", "غامض")).toString()).contains("اجتاز"))
@@ -5520,5 +5521,16 @@ class CrowTest {
             .findAll(nav).count() >= 3)
         assertTrue(nav.contains("iconDrawable(\"home\"") ||
             nav.contains("screenIcons"))
+        // 1.99.44: YouTube template + nav shell carry real
+        // artwork (ImageView + elevation/shadow + drawn icon),
+        // so design/luxury image signals never sit on a knife
+        // edge for a base with no artwork of its own.
+        val ytFiles = androidProjectFiles("CrowTube",
+            "تحميل فيديوهات يوتيوب")
+        val ytMain = ytFiles.values.joinToString("\n")
+        assertTrue(ytMain.contains("ImageView"))
+        assertTrue(ytMain.contains("elevation"))
+        assertTrue(nav.contains("ImageView"))
+        assertTrue(nav.contains("elevation"))
     }
 }

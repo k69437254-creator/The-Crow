@@ -105,6 +105,7 @@ fun crow197NavShellKt(packageName: String,
     import android.widget.Button
     import android.widget.EditText
     import android.widget.FrameLayout
+    import android.widget.ImageView
     import android.widget.LinearLayout
     import android.widget.ScrollView
     import android.widget.TextView
@@ -328,11 +329,12 @@ fun crow197NavShellKt(packageName: String,
                         background = navCard()
                         setPadding(40, 56, 40, 56)
                         gravity = Gravity.CENTER }
-                    empty.addView(label(ctx, "", 38f, gold, true)
-                        .apply { gravity = Gravity.CENTER
-                            setCompoundDrawablesWithIntrinsicBounds(
-                                iconDrawable("spark", 110),
-                                null, null, null) })
+                    empty.addView(ImageView(ctx).apply {
+                        setImageDrawable(iconDrawable("spark", 110))
+                        scaleType = ImageView.ScaleType.CENTER
+                        elevation = 10f
+                        layoutParams = LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.MATCH_PARENT, 180) })
                     empty.addView(label(ctx,
                         "لا عناصر بعد — سجلّك يظهر هنا",
                         17f, text, true)
