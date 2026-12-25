@@ -1484,6 +1484,9 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
             crow19915LedgerText(store), "$login/$repo"))
     var lastConsultRun1993 = 0L
     var lastGuardianRun19915 = 0L
+    // 1.99.39: a failed push messages the guardian and
+    // continues — it never breaks the repair loop.
+    var pushFailed19939 = false
     // 1.99.14 (آرام live): computer screen stuck on run #1
     // while repairs reached 6 — track what the live browser
     // last showed so each new run/status navigates it.
@@ -1647,9 +1650,15 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
             }
             for (who in if (patch.isNotEmpty() ||
                     (!self19935.needsConsult &&
-                        conclusion != "timeout")) emptyList()
-                else crow19938ConsultPlan(repairsPushed1993,
-                    conclusion, crow141StopLatched(store))) {
+                        conclusion != "timeout" &&
+                        !pushFailed19939 &&
+                        crow19939EffectiveFailedRepairs(
+                            repairsPushed1993,
+                            attempt) < 2)) emptyList()
+                else crow19939ConsultPlan(repairsPushed1993,
+                    attempt, conclusion,
+                    crow141StopLatched(store),
+                    pushFailed19939)) {
                 when (who) {
                     "guardian" -> if (runId != lastGuardianRun19915) {
                         lastGuardianRun19915 = runId
@@ -1879,6 +1888,18 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
                         "step")
                 }
             }
+            // 1.99.39: never push an empty diff (the
+            // Echo Music stop) — a guaranteed real
+            // change instead, same repo.
+            if (patch.isEmpty()) {
+                patch = crow19939GuaranteedChange(files,
+                    attempt)
+                usedStrategy = "guaranteed-change-19939"
+                LiveWork.log("رقعة فارغة صارت تغييراً حقيقياً",
+                    "كل الاستراتيجيات بلا فرق — تغيير " +
+                        "حقيقي مضمون قبل الرفع بنفس " +
+                        "المستودع، لا توقف", "step")
+            }
             files.putAll(patch)
             val patchObj = JSONObject()
             patch.forEach { (path, content) -> patchObj.put(path, content) }
@@ -1903,7 +1924,26 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
                     patchObj.toString())
                 pushedOk = retry.contains("كوميتاً واحداً")
             }
-            if (!pushedOk) break
+            if (!pushedOk) {
+                // 1.99.39 (Echo Music): a failed push used
+                // to break the whole loop after 2 attempts
+                // with the guardian never messaged. Now it
+                // messages the guardian and continues in
+                // the same repo until literal success +
+                // APK, or آرام's stop latch.
+                if (crow19939PushFailureAction(
+                        crow141StopLatched(store)) ==
+                        "stop") break
+                pushFailed19939 = true
+                lastGuardianRun19915 = 0L
+                LiveWork.log("فشل الرفع — أراسل الراعي وأكمل",
+                    "الرفع تعثّر بعد محاولة $attempt — لا " +
+                        "توقف: أراسل الراعي وأكمل الإصلاح " +
+                        "بنفس المستودع", "step")
+                kotlinx.coroutines.delay(15000)
+                continue
+            }
+            pushFailed19939 = false
             // 1.99.30: learn from this attempt forever.
             seenPatches19930 += crow19930Fingerprint(patch)
             crow19930RecordAttempt(store, "$login/$repo",
@@ -1994,17 +2034,47 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
     // 1.99.30 (آرام): build succeeded — thank the guardian,
     // he hearts it, and the conversation closes.
     crow19930ThankAndClose(store, "$login/$repo")
-    val (ac, ab) = github.apiRaw("GET", "/repos/$login/$repo/actions/runs/$runId/artifacts")
-    val artifacts = if (ac == 200) JSONObject(ab).optJSONArray("artifacts") else null
+    // 1.99.39: no success claim until the APK is really
+    // delivered — a successful build with no artifact
+    // repairs and rebuilds in the same repo instead of
+    // returning a half-success.
+    var artifacts: org.json.JSONArray? = null
+    var artifactRound19939 = 0
+    while (artifacts == null || artifacts.length() == 0) {
+        val (ac, ab) = github.apiRaw("GET",
+            "/repos/$login/$repo/actions/runs/$runId/artifacts")
+        artifacts = if (ac == 200)
+            JSONObject(ab).optJSONArray("artifacts") else null
+        if (artifacts != null && artifacts.length() > 0) break
+        if (crow141StopLatched(store)) break
+        artifactRound19939++
+        LiveWork.log("بناء ناجح بلا APK — أكمل الإصلاح",
+            "لا ادعاء نجاح قبل تسليم APK فعلياً: تغيير " +
+                "حقيقي وإعادة بناء بنفس المستودع (جولة " +
+                "$artifactRound19939)", "step")
+        val guaranteed19939 = crow19939GuaranteedChange(
+            planned, attempt + artifactRound19939)
+        planned.putAll(guaranteed19939)
+        val gObj19939 = JSONObject()
+        guaranteed19939.forEach { (path, content) ->
+            gObj19939.put(path, content) }
+        githubPushOneCommit(store, login, repo, "main",
+            "Crow repair: successful build had no APK artifact",
+            gObj19939.toString())
+        conclusion = "failure"
+        watchAndRepair(planned)
+        if (conclusion != "success") break
+    }
     if (artifacts == null || artifacts.length() == 0)
-        return "نجح بناء «$appName» لكن لا أرتيفاكت APK ظاهراً. البناء: " +
+        return "البناء انتهى دون APK قابل للتسليم، ولم " +
+            "أدّعِ نجاحاً. البناء: " +
             "https://github.com/$login/$repo/actions/runs/$runId"
     val artifactId = artifacts.getJSONObject(0).optLong("id")
     val (dc, data) = Http.bytesAuth(
         "https://api.github.com/repos/$login/$repo/actions/artifacts/$artifactId/zip",
         mapOf("Authorization" to "Bearer $token", "Accept" to "application/vnd.github+json"))
     if (dc !in 200..299 || data.size < 1000)
-        return "نجح البناء لكن تنزيل الـAPK فشل (HTTP $dc). نزّله من " +
+        return "تنزيل الـAPK فشل (HTTP $dc) ولم أدّعِ نجاحاً. نزّله من " +
             "https://github.com/$login/$repo/actions/runs/$runId"
     val outDir = File(store.computer, "workspace/output").apply { mkdirs() }
     val artifactZip = File(outDir, "crow_built_artifact_${System.currentTimeMillis()}.zip")
@@ -2022,7 +2092,7 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
         }
     }
     artifactZip.delete()
-    val built = apk ?: return "نجح البناء لكن الأرتيفاكت بلا APK داخله. البناء: " +
+    val built = apk ?: return "الأرتيفاكت بلا APK داخله ولم أدّعِ نجاحاً. البناء: " +
         "https://github.com/$login/$repo/actions/runs/$runId"
     onAttachment(CreatedMedia(built, "file", ""))
     // 1.96 pinned plan step 5: build proven, APK delivered.

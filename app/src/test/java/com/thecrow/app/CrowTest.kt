@@ -5299,4 +5299,57 @@ class CrowTest {
             .contains("بدل الانتظار الصامت"))
         assertTrue(crow19938PromptNote().contains("المهلة"))
     }
+
+    @Test fun crow19939Batch() {
+        // آرام live (Echo Music): stopped after 2 repair
+        // attempts, guardian never messaged, stage 5 left.
+        assertTrue(CROW19939_BATCH)
+        // Attempt 2 itself opens the guardian gate even
+        // when only one repair was pushed so far.
+        assertEquals(2, crow19939EffectiveFailedRepairs(1, 2))
+        assertTrue(crow19939ConsultPlan(0, 1, "failure",
+            false).isEmpty())
+        assertEquals(listOf("guardian"),
+            crow19939ConsultPlan(1, 2, "failure", false))
+        assertEquals(listOf("guardian"),
+            crow19939ConsultPlan(2, 3, "failure", false))
+        assertEquals(listOf("guardian", "deepseek"),
+            crow19939ConsultPlan(9, 10, "failure", false))
+        // A failed push messages the guardian at any count
+        // and continues — never breaks the loop.
+        assertEquals(listOf("guardian"),
+            crow19939ConsultPlan(0, 1, "failure", false,
+                pushFailed = true))
+        assertEquals("consult-guardian-and-continue",
+            crow19939PushFailureAction(false))
+        assertEquals("stop", crow19939PushFailureAction(true))
+        assertTrue(crow19939ConsultPlan(5, 5, "failure",
+            true).isEmpty())
+        // No ceiling: attempt 2, 22, 500 all keep going;
+        // success needs the APK actually delivered.
+        assertTrue(crow19939ShouldKeepRepairing("failure",
+            false, false))
+        assertTrue(crow19939ShouldKeepRepairing("success",
+            false, false))
+        assertFalse(crow19939ShouldKeepRepairing("success",
+            true, false))
+        assertFalse(crow19939ShouldKeepRepairing("failure",
+            false, true))
+        // Empty patch becomes a guaranteed real change.
+        val files = mapOf(
+            "app/build.gradle.kts" to
+                "android { versionCode = 7 }",
+            "gradle.properties" to "org.gradle.jvmargs=-Xmx2g\n")
+        val bumped = crow19939GuaranteedChange(files, 2)
+        assertTrue(bumped.getValue("app/build.gradle.kts")
+            .contains("versionCode = 8"))
+        val stamped = crow19939GuaranteedChange(
+            mapOf("gradle.properties" to "a=b\n"), 3)
+        assertTrue(stamped.getValue("gradle.properties")
+            .contains("crow.repair.attempt=3"))
+        assertTrue(crow19939PromptNote()
+            .contains("لا توقف بعد محاولتين"))
+        assertTrue(crow19939PromptNote()
+            .contains("تسليم APK"))
+    }
 }
