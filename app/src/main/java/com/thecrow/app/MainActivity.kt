@@ -422,8 +422,8 @@ fun CrowApp() {
                 messages.add(Msg("crow",
                     "تعثّرت إحدى مراحل المشروع: " +
                         reason.take(300) +
-                        "\nالمراحل المتبقية: " +
-                        plan.remaining().joinToString("، ") + ".",
+                        "\n" + crow199RemainingText(
+                            plan.remaining()) + ".",
                     quote = planText.take(600),
                     quoteRole = "crow"))
                 persist()
@@ -1075,10 +1075,8 @@ fun CrowApp() {
                     lastSelfResume160 = System.currentTimeMillis()
                     workJob?.cancel(); workJob = null
                     busy = false; activities.clear()
-                    messages.add(Msg("crow",
-                        "توقفت لحظة وسط مهمتك يا آرام فاستأنفتها " +
-                        "بنفسي من حيث وقفت، وأكمل حتى النتيجة."))
-                    persist()
+                    // 1.99: internal resume stays hidden —
+                    // no visible bubble (آرام live).
                     input = crow189ResumeText(saved160, stall = true)
                     send(internalSystem = true)
                 }
@@ -1103,9 +1101,9 @@ fun CrowApp() {
                 if (crow142ShouldSendStatus(note,
                         messages.filter { it.role != "user" }
                             .map { it.text })) {
-                    messages.add(Msg("crow", note)); persist()
-                    CrowNotify.done(ctx,
-                        "مهمتك ما زالت جارية يا آرام، أكمل وأبلغك بالنتيجة.")
+                    // 1.99: he stays working permanently;
+                    // stall narration is internal, no bubble.
+                    LiveWork.log("المهمة جارية", note, "step")
                 }
             }
         }
@@ -1123,10 +1121,7 @@ fun CrowApp() {
             pending194.contains("build_android_app")) {
             lastBuildResume194 = store.checkpointAt
             store.clearCheckpoint()
-            messages.add(Msg("crow",
-                "رجعت الشبكة يا آرام، فاستأنفت بناء تطبيقك " +
-                "المحفوظ بنفس المستودع حتى ينجح ويسلّم APK."))
-            persist()
+            // 1.99: hidden internal resume, no bubble.
             input = crow189ResumeText(pending194, stall = false)
             send(internalSystem = true)
         }
@@ -1146,10 +1141,7 @@ fun CrowApp() {
             maxOf(store.checkpointAt, store.openTaskProgressAt)
         if (saved.isNotBlank() && age in 1..(24 * 60 * 60 * 1000L) && !busy) {
             store.clearCheckpoint()
-            messages.add(Msg("crow",
-                "رجع الاتصال/فتحت التطبيق، فاستأنفت مهمتك المحفوظة بكمبيوتري " +
-                "تلقائياً من حيث توقفت دون إعادة من الصفر: «${saved.take(160)}»"))
-            persist()
+            // 1.99: hidden internal resume, no fake bubble.
             CrowNotify.done(ctx, "استأنفت مهمتك المحفوظة تلقائياً يا آرام.")
             input = crow189ResumeText(saved, stall = false)
             send(internalSystem = true)
@@ -1275,6 +1267,41 @@ fun CrowApp() {
                                                 Color(0xFF5DB9E8)
                                             else -> Color(0xFFFF5C74) }
                                         Row(Modifier
+                                            .clickable {
+                                                // 1.99: tap a Using
+                                                // badge = show the
+                                                // exact current
+                                                // screen; tap again
+                                                // = hide, not close.
+                                                val app199 =
+                                                    crow199BadgeApp(
+                                                        label,
+                                                        LiveWork
+                                                            .activeSurface
+                                                            .value,
+                                                        CrowPresence
+                                                            .popupApp
+                                                            .value,
+                                                        CrowDesktopState
+                                                            .openApp
+                                                            .value)
+                                                if (crow199BadgeToggle(
+                                                        splitOpen,
+                                                        CrowPresence
+                                                            .popupApp
+                                                            .value,
+                                                        app199) ==
+                                                    "hide") {
+                                                    splitOpen = false
+                                                    CrowPresence
+                                                        .hideByBadge()
+                                                } else {
+                                                    CrowPresence
+                                                        .showByBadge(
+                                                            app199)
+                                                    splitOpen = true
+                                                }
+                                            }
                                             .shadow(6.dp,
                                                 RoundedCornerShape(999.dp),
                                                 ambientColor = Blood
@@ -4509,9 +4536,12 @@ fun CapabilitiesCard(store: CrowStore, busy: Boolean, onClose: () -> Unit) {
                     else -> "يُثبّت تلقائياً عند أول أمر"
                 }, linuxInstalled || LiveWork.linuxActive.value, 2)
             Crow175CapRow(Icons.Filled.Computer, "المتصفح الحي",
-                if (CrowBrowser.url.value.isNotBlank()) CrowBrowser.url.value
-                else "جاهز — يفتح المواقع ويضغط ويسجّل دخوله بنفسه",
-                CrowBrowser.url.value.isNotBlank(), 3)
+                crow199LiveBrowserDetail(busy,
+                    LiveWork.activeSurface.value,
+                    CrowPresence.liveLabel.value,
+                    LiveWork.currentTitle.value,
+                    CrowBrowser.url.value),
+                busy || CrowBrowser.url.value.isNotBlank(), 3)
             Crow175CapRow(Icons.Filled.Code, "GitHub",
                 if (store.githubLogin.isNotBlank()) "مرتبط بحساب ${store.githubLogin}"
                 else "غير مرتبط بعد (من الإعدادات)", store.githubLogin.isNotBlank(), 4)
@@ -4540,13 +4570,13 @@ fun CapabilitiesCard(store: CrowStore, busy: Boolean, onClose: () -> Unit) {
                 Icons.Filled.Search to "بحث عميق بالويب",
                 Icons.Filled.Language to "تصفح حي وماوس حقيقي",
                 Icons.Filled.Terminal to "لينكس وتثبيت أدوات",
-                Icons.Filled.Code to "برمجة وGitHub ورفع",
-                Icons.Filled.Shield to "VPN بتحقق IP",
-                Icons.Filled.Public to "Tor مدمج بلا Orbot",
+                Icons.Filled.Code to "برمجة ورفع GitHub",
+                Icons.Filled.Shield to "VPN مع تحقق العنوان",
+                Icons.Filled.Public to "متصفح Tor المدمج",
                 Icons.Filled.Image to "توليد صور",
                 Icons.Filled.Movie to "توليد فيديو",
                 Icons.Filled.Mic to "صوت ورسائل صوتية",
-                Icons.Filled.ViewInAr to "نماذج 3D تفاعلية",
+                Icons.Filled.ViewInAr to "نماذج ثلاثية الأبعاد",
                 Icons.Filled.Folder to "ملفات وتحليل مرفقات",
                 Icons.Filled.Security to "فحص أمني مصرّح",
                 Icons.Filled.Schedule to "جدولة وتذكير وتنفيذ",

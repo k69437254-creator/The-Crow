@@ -91,8 +91,10 @@ fun crow160ShouldSelfResume(busy: Boolean, jobActive: Boolean,
                             stopLatched: Boolean): Boolean {
     if (!busy || stopLatched) return false
     if (now - lastResumeAt < 300_000L) return false
-    if (!jobActive) return true
-    return lastProgressAt > 0 && now - lastProgressAt >= 300_000L
+    // 1.99 (آرام: «لازم يبقى شغال بشكل دائم»): an active job
+    // is never cancelled mid-task for slow progress (long
+    // build polling is real work); only a dead turn resumes.
+    return !jobActive
 }
 
 fun crow160PromptNote(): String =

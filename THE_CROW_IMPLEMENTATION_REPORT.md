@@ -1747,3 +1747,22 @@ Unit test `crow194Batch` with آرام's exact DNS message. CI is not proof on h
 - Using Linux/VPN/Tor badges fixed at the source (CrowLinux.shell/status, session badge survives task starts) plus Using Computer badge during real computer use, all under his name.
 - Generated-app build repair: 12 escalating attempts (log patch with each new log, proven templates, rich workspace, rerun-failed-jobs), only runs matching the latest pushed head SHA count — never stops after two attempts, same repo until green/APK.
 - Test crow198Batch covers آرام's Somnia scenario, an unseen shop variant, licence detection, reference-only brief, badges, and repair strategies.
+
+## 1.99.0 (versionCode 115) — 2026-12-25
+- Pinned plan remaining wording unambiguous: «بقيت مرحلة واحدة: 5»
+  (count + stage numbers), fixing «أنجزت 4 من 5 — المتبقي: 5».
+- Every Using badge (Computer/Linux/VPN/Tor) is tappable: opens the
+  exact screen Crow is working on now; tapping again hides it from
+  the chat without closing it for good (hiddenByBadge — work and
+  session keep running, surface updates behind the scenes).
+- Capability tiles/rows bidi-isolate Latin runs so mixed labels
+  read in order; clearer labels (برمجة ورفع GitHub، متصفح Tor
+  المدمج، نماذج ثلاثية الأبعاد).
+- Live browser row shows Crow's real current step while busy on
+  another surface, never a stale Spotify page; real steps stream
+  into the terminal window while it is the live surface.
+- Internal resume stays hidden (no «توقفت لحظة وسط مهمتك» bubble,
+  old ones filtered on load); an active job is never cancelled
+  mid-task for slow progress. Honest limit: force-stop/aggressive
+  battery restrictions can still stop background work.
+- Test crow199Batch covers آرام's exact screenshots and variants.

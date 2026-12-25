@@ -4156,7 +4156,7 @@ class CrowTest {
         val text = crow196PlanText(plan)
         assertTrue(crow197PlanTextClean(text))
         assertTrue(text.contains("✓ 1. إنشاء مستودع المشروع"))
-        assertTrue(text.contains("المراحل المتبقية: 2، 3، 4، 5"))
+        assertTrue(text.contains("المراحل المتبقية (4): 2، 3، 4، 5"))
         val reply = crow196StepReply(plan, 1)
         assertTrue(crow197PlanTextClean(reply))
         assertTrue(reply.contains("اكتملت المرحلة 1"))
@@ -4256,5 +4256,66 @@ class CrowTest {
         assertTrue(strategies.contains("workspace-rich"))
         assertTrue(strategies.contains("rerun-failed"))
         assertTrue(strategies.count { it == "log-patch" } >= 3)
+    }
+
+    @Test fun crow199Batch() {
+        // 1) آرام's pinned bar: 4 of 5 done, remaining is ONE
+        // stage numbered 5 — never read as five remaining.
+        val plan = Crow196Plan("p199", "اصنع تطبيق تفسير أحلام فخم",
+            "Somnia")
+        for (n in 1..4) plan.complete(n, "دليل $n")
+        assertEquals("بقيت مرحلة واحدة: 5",
+            crow199RemainingText(plan.remaining()))
+        assertTrue(crow196PlanText(plan)
+            .contains("بقيت مرحلة واحدة: 5"))
+        assertEquals("بقيت مرحلتان: 4، 5",
+            crow199RemainingText(listOf(4, 5)))
+        assertEquals("المراحل المتبقية (3): 3، 4، 5",
+            crow199RemainingText(listOf(3, 4, 5)))
+        // 2/3) Every Using badge opens its exact current
+        // screen; tapping again hides, never closes for good.
+        assertEquals("terminal", crow199BadgeApp(
+            "الغراب يستعمل الكمبيوتر", "terminal", "browser", ""))
+        assertEquals("browser", crow199BadgeApp(
+            "الغراب يستعمل الكمبيوتر", "browser", "", ""))
+        assertEquals("terminal", crow199BadgeApp(
+            "الغراب يستعمل لينكس", "", "", ""))
+        assertEquals("vpn", crow199BadgeApp(
+            "الغراب يستعمل VPN — ألمانيا", "", "", ""))
+        assertEquals("tor", crow199BadgeApp(
+            "الغراب يستعمل Tor", "", "", ""))
+        assertEquals("hide", crow199BadgeToggle(
+            true, "terminal", "terminal"))
+        assertEquals("show", crow199BadgeToggle(
+            true, "browser", "terminal"))
+        assertEquals("show", crow199BadgeToggle(
+            false, "terminal", "terminal"))
+        // 4) Scattered tile labels stay in reading order.
+        val label = crow199BidiLabel("برمجة ورفع GitHub")
+        assertTrue(label.contains("\u2066GitHub\u2069"))
+        assertTrue(label.startsWith("برمجة ورفع "))
+        assertTrue(crow199BidiLabel("مهارات تُثبّت من GitHub")
+            .contains("\u2066GitHub\u2069"))
+        // 5) Busy on GitHub/terminal: real current step, never
+        // the stale Spotify page from earlier.
+        val detail = crow199LiveBrowserDetail(true, "terminal",
+            "يرفع المشروع على GitHub", "بناء التطبيق",
+            "https://open.spotify.com/track/x")
+        assertTrue(detail.contains("يرفع المشروع"))
+        assertTrue(!detail.contains("spotify"))
+        assertEquals("https://github.com/x/y",
+            crow199LiveBrowserDetail(true, "browser", "", "",
+                "https://github.com/x/y"))
+        // 6) Internal resume narration is hidden; an active
+        // job is never cancelled for slow progress.
+        assertTrue(crow199IsHiddenResume(
+            "توقفت لحظة وسط مهمتك يا آرام فاستأنفتها بنفسي"))
+        assertTrue(crow199IsHiddenResume(
+            "مهمتك ما زالت مفتوحة عندي يا آرام"))
+        assertTrue(!crow199IsHiddenResume("خلصت التطبيق ✓"))
+        assertTrue(!crow160ShouldSelfResume(true, true,
+            1_000L, 10_000_000L, 0L, false))
+        assertTrue(crow160ShouldSelfResume(true, false,
+            0L, 10_000_000L, 0L, false))
     }
 }

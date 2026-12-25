@@ -49,6 +49,19 @@ object LiveWork {
         steps.add(LiveStep(System.currentTimeMillis(), title, detail.take(4000), kind))
         if (steps.size > 200) steps.removeAt(0)
         currentTitle.value = title
+        // 1.99: real steps stream into the terminal window
+        // while it is the live surface, so the computer shows
+        // his actual GitHub/build work, never a stale page.
+        if (working.value && activeSurface.value == "terminal" &&
+            kind in setOf("step", "tool", "code", "file")) {
+            val line = "▸ $title" +
+                if (detail.isNotBlank())
+                    " — " + detail.lineSequence().first()
+                        .take(160) else ""
+            terminal.value = (terminal.value + "\n" + line)
+                .takeLast(20000)
+            termBase = terminal.value
+        }
     }
     fun tool(name: String, detail: String) = log("يستعمل أداة: $name", detail, "tool")
     fun code(file: String, code: String) {

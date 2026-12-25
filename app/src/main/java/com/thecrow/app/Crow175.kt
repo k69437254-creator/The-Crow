@@ -611,9 +611,11 @@ fun Crow175CapRow(icon: ImageVector, title: String, detail: String,
             }
             Spacer(Modifier.width(11.dp))
             Column(Modifier.weight(1f)) {
-                Text(title, color = Bone, fontSize = 13.5.sp,
+                Text(crow199BidiLabel(title), color = Bone,
+                    fontSize = 13.5.sp,
                     fontWeight = FontWeight.Bold)
-                Text(detail, color = Dim, fontSize = 11.sp,
+                Text(crow199BidiLabel(detail), color = Dim,
+                    fontSize = 11.sp,
                     lineHeight = 15.sp, maxLines = 2)
             }
             Box(contentAlignment = Alignment.Center) {
@@ -660,7 +662,8 @@ fun Crow175CapTile(icon: ImageVector, label: String, index: Int,
             Box(Modifier.fillMaxWidth()
                 .height(CROW181_CAP_TILE_LABEL_HEIGHT_DP.dp),
                 contentAlignment = Alignment.Center) {
-                Text(label, color = Bone, fontSize = 10.5.sp,
+                Text(crow199BidiLabel(label), color = Bone,
+                    fontSize = 10.5.sp,
                     textAlign = TextAlign.Center, lineHeight = 14.sp,
                     maxLines = 2)
             }

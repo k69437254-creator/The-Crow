@@ -62,7 +62,14 @@ object CrowPresence {
     // «اغلق الكمبيوتر» was answered «تم إغلاق» while the window stayed
     // visible because later tool use reopened it.
     @Volatile var suppressAgentShow = false
-    fun allowAgentShow() { suppressAgentShow = false }
+    // 1.99: آرام hid the live screen by tapping its Using
+    // badge again — hidden from chat, NOT closed for good:
+    // work/session keep running, agent use updates the
+    // surface behind the scenes without reopening, and the
+    // next badge tap shows the current page again.
+    @Volatile var hiddenByBadge = false
+    fun allowAgentShow() {
+        suppressAgentShow = false; hiddenByBadge = false }
 
     /** Agent actually using the computer for the requested task, or
      *  Aram explicitly asking: show the popup with that app. */
@@ -73,17 +80,41 @@ object CrowPresence {
         // explicit open (byAgentUse=false) shows it again.
         if (byAgentUse && Crow141Stop.latchedAt > 0) return
         if (byAgentUse && suppressAgentShow) return
-        if (!byAgentUse) suppressAgentShow = false
+        if (!byAgentUse) {
+            suppressAgentShow = false; hiddenByBadge = false }
         if (app.isNotBlank()) {
             popupApp.value = app
             CrowDesktopState.show(app)
         }
+        if (byAgentUse && hiddenByBadge) return
         openedByAgentUse = byAgentUse
         popupOpen.value = true
         openNonce.value++
     }
 
+    /** 1.99 badge toggle: hide the live screen from chat
+     *  without closing it for good (no suppression latch). */
+    fun hideByBadge() {
+        hiddenByBadge = true
+        popupOpen.value = false
+        closeNonce.value++
+    }
+
+    /** 1.99 badge tap: show the exact current screen. */
+    fun showByBadge(app: String) {
+        hiddenByBadge = false
+        suppressAgentShow = false
+        if (app.isNotBlank()) {
+            popupApp.value = app
+            CrowDesktopState.show(app)
+        }
+        openedByAgentUse = false
+        popupOpen.value = true
+        openNonce.value++
+    }
+
     fun close() {
+        hiddenByBadge = false
         suppressAgentShow = true
         popupOpen.value = false
         openedByAgentUse = false

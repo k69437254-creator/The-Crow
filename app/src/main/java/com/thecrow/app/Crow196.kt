@@ -157,13 +157,8 @@ fun crow196PlanText(plan: Crow196Plan): String = buildString {
     }
     val left = plan.remaining()
     append("\n\n")
-    append(when {
-        plan.finished -> "✓ اكتملت جميع المراحل."
-        plan.failed -> "المراحل المتبقية: " +
-            left.joinToString("، ") + "."
-        else -> "المراحل المتبقية: " +
-            left.joinToString("، ") + "."
-    })
+    append(if (plan.finished) "✓ اكتملت جميع المراحل."
+        else crow199RemainingText(left) + ".")
 }
 
 /** Reply to the pinned plan for one newly checked stage. */
@@ -173,9 +168,7 @@ fun crow196StepReply(plan: Crow196Plan, step: Int): String {
         CROW196_PLAN_STEPS[step - 1] + "." +
         (plan.evidence[step]?.takeIf { it.isNotBlank() }
             ?.let { "\n— " + it.take(300) } ?: "") +
-        "\n" + if (left.isEmpty())
-            "اكتملت جميع المراحل ✓"
-        else "المراحل المتبقية: " + left.joinToString("، ") + "."
+        "\n" + crow199RemainingText(left) + "."
 }
 
 /**
@@ -305,11 +298,11 @@ fun Crow196PinnedBar(plan: Crow196Plan, onJump: () -> Unit) {
                 fontWeight = FontWeight.Bold, maxLines = 1)
             Text(when {
                 plan.finished -> "✓ اكتملت الخطة كلها بالدليل"
-                plan.failed -> "توقفت عند فشل مُثبت — المتبقي: " +
-                    plan.remaining().joinToString("، ")
+                plan.failed -> "توقفت عند فشل مُثبت — " +
+                    crow199RemainingText(plan.remaining())
                 else -> "أنجزت ${plan.done.size} من " +
-                    "${CROW196_PLAN_STEPS.size} — المتبقي: " +
-                    plan.remaining().joinToString("، ") },
+                    "${CROW196_PLAN_STEPS.size} — " +
+                    crow199RemainingText(plan.remaining()) },
                 color = Dim, fontSize = 11.sp, maxLines = 1)
         }
         // Step dots: filled = checked with evidence.
