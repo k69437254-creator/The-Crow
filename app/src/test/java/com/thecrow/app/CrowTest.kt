@@ -4374,29 +4374,31 @@ class CrowTest {
         val prompt = crow1993ConsultPrompt("Somnia",
             "crow1999max-afk/crow-notes", 5, log, files)
         assertTrue(prompt.contains("Unresolved reference"))
-        assertTrue(prompt.contains("\"files\""))
+        assertTrue(prompt.contains("\"edits\""))
+        assertTrue(prompt.contains("ممنوع إعادة كتابة"))
         assertTrue(prompt.contains("دون أي نقاش"))
         assertTrue(!prompt.contains("ghp_"))
         // Exact-fix patch parses and applies; unsafe entries
         // (traversal, workflow, licence, secret, unchanged)
         // are rejected, never pushed.
-        val answer = "{\"files\":{" +
-            "\"app/src/main/java/x/MainActivity.kt\":\"fixed\"," +
-            "\"../escape.kt\":\"x\"," +
-            "\".github/workflows/android.yml\":\"x\"," +
-            "\"CROW_NOTICE.md\":\"x\"," +
-            "\"app/build.gradle.kts\":\"plugins {}\"," +
-            "\"app/secret.kt\":\"api_key: sk-1234567890abcd\"}}"
+        val answer = "{\"edits\":[" +
+            "{\"path\":\"app/src/main/java/x/MainActivity.kt\"," +
+            "\"find\":\"old\",\"replace\":\"fixed\"}]}"
         val patch = crow1993ParsePatch(answer, files)
         assertEquals(mapOf(
             "app/src/main/java/x/MainActivity.kt" to "fixed"),
             patch)
-        // Unseen variant: Flutter pubspec fix parses too.
+        // Unseen variant: Flutter pubspec line edit parses.
         val flutter = crow1993ParsePatch(
-            "```json\n{\"files\":{\"pubspec.yaml\":" +
-                "\"name: somnia\\n\"}}\n```",
+            "```json\n{\"edits\":[{\"path\":\"pubspec.yaml\"," +
+                "\"find\":\"name: old\"," +
+                "\"replace\":\"name: somnia\"}]}\n```",
             mapOf("pubspec.yaml" to "name: old\n"))
         assertEquals("name: somnia\n", flutter["pubspec.yaml"])
+        // 1.99.34: full-file rewrite refused whole.
+        assertTrue(crow1993ParsePatch(
+            "{\"files\":{\"pubspec.yaml\":\"name: x\n\"}}",
+            mapOf("pubspec.yaml" to "name: old\n")).isEmpty())
         assertTrue(crow1993ParsePatch(
             "نقاش طويل بلا إصلاح", files).isEmpty())
     }
@@ -5018,6 +5020,107 @@ class CrowTest {
             .contains("منع تكرار"))
         assertTrue(crow19930PromptNote()
             .contains("فحص البناء كاملاً"))
+    }
+
+
+    @Test fun crow19934Batch() {
+        // آرام live: guardian rewrote CrowDesign whole every
+        // round, array/art/ghost kept failing, 15 repairs.
+        assertTrue(CROW19934_BATCH)
+        val files = mapOf(
+            "app/src/main/AndroidManifest.xml" to
+                "<manifest package=\"com.crowbuilt.app\" />",
+            "app/src/main/java/com/crowbuilt/app/CrowDesign.kt" to
+                "package com.crowbuilt.app\n" +
+                "import androidx.compose.ui.graphics.Color\n" +
+                "object CrowDesign {\n" +
+                "    val ink = Color(0xFF101014)\n" +
+                "    val certs = R.array.certs\n}",
+            "app/src/main/java/com/crowbuilt/app/MainActivity.kt" to
+                "package com.crowbuilt.app\n" +
+                "import androidx.compose.ui.graphics.Color\n" +
+                "class MainActivity {\n" +
+                "    val a = CrowDesign.hero\n" +
+                "    val b = CrowDesign.art\n" +
+                "    val c = CrowDesign.ghost\n}")
+        val log = "e: app/src/main/java/com/crowbuilt/app/" +
+            "CrowDesign.kt:5:20 Unresolved reference 'array'\n" +
+            "e: app/src/main/java/com/crowbuilt/app/" +
+            "MainActivity.kt:4:22 Unresolved reference 'hero'\n" +
+            "e: app/src/main/java/com/crowbuilt/app/" +
+            "MainActivity.kt:5:22 Unresolved reference 'art'\n" +
+            "e: app/src/main/java/com/crowbuilt/app/" +
+            "MainActivity.kt:6:22 Unresolved reference 'ghost'"
+        // Full-file rewrite: refused whole, never applied.
+        val rewrite = "{\"files\":{" +
+            "\"app/src/main/java/com/crowbuilt/app/" +
+            "CrowDesign.kt\":\"object CrowDesign {}\"}}"
+        assertTrue(crow19934IsFullFileRewrite(rewrite))
+        assertTrue(crow19934ParseLineEdits(rewrite, files)
+            .isEmpty())
+        // Line edit with exact unique find: applies.
+        val edit = "{\"edits\":[{\"path\":" +
+            "\"app/src/main/java/com/crowbuilt/app/" +
+            "CrowDesign.kt\",\"find\":" +
+            "\"val ink = Color(0xFF101014)\"," +
+            "\"replace\":\"val ink = Color(0xFF000000)\"}]}"
+        val edited = crow19934ParseLineEdits(edit, files)
+        assertTrue(edited.values.single()
+            .contains("0xFF000000"))
+        // Ambiguous find and oversized replace: refused.
+        val dup = files + ("x.kt" to "val a = 1\nval a = 1")
+        assertTrue(crow19934ParseLineEdits(
+            "{\"edits\":[{\"path\":\"x.kt\"," +
+                "\"find\":\"val a = 1\"," +
+                "\"replace\":\"val a = 2\"}]}",
+            dup).isEmpty())
+        // A stray top-level val hero does NOT fix
+        // CrowDesign.hero — strict verification says so.
+        val stray = mapOf(
+            "app/src/main/java/com/crowbuilt/app/Fixes.kt" to
+                "package com.crowbuilt.app\nval hero = 1")
+        assertTrue(crow19934StrictRemaining(log, files, stray)
+            .any { it.symbol == "hero" })
+        assertFalse(crow19934MemberDefined(
+            "CrowDesign", "hero", files + stray))
+        // The crow defines every missing member INSIDE
+        // CrowDesign himself; error really vanishes.
+        val repair = crow19934AutoRepair(log, files, stray)
+        assertTrue(repair.remaining.isEmpty())
+        val design = repair.patch.entries.first {
+            it.key.endsWith("CrowDesign.kt") }.value
+        assertTrue(design.contains("val hero"))
+        assertTrue(design.contains("val art"))
+        assertTrue(design.contains("val ghost"))
+        assertTrue(crow19934MemberDefined(
+            "CrowDesign", "hero", files + repair.patch))
+        assertTrue(crow19934VerifiedPatch(
+            log, files, stray).isNotEmpty())
+        // Unseen variant: Palette.mist defined inside Palette.
+        val files2 = mapOf(
+            "app/src/main/AndroidManifest.xml" to
+                "<manifest package=\"x\" />",
+            "app/src/main/java/x/Palette.kt" to
+                "package x\nimport androidx.compose.ui" +
+                ".graphics.Color\nobject Palette {\n" +
+                "    val ink = Color(0xFF101014)\n}",
+            "app/src/main/java/x/Main.kt" to
+                "package x\nclass Main { val m = " +
+                "Palette.mist }")
+        val log2 = "e: app/src/main/java/x/Main.kt:2:30 " +
+            "Unresolved reference 'mist'"
+        val repair2 = crow19934AutoRepair(
+            log2, files2, emptyMap())
+        assertTrue(repair2.remaining.isEmpty())
+        assertTrue(repair2.patch.values.any {
+            it.contains("object Palette") &&
+                it.contains("val mist") })
+        assertTrue(crow19934PromptNote()
+            .contains("ممنوع إعادة كتابة"))
+        assertTrue(crow19934PromptNote()
+            .contains("سطر بسطر"))
+        assertTrue(crow19934EditFormatNote()
+            .contains("edits"))
     }
 
     @Test fun crow19923Batch() {

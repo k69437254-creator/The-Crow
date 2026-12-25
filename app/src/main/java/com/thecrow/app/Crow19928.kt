@@ -174,7 +174,6 @@ fun crow19928GuardianPrompt(appName: String, repo: String,
         failedRepairs: Int, log: String,
         files: Map<String, String>,
         remaining: List<Crow19928Error> = emptyList()): String {
-    val ctx = crow19928InvolvedFiles(log, files)
     return buildString {
         append("أنت Crow Guardian: وظيفتك الوحيدة إصلاح ")
         append("فشل بناء تطبيق أندرويد بدقة تامة. عجز ")
@@ -193,19 +192,14 @@ fun crow19928GuardianPrompt(appName: String, repo: String,
             append(". عرّف كل مرجع ناقص فعلاً أو أزله، ")
             append("ولا تعيد ملفاً يرجع بنفس النقص.\n")
         }
-        append("\nالملفات المعنية فقط (محتواها الحالي):\n")
-        if (ctx.isEmpty()) append("(لا ملفات معنية متاحة)\n")
-        ctx.forEach { (path, body) ->
-            append("\n--- ").append(path).append(" ---\n")
-            append(body).append("\n")
-        }
-        append("\nأعد JSON فقط حصراً بلا نص وبلا أسوار:\n")
-        append("{\"files\":{\"relative/path\":")
-        append("\"المحتوى الكامل الجديد\"}}\n")
-        append("كل مرجع ناقص يجب أن يصير معرّفاً أو مستورداً ")
-        append("في تصحيحك نفسه؛ سيُتحقق قبل الرفع ولن يُرفع ")
-        append("إن بقي خطأ واحد. الملفات اللازمة فقط، لا ")
-        append("أسرار، لا حذف، لا مساس بالرخص أو workflow.")
+        append("\nمقتطفات دقيقة من الملفات المعنية فقط:\n")
+        append(crow19934Excerpts(log, files))
+        append("\n").append(crow19934EditFormatNote())
+        append("\nكل مرجع ناقص يجب أن يصير معرّفاً أو ")
+        append("مستورداً في تصحيحك نفسه، والمرجع المؤهل مثل ")
+        append("CrowDesign.hero يُعرَّف داخل CrowDesign نفسه؛ ")
+        append("سيُتحقق تحققاً صارماً قبل الرفع ولن يُرفع إن ")
+        append("بقي خطأ واحد.")
     }
 }
 

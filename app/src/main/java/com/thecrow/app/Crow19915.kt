@@ -344,13 +344,8 @@ fun crow19915GuardianPrompt(appName: String, repo: String,
             append("\n--- ").append(path).append(" ---\n")
             append(body.take(6000)).append("\n")
         }
-        append("\nأعد JSON فقط حصراً بلا نص قبله أو بعده وبلا ")
-        append("أسوار كود:\n{\"files\":{\"relative/path\":")
-        append("\"المحتوى الكامل الجديد للملف\"}}\n")
-        append("الملفات اللازمة فقط وبمحتواها الكامل، مسارات ")
-        append("نسبية، لا أسرار ولا مفاتيح، لا حذف، لا مساس ")
-        append("بالرخص أو CROW_NOTICE.md أو workflow، وحافظ ")
-        append("على هوية التطبيق ووظائفه.")
+        append("\n").append(crow19934EditFormatNote())
+        append(" حافظ على هوية التطبيق ووظائفه.")
     }
 }
 
@@ -484,7 +479,7 @@ suspend fun crow19915ConsultGuardian(store: CrowStore,
             // 1.99.30: the crow itself repairs every missing
             // reference deterministically before any push,
             // then re-checks until nothing is missing.
-            val repair19930 = crow19930AutoRepairMissing(
+            val repair19930 = crow19934AutoRepair(
                 log, files, rawPatch19930)
             patch19928 = repair19930.patch
             if (repair19930.fixed.isNotEmpty())
@@ -540,10 +535,8 @@ suspend fun crow19915ConsultGuardian(store: CrowStore,
         // Unverified after every round: refused whole,
         // never pushed, honestly recorded. 1.99.30: full
         // build check + auto-repaired references decide.
-        val patch = if (patch19928.isNotEmpty() &&
-                crow19930PatchVerified(
-                    log, files, patch19928)) patch19928
-            else emptyMap()
+        val patch = crow19934VerifiedPatch(
+            log, files, patch19928)
         if (patch.isEmpty()) {
             crow19915RecordConsult(store, repo, failedRepairs,
                 "rejected", "رد بلا تصحيح صالح ذي صلة")

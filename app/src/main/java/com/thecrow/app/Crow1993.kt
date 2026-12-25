@@ -92,57 +92,18 @@ fun crow1993ConsultPrompt(appName: String, repo: String,
             append("\n--- ").append(path).append(" ---\n")
             append(body).append("\n")
         }
-        append("\nأعد JSON فقط بهذا الشكل حصراً، بلا أي نص قبله ")
-        append("أو بعده وبلا أسوار كود:\n")
-        append("{\"files\":{\"relative/path\":\"المحتوى الكامل ")
-        append("الجديد للملف\"}}\n")
-        append("قواعد: الملفات اللازمة للإصلاح فقط وبمحتواها ")
-        append("الكامل، مسارات نسبية داخل المشروع، لا أسرار ولا ")
-        append("مفاتيح ولا توكنات، لا حذف ملفات، لا مساس ")
-        append("بالرخص أو CROW_NOTICE.md أو ملفات workflow، ")
-        append("وحافظ على هوية التطبيق ووظائفه.")
+        append("\n").append(crow19934EditFormatNote())
+        append(" حافظ على هوية التطبيق ووظائفه.")
     }
 }
 
-/** Validate DeepSeek's exact-fix patch before it touches the
- *  repo: safe relative paths only, no workflow/licence/secret
- *  files, no secret-looking content, bounded, changed only. */
+/** Validate an exact-fix answer before it touches the
+ *  repo. 1.99.34: ONLY line edits are accepted — a
+ *  full-file {"files":...} rewrite from DeepSeek or the
+ *  guardian is refused whole (the live 15-repair loop). */
 fun crow1993ParsePatch(answer: String,
-        files: Map<String, String>): Map<String, String> {
-    val start = answer.indexOf('{')
-    val end = answer.lastIndexOf('}')
-    if (start < 0 || end <= start) return emptyMap()
-    val obj = try {
-        JSONObject(answer.substring(start, end + 1))
-            .optJSONObject("files") ?: return emptyMap()
-    } catch (e: Throwable) { return emptyMap() }
-    val out = LinkedHashMap<String, String>()
-    var total = 0
-    val keys = obj.keys()
-    while (keys.hasNext() && out.size < 12) {
-        val path = keys.next().trim().trimStart('/')
-        val content = obj.optString(path)
-        val lower = path.lowercase()
-        val unsafe = path.isBlank() || content.isBlank() ||
-            path.contains('\\') ||
-            path.split('/').any { it == ".." || it == "." } ||
-            lower.startsWith(".git/") ||
-            lower.startsWith(".github/workflows/") ||
-            lower == "crow_notice.md" ||
-            lower.startsWith("licenses/") ||
-            lower.endsWith("local.properties") ||
-            lower.endsWith("google-services.json") ||
-            lower.endsWith(".jks") || lower.endsWith(".keystore") ||
-            content.startsWith("base64:") ||
-            content.length > 120000 ||
-            redactSecrets(content) != content
-        if (unsafe || files[path] == content) continue
-        total += content.length
-        if (total > 300000) break
-        out[path] = content
-    }
-    return out
-}
+        files: Map<String, String>): Map<String, String> =
+    crow19934ParseLineEdits(answer, files)
 
 /** The one real message to DeepSeek (his Azure brain). Returns
  *  the validated patch; empty on any failure so the ladder
@@ -174,63 +135,106 @@ suspend fun crow1993ConsultDeepSeek(store: CrowStore,
         "فشل الإصلاح العاشر؛ رسالة واحدة بالسبب الحقيقي " +
             "لأخذ الإصلاح الدقيق فقط دون نقاش طويل", "step")
     return try {
-        val prompt = crow1993ConsultPrompt(appName, repo,
-            failedRepairs, log, files)
-        val body = JSONObject()
-            .put("model", store.azureModel)
-            .put("messages", JSONArray()
-                .put(JSONObject().put("role", "system")
-                    .put("content",
-                        "أجب بالإصلاح الدقيق فقط بصيغة JSON " +
-                            "المطلوبة، بلا نقاش."))
-                .put(JSONObject().put("role", "user")
-                    .put("content", prompt)))
-            .put("temperature", 0)
-            .put("max_tokens", 8000)
-        val (code, resp) = Http.request(chatUrlFor(endpoint),
-            "POST", body.toString(),
-            mapOf("api-key" to key,
-                "Authorization" to "Bearer $key",
-                "Content-Type" to "application/json"), 120000)
-        if (code !in 200..299) {
+        // 1.99.34: line edits only, strict verify before any
+        // push; one remaining error = no push, back to
+        // DeepSeek with the exact remaining in the same round.
+        var remaining19934 = emptyList<Crow19928Error>()
+        var patch: Map<String, String> = emptyMap()
+        var httpCode19934 = 0
+        for (round19934 in 1..crow19928MaxVerifyRounds()) {
+            var prompt = crow1993ConsultPrompt(appName, repo,
+                failedRepairs, log, files)
+            if (remaining19934.isNotEmpty())
+                prompt += "\nتصحيحك السابق لم يُتحقق منه: " +
+                    "ما يزال ناقصاً " +
+                    remaining19934.joinToString("، ") {
+                        it.symbol.ifBlank { it.text } } +
+                    ". لن أرفع؛ عرّف كل مرجع ناقص فعلاً " +
+                    "بتصحيح سطر بسطر فقط."
+            val body = JSONObject()
+                .put("model", store.azureModel)
+                .put("messages", JSONArray()
+                    .put(JSONObject().put("role", "system")
+                        .put("content",
+                            "أجب بتصحيح سطر بسطر فقط بصيغة " +
+                                "edits المطلوبة، ممنوع إعادة " +
+                                "كتابة ملف كاملاً، بلا نقاش."))
+                    .put(JSONObject().put("role", "user")
+                        .put("content", prompt)))
+                .put("temperature", 0)
+                .put("max_tokens", 3000)
+            val (code, resp) = Http.request(
+                chatUrlFor(endpoint), "POST", body.toString(),
+                mapOf("api-key" to key,
+                    "Authorization" to "Bearer $key",
+                    "Content-Type" to "application/json"),
+                120000)
+            if (code !in 200..299) {
+                httpCode19934 = code
+                break
+            }
+            val answer = parseAssistantText(resp).orEmpty()
+            // 1.99.6/34: irrelevant, placeholder or full-file
+            // rewrites are rejected whole.
+            val raw = crow1996PatchRelevant(
+                crow1993ParsePatch(answer, files), files, log)
+            if (raw.isEmpty()) {
+                remaining19934 = listOf(Crow19928Error(
+                    "", 0, "",
+                    "رد بلا تصحيح سطر بسطر صالح"))
+                continue
+            }
+            val repair = crow19934AutoRepair(log, files, raw)
+            remaining19934 = repair.remaining
+            val full = crow19930FullBuildProblems(
+                files + repair.patch)
+            if (remaining19934.isEmpty() && full.isEmpty()) {
+                patch = repair.patch
+                break
+            }
+            if (remaining19934.isEmpty())
+                remaining19934 = full.map {
+                    Crow19928Error("", 0, "", it) }
+        }
+        if (httpCode19934 != 0) {
             crow1996RecordConsult(store, repo, failedRepairs,
-                "failed", "HTTP $code")
-            crow19914ShowConsultReply(emptyList(), "HTTP $code")
+                "failed", "HTTP $httpCode19934")
+            crow19914ShowConsultReply(emptyList(),
+                "HTTP $httpCode19934")
             LiveWork.log("استشارة DeepSeek تعذّرت",
-                "رفض العقل الطلب (HTTP $code)؛ أكمل " +
-                    "الإصلاح المتصاعد بنفس المستودع", "step")
+                "رفض العقل الطلب (HTTP $httpCode19934)؛ " +
+                    "أكمل الإصلاح المتصاعد بنفس المستودع",
+                "step")
             return emptyMap()
         }
-        val answer = parseAssistantText(resp).orEmpty()
-        // 1.99.6: irrelevant/placeholder patches (build.rs/
-        // proto for an Android app) are rejected whole.
-        val patch = crow1996PatchRelevant(
-            crow1993ParsePatch(answer, files), files, log)
         if (patch.isEmpty()) {
             crow1996RecordConsult(store, repo, failedRepairs,
-                "rejected", "رد بلا رقعة صالحة ذات صلة بالمستودع وسبب الفشل")
+                "rejected",
+                "رد بلا تصحيح سطر بسطر متحقق منه")
             crow19914ShowConsultReply(emptyList())
-            LiveWork.log("استشارة DeepSeek بلا رقعة صالحة",
-                "الرد لم يحمل إصلاحاً قابلاً للتطبيق؛ أكمل " +
+            LiveWork.log("استشارة DeepSeek بلا تصحيح متحقق",
+                "لم يختفِ الخطأ فعلاً فلا رفع؛ أكمل " +
                     "الإصلاح المتصاعد بنفس المستودع", "step")
             return emptyMap()
         }
         store.recordLesson(
             "فشل بناء $repo بعد $failedRepairs إصلاحات",
             crow1993FailureReason(log).take(200),
-            "استشر DeepSeek مرة واحدة بالسبب الحقيقي، خذ " +
-                "الإصلاح الدقيق فقط وطبّقه بنفس المستودع")
+            "استشر DeepSeek بالسبب الحقيقي، خذ تصحيح " +
+                "سطر بسطر فقط، تحقق أن الخطأ اختفى، " +
+                "ثم طبّقه بنفس المستودع")
         Crow1999Progress.emit(
             "راسلت DeepSeek بسبب الفشل الحقيقي وأخذت منه " +
-                "الإصلاح الدقيق فقط — مسجل بسجل الاستشارة")
+                "تصحيحاً سطراً بسطر متحققاً منه — مسجل " +
+                "بسجل الاستشارة")
         crow1996RecordConsult(store, repo, failedRepairs,
-            "replied", "رقعة ${patch.size} ملفاً: " +
+            "replied", "تصحيح ${patch.size} ملفاً: " +
                 patch.keys.joinToString("، "))
         crow19914ShowConsultReply(patch.keys.toList())
-        LiveWork.log("أخذ الإصلاح الدقيق من DeepSeek",
-            "رقعة ${patch.size} ملفاً: " +
-                patch.keys.joinToString("، ") +
-                " — يذهب يصلحها بنفس المستودع الآن", "step")
+        LiveWork.log("أخذ التصحيح الدقيق من DeepSeek",
+            "تصحيح سطر بسطر متحقق منه (${patch.size} " +
+                "ملفاً: " + patch.keys.joinToString("، ") +
+                ") — يذهب يصلحها بنفس المستودع الآن", "step")
         patch
     } catch (e: Throwable) {
         crow1996RecordConsult(store, repo, failedRepairs,

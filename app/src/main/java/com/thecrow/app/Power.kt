@@ -1263,7 +1263,7 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
     // 1.99.30: deterministic missing-resource repair + full
     // build check BEFORE the first push, never after failure.
     run {
-        val repair19930 = crow19930AutoRepairMissing(
+        val repair19930 = crow19934AutoRepair(
             "", planned, emptyMap())
         if (repair19930.patch.isNotEmpty()) {
             planned.putAll(repair19930.patch)
@@ -1714,7 +1714,7 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
             // pushing any strategy's patch; a repeated
             // correction is replaced, never re-pushed.
             run {
-                val repair19930 = crow19930AutoRepairMissing(
+                val repair19930 = crow19934AutoRepair(
                     log, files, patch)
                 patch = repair19930.patch
                 if (repair19930.fixed.isNotEmpty())
@@ -1732,11 +1732,52 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
                         "مشاكل متبقية: " +
                             full19930.joinToString("؛ "),
                         "step")
+                // 1.99.34: nothing unverified pushes. If the
+                // error did not really vanish, this patch is
+                // refused and a proven template (auto-repaired
+                // the same strict way) takes its place; the
+                // rerun marker is the last resort, never a
+                // broken code push.
+                if ((repair19930.remaining.isNotEmpty() ||
+                        full19930.isNotEmpty()) &&
+                        usedStrategy != "rerun-failed") {
+                    val tpl19934 = androidProjectFiles(
+                        appName, feature198).toMutableMap()
+                    val enh19934 = crow193Enhance(
+                        crow159Preflight(tpl19934).files,
+                        appName).toMutableMap()
+                    files.filterKeys {
+                        it == "CROW_NOTICE.md" ||
+                            it.startsWith("licenses/") }
+                        .forEach { (k, v) ->
+                            enh19934[k] = v }
+                    val alt19934 = crow19934AutoRepair(log,
+                        files, enh19934.filter {
+                            (k, v) -> files[k] != v })
+                    patch = if (alt19934.remaining
+                            .isEmpty() &&
+                            crow19930FullBuildProblems(
+                                files + alt19934.patch)
+                                .isEmpty()) {
+                        usedStrategy =
+                            "proven-template-verified"
+                        alt19934.patch
+                    } else {
+                        usedStrategy = "rerun-unverified"
+                        mapOf("CROW_REPAIR.txt" to
+                            "rerun attempt $attempt " +
+                                "run $runId unverified\n")
+                    }
+                    LiveWork.log("لا رفع إلا بعد تحقق",
+                        "الخطأ لم يختفِ فعلاً فرفضت الرقعة " +
+                            "واستبدلتها بمسار متحقق منه " +
+                            "بنفس المستودع", "step")
+                }
                 if (crow19930IsRepeat(patch,
                         seenPatches19930)) {
                     val diagnosed19930 =
                         crow19914RepairPatch(log, files)
-                    val alt19930 = crow19930AutoRepairMissing(
+                    val alt19930 = crow19934AutoRepair(
                         log, files, diagnosed19930).patch
                     patch = if (alt19930.isNotEmpty() &&
                             !crow19930IsRepeat(alt19930,
