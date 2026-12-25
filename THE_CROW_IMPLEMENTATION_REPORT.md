@@ -1641,3 +1641,12 @@ Unit test `crow194Batch` with آرام's exact DNS message. CI is not proof on h
    Using Linux / Using VPN — country / Using Tor (verified
    state only, Activating while trying) render directly under
    Crow Agent's name/status in the header column.
+
+9. Formal professional Fusha settings writing (آرام live:
+   «اجعل الكتابة فصحى احترافية»): every settings label,
+   explanation, note and button rewritten from colloquial/
+   second-person phrasing to formal professional Arabic
+   (جارٍ الاختبار…, يُرجى المحاولة مجدداً, رمز الوصول,
+   يُترك فارغاً للإبقاء عليه…); the description guard now
+   also bans Iraqi colloquial markers. Chat dialect unchanged
+   (Iraqi, as آرام ordered for conversation).

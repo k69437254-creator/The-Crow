@@ -2575,7 +2575,7 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
         Button(onClick = {
             store.userName = userName
             userName = store.userName
-            note193("identity", "حُفظ اسمك ✓ يناديك الغراب: " +
+            note193("identity", "حُفظ الاسم بنجاح ✓ سيخاطبك الغراب باسم: " +
                 crow163DisplayName(store.userName))
         }, modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(
@@ -2587,12 +2587,12 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
             initiallyExpanded = true) {
         OutlinedTextField(azureEndpoint, { azureEndpoint = it }, Modifier.fillMaxWidth(),
             label = { Text("نقطة النهاية (Endpoint)") },
-            placeholder = { Text("الصق الرابط الكامل كما وصلك", color = Dim) },
+            placeholder = { Text("الرابط الكامل لنقطة النهاية", color = Dim) },
             singleLine = true)
         Spacer(Modifier.height(8.dp))
         OutlinedTextField(azureKey, { azureKey = it }, Modifier.fillMaxWidth(),
             label = { Text(if (store.secrets.has("azure_key"))
-                "مفتاح API (محفوظ ✓ — اتركه فارغاً للإبقاء)" else "مفتاح API") },
+                "مفتاح API (محفوظ — يُترك فارغاً للإبقاء عليه)" else "مفتاح API") },
             singleLine = true, visualTransformation = PasswordVisualTransformation())
         Spacer(Modifier.height(8.dp))
         OutlinedTextField(model, { model = it }, Modifier.fillMaxWidth(),
@@ -2607,14 +2607,14 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
                 note193("mind", "حُفظ عقل الغراب مشفراً ✓")
             } catch (e: Throwable) {
                 logHandledError(store.appContext, "settings-save", e)
-                note193("mind", "تعذّر الحفظ: ${e.message ?: e.javaClass.simpleName}. جرّب مجدداً.")
+                note193("mind", "تعذّر الحفظ: ${e.message ?: e.javaClass.simpleName}. يُرجى المحاولة مجدداً.")
             }
         }, modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(containerColor = Blood)) { Text("حفظ") }
         Spacer(Modifier.height(8.dp))
         OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = {
             scope.launch {
-                note193("mind", "يختبر عقل الغراب…")
+                note193("mind", "جارٍ اختبار عقل الغراب…")
                 note193("mind", testConnection("azure", azureEndpoint,
                     azureKey.ifBlank { store.secrets.get("azure_key") }, model))
             }
@@ -2623,9 +2623,9 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
         }
         Crow162SettingsSection("👁️", "Vision",
             crow194SettingsDescription("Vision")) {
-        Text("الرؤية قدرة منفصلة عن عقل النص: إن كان نموذجك يدعم الصور فعلاً اتركها فارغة، " +
-            "وإن لم يدعمها ضع نقطة نهاية ونموذج رؤية ومفتاحه هنا. تُحفظ مشفرة، " +
-            "واختبار الرؤية يثبت التوافق بصورة صغيرة دون افتراض.",
+        Text("الرؤية قدرة مستقلة عن نموذج النص: إن كان النموذج يدعم الصور فتُترك فارغة، " +
+            "وإلا تُدخل نقطة نهاية نموذج الرؤية واسمه ومفتاحه هنا. تُحفظ مشفرة، " +
+            "ويتحقق اختبار الرؤية من التوافق بصورة صغيرة دون افتراض.",
             color = Dim, fontSize = 12.sp)
         var visionEndpoint by remember { mutableStateOf(store.visionEndpoint) }
         var visionModel by remember { mutableStateOf(store.visionModel) }
@@ -2656,7 +2656,7 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
             Spacer(Modifier.width(8.dp))
             OutlinedButton(onClick = {
                 scope.launch {
-                    note193("vision", "يختبر توافق الرؤية فعلياً…")
+                    note193("vision", "جارٍ اختبار توافق الرؤية فعلياً…")
                     note193("vision", crow145VisionTest(store))
                 }
             }) { Text("اختبار الرؤية") }
@@ -2673,20 +2673,20 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("الموافقة التلقائية", fontWeight = FontWeight.Bold, color = Bone)
-                Text("من تفعّلها ينفّذ الغراب الإجراءات الحساسة مباشرة دون بطاقة سماح/رفض؛ ومن تعطّلها تظهر البطاقة بكل تفاصيل الإجراء والمحتوى والملفات قبل التنفيذ.",
+                Text("عند التفعيل ينفّذ الغراب الإجراءات الحساسة مباشرة دون بطاقة موافقة؛ وعند التعطيل تظهر البطاقة بجميع تفاصيل الإجراء والمحتوى والملفات قبل التنفيذ.",
                     color = Dim, fontSize = 12.sp)
             }
             var approveAlways by remember { mutableStateOf(store.approveAlways) }
             Switch(checked = approveAlways, onCheckedChange = {
                 approveAlways = it; store.approveAlways = it
-                note193("consent", if (it) "الموافقة التلقائية مفعّلة ✓" else "الموافقة التلقائية معطّلة — بطاقة سماح/رفض بكل إجراء حساس")
+                note193("consent", if (it) "الموافقة التلقائية مفعّلة ✓" else "الموافقة التلقائية معطّلة — تظهر بطاقة الموافقة عند كل إجراء حساس")
             })
         }
         Row(Modifier.fillMaxWidth().padding(top = 14.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("وعي الغراب ومبادرته", fontWeight = FontWeight.Bold, color = Bone)
-                Text("يراسلك من تلقاء نفسه إذا ظلت مهمة معلقة، ويقترح أفكاراً من طلباتك الأخيرة بإشعارات محترمة (مرتان باليوم كحد أقصى، وسكون 11 ليلاً–8 صباحاً).",
+                Text("يبادر بالمراسلة عند بقاء مهمة معلّقة، ويقترح أفكاراً مستمدة من الطلبات الأخيرة عبر إشعارات مدروسة (مرتين يومياً كحد أقصى، مع سكون من الحادية عشرة ليلاً حتى الثامنة صباحاً).",
                     color = Dim, fontSize = 12.sp)
             }
             var proactive by remember { mutableStateOf(store.proactive) }
@@ -2700,7 +2700,7 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
         }
         Crow162SettingsSection("📱", "Agent Phone",
             crow194SettingsDescription("Agent Phone")) {
-        Text("رقمك أنت مع رمز الدولة (مثل +964...). يُحفظ على جهازك ويُستعمل لتعبئة نماذج تسجيل الدخول/إنشاء الحساب، وأنت تدخل رمز التحقق بنفسك. لا أرقام وهمية ولا تجاوز تحقق SMS.",
+        Text("الرقم الحقيقي مع رمز الدولة (مثال: +964...). يُحفظ على الجهاز ويُستخدم لتعبئة نماذج تسجيل الدخول وإنشاء الحساب، ويُدخل رمز التحقق يدوياً. لا تُستخدم أرقام وهمية ولا يُتجاوز تحقق الرسائل النصية.",
             color = Dim, fontSize = 12.sp)
         var agentPhone by remember { mutableStateOf(store.agentPhone) }
         OutlinedTextField(agentPhone, { agentPhone = it }, Modifier.fillMaxWidth(),
@@ -2712,7 +2712,7 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
         }
         Crow162SettingsSection("✉️", "Crow Mail",
             crow194SettingsDescription("Crow Mail")) {
-        Text("إيميل Google تصنعه أنت للغراب. كلمة السر تُحفظ مشفرة AndroidKeyStore ولا تظهر أبداً، ويستعمله الغراب لتسجيل الدخول للمواقع بنفسه؛ إن طلب موقع تحققاً إضافياً/CAPTCHA يعرض لك نافذة تكمله بنفسك دون تجاوز.",
+        Text("بريد Google مخصص للغراب. تُحفظ كلمة السر مشفرة عبر AndroidKeyStore ولا تظهر مطلقاً، ويستخدمه الغراب لتسجيل الدخول إلى المواقع؛ وعند طلب تحقق إضافي أو CAPTCHA تظهر نافذة لإكماله يدوياً دون تجاوز.",
             color = Dim, fontSize = 12.sp)
         var agentEmail by remember { mutableStateOf(store.secrets.get("agent_email")) }
         var agentEmailPass by remember { mutableStateOf("") }
@@ -2720,7 +2720,7 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
             placeholder = { Text("crow.agent@gmail.com", color = Dim) }, singleLine = true)
         OutlinedTextField(agentEmailPass, { agentEmailPass = it }, Modifier.fillMaxWidth(),
             placeholder = { Text(
-                if (store.secrets.has("agent_email_pass")) "كلمة السر محفوظة مشفرة — اكتب جديدة للتغيير"
+                if (store.secrets.has("agent_email_pass")) "كلمة السر محفوظة مشفرة — تُدخل جديدة للتغيير"
                 else "كلمة سر الإيميل", color = Dim) },
             singleLine = true,
             visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
@@ -2732,12 +2732,12 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
             modifier = Modifier.padding(top = 8.dp)) { Text("حفظ الإيميل") }
         Spacer(Modifier.height(10.dp))
         Text("كلمة سر تطبيق Gmail (لقراءة الرسائل والأكواد مباشرة)", fontWeight = FontWeight.Bold, color = Bone)
-        Text("Google لا يقبل كلمة السر العادية بـIMAP. من حساب الغراب: فعّل التحقق بخطوتين ثم أنشئ App Password والصقها هنا؛ تُحفظ مشفرة ولا تظهر أبداً، وبها يقرأ الغراب رسائله وأكواد التأكيد مباشرة دون متصفح.",
+        Text("لا يقبل Google كلمة السر الاعتيادية عبر IMAP. من حساب الغراب: يُفعّل التحقق بخطوتين ثم تُنشأ كلمة سر تطبيق وتُلصق هنا؛ تُحفظ مشفرة ولا تظهر مطلقاً، وبها يقرأ الغراب رسائله ورموز التأكيد مباشرة دون متصفح.",
             color = Dim, fontSize = 12.sp)
         var gmailAppPass by remember { mutableStateOf("") }
         OutlinedTextField(gmailAppPass, { gmailAppPass = it }, Modifier.fillMaxWidth(),
             placeholder = { Text(
-                if (store.secrets.has("gmail_app_password")) "محفوظة مشفرة — اكتب جديدة للتغيير"
+                if (store.secrets.has("gmail_app_password")) "محفوظة مشفرة — تُدخل جديدة للتغيير"
                 else "App Password من حساب الغراب", color = Dim) },
             singleLine = true,
             visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
@@ -2751,7 +2751,7 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
         }
         Crow162SettingsSection("🔗", "Social Tokens",
             crow194SettingsDescription("Social Tokens")) {
-        Text("توكناتك أنت فقط، تُحفظ مشفرة ولا تظهر أبداً، وبها يستعمل الغراب APIs تيليغرام/X/واتساب بدل التصفح اليدوي. اترك ما لا تحتاجه فارغاً.",
+        Text("رموز الوصول الشخصية فقط، تُحفظ مشفرة ولا تظهر مطلقاً، وبها يستخدم الغراب واجهات تيليغرام وX وواتساب بدلاً من التصفح اليدوي. يُترك غير المطلوب فارغاً.",
             color = Dim, fontSize = 12.sp)
         var tgToken by remember { mutableStateOf("") }
         var xBearer by remember { mutableStateOf("") }
@@ -2777,14 +2777,14 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
             if (waToken.isNotBlank()) store.secrets.put("whatsapp_token", waToken.trim())
             if (waPhoneId.isNotBlank()) store.secrets.put("whatsapp_phone_id", waPhoneId.trim())
             tgToken = ""; xBearer = ""; xAccess = ""; waToken = ""
-            note193("social", "حُفظت توكنات التواصل مشفرة ✓")
+            note193("social", "حُفظت رموز التواصل مشفرة ✓")
         }, colors = ButtonDefaults.buttonColors(containerColor = Blood),
-            modifier = Modifier.padding(top = 8.dp)) { Text("حفظ التوكنات") }
+            modifier = Modifier.padding(top = 8.dp)) { Text("حفظ الرموز") }
         Crow193InlineNote(notes193["social"].orEmpty())
         }
         Crow162SettingsSection("📁", "Device Files",
             crow194SettingsDescription("Device Files")) {
-        Text("اختر مجلداً واحداً من جهازك تمنح الغراب قراءته (صور/مستندات/مشاريع)؛ لا يصل لأي شيء خارجه، وتقدر تلغي المنح من إعدادات أندرويد.",
+        Text("يُختار مجلد واحد من الجهاز يُمنح الغراب صلاحية قراءته (صور ومستندات ومشاريع)؛ ولا يصل إلى أي شيء خارجه، ويمكن إلغاء المنح من إعدادات أندرويد.",
             color = Dim, fontSize = 12.sp)
         val ctxSettings = LocalContext.current
         val treeLauncher = rememberLauncherForActivityResult(
@@ -2808,7 +2808,7 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
         }
         Crow162SettingsSection("🔑", "Model Keys",
             crow194SettingsDescription("Model Keys")) {
-        Text("إن عندك مفتاح DeepSeek أو Gemini أو Qwen أو OpenAI الصقه هنا بنفسك؛ يُحفظ مشفراً ولا يظهر أبداً، وبه يستشير الغراب النموذج مباشرة دون تصفح. اترك ما لا عندك فارغاً، وبدونها يستشير بصفحات النماذج.",
+        Text("تُلصق مفاتيح DeepSeek أو Gemini أو Qwen أو OpenAI هنا عند توفرها؛ تُحفظ مشفرة ولا تظهر مطلقاً، وبها يستشير الغراب النموذج مباشرة دون تصفح. يُترك غير المتوفر فارغاً، ودونها تتم الاستشارة عبر صفحات النماذج.",
             color = Dim, fontSize = 12.sp)
         var dsKey by remember { mutableStateOf("") }
         var gmKey by remember { mutableStateOf("") }
@@ -2837,9 +2837,9 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
         }
         Crow162SettingsSection("🎨", "Media Key",
             crow194SettingsDescription("Media Key")) {
-        Text("عندي أكثر من 20 أداة صور وفيديو بتبديل تلقائي. بلا مفتاح أستعمل المجاني المتاح، " +
-            "وإن أضفت مفتاحاً مجانياً واحداً (pollinations أو zhipu أو siliconflow أو together أو fal أو huggingface أو cloudflare:account) " +
-            "تصير الصور أسرع وأثبت. يُحفظ مشفراً.", color = Dim, fontSize = 12.sp)
+        Text("تتوفر أكثر من عشرين أداة للصور والفيديو بتبديل تلقائي. دون مفتاح يُستخدم المجاني المتاح، " +
+            "وعند إضافة مفتاح مجاني واحد (pollinations أو zhipu أو siliconflow أو together أو fal أو huggingface أو cloudflare:account) " +
+            "تصبح الصور أسرع وأكثر استقراراً. يُحفظ المفتاح مشفراً.", color = Dim, fontSize = 12.sp)
         var mediaProvider by remember { mutableStateOf(store.mediaProvider) }
         var mediaKey by remember { mutableStateOf("") }
         OutlinedTextField(mediaProvider, { mediaProvider = it }, Modifier.fillMaxWidth(),
@@ -2899,7 +2899,7 @@ fun GithubConnectCard(store: CrowStore, onNote: (String) -> Unit) {
                 Column(Modifier.weight(1f)) {
                     Text("ربط GitHub", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Bone)
                     Text(if (login.isNotBlank()) "مرتبط بحساب $login ✓"
-                        else "اربط حسابك مباشرة حتى يكتب الغراب بمستودعاتك ويرفع إليها.",
+                        else "ربط الحساب مباشرة لتمكين الغراب من الكتابة في المستودعات والرفع إليها.",
                         color = Dim, fontSize = 12.sp)
                 }
             }
@@ -2908,18 +2908,18 @@ fun GithubConnectCard(store: CrowStore, onNote: (String) -> Unit) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(modifier = Modifier.weight(1f), onClick = {
                         scope.launch {
-                            onNote("يختبر GitHub…")
+                            onNote("جارٍ اختبار GitHub…")
                             onNote(testConnection("github", "",
                                 store.secrets.get("github_token"), ""))
                         }
                     }) { Text("اختبار الاتصال") }
                     OutlinedButton(modifier = Modifier.weight(1f), onClick = {
                         store.secrets.put("github_token", ""); store.githubLogin = ""
-                        login = ""; onNote("انفصل GitHub.")
+                        login = ""; onNote("تم فصل GitHub.")
                     }) { Text("فصل الحساب") }
                 }
             } else if (userCode.isNotBlank()) {
-                Text("افتح صفحة GitHub واكتب هذا الرمز ووافق:", color = Bone, fontSize = 14.sp)
+                Text("تُفتح صفحة GitHub ويُدخل هذا الرمز للموافقة:", color = Bone, fontSize = 14.sp)
                 Spacer(Modifier.height(8.dp))
                 Text(userCode, color = Color(0xFFE01B3C), fontSize = 30.sp,
                     fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace,
@@ -2927,7 +2927,7 @@ fun GithubConnectCard(store: CrowStore, onNote: (String) -> Unit) {
                         .clickable { clipboard.setText(AnnotatedString(userCode)) }
                         .clip(RoundedCornerShape(12.dp)).background(Color(0xFF0A0A10))
                         .padding(horizontal = 18.dp, vertical = 10.dp))
-                Text("اضغط الرمز لنسخه", color = Dim, fontSize = 11.sp,
+                Text("يُضغط الرمز لنسخه", color = Dim, fontSize = 11.sp,
                     modifier = Modifier.align(Alignment.CenterHorizontally))
                 Spacer(Modifier.height(10.dp))
                 Button(onClick = {
@@ -2936,13 +2936,13 @@ fun GithubConnectCard(store: CrowStore, onNote: (String) -> Unit) {
                 }, modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(containerColor = Blood)) {
                     Text("فتح GitHub للموافقة") }
-                if (connecting) Text("بانتظار موافقتك على GitHub…", color = Dim,
+                if (connecting) Text("بانتظار الموافقة على GitHub…", color = Dim,
                     fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
             } else {
                 if (clientId.isBlank()) {
-                    Text("خطوة واحدة بس أول مرة: أنشئ تطبيق ربط بسيط بحسابك على GitHub " +
-                        "(New OAuth App، أي اسم، وHomepage أي رابط)، انسخ Client ID والصقه هنا. " +
-                        "ينحفظ للأبد وبعدها الربط بضغطة ورمز موافقة، دون أي توكن.",
+                    Text("خطوة واحدة في المرة الأولى فقط: إنشاء تطبيق ربط بسيط في حساب GitHub " +
+                        "(New OAuth App، بأي اسم، وHomepage بأي رابط)، ثم نسخ Client ID ولصقه هنا. " +
+                        "يُحفظ بصورة دائمة، وبعدها يتم الربط بضغطة واحدة ورمز موافقة، دون أي رمز وصول.",
                         color = Dim, fontSize = 12.sp, lineHeight = 18.sp)
                     Spacer(Modifier.height(8.dp))
                     OutlinedButton(onClick = {
@@ -2962,14 +2962,14 @@ fun GithubConnectCard(store: CrowStore, onNote: (String) -> Unit) {
                         val started = githubDeviceStart(clientId.trim())
                         if (started == null) {
                             connecting = false
-                            onNote("تعذّر بدء ربط GitHub: تأكد من Client ID والشبكة.")
+                            onNote("تعذّر بدء ربط GitHub: يُتحقق من Client ID ومن الشبكة.")
                         } else {
                             userCode = started.first; verifyUrl = started.second
                             val token = githubDevicePoll(clientId.trim(), started.third)
                             connecting = false
                             if (token.isBlank()) {
                                 userCode = ""
-                                onNote("ما اكتملت الموافقة على GitHub؛ جرّب مرة ثانية.")
+                                onNote("لم تكتمل الموافقة على GitHub؛ يُرجى المحاولة مجدداً.")
                             } else {
                                 store.secrets.put("github_token", token)
                                 val who = testConnection("github", "", token, "")
@@ -2982,11 +2982,11 @@ fun GithubConnectCard(store: CrowStore, onNote: (String) -> Unit) {
                     }
                 }, modifier = Modifier.fillMaxWidth(), enabled = !connecting,
                     colors = ButtonDefaults.buttonColors(containerColor = Blood)) {
-                    Text(if (connecting) "يتصل…" else "اربط حسابي على GitHub") }
+                    Text(if (connecting) "جارٍ الاتصال…" else "ربط الحساب على GitHub") }
             }
             Spacer(Modifier.height(10.dp))
             TextButton(onClick = { showManual = !showManual }) {
-                Text(if (showManual) "إخفاء الطريقة البديلة" else "طريقة بديلة: توكن يدوي",
+                Text(if (showManual) "إخفاء الطريقة البديلة" else "طريقة بديلة: رمز وصول يدوي",
                     color = Dim, fontSize = 12.sp) }
             if (showManual) {
                 OutlinedTextField(manualToken, { manualToken = it }, Modifier.fillMaxWidth(),
@@ -2996,7 +2996,7 @@ fun GithubConnectCard(store: CrowStore, onNote: (String) -> Unit) {
                 OutlinedButton(onClick = {
                     if (manualToken.isNotBlank()) {
                         store.secrets.put("github_token", manualToken.trim())
-                        manualToken = ""; onNote("حُفظ التوكن مشفراً ✓")
+                        manualToken = ""; onNote("حُفظ رمز الوصول مشفراً ✓")
                         scope.launch {
                             val who = testConnection("github", "",
                                 store.secrets.get("github_token"), "")
@@ -3007,7 +3007,7 @@ fun GithubConnectCard(store: CrowStore, onNote: (String) -> Unit) {
                             onNote(who)
                         }
                     }
-                }, modifier = Modifier.fillMaxWidth()) { Text("حفظ التوكن واختباره") }
+                }, modifier = Modifier.fillMaxWidth()) { Text("حفظ رمز الوصول واختباره") }
             }
         }
     }
@@ -3093,7 +3093,7 @@ fun SkillsSection(store: CrowStore) {
             clearForm(); showForm = false
         }
     }
-    Text("المفعّلة تدخل موجّه الوكيل فعلياً وتُطبق تعليماتها عند مطابقة طلبك. المهارات الجاهزة قابلة للتعديل والحذف.",
+    Text("تدخل المهارة المفعّلة في موجّه الوكيل فعلياً وتُطبق تعليماتها عند مطابقة الطلب. المهارات الجاهزة قابلة للتعديل والحذف.",
         color = Dim, fontSize = 12.sp)
     Spacer(Modifier.height(10.dp))
     skills.forEach { skill ->
@@ -3200,17 +3200,17 @@ fun SkillsSection(store: CrowStore) {
                 .rotate(if (showInstall) 180f else 0f))
     }
     if (showInstall) Column(Modifier.padding(top = 8.dp)) {
-        Text("الصق رابط مستودع أو ملف SKILL.md؛ أقرأه وأعرضه عليك، ولا يُثبّت ولا يُشغّل أي كود خارجي إلا بموافقتك.",
+        Text("يُلصق رابط مستودع أو ملف SKILL.md؛ يُقرأ ويُعرض للمراجعة، ولا يُثبّت ولا يُشغّل أي كود خارجي إلا بعد الموافقة.",
             color = Dim, fontSize = 12.sp)
         Spacer(Modifier.height(6.dp))
         OutlinedTextField(skillUrl, { skillUrl = it }, Modifier.fillMaxWidth(),
             label = { Text("رابط GitHub للمهارة") }, singleLine = true)
         Spacer(Modifier.height(8.dp))
         OutlinedButton(onClick = {
-            note = "يقرأ المهارة من GitHub…"
+            note = "جارٍ قراءة المهارة من GitHub…"
             scope.launch {
                 val fetched = try { fetchSkillFromGitHub(store, skillUrl.trim()) } catch (e: Throwable) { null }
-                if (fetched == null) note = "تعذّرت قراءة مهارة من الرابط؛ تحقق منه أو أضف GitHub token للمستودعات الخاصة."
+                if (fetched == null) note = "تعذّرت قراءة المهارة من الرابط؛ يُتحقق منه أو يُضاف رمز GitHub للمستودعات الخاصة."
                 else { pendingSkill = fetched; note = "" }
             }
         }) { Text("قراءة المهارة") }
@@ -3228,7 +3228,7 @@ fun SkillsSection(store: CrowStore) {
                             if (i >= 0) skills[i] = skill else skills.add(skill)
                             persist(); pendingSkill = null; skillUrl = ""
                             note = "ثُبّتت مهارة «${skill.name}» ومفعّلة ✓"
-                        }, colors = ButtonDefaults.buttonColors(containerColor = Blood)) { Text("موافق، ثبّت") }
+                        }, colors = ButtonDefaults.buttonColors(containerColor = Blood)) { Text("الموافقة والتثبيت") }
                         Spacer(Modifier.width(8.dp))
                         TextButton(onClick = { pendingSkill = null }) { Text("رفض", color = Dim) }
                     }
