@@ -1440,6 +1440,11 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
     // or attempts exhausted. Never ask آرام «أستمر؟».
     val token = store.secrets.get("github_token")
     var runId = 0L; var conclusion = ""; var attempt = 0
+    // 1.99.3 (آرام): repairs actually pushed for THIS task/repo,
+    // counted across the fallback too — the fifth failed one
+    // triggers the one-shot DeepSeek consult.
+    var repairsPushed1993 = 0
+    var lastConsultRun1993 = 0L
     suspend fun watchAndRepair(files: MutableMap<String, String>) {
         // 1.96 (آرام live): build failed after ONE self-repair
         // attempt because an empty log patch broke the loop.
@@ -1509,9 +1514,24 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
                     "$runId $conclusion attempt $attempt\n" +
                     log.take(2000) + "\n", Charsets.UTF_8)
             } catch (e: Throwable) { }
-            // Pick the next strategy that yields a real change.
+            // 1.99.3 (آرام): the fifth failed repair messages
+            // DeepSeek once with the real failure reason, takes
+            // the exact fix only (no long discussion), and goes
+            // and repairs it in this same repo. Later failures
+            // consult again with the new reason, one shot each.
+            // A failed consult falls through to the ladder.
             var patch: Map<String, String> = emptyMap()
             var usedStrategy = ""
+            if (crow1993ShouldConsultDeepSeek(repairsPushed1993,
+                    conclusion, crow141StopLatched(store)) &&
+                runId != lastConsultRun1993) {
+                lastConsultRun1993 = runId
+                patch = crow1993ConsultDeepSeek(store, appName,
+                    "$login/$repo", repairsPushed1993, log, files)
+                if (patch.isNotEmpty())
+                    usedStrategy = "deepseek-consult"
+            }
+            // Pick the next strategy that yields a real change.
             var picks = 0
             while (patch.isEmpty() && picks < 24) {
                 picks++
@@ -1603,6 +1623,7 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
                 pushedOk = retry.contains("كوميتاً واحداً")
             }
             if (!pushedOk) break
+            repairsPushed1993++
             LiveWork.log("يصلح فشل البناء بنفسه",
                 "محاولة $attempt ($usedStrategy) على $login/$repo " +
                     "من سجل CI الحقيقي — لا يتوقف عند محاولة واحدة",

@@ -4340,4 +4340,62 @@ class CrowTest {
             "failure", true))
         assertTrue(crow1992ShouldKeepRepairing("", false))
     }
+
+    @Test fun crow1993Batch() {
+        // آرام: at the fifth failed repair, message DeepSeek
+        // with the failure reason, take the exact fix only.
+        assertTrue(!crow1993ShouldConsultDeepSeek(
+            4, "failure", false))
+        assertTrue(crow1993ShouldConsultDeepSeek(
+            5, "failure", false))
+        assertTrue(crow1993ShouldConsultDeepSeek(
+            6, "timed_out", false))
+        assertTrue(!crow1993ShouldConsultDeepSeek(
+            5, "success", false))
+        assertTrue(!crow1993ShouldConsultDeepSeek(
+            5, "", false))
+        assertTrue(!crow1993ShouldConsultDeepSeek(
+            5, "failure", true))
+        // Real reason from the log, secrets redacted.
+        val log = "Run gradle\n" +
+            "e: MainActivity.kt:12 Unresolved reference: foo\n" +
+            "token: ghp_1234567890abcdefghij1234\n" +
+            "BUILD FAILED in 40s"
+        val reason = crow1993FailureReason(log)
+        assertTrue(reason.contains("Unresolved reference"))
+        assertTrue(!reason.contains("ghp_"))
+        // One-shot prompt: reason + JSON-only exact fix.
+        val files = mapOf(
+            "app/src/main/java/x/MainActivity.kt" to "old",
+            "app/build.gradle.kts" to "plugins {}",
+            "CROW_NOTICE.md" to "notice")
+        val prompt = crow1993ConsultPrompt("Somnia",
+            "crow1999max-afk/crow-notes", 5, log, files)
+        assertTrue(prompt.contains("Unresolved reference"))
+        assertTrue(prompt.contains("\"files\""))
+        assertTrue(prompt.contains("دون أي نقاش"))
+        assertTrue(!prompt.contains("ghp_"))
+        // Exact-fix patch parses and applies; unsafe entries
+        // (traversal, workflow, licence, secret, unchanged)
+        // are rejected, never pushed.
+        val answer = "{\"files\":{" +
+            "\"app/src/main/java/x/MainActivity.kt\":\"fixed\"," +
+            "\"../escape.kt\":\"x\"," +
+            "\".github/workflows/android.yml\":\"x\"," +
+            "\"CROW_NOTICE.md\":\"x\"," +
+            "\"app/build.gradle.kts\":\"plugins {}\"," +
+            "\"app/secret.kt\":\"api_key: sk-1234567890abcd\"}}"
+        val patch = crow1993ParsePatch(answer, files)
+        assertEquals(mapOf(
+            "app/src/main/java/x/MainActivity.kt" to "fixed"),
+            patch)
+        // Unseen variant: Flutter pubspec fix parses too.
+        val flutter = crow1993ParsePatch(
+            "```json\n{\"files\":{\"pubspec.yaml\":" +
+                "\"name: somnia\\n\"}}\n```",
+            mapOf("pubspec.yaml" to "name: old\n"))
+        assertEquals("name: somnia\n", flutter["pubspec.yaml"])
+        assertTrue(crow1993ParsePatch(
+            "نقاش طويل بلا إصلاح", files).isEmpty())
+    }
 }
