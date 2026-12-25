@@ -1987,3 +1987,7 @@ prompt notes carry the new rule not the old fifth.
 - الجذر: موجّه أمر التطبيق عدّ عبارة قصيرة فيها «التطبيق» اسماً وحده، و«لا تصنع» طابقت فعل الصنع، فصار الإلغاء أمر بناء مسح قفل التوقف وأعاد الخطة المثبتة؛ و«انسى/ألغِ» لم تكن إيقافاً.
 - الإصلاح عاماً: كاشف نفي/إلغاء (Crow19923) لكل الصياغات — انسى/ألغِ/اترك/عوف، لا+فعل تنفيذ، ما/مو أريد، don't/forget/cancel — مربوط ببوابة أمر التطبيق ونقاط التطبيق الجديد وstrictIntent والاستئناف والتنفيذ الصريح؛ النفي لا يبني ولا يستأنف ولا يمسح القفل، وإلغاء العمل إيقاف يلغي الخطة المثبتة والمهمة المفتوحة وقفل المستودع. البناء فقط بأمر إنشاء صريح إيجابي، و«لا توقف، سوّي تطبيق» وأمر جديد بعد إلغاء قديم يبقيان شغالين. ذكر تطبيق صُنع أمس كلام لا تنفيذ.
 - اختبار crow19923Batch بسيناريو آرام الحرفي ومتغيرات قريبة. إصدار 1.99.23 (versionCode 138) بنفس المفتاح، دون Release.
+
+## 1.99.24 (versionCode 139) — build failure fix
+- آرام reported «فشل» for 1.99.23 head e1ab23c (2026-12-25 13:33 Asia/Baghdad). Actions page was stale (crawl 10:18 UTC, before the head), so failure was diagnosed from code: test case «مو اريد تبني شي» in crow19923Batch — refusal check required a work target noun, and «تبني شي» has none, so crow19923IsNegationOrCancel returned false.
+- Fix: refusal phrase («ما/مو/لا أريد» class) + execution verb or «شي» counts as work refusal. Version 1.99.24/139, same signing key, no Release.

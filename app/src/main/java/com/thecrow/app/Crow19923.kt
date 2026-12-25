@@ -113,8 +113,14 @@ fun crow19923IsNegationOrCancel(text: String): Boolean {
             "dont continue", "do not continue")) {
         val np = crow141Normalize(p)
         val i = t.indexOf(np)
-        if (i >= 0 && CROW19923_WORK_TARGETS.any {
-                t.contains(crow141Normalize(it)) })
+        // 1.99.24: «مو اريد تبني شي» — refusal + execution verb
+        // (or «شي») is a work refusal even with no app noun;
+        // requiring a work target let it through and failed CI.
+        if (i >= 0 && (CROW19923_WORK_TARGETS.any {
+                t.contains(crow141Normalize(it)) } ||
+                CROW19923_EXEC_VERBS.any {
+                    t.contains(crow141Normalize(it)) } ||
+                t.contains("شي")))
             cancelEnd = maxOf(cancelEnd, i + np.length)
     }
     if (cancelEnd < 0) return false
