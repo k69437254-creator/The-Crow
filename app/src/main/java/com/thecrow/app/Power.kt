@@ -1057,6 +1057,7 @@ suspend fun buildAndroidApp(store: CrowStore, request: String,
     // this same build instead of falling straight to a
     // hand-written template or stalling the task.
     var upstream: Crow161Adapted? = null
+    var searchTransient194 = false
     for (kw186 in crow186KeywordLadder(searchKeywords, feature)) {
         upstream = try {
             crow162FindAdaptAndUnify(store, feature, appName,
@@ -1064,6 +1065,8 @@ suspend fun buildAndroidApp(store: CrowStore, request: String,
                     crow148RequestedRepoName(feature) },
                 kw186, crow162CustomKind(customMap))
         } catch (e: Throwable) {
+            if (crow194IsTransientBuildError(e))
+                searchTransient194 = true
             LiveWork.log("بحث تطبيق جاهز مفتوح المصدر",
                 "تعذّر البحث بـ«$kw186» (${e.message}) — " +
                     "أوسّع البحث وأعيد المحاولة بنفس البناء",
@@ -1074,6 +1077,16 @@ suspend fun buildAndroidApp(store: CrowStore, request: String,
         LiveWork.log("بحث تطبيق جاهز مفتوح المصدر",
             "لا أساس مرخّص مناسب بـ«$kw186» — أوسّع كلمات " +
                 "البحث وأجلب من جديد دون تعطّل", "step")
+    }
+    // 1.94: search died on the network, not on merit — the
+    // ready-first step must not silently degrade to a template
+    // or a ZIP. Checkpoint and resume when the network returns.
+    if (upstream == null && searchTransient194 &&
+        store.secrets.get("github_token").isNotBlank()) {
+        store.saveCheckpoint(
+            crow194PendingBuildText(appName, feature),
+            store.checkpointAttempt + 1)
+        return crow194BuildWaitingText(appName)
     }
     if (upstream == null)
         LiveWork.log("بحث تطبيق جاهز مفتوح المصدر",
@@ -1171,12 +1184,52 @@ suspend fun buildAndroidApp(store: CrowStore, request: String,
                 out.closeEntry() } }
         z
     }
-    onAttachment(CreatedMedia(zip, "file", ""))
+    // 1.94 (آرام live): the ZIP used to be attached BEFORE any
+    // network call, so a DNS failure («Unable to resolve host
+    // api.github.com») still delivered a ZIP instead of a built
+    // app. Now: no attachment until the outcome is known. A
+    // transient network failure retries in this same build,
+    // then checkpoints and resumes when the network returns —
+    // never a ZIP substitute. ZIP is delivered only when
+    // GitHub was never linked at all.
     val github = GitHub { store.secrets.get("github_token") }
-    val login = github.login()
-        ?: return "صنعت مشروع تطبيق «$appName» كاملاً متحققاً من اكتماله وأرسلته ZIP (${zip.length() / 1024}KB). " +
+    if (store.secrets.get("github_token").isBlank()) {
+        onAttachment(CreatedMedia(zip, "file", ""))
+        return "صنعت مشروع تطبيق «$appName» كاملاً متحققاً من اكتماله وأرسلته ZIP (${zip.length() / 1024}KB). " +
             "لبناء APK فعلياً اربط GitHub من الإعدادات واطلب البناء من جديد. " +
             "داخل الهاتف وحده لا يوجد Android SDK/Gradle فلا أدّعي بناءً محلياً وهمياً."
+    }
+    var login194: String? = null
+    var transient194: Throwable? = null
+    for (attempt194 in 0..CROW194_BUILD_RETRY_DELAYS_MS.size) {
+        try {
+            login194 = github.login(); transient194 = null; break
+        } catch (e: Throwable) {
+            if (!crow194IsTransientBuildError(e)) throw e
+            transient194 = e
+            val wait194 = CROW194_BUILD_RETRY_DELAYS_MS
+                .getOrNull(attempt194) ?: break
+            LiveWork.log("انقطع الاتصال أثناء البناء",
+                "تعذّر الوصول إلى GitHub (${e.message}) — " +
+                    "أعيد المحاولة بنفس البناء بعد " +
+                    "${wait194 / 1000} ثانية، دون تسليم بديل",
+                "step")
+            kotlinx.coroutines.delay(wait194)
+        }
+    }
+    if (login194 == null) {
+        if (transient194 != null) {
+            store.saveCheckpoint(
+                crow194PendingBuildText(appName, feature),
+                store.checkpointAttempt + 1)
+            return crow194BuildWaitingText(appName)
+        }
+        return "تعذّر التحقق من حساب GitHub لبناء «$appName» " +
+            "(التوكن مرفوض أو الحساب غير متاح). لم أسلّم ZIP " +
+            "بديلاً؛ أعد ربط GitHub من الإعدادات واطلب البناء " +
+            "من جديد فيكمل بنفس مستودع المهمة."
+    }
+    val login = login194
     // 1.92 ONE repo per app task (آرام's screenshot: four repos
     // for the same e-store). Root: the name was re-invented per
     // attempt (timestamp suffix, random crow-app-<time> fallback,

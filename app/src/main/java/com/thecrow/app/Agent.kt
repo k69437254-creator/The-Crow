@@ -2557,9 +2557,27 @@ suspend fun execute(name: String, a: JSONObject,
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Throwable) {
-            store.recordLesson("فشلت أداة $name", e.message ?: e.javaClass.simpleName,
-                "تحقق من مدخلات $name وجرّب بديلاً قبل إخبار آرام بالفشل")
-            "فشلت الأداة $name: ${e.message ?: e.javaClass.simpleName}. جرّب طريقة بديلة ولا تكرر نفس الاستدعاء."
+            // 1.94 (آرام live): a build tool dying on DNS/network
+            // anywhere in the pipeline (push, watch, download)
+            // is not a failure to report raw and never a ZIP
+            // substitute — checkpoint the exact build and resume
+            // it when the network returns, same repo.
+            if (name in CROW162_BUILD_TOOLS &&
+                crow194IsTransientBuildError(e)) {
+                val app194 = a.optString("app_name")
+                    .ifBlank { "التطبيق" }
+                val feat194 = a.optString("feature")
+                    .ifBlank { a.optString("request") }
+                    .ifBlank { store.openTaskText }
+                store.saveCheckpoint(
+                    crow194PendingBuildText(app194, feat194),
+                    store.checkpointAttempt + 1)
+                crow194BuildWaitingText(app194)
+            } else {
+                store.recordLesson("فشلت أداة $name", e.message ?: e.javaClass.simpleName,
+                    "تحقق من مدخلات $name وجرّب بديلاً قبل إخبار آرام بالفشل")
+                "فشلت الأداة $name: ${e.message ?: e.javaClass.simpleName}. جرّب طريقة بديلة ولا تكرر نفس الاستدعاء."
+            }
         }
     }
 

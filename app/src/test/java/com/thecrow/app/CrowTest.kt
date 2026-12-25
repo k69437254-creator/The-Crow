@@ -3799,4 +3799,61 @@ class CrowTest {
         assertTrue(flutter["lib/main.dart"]!!
             .contains("import 'luxury_theme.dart';"))
     }
+
+    @Test fun crow194Batch() {
+        assertTrue(CROW194_BATCH)
+        // 1: every settings description luxurious, no instructions.
+        assertEquals(CROW193_SETTINGS_TITLES.toSet(),
+            CROW194_SETTINGS_DESCRIPTIONS.keys)
+        CROW194_SETTINGS_DESCRIPTIONS.values.forEach {
+            assertTrue(it, crow194DescriptionIsLuxury(it)) }
+        assertFalse(crow194DescriptionIsLuxury(
+            "اضغط لعرض الأسماء واضغط أي مهارة لتعديلها"))
+        // 2: backdrop behind composer, dark belly kept, bar smaller.
+        assertTrue(CROW194_BACKDROP_BEHIND_COMPOSER)
+        assertTrue(CROW194_COMPOSER_BELLY_DARK)
+        assertTrue(CROW194_COMPOSER_OUTER_V_DP < 8)
+        assertTrue(CROW194_SEND_BUTTON_DP < 52)
+        // 3: header bars slimmer than 1.93 (11dp/34dp/14.5sp).
+        assertTrue(CROW194_HEADER_BAR_V_DP < 11)
+        assertTrue(CROW194_HEADER_BAR_MEDALLION_DP < 34)
+        assertTrue(CROW194_HEADER_BAR_LABEL_SP < 14.5f)
+        // 5: bubble frame still, settings line still travelling.
+        assertTrue(CROW194_BUBBLE_BORDER_STATIC)
+        assertTrue(CROW194_SETTINGS_BORDER_TRAVELLING)
+        // 4: آرام's exact DNS failure is transient, generalises
+        // to other network causes, never a ZIP delivery.
+        assertTrue(crow194IsTransientBuildError(
+            java.net.UnknownHostException(
+                "Unable to resolve host \"api.github.com\": " +
+                    "No address associated with hostname")))
+        assertTrue(crow194IsTransientBuildError(
+            java.net.SocketTimeoutException("timeout")))
+        assertFalse(crow194IsTransientBuildError(
+            IllegalStateException("bad request")))
+        assertFalse(crow194ZipIsDelivery(
+            githubLinked = true, transientFailure = true))
+        assertFalse(crow194ZipIsDelivery(
+            githubLinked = true, transientFailure = false))
+        assertTrue(crow194ZipIsDelivery(
+            githubLinked = false, transientFailure = false))
+        val pending = crow194PendingBuildText("Velora Vision",
+            "تطبيق تحليل الصور")
+        assertTrue(pending.contains("build_android_app"))
+        assertTrue(pending.contains("ممنوع تسليم ZIP"))
+        assertTrue(crow194BuildWaitingText("Velora Vision")
+            .contains("سأستأنفها تلقائياً"))
+        // Resume only when network back, idle, no stop, untried.
+        assertTrue(crow194ShouldResumeBuild(true, pending,
+            busy = false, stopLatched = false, 100L, 0L))
+        assertFalse(crow194ShouldResumeBuild(false, pending,
+            busy = false, stopLatched = false, 100L, 0L))
+        assertFalse(crow194ShouldResumeBuild(true, pending,
+            busy = true, stopLatched = false, 100L, 0L))
+        assertFalse(crow194ShouldResumeBuild(true, pending,
+            busy = false, stopLatched = true, 100L, 0L))
+        assertFalse(crow194ShouldResumeBuild(true, pending,
+            busy = false, stopLatched = false, 100L, 100L))
+        assertTrue(CROW194_BUILD_RETRY_DELAYS_MS.isNotEmpty())
+    }
 }

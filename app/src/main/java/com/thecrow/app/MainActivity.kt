@@ -1035,6 +1035,27 @@ fun CrowApp() {
         }
     }
 
+    // 1.94 (item 4): a build checkpointed on a DNS/network
+    // failure resumes itself the moment connectivity returns,
+    // without آرام re-asking and without a ZIP substitute.
+    var lastBuildResume194 by remember { mutableStateOf(0L) }
+    LaunchedEffect(online173, busy) {
+        val pending194 = store.checkpointTask
+        if (crow194ShouldResumeBuild(online173, pending194, busy,
+                crow141StopLatched(store), store.checkpointAt,
+                lastBuildResume194) &&
+            pending194.contains("build_android_app")) {
+            lastBuildResume194 = store.checkpointAt
+            store.clearCheckpoint()
+            messages.add(Msg("crow",
+                "رجعت الشبكة يا آرام، فاستأنفت بناء تطبيقك " +
+                "المحفوظ بنفس المستودع حتى ينجح ويسلّم APK."))
+            persist()
+            input = crow189ResumeText(pending194, stall = false)
+            send(internalSystem = true)
+        }
+    }
+
     // Auto-resume a checkpointed task after net drop / process death:
     // saved state + chat history carry it forward, not from zero.
     LaunchedEffect(Unit) {
@@ -1102,12 +1123,16 @@ fun CrowApp() {
                 screen == "live" -> LiveWorkScreen({ screen = "chat" }) {
                     CrowDesktopState.show("browser"); openSplit()
                 }
-                else -> Column(Modifier.fillMaxSize()) {
+                else -> Box(Modifier.fillMaxSize()) {
+                    // 1.94 (item 2): backdrop flows behind the
+                    // composer — no black band at the bottom.
+                    FeatherBackground()
+                    Column(Modifier.fillMaxSize()) {
                     // WhatsApp/Matheux-style header
                     // Two-row header: buttons get their own full-width row so
                     // they can never be clipped off a phone screen (RTL/font scale).
                     Column(Modifier.fillMaxWidth().zIndex(2f).clipToBounds()
-                        .background(Panel).padding(10.dp)) {
+                        .background(Panel).padding(horizontal = 10.dp, vertical = 8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             CrowAvatar(46)
                             Spacer(Modifier.width(10.dp))
@@ -1210,7 +1235,7 @@ fun CrowApp() {
                                 }
                             }
                         }
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(6.dp))
                         Row(Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             // 1.78: luxurious crow bars with rich
@@ -1251,7 +1276,6 @@ fun CrowApp() {
                     if (busy && lastComputerTask && !splitOpen)
                         LiveWorkCard { screen = "live" }
                     Box(Modifier.weight(1f)) {
-                        FeatherBackground()
                         val listState = rememberLazyListState()
                         // Reading old messages must never be yanked away by a
                         // new one: auto-scroll only while آرام is already at
@@ -1599,7 +1623,7 @@ fun CrowApp() {
                                     easing = LinearEasing),
                                 RepeatMode.Restart),
                             label = "composerPhase182")
-                    Row(Modifier.fillMaxWidth().padding(8.dp)
+                    Row(Modifier.fillMaxWidth().padding(horizontal = CROW194_COMPOSER_OUTER_H_DP.dp, vertical = CROW194_COMPOSER_OUTER_V_DP.dp)
                         .shadow(14.dp, RoundedCornerShape(28.dp),
                             clip = false)
                         .clip(RoundedCornerShape(28.dp))
@@ -1632,7 +1656,7 @@ fun CrowApp() {
                                         28.dp.toPx(), 28.dp.toPx()),
                                 style = Stroke(width = 1.6.dp.toPx()))
                         }
-                        .padding(6.dp),
+                        .padding(CROW194_COMPOSER_INNER_DP.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         // The old attach button is gone: a + inside the
                         // message pill (like آرام's picture) opens the
@@ -1640,7 +1664,7 @@ fun CrowApp() {
                         // option goes only to its own place.
                         var attachMenu by remember { mutableStateOf(false) }
                         OutlinedTextField(value = input, onValueChange = { input = it },
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.weight(1f).heightIn(min = CROW194_COMPOSER_FIELD_MIN_DP.dp),
                             placeholder = { Text("مراسلة", color = Dim) },
                             trailingIcon = {
                                 Box {
@@ -1732,12 +1756,12 @@ fun CrowApp() {
                             containerColor = if (busy && !sideSend)
                                 Color(0xFF2A0E18) else Blood,
                             shape = CircleShape,
-                            modifier = Modifier.size(52.dp)
+                            modifier = Modifier.size(CROW194_SEND_BUTTON_DP.dp)
                                 .border(1.dp, Blood, CircleShape)) {
                             if (busy && !sideSend)
                                 Icon(Icons.Filled.Stop, "إيقاف المهمة",
                                     tint = Color(0xFFFF5C7A),
-                                    modifier = Modifier.size(26.dp))
+                                    modifier = Modifier.size(23.dp))
                             else Icon(Icons.AutoMirrored.Filled.Send,
                                 if (sideSend) "راسله أثناء العمل"
                                 else "إرسال", tint = Color.White)
@@ -1749,6 +1773,7 @@ fun CrowApp() {
                         messages.add(Msg("crow", result)); persist()
                     }) { showTor = false }
                     if (showCaps) CapabilitiesCard(store, busy) { showCaps = false }
+                    }
                 }
             }
           }
@@ -2068,7 +2093,7 @@ fun MessageBubble(m: Msg, userName: String = "",
                     .wrapContentWidth())
             .clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp,
                 bottomStart = if (mine) 14.dp else 2.dp, bottomEnd = if (mine) 2.dp else 14.dp))
-            .background(if (mine) Brush.horizontalGradient(listOf(Color(0xFF3D0A18), UserBubble)) else Brush.horizontalGradient(listOf(CrowBubble, Color(0xFF1E0A12)))).then(rememberCrow193TravellingBorder(14))
+            .background(if (mine) Brush.horizontalGradient(listOf(Color(0xFF3D0A18), UserBubble)) else Brush.horizontalGradient(listOf(CrowBubble, Color(0xFF1E0A12)))).then(crow194StaticBubbleBorder(14))
             .combinedClickable(onClick = {}, onLongClick = { menu = true })
             .padding(if (mediaOnly) 4.dp else 10.dp)) {
             if (menu) Crow162LongPressMenu(
@@ -2542,7 +2567,7 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
         Crow174SettingsHero(back)
         Spacer(Modifier.height(16.dp))
         Crow162SettingsSection("👤", "Identity",
-            "الاسم الذي يناديك به الغراب دائماً", initiallyExpanded = true) {
+            crow194SettingsDescription("Identity"), initiallyExpanded = true) {
         OutlinedTextField(userName, { userName = it },
             Modifier.fillMaxWidth(),
             label = { Text("اسمك") }, singleLine = true)
@@ -2558,7 +2583,7 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
         Crow193InlineNote(notes193["identity"].orEmpty())
         }
         Crow162SettingsSection("🧠", "Crow Mind",
-            "نقطة النهاية والمفتاح واسم النموذج — ثلاثة أشياء فقط كما وصلتك بالضبط",
+            crow194SettingsDescription("Crow Mind"),
             initiallyExpanded = true) {
         OutlinedTextField(azureEndpoint, { azureEndpoint = it }, Modifier.fillMaxWidth(),
             label = { Text("نقطة النهاية (Endpoint)") },
@@ -2597,7 +2622,7 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
         Crow193InlineNote(notes193["mind"].orEmpty())
         }
         Crow162SettingsSection("👁️", "Vision",
-            "قدرة منفصلة عن عقل النص لفهم الصور، باختبار توافق حقيقي") {
+            crow194SettingsDescription("Vision")) {
         Text("الرؤية قدرة منفصلة عن عقل النص: إن كان نموذجك يدعم الصور فعلاً اتركها فارغة، " +
             "وإن لم يدعمها ضع نقطة نهاية ونموذج رؤية ومفتاحه هنا. تُحفظ مشفرة، " +
             "واختبار الرؤية يثبت التوافق بصورة صغيرة دون افتراض.",
@@ -2639,12 +2664,12 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
         Crow193InlineNote(notes193["vision"].orEmpty())
         }
         Crow162SettingsSection("🐙", "GitHub Link",
-            "اربط حسابك مرة واحدة فيكتب الغراب ويرفع لمستودعاتك بنفسه") {
+            crow194SettingsDescription("GitHub Link")) {
         GithubConnectCard(store) { note193("github", it) }
         Crow193InlineNote(notes193["github"].orEmpty())
         }
         Crow162SettingsSection("🛡️", "Consent",
-            "الموافقة التلقائية على الإجراءات الحساسة، ومبادرة الغراب ووعيه") {
+            crow194SettingsDescription("Consent")) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("الموافقة التلقائية", fontWeight = FontWeight.Bold, color = Bone)
@@ -2674,7 +2699,7 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
         Crow193InlineNote(notes193["consent"].orEmpty())
         }
         Crow162SettingsSection("📱", "Agent Phone",
-            "رقمك أنت مع رمز الدولة لتعبئة نماذج الدخول، والتحقق بيدك") {
+            crow194SettingsDescription("Agent Phone")) {
         Text("رقمك أنت مع رمز الدولة (مثل +964...). يُحفظ على جهازك ويُستعمل لتعبئة نماذج تسجيل الدخول/إنشاء الحساب، وأنت تدخل رمز التحقق بنفسك. لا أرقام وهمية ولا تجاوز تحقق SMS.",
             color = Dim, fontSize = 12.sp)
         var agentPhone by remember { mutableStateOf(store.agentPhone) }
@@ -2686,7 +2711,7 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
         Crow193InlineNote(notes193["phone"].orEmpty())
         }
         Crow162SettingsSection("✉️", "Crow Mail",
-            "إيميل الغراب الخاص وكلمة سر تطبيق Gmail، مشفرة ولا تظهر أبداً") {
+            crow194SettingsDescription("Crow Mail")) {
         Text("إيميل Google تصنعه أنت للغراب. كلمة السر تُحفظ مشفرة AndroidKeyStore ولا تظهر أبداً، ويستعمله الغراب لتسجيل الدخول للمواقع بنفسه؛ إن طلب موقع تحققاً إضافياً/CAPTCHA يعرض لك نافذة تكمله بنفسك دون تجاوز.",
             color = Dim, fontSize = 12.sp)
         var agentEmail by remember { mutableStateOf(store.secrets.get("agent_email")) }
@@ -2725,7 +2750,7 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
         Crow193InlineNote(notes193["mail"].orEmpty())
         }
         Crow162SettingsSection("🔗", "Social Tokens",
-            "توكنات تيليغرام وX وواتساب الخاصة بك، مشفرة ولا تظهر أبداً") {
+            crow194SettingsDescription("Social Tokens")) {
         Text("توكناتك أنت فقط، تُحفظ مشفرة ولا تظهر أبداً، وبها يستعمل الغراب APIs تيليغرام/X/واتساب بدل التصفح اليدوي. اترك ما لا تحتاجه فارغاً.",
             color = Dim, fontSize = 12.sp)
         var tgToken by remember { mutableStateOf("") }
@@ -2758,7 +2783,7 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
         Crow193InlineNote(notes193["social"].orEmpty())
         }
         Crow162SettingsSection("📁", "Device Files",
-            "مجلد واحد من جهازك تمنح الغراب قراءته، ولا يصل لخارجه") {
+            crow194SettingsDescription("Device Files")) {
         Text("اختر مجلداً واحداً من جهازك تمنح الغراب قراءته (صور/مستندات/مشاريع)؛ لا يصل لأي شيء خارجه، وتقدر تلغي المنح من إعدادات أندرويد.",
             color = Dim, fontSize = 12.sp)
         val ctxSettings = LocalContext.current
@@ -2782,7 +2807,7 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
         Crow193InlineNote(notes193["files"].orEmpty())
         }
         Crow162SettingsSection("🔑", "Model Keys",
-            "مفاتيح DeepSeek وGemini وQwen وOpenAI لاستشارة مباشرة") {
+            crow194SettingsDescription("Model Keys")) {
         Text("إن عندك مفتاح DeepSeek أو Gemini أو Qwen أو OpenAI الصقه هنا بنفسك؛ يُحفظ مشفراً ولا يظهر أبداً، وبه يستشير الغراب النموذج مباشرة دون تصفح. اترك ما لا عندك فارغاً، وبدونها يستشير بصفحات النماذج.",
             color = Dim, fontSize = 12.sp)
         var dsKey by remember { mutableStateOf("") }
@@ -2811,7 +2836,7 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
         Crow193InlineNote(notes193["keys"].orEmpty())
         }
         Crow162SettingsSection("🎨", "Media Key",
-            "مفتاح واحد يجعل توليد الصور والفيديو أسرع وأثبت") {
+            crow194SettingsDescription("Media Key")) {
         Text("عندي أكثر من 20 أداة صور وفيديو بتبديل تلقائي. بلا مفتاح أستعمل المجاني المتاح، " +
             "وإن أضفت مفتاحاً مجانياً واحداً (pollinations أو zhipu أو siliconflow أو together أو fal أو huggingface أو cloudflare:account) " +
             "تصير الصور أسرع وأثبت. يُحفظ مشفراً.", color = Dim, fontSize = 12.sp)
@@ -2834,12 +2859,12 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
         }
         if (crash.isNotBlank()) {
             Crow162SettingsSection("🐛", "Local Log",
-                "آخر خطأ محفوظ على الجهاز لتشخيصه") {
+                crow194SettingsDescription("Local Log")) {
             Text(crash.take(1000), color = Dim, fontSize = 11.sp)
             }
         }
         Crow162SettingsSection("🩸", "Crow Skills",
-            "اضغط لعرض أسماء المهارات، واضغط أي مهارة لعرضها وتعديلها") {
+            crow194SettingsDescription("Crow Skills")) {
         SkillsSection(store)
         }
     }
