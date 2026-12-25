@@ -937,7 +937,8 @@ fun crow145AppQualityGate(feature: String, filesJson: String): String {
         verifyProjectCompleteness(map) +
             crow193QualityProblems(map, feature) +
             crow194PurposeProblems(feature, map) +
-            crow19940Problems(feature, map)
+            crow19940Problems(feature, map) +
+            crow19941LuxuryProblems(feature, map)
     } catch (e: Throwable) { listOf("files ليست JSON صالحة: ${e.message}") }
     return buildString {
         append("بوابة جودة التطبيق لوظيفة «$feature»:\n")

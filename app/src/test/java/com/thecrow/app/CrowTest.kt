@@ -5431,4 +5431,72 @@ class CrowTest {
         assertTrue(crow19940PromptNote().contains("زر ميت"))
         assertTrue(crow19940PromptNote().contains("لا تسليم"))
     }
+
+    @Test fun crow19941Batch() {
+        // آرام live: guardian repeated the same wrong
+        // correction three times; app luxury must be 10/10
+        // (beautiful Arabic fonts, beautiful templates,
+        // luxurious design, distinctive icons and names).
+        assertTrue(CROW19941_BATCH)
+        val wrong = "{\"edits\":[{\"path\":\"MainActivity.kt\"," +
+            "\"find\":\"val x = hero\",\"replace\":" +
+            "\"val x = CrowDesign.hero()\"}]}"
+        val sameWrong = "{ \"edits\" : [ { \"replace\" :" +
+            " \"val x = CrowDesign.hero()\" , \"find\" :" +
+            " \"val x = hero\" , \"path\" :" +
+            " \"MainActivity.kt\" } ] }"
+        val different = "{\"edits\":[{\"path\":" +
+            "\"CrowDesign.kt\",\"find\":\"object CrowDesign\"," +
+            "\"replace\":\"object CrowDesign { val hero = 1 }\"}]}"
+        // Repeat refused BEFORE applying, even reordered.
+        assertTrue(crow19941IsRejectedRepeat(sameWrong,
+            listOf(wrong)))
+        assertFalse(crow19941IsRejectedRepeat(different,
+            listOf(wrong)))
+        assertFalse(crow19941IsRejectedRepeat(wrong, emptyList()))
+        // Rejected corrections themselves go back, with a
+        // demand for a different alternative.
+        val note = crow19941RejectedNote(listOf(wrong))
+        assertTrue(note.contains("التصحيحات المرفوضة نفسها"))
+        assertTrue(note.contains("CrowDesign.hero()"))
+        assertTrue(note.contains("بديلاً مختلفاً"))
+        assertTrue(note.contains("قبل تطبيقه"))
+        assertTrue(crow19941RepeatRefusal()
+            .contains("بديلاً مختلفاً"))
+        assertEquals("", crow19941RejectedNote(emptyList()))
+        // Luxury 10/10: proven cinema + notes templates pass.
+        val cinema = crow19941Repair(crow193Enhance(
+            androidProjectFiles("Velora Cinema", "تطبيق سينما"),
+            "Velora Cinema"), "Velora Cinema", "تطبيق سينما")
+        val cinemaLuxury = crow19941LuxuryScore("تطبيق سينما",
+            cinema, "Velora Cinema")
+        assertTrue(cinemaLuxury.missing.toString(),
+            cinemaLuxury.score == 10)
+        assertTrue(crow19941LuxuryProblems("تطبيق سينما",
+            cinema, "Velora Cinema").isEmpty())
+        val store = crow19941Repair(crow193Enhance(
+            androidProjectFiles("Velora Market", "تطبيق متجر"),
+            "Velora Market"), "Velora Market", "تطبيق متجر")
+        val storeLuxury = crow19941LuxuryScore("تطبيق متجر",
+            store, "Velora Market")
+        assertTrue(storeLuxury.missing.toString(),
+            storeLuxury.score == 10)
+        // Poor/generic app rejected below 10/10 and rebuilt.
+        val poor = mapOf("MainActivity.kt" to
+            "class MainActivity { fun render() { } }")
+        val poorLuxury = crow19941LuxuryScore("تطبيق سينما",
+            poor, "My App")
+        assertTrue(poorLuxury.score < 10)
+        assertTrue(crow19941LuxuryProblems("تطبيق سينما",
+            poor, "My App").any { it.contains("10/10") })
+        // Generic/Crow names never pass the name criterion.
+        assertTrue(crow19941LuxuryScore("تطبيق سينما",
+            cinema, "Crow Cinema").missing
+            .any { it.contains("اسم مميز") })
+        assertTrue(crow19941PromptNote().contains("10/10"))
+        assertTrue(crow19941PromptNote()
+            .contains("خطوط عربية جميلة"))
+        assertTrue(crow19941PromptNote()
+            .contains("أيقونات وأسماء مميزة"))
+    }
 }

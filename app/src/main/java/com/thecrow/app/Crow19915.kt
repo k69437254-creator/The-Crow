@@ -430,13 +430,17 @@ suspend fun crow19915ConsultGuardian(store: CrowStore,
         // correction is never accepted twice.
         val seen19930 = crow19930LoadAttempts(store, repo)
             .map { it.fingerprint }.toMutableSet()
+        // 1.99.41: rejected corrections themselves go back
+        // to the guardian; any repeat refused BEFORE apply.
+        val rejected19941 = mutableListOf<String>()
         for (round19928 in 1..crow19928MaxVerifyRounds()) {
             if (round19928 > 1) {
                 val back = "لم يُتحقق من تصحيحك: ما يزال " +
                     "ناقصاً " + remaining19928.joinToString("، ") {
                         it.symbol.ifBlank { it.text } } +
                     ". لن أرفع ولن أكرر نفس التصحيح؛ " +
-                    "عرّف كل مرجع ناقص فعلاً."
+                    "عرّف كل مرجع ناقص فعلاً." +
+                    crow19941RejectedNote(rejected19941)
                 crow19915RecordMessage(store, "crow", back)
                 LiveWork.termActivity(
                     "الغراب ← راعي الغراب: $back")
@@ -448,7 +452,8 @@ suspend fun crow19915ConsultGuardian(store: CrowStore,
                     "بلا نقاش.",
                 crow19915GuardianPrompt(appName, repo,
                     failedRepairs, log, files, remaining19928) +
-                    crow19930LearningNote(store, repo))
+                    crow19930LearningNote(store, repo) +
+                    crow19941RejectedNote(rejected19941))
             if (!chat.ok) break
             answer19928 = chat.answer
             // 1.99.30 (آرام): the crow likes every guardian
@@ -460,8 +465,19 @@ suspend fun crow19915ConsultGuardian(store: CrowStore,
             // 1.99.35: empty edits refused IMMEDIATELY —
             // same-round retry with the exact unknown
             // remainder, never a silent break to rerun.
+            if (crow19941IsRejectedRepeat(answer19928,
+                    rejected19941)) {
+                remaining19928 = listOf(Crow19928Error(
+                    "", 0, "", crow19941RepeatRefusal()))
+                patch19928 = emptyMap()
+                LiveWork.log("رفض تكرار تصحيح الراعي قبل تطبيقه",
+                    "نفس التصحيح المرفوض سابقاً؛ أطلب بديلاً " +
+                        "مختلفاً فعلاً", "step")
+                continue
+            }
             if (crow19935AnswerKind(answer19928) !=
                     Crow19935AnswerKind.OK) {
+                rejected19941 += answer19928
                 remaining19928 = self19935.remaining
                     .ifEmpty { listOf(Crow19928Error(
                         "", 0, "",
@@ -477,6 +493,7 @@ suspend fun crow19915ConsultGuardian(store: CrowStore,
                 crow1993ParsePatch(answer19928, files),
                 files, log)
             if (rawPatch19930.isEmpty()) {
+                rejected19941 += answer19928
                 remaining19928 = self19935.remaining
                     .ifEmpty { listOf(Crow19928Error(
                         "", 0, "",
@@ -502,6 +519,7 @@ suspend fun crow19915ConsultGuardian(store: CrowStore,
                     .filter { it.isNotBlank() }
                     .joinToString("، "))
             if (crow19930IsRepeat(patch19928, seen19930)) {
+                rejected19941 += answer19928
                 remaining19928 = listOf(Crow19928Error(
                     "", 0, "",
                     "نفس التصحيح السابق مكرراً — مرفوض"))
@@ -517,6 +535,7 @@ suspend fun crow19915ConsultGuardian(store: CrowStore,
             if (remaining19928.isEmpty())
                 remaining19928 = fullProblems19930.map {
                     Crow19928Error("", 0, "", it) }
+            rejected19941 += answer19928
             patch19928 = emptyMap()
         }
         if (!chat.ok) {

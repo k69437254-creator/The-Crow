@@ -126,6 +126,7 @@ suspend fun crow1993ConsultDeepSeek(store: CrowStore,
         // push; one remaining error = no push, back to
         // DeepSeek with the exact remaining in the same round.
         var remaining19934 = emptyList<Crow19928Error>()
+        val rejected19941 = mutableListOf<String>()
         var patch: Map<String, String> = emptyMap()
         var httpCode19934 = 0
         for (round19934 in 1..crow19928MaxVerifyRounds()) {
@@ -137,7 +138,8 @@ suspend fun crow1993ConsultDeepSeek(store: CrowStore,
                     remaining19934.joinToString("، ") {
                         it.symbol.ifBlank { it.text } } +
                     ". لن أرفع؛ عرّف كل مرجع ناقص فعلاً " +
-                    "بتصحيح سطر بسطر فقط."
+                    "بتصحيح سطر بسطر فقط." +
+                    crow19941RejectedNote(rejected19941)
             val body = JSONObject()
                 .put("model", store.azureModel)
                 .put("messages", JSONArray()
@@ -161,11 +163,20 @@ suspend fun crow1993ConsultDeepSeek(store: CrowStore,
                 break
             }
             val answer = parseAssistantText(resp).orEmpty()
+            // 1.99.41: repeat of a rejected correction is
+            // refused BEFORE parsing or applying it.
+            if (crow19941IsRejectedRepeat(answer,
+                    rejected19941)) {
+                remaining19934 = listOf(Crow19928Error(
+                    "", 0, "", crow19941RepeatRefusal()))
+                continue
+            }
             // 1.99.6/34: irrelevant, placeholder or full-file
             // rewrites are rejected whole.
             val raw = crow1996PatchRelevant(
                 crow1993ParsePatch(answer, files), files, log)
             if (raw.isEmpty()) {
+                rejected19941 += answer
                 remaining19934 = listOf(Crow19928Error(
                     "", 0, "",
                     "edits فارغة أو رد بلا تصحيح سطر بسطر صالح — مرفوض فوراً"))
@@ -182,6 +193,7 @@ suspend fun crow1993ConsultDeepSeek(store: CrowStore,
             if (remaining19934.isEmpty())
                 remaining19934 = full.map {
                     Crow19928Error("", 0, "", it) }
+            rejected19941 += answer
         }
         if (httpCode19934 != 0) {
             crow1996RecordConsult(store, repo, failedRepairs,

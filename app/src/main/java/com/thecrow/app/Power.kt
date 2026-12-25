@@ -1190,6 +1190,7 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
         crow194PurposeProblems(feature, planned) +
         crow194DesignProblems(planned) +
         crow19940Problems(feature, planned) +
+        crow19941LuxuryProblems(feature, planned, appName) +
         preflight.problems
     if (problems.isNotEmpty()) {
         // 1.97 self-repair in the SAME build (Somnia root): the
@@ -1208,7 +1209,9 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
             crow193QualityProblems(files, feature) +
             crow194PurposeProblems(feature, files) +
             crow194DesignProblems(files) +
-            crow19940Problems(feature, files) + extra
+            crow19940Problems(feature, files) +
+            crow19941LuxuryProblems(feature, files, appName) +
+            extra
         LiveWork.log("استرداد ذاتي دون تعطّل",
             "بوابة الجودة رفضت الأساس (${problems.joinToString("؛ ")})" +
                 " — أصلح بنفسي بنفس البناء: أضيف التنقل والشاشات " +
@@ -1217,7 +1220,7 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
         var repaired197 = false
         // Attempt 1: repair the current base in place.
         run {
-            val fixed = crow19940Repair(planned, appName, feature)
+            val fixed = crow19941Repair(planned, appName, feature)
             val pf = crow159Preflight(fixed)
             val probs = gate197(pf.files,
                 upstream == null && !isFlutter, pf.problems)
@@ -1233,7 +1236,7 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
                     forceWorkspace = forceWs)
                 val pf = crow159Preflight(tpl)
                 val enhanced = crow193Enhance(pf.files, appName)
-                val fixed = crow19940Repair(enhanced, appName, feature)
+                val fixed = crow19941Repair(enhanced, appName, feature)
                 val probs = gate197(fixed, true, pf.problems)
                 if (probs.isEmpty()) {
                     planned.clear(); planned.putAll(fixed)
@@ -1253,7 +1256,7 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
             // dead plan.
             val tpl = androidProjectFiles(appName, feature198)
             val pf = crow159Preflight(tpl)
-            val fixed = crow19940Repair(
+            val fixed = crow19941Repair(
                 crow193Enhance(pf.files, appName), appName, feature)
             val lastProblems = gate197(fixed, true, pf.problems)
             if (lastProblems.isNotEmpty()) {
