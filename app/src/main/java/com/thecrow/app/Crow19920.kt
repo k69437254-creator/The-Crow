@@ -1191,6 +1191,7 @@ fun Crow19920GuardianConversation(store: CrowStore,
                             Crow19920GuardianPicture(30)
                         }
                     }
+                    }
                 }
             }
         }
