@@ -1924,3 +1924,19 @@ second failed repair (not after long flailing); DeepSeek's
 fixed consult at the fifth failed repair stays — at exactly 5
 DeepSeek goes first and guardian right after if it yields
 nothing, every other failure guardian first.
+
+### 1.99.17 — Crow Power every failure from attempt 2, DeepSeek at 10
+
+آرام: «من المحاولة 2 فما فوق يعني كل ما يفشل يرجع يراسل،
+المحاولة 10 يراسل ديب سيك». Crow Power is messaged at failed
+repair attempt 2 and again on EVERY later failure with the new
+diagnosis; DeepSeek joins at attempt 10 (superseding the old
+fifth-repair condition) and on every later failure. At 10+
+BOTH are really messaged — neither is skipped because the
+other yielded a patch; DeepSeek's valid patch wins, else the
+guardian's, applied exactly as one commit in the same repo,
+recorded and visible, «applied» only after the real push.
+Attempt count is seeded from BOTH consult ledgers so a resume
+never resets it. Test `crow19917Batch` covers attempts
+0/1/2–9/10/11/25/100, timed_out, success/blank/stop, and that
+prompt notes carry the new rule not the old fifth.

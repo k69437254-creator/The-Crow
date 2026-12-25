@@ -16,9 +16,11 @@ import org.json.JSONObject
 // stops repair; the escalating ladder continues.
 
 const val CROW1993_BATCH = true
-const val CROW1993_CONSULT_AFTER_FAILED_REPAIRS = 5
+// 1.99.17 (آرام): superseded — DeepSeek now at attempt 10,
+// Crow Power from attempt 2 on every failure (Crow19917).
+const val CROW1993_CONSULT_AFTER_FAILED_REPAIRS = 10
 
-/** Consult DeepSeek once the fifth repair has failed (and on
+/** Consult DeepSeek once the tenth repair has failed (and on
  *  each later real failure, with the new reason — one short
  *  consult each, never a discussion). Pure. */
 fun crow1993ShouldConsultDeepSeek(failedRepairs: Int,
@@ -169,7 +171,7 @@ suspend fun crow1993ConsultDeepSeek(store: CrowStore,
     crow19914ShowConsult(repo, failedRepairs,
         crow1993FailureReason(log))
     LiveWork.log("يراسل DeepSeek بسبب الفشل",
-        "فشل الإصلاح الخامس؛ رسالة واحدة بالسبب الحقيقي " +
+        "فشل الإصلاح العاشر؛ رسالة واحدة بالسبب الحقيقي " +
             "لأخذ الإصلاح الدقيق فقط دون نقاش طويل", "step")
     return try {
         val prompt = crow1993ConsultPrompt(appName, repo,
@@ -243,7 +245,7 @@ suspend fun crow1993ConsultDeepSeek(store: CrowStore,
 }
 
 fun crow1993PromptNote(): String =
-    "\nقاعدة 1.99.3 الملزمة من آرام: عند فشل الإصلاح الخامس " +
+    "\nقاعدة آرام الملزمة (1.99.17): عند فشل الإصلاح العاشر " +
     "لبناء التطبيق المولّد تراسل DeepSeek (عقلك) مرة واحدة " +
     "بسبب الفشل الحقيقي من سجل CI منقّى من الأسرار، وتأخذ " +
     "الإصلاح الدقيق فقط دون نقاش طويل، ثم تذهب تصلحه بنفس " +

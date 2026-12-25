@@ -4343,20 +4343,21 @@ class CrowTest {
     }
 
     @Test fun crow1993Batch() {
-        // آرام: at the fifth failed repair, message DeepSeek
-        // with the failure reason, take the exact fix only.
+        // آرام (1.99.17): DeepSeek at attempt 10, not 5.
         assertTrue(!crow1993ShouldConsultDeepSeek(
-            4, "failure", false))
-        assertTrue(crow1993ShouldConsultDeepSeek(
             5, "failure", false))
+        assertTrue(!crow1993ShouldConsultDeepSeek(
+            9, "failure", false))
         assertTrue(crow1993ShouldConsultDeepSeek(
-            6, "timed_out", false))
+            10, "failure", false))
+        assertTrue(crow1993ShouldConsultDeepSeek(
+            11, "timed_out", false))
         assertTrue(!crow1993ShouldConsultDeepSeek(
-            5, "success", false))
+            10, "success", false))
         assertTrue(!crow1993ShouldConsultDeepSeek(
-            5, "", false))
+            10, "", false))
         assertTrue(!crow1993ShouldConsultDeepSeek(
-            5, "failure", true))
+            10, "failure", true))
         // Real reason from the log, secrets redacted.
         val log = "Run gradle\n" +
             "e: MainActivity.kt:12 Unresolved reference: foo\n" +
@@ -4533,11 +4534,11 @@ class CrowTest {
             crow19910NormalizeUrl("//example.com"))
         assertTrue(crow19910ShouldRetryLoad(-2, false))
         assertTrue(!crow19910ShouldRetryLoad(-2, true))
-        // DeepSeek at fifth failed build: fixed, seeded.
+        // Attempt count seeded from ledgers, never reset.
         val ledger = "{\"repo\":\"a/b\",\"failedRepairs\":7}"
         assertEquals(7, crow19910SeedFailedRepairs(ledger, "a/b"))
         assertEquals(0, crow19910SeedFailedRepairs(ledger, "c/d"))
-        assertTrue(crow1993ShouldConsultDeepSeek(5, "failure", false))
+        assertTrue(!crow1993ShouldConsultDeepSeek(5, "failure", false))
     }
 
     @Test fun crow19912Batch() {
@@ -4667,9 +4668,10 @@ class CrowTest {
         assertEquals(CROW19915_GUARDIAN_TITLE, CROW180_CAPS_TITLE)
         assertTrue(crow194DescriptionIsLuxury(
             crow194SettingsDescription("Crow Power")))
-        // Guardian condition: from failed repair attempt 2;
-        // DeepSeek fixed consult at 5 stays alongside.
-        assertTrue(crow1993ShouldConsultDeepSeek(5, "failure", false))
+        // Guardian condition: from failed repair attempt 2
+        // on every failure; DeepSeek joins at attempt 10.
+        assertTrue(!crow1993ShouldConsultDeepSeek(5, "failure", false))
+        assertTrue(crow1993ShouldConsultDeepSeek(10, "failure", false))
         assertTrue(!crow19915ShouldConsultGuardian(1, "failure", false))
         assertTrue(crow19915ShouldConsultGuardian(2, "failure", false))
         assertTrue(crow19915ShouldConsultGuardian(5, "failure", false))
@@ -4725,6 +4727,37 @@ class CrowTest {
             "ما راسلت راعي الغراب بعد", "") == null)
         assertTrue(crow19915ClaimIssue(
             "البناء ما زال يعمل وأراقبه", "") == null)
+    }
+
+    @Test fun crow19917Batch() {
+        // آرام: «من المحاولة 2 فما فوق يعني كل ما يفشل يرجع
+        // يراسل، المحاولة 10 يراسل ديب سيك».
+        assertEquals(emptyList<String>(),
+            crow19917ConsultPlan(0, "failure", false))
+        assertEquals(emptyList<String>(),
+            crow19917ConsultPlan(1, "failure", false))
+        // Attempt 2 and EVERY later failure: Crow Power again.
+        for (n in 2..9) assertEquals(listOf("guardian"),
+            crow19917ConsultPlan(n, "failure", false))
+        // Attempt 10 and beyond: both, neither skipped.
+        for (n in listOf(10, 11, 25, 100))
+            assertEquals(listOf("guardian", "deepseek"),
+                crow19917ConsultPlan(n, "failure", false))
+        assertEquals(listOf("guardian", "deepseek"),
+            crow19917ConsultPlan(10, "timed_out", false))
+        // No consult on success / blank / stop latch.
+        assertEquals(emptyList<String>(),
+            crow19917ConsultPlan(10, "success", false))
+        assertEquals(emptyList<String>(),
+            crow19917ConsultPlan(3, "", false))
+        assertEquals(emptyList<String>(),
+            crow19917ConsultPlan(10, "failure", true))
+        // Prompt notes carry the new rule, not the old fifth.
+        assertTrue(crow19917PromptNote().contains("المحاولة 10"))
+        assertTrue(crow19915PromptNote().contains("المحاولة 10"))
+        assertTrue(!crow19915PromptNote().contains("الخامس"))
+        assertTrue(!crow1993PromptNote().contains("الخامس"))
+        assertTrue(!crow1996PromptNote().contains("الخامس"))
     }
 
 }

@@ -38,8 +38,8 @@ import java.io.File
 // 1.99.15 (آرام): «راعي الغراب» + «قوة الغراب». A backup
 // brain (free Gemini or another OpenAI-compatible model) whose
 // ONLY job is repairing a failed build. DeepSeek stays the
-// crow's brain and its fixed consult at the fifth failed
-// repair stays; when the crow still cannot reach a successful
+// crow's brain; 1.99.17 moved its fixed consult to the
+// tenth failed repair. When the crow still cannot reach a successful
 // build after that, it stops flailing, sends the real
 // diagnosis to the guardian, takes the precise correction
 // only (short reply, token-saving), and applies it exactly as
@@ -58,8 +58,8 @@ const val CROW19915_GUARDIAN_AFTER_FAILED_REPAIRS = 2
 
 /** Guardian condition (آرام): «يراسل قوة الغراب بشرط يفشل
  *  من المحاولة رقم 2» — from the second failed repair, no
- *  long flailing. DeepSeek's fixed fifth-repair consult
- *  stays alongside. Pure. */
+ *  long flailing, and again on EVERY later failure.
+ *  DeepSeek joins at attempt 10 (1.99.17). Pure. */
 fun crow19915ShouldConsultGuardian(failedRepairs: Int,
         conclusion: String, stopLatched: Boolean): Boolean =
     failedRepairs >= CROW19915_GUARDIAN_AFTER_FAILED_REPAIRS &&
@@ -499,8 +499,9 @@ suspend fun crow19915ConsultGuardian(store: CrowStore,
 fun crow19915PromptNote(): String =
     "\nقاعدة 1.99.15 الملزمة من آرام: راعي الغراب عقل " +
     "احتياطي وظيفته الوحيدة إصلاح فشل البناء. شرط ثابت: " +
-    "تراسل قوة الغراب عند فشل محاولة الإصلاح رقم 2، " +
-    "وشرط مراسلة DeepSeek عند فشل الإصلاح الخامس ثابت " +
+    "تراسل قوة الغراب عند فشل محاولة الإصلاح رقم 2 وكل " +
+    "فشل بعدها، وتراسل DeepSeek عند المحاولة 10 وكل فشل " +
+    "لاحق، شرط ثابت " +
     "أيضاً؛ تتوقف عن التخبط وترسل " +
     "التشخيص الحقيقي لراعي الغراب، تأخذ التصحيح الدقيق " +
     "فقط مختصراً، وتطبّقه بحذافيره ككوميت جديد بنفس " +
