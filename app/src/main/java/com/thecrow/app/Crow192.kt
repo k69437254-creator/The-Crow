@@ -177,6 +177,12 @@ fun crow192ExistingRepoScore(appName: String, feature: String,
         val slugTokens = cat.slug.split("-").filter {
             it.length >= 3 }
         if (slugTokens.any { name.contains(it) }) score += 10
+        // A crow-built repo (crow- prefix) whose name carries the
+        // category slug AND whose description carries the category
+        // word is this app's repo (crow-store / «متجر الغراب…»).
+        if (name.startsWith("crow") &&
+            slugTokens.any { name.contains(it) } &&
+            catWords.any { desc.contains(it) }) score += 20
         // A distinctive word (ملابس) must agree when present, so a
         // clothes store never adopts the generic e-store repo.
         val distinctive = crow192DistinctiveTokens(appName, feature)

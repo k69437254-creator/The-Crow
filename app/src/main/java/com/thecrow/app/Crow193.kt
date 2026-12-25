@@ -719,12 +719,14 @@ fun crow193QualityProblems(files: Map<String, String>,
     val screens = listOf("Scaffold", "BottomNavigation",
         "NavigationBar", "TabBar", "NavHost", "Navigator",
         "showScreen", "screens", "BottomAppBar", "Drawer",
-        "PageView", "IndexedStack", "bottomNavigationBar")
+        "PageView", "IndexedStack", "bottomNavigationBar",
+        "bottomBar", "Navigation", "TabLayout", "tabs")
         .count { src.contains(it) }
     if (screens < 2) problems += "تنقّل/شاشات غير كافية"
     val cards = listOf("Card", "GridView", "ListView",
         "LazyColumn", "LazyVerticalGrid", "RecyclerView",
-        "GridLayout", "card()", "BoxDecoration")
+        "GridLayout", "card()", "BoxDecoration", "chunked",
+        "Grid", "hero()")
         .count { src.contains(it) }
     if (cards < 2) problems += "بطاقات/شبكة عرض غير كافية"
     if (!c193Has(src, "Icons.", "Icon(", "icon", "Image.",

@@ -463,7 +463,7 @@ fun androidProjectFiles(appName: String, feature: String): Map<String, String> {
             pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
             dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
                 repositories { google(); mavenCentral() } }
-            rootProject.name = "CrowBuiltApp"
+            rootProject.name = "${safeName.filter { it.isLetterOrDigit() }.ifBlank { "LuxuryApp" }}"
             include(":app")
         """.trimIndent() + "\n",
         "build.gradle.kts" to """
