@@ -4492,4 +4492,14 @@ class CrowTest {
             CROW1997_BUTTON_SIZE_DP, CROW1997_BUTTON_ICON_DP))
         assertTrue(!crow1997ButtonsVisible(false, 24, 14))
     }
+    @Test fun crow1998Batch() {
+        // آرام: window higher by the pinned bar with a clear
+        // professional gap, buttons fully visible inside top.
+        assertTrue(crow1998GapProfessional(
+            CROW1998_WINDOW_TOP_GAP_DP))
+        assertTrue(!crow1998GapProfessional(6))
+        assertTrue(crow1997ButtonsVisible(
+            CROW1997_BUTTONS_INSIDE_TOP,
+            CROW1997_BUTTON_SIZE_DP, CROW1997_BUTTON_ICON_DP))
+    }
 }

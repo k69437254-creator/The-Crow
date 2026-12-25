@@ -1572,7 +1572,7 @@ fun CrowApp() {
                         if (splitOpen) BoxWithConstraints(
                             Modifier.align(Alignment.TopCenter)
                                 .fillMaxWidth().padding(horizontal = 8.dp)
-                                .padding(top = 6.dp)) {
+                                .padding(top = CROW1998_WINDOW_TOP_GAP_DP.dp)) {
                             DisposableEffect(Unit) {
                                 CrowBrowser.popupMode.value = true
                                 onDispose {

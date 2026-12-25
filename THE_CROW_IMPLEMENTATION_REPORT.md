@@ -1839,3 +1839,7 @@ Fix: every real consult is recorded in `memory/deepseek-consults.jsonl` (attempt
 ## 1.99.7 — Live-window buttons inside the top, never clipped (آرام screenshot)
 
 آرام: «اجعل الازرار تظهر هنا» — the live computer window's control buttons (fullscreen/control/close) sat above the window and were clipped/hidden behind the pinned bar. They now render inside the top of the window on a visible dark pill with blood border, 34dp buttons / 18dp icons, top/end padding, drag-to-resize preserved. Test `crow1997Batch`.
+
+## 1.99.8 — Live window higher by the pinned bar, professional gap
+
+آرام: «اجعل شاشة الكمبيوتر أعلى قليلا ملاصقة للرسالة المثبتة لكن بفراغ واضح احترافي ليس قليل». The live window now sits at the top of the chat area directly under the pinned bar with a clear 16dp professional gap, buttons fully visible inside its top (1.99.7). Test `crow1998Batch`.

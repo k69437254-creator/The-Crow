@@ -15,3 +15,9 @@ const val CROW1997_BUTTONS_END_PADDING_DP = 8
 fun crow1997ButtonsVisible(insideTop: Boolean,
         sizeDp: Int, iconDp: Int): Boolean =
     insideTop && sizeDp >= 32 && iconDp >= 16
+
+// 1.99.8 (آرام): live window higher, adjacent to the pinned
+// bar, with a clear professional gap — not a small one.
+const val CROW1998_WINDOW_TOP_GAP_DP = 16
+fun crow1998GapProfessional(gapDp: Int): Boolean =
+    gapDp in 12..24
