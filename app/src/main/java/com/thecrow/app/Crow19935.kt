@@ -192,7 +192,7 @@ fun crow19935ConsultPrompt(who: String, appName: String,
     append("\nمقتطفات أسطر الخطأ فقط:\n")
     append(crow19935Excerpts(log, files))
     append("\n").append(crow19934EditFormatNote())
-    append("\nedits فارغة {\"edits\":[]} مرفوضة فوراً ولا ")
+    append("\nedits الفارغة {\"edits\":[]} مرفوضة فوراً ولا ")
     append("تُقبل إجابة بلا تصحيح. سيُتحقق تحققاً صارماً ")
     append("قبل الرفع أن الخطأ اختفى فعلاً؛ إن بقي خطأ ")
     append("واحد لن يُرفع ويرجع إليك بنفس الجولة.")
