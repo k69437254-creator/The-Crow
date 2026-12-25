@@ -2036,3 +2036,8 @@ prompt notes carry the new rule not the old fifth.
 - منع تكرار نفس التصحيح ببصمة SHA-256 وسجل محاولات memory/build-attempts.jsonl يتعلم منه الغراب والراعي (بصمات محظورة ومراجع ظلت تفشل)، وفحص بناء كامل قبل الرفع (preflight + موارد ناقصة + توازن أقواس + ملفات فارغة) لكل رقعة وكل استراتيجية.
 - بعد نجاح البناء حرفياً، إن شارك الراعي فعلاً، يرسل الغراب «لقد انجزت المهمة، شكرًا لك على مساعدتي أيُها الراعي ♥» والراعي يحط تفاعل قلب ❤️ وتُغلق المحادثة.
 - اختبار crow19930Batch يغطي array/hero/primary والمرجع المجهول ومنع التكرار والفحص الكامل ونص الشكر والتفاعلات. لا وعد 100%. بنفس مفتاح التوقيع، دون Release.
+
+## 1.99.31 (2026-12-25)
+- 1.99.30 failure literal: Android run 51789699112 Status Failure, testDebugUnitTest, crow19930Batch CrowTest.kt:4974 (repair.remaining not empty).
+- Root: resource-type symbol 'array' stayed "undefined" even after its R.array resource was created, since no `val array` exists; repair loop could never clear it.
+- Fix: crow19930SymbolResolved treats a resource type as resolved once every referenced resource of that type exists; version 1.99.31 (146), same signing key, no Release.

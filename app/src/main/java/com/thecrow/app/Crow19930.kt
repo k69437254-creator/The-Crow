@@ -613,6 +613,20 @@ private fun crow19930RepairOne(symbol: String,
     return true
 }
 
+/** A resource-type symbol (the live 'array') is resolved
+ *  once every referenced resource of that type exists —
+ *  there is no `val array` to define. Pure. */
+private fun crow19930SymbolResolved(symbol: String,
+        files: Map<String, String>): Boolean {
+    if (crow19928SymbolDefined(symbol, files)) return true
+    val s = symbol.trim().substringAfterLast('.')
+    if (s !in CROW19930_RES_TYPES) return false
+    if (crow19930MissingResources(files).any { it.first == s })
+        return false
+    return files.values.any { it.contains("R.$s.") } ||
+        files.keys.any { it.contains("/res/") }
+}
+
 /** Repair EVERY missing reference deterministically, then
  *  re-check until nothing is missing (bounded passes). */
 fun crow19930AutoRepairMissing(log: String,
@@ -631,7 +645,7 @@ fun crow19930AutoRepairMissing(log: String,
     repeat(4) {
         val merged = files + out
         val remaining = symbols.filter { sym ->
-            !crow19928SymbolDefined(sym, merged) &&
+            !crow19930SymbolResolved(sym, merged) &&
                 crow19930Used(sym, merged)
         }
         if (remaining.isEmpty()) return@repeat
@@ -647,7 +661,7 @@ fun crow19930AutoRepairMissing(log: String,
     val merged = files + out
     val remaining = crow19928CompactErrors(log).filter { e ->
         e.symbol.isNotBlank() &&
-            !crow19928SymbolDefined(e.symbol, merged) &&
+            !crow19930SymbolResolved(e.symbol, merged) &&
             crow19930Used(e.symbol, merged)
     }
     return Crow19930Repair(out, fixed.toList(), remaining)
