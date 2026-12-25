@@ -1739,3 +1739,11 @@ Unit test `crow194Batch` with آرام's exact DNS message. CI is not proof on h
   مواقع وعلامات ومسارات على الخريطة، خانة اسم الموقع/العلامة، مسافة
   المسار، و«المواقع المحفوظة» بدل المفضلة. متغير غير مذكور مضاف
   للاختبار («تطبيق خريطة كنوز بغداد»).
+
+## 1.98.0 (versionCode 114) — 2026-12-25
+- Widened licensed luxury template search: synonym/near-category keyword variants, licence-qualified (license:mit/apache-2.0), language/topic/name shapes, low star floor (Crow198). Root: full ANDed phrase starved the Somnia search.
+- Licence detection from LICENSE file text and explicit README SPDX/badge claims when GitHub metadata is NOASSERTION/blank; copying still requires the licence file in the tree.
+- Public unlicensed repos: idea/design reference only — design signals learned and rewritten in our template, code/assets never copied, no source claimed. Proven template only after documented exhaustion with real counts in log and pinned plan.
+- Using Linux/VPN/Tor badges fixed at the source (CrowLinux.shell/status, session badge survives task starts) plus Using Computer badge during real computer use, all under his name.
+- Generated-app build repair: 12 escalating attempts (log patch with each new log, proven templates, rich workspace, rerun-failed-jobs), only runs matching the latest pushed head SHA count — never stops after two attempts, same repo until green/APK.
+- Test crow198Batch covers آرام's Somnia scenario, an unseen shop variant, licence detection, reference-only brief, badges, and repair strategies.

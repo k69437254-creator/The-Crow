@@ -429,6 +429,8 @@ object CrowLinux {
 
     /** حالة حية: تثبّت ذاتياً عند الفحص ثم تتحقق بأمر فعلي داخل لينكس. */
     suspend fun status(ctx: Context): String = withContext(Dispatchers.IO) {
+        LiveWork.linuxActive.value = true
+        LiveWork.computerActive.value = true
         val install = ensureInstalled(ctx)
         if (!isInstalled(ctx)) return@withContext install + "\n" +
             linuxHonestyNote()
@@ -457,6 +459,11 @@ object CrowLinux {
     suspend fun shell(ctx: Context, command: String,
                       timeoutSec: Int = 180): String =
         withContext(Dispatchers.IO) {
+            // 1.98: badge at the source — every Linux path
+            // (shell, crow-web/db/browse, tools, desktop)
+            // shows Using Linux + Using Computer under his name.
+            LiveWork.linuxActive.value = true
+            LiveWork.computerActive.value = true
             parseCrowServiceCommand(command)?.let { (cmd, arg) ->
                 return@withContext when (cmd) {
                     "crow-web" -> {

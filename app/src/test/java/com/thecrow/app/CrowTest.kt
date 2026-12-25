@@ -4165,4 +4165,96 @@ class CrowTest {
         assertTrue(internal.contains("لا يُعرض أبداً"))
         assertTrue(!text.contains("مستودع واحد فقط"))
     }
+
+    @Test fun crow198Batch() {
+        // آرام's exact Somnia scenario: the widened search
+        // speaks synonym/near-category words, not only the
+        // full ANDed phrase that starved it.
+        val variants = crow198KeywordVariants(
+            "dream interpretation journal diary",
+            "اصنع تطبيق تفسير أحلام فخم")
+        assertTrue(variants.contains("dream journal"))
+        assertTrue(variants.contains("dream diary"))
+        assertTrue(variants.contains("dream"))
+        val queries = crow198SearchQueries(
+            "dream interpretation journal diary",
+            "اصنع تطبيق تفسير أحلام فخم")
+        assertTrue(queries.size >= 15)
+        assertTrue(queries.any { it.contains("license:mit") })
+        assertTrue(queries.any {
+            it == "dream journal android" })
+        // Unseen variant of the same class.
+        val shopQueries = crow198SearchQueries(
+            "ecommerce store", "تطبيق متجر إلكتروني")
+        assertTrue(shopQueries.any {
+            it.contains("shopping app") })
+        // Licence recognised from the LICENSE file itself
+        // when GitHub metadata says NOASSERTION.
+        assertEquals("MIT", crow198DetectLicenseSpdx(
+            "MIT License\n\nPermission is hereby granted, " +
+                "free of charge, to any person obtaining a copy"))
+        assertEquals("Apache-2.0", crow198DetectLicenseSpdx(
+            "Apache License\nVersion 2.0, January 2004"))
+        assertEquals("GPL-3.0", crow198DetectLicenseSpdx(
+            "GNU GENERAL PUBLIC LICENSE\nVersion 3, 29 June 2007"))
+        assertEquals("", crow198DetectLicenseSpdx(
+            "All rights reserved. No copying allowed."))
+        assertEquals("MIT", crow198DetectLicenseSpdx("",
+            "[![License: MIT](https://img.shields.io/badge/" +
+                "license-MIT-blue.svg)]"))
+        val noAssertion = Crow161Candidate(
+            "x/dream-journal", "dream journal android",
+            "Kotlin", 120, 10, "2026-01-01", "NOASSERTION",
+            false, false, 5000, "main",
+            "https://github.com/x/dream-journal",
+            listOf("android", "material3"))
+        assertTrue(crow198MaybeLicensed(noAssertion))
+        val resolved = crow162ResolveLicense(noAssertion,
+            mapOf("LICENSE" to "MIT License\nPermission is " +
+                "hereby granted, free of charge"))
+        assertEquals("MIT", resolved?.licenseSpdx)
+        // Unlicensed public repo: reference only, signals
+        // learned, no code copied, no source claimed.
+        val reference = noAssertion.copy(
+            fullName = "y/dream-diary", licenseSpdx = "",
+            description = "dream diary android dark theme " +
+                "with search and favorites",
+            topics = listOf("android", "dark-theme",
+                "jetpack-compose"))
+        val refs = crow198ReferenceCandidates(
+            listOf(reference), "dream diary")
+        assertEquals(1, refs.size)
+        val brief = crow198ReferenceBrief(refs)
+        assertTrue(brief.contains("دون نسخ كودها"))
+        assertTrue(brief.contains("ثيم داكن"))
+        assertTrue(crow198TemplateFeature(
+            "تطبيق أحلام", refs).contains("ثيم داكن"))
+        // Documented exhaustion carries real counts.
+        val outcome = Crow198SearchOutcome(null, 24, 130, 0,
+            brief, refs)
+        assertTrue(crow198ExhaustionText(outcome)
+            .contains("24 استعلاماً"))
+        // Badges: Linux/VPN/Tor/Computer during real use.
+        val labels = crow198BadgeLabels(true, "", "ألمانيا",
+            "", linuxActive = true, computerActive = true)
+        assertTrue(labels.any {
+            crow185EnglishBadge(it) == "Using Linux" })
+        assertTrue(labels.any {
+            crow185EnglishBadge(it).startsWith("Using VPN") })
+        assertTrue(labels.any {
+            crow185EnglishBadge(it) == "Using Tor" })
+        assertTrue(labels.any {
+            crow185EnglishBadge(it) == "Using Computer" })
+        assertTrue(crow198ComputerInUse(true, "terminal", "",
+            false))
+        assertTrue(crow198ComputerInUse(false, "", "files",
+            false))
+        assertTrue(!crow198ComputerInUse(false, "", "", false))
+        // Generated-app repair never stops after two attempts.
+        val strategies = crow198RepairStrategies()
+        assertTrue(strategies.size >= 10)
+        assertTrue(strategies.contains("workspace-rich"))
+        assertTrue(strategies.contains("rerun-failed"))
+        assertTrue(strategies.count { it == "log-patch" } >= 3)
+    }
 }

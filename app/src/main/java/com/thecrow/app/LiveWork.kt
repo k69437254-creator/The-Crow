@@ -19,6 +19,8 @@ object LiveWork {
     /** True while a real Linux (Alpine/proot) command is the live activity,
      *  so the computer card/screen shows the terminal strip. */
     val linuxActive = mutableStateOf(false)
+    /** 1.98: computer actually in use (surface/desktop/Linux). */
+    val computerActive = mutableStateOf(false)
     val lastCommand = mutableStateOf("")
     /** الشاشة الحية الحالية: "terminal" حين يستعمل التيرمنال/لينكس،
      *  "browser" حين يتصفح الويب — البطاقة وسطح المكتب يتبعانها. */
@@ -29,7 +31,13 @@ object LiveWork {
         steps.clear(); working.value = true
         currentTitle.value = "يبدأ العمل"; currentCode.value = ""
         currentFile.value = ""; terminal.value = ""; browserUrl.value = ""
-        stopped.value = false; linuxActive.value = false; lastCommand.value = ""
+        stopped.value = false
+        // 1.98 (آرام live): «من يستخدم لينكس مجاي يظهر فوگ
+        // يوسنغ لينكس» — start() cleared the badge at every
+        // message while the Linux session stayed open. The
+        // session badge now survives task starts; stop() and
+        // an explicit Linux stop clear it.
+        lastCommand.value = ""
         activeSurface.value = ""; termBase = ""
         log("بدأ المهمة", task.take(300), "task")
     }
@@ -55,7 +63,7 @@ object LiveWork {
     fun term(command: String, output: String = "") {
         // Real Linux commands arrive as "[linux root] <cmd>" from CrowLinux.
         val isLinux = command.startsWith("[linux")
-        if (isLinux) linuxActive.value = true
+        if (isLinux) { linuxActive.value = true; computerActive.value = true }
         activeSurface.value = "terminal"
         lastCommand.value = command.removePrefix("[linux root] ").trim()
         terminal.value = (terminal.value + "\n$ $command" +
@@ -72,6 +80,7 @@ object LiveWork {
         if (stopped.value || line.isBlank()) return
         if (line.contains("linux", true) ||
             line.contains("لينكس")) linuxActive.value = true
+        computerActive.value = true
         activeSurface.value = "terminal"
         terminal.value = (terminal.value + "\n" + line).takeLast(20000)
         termBase = terminal.value
@@ -79,11 +88,13 @@ object LiveWork {
     /** مخرجات لينكس حية أثناء تنفيذ الأمر (تُبث من ملف المخرجات). */
     fun streamOutput(text: String) {
         if (stopped.value || text.isBlank()) return
+        linuxActive.value = true; computerActive.value = true
         activeSurface.value = "terminal"
         terminal.value = (termBase + "\n" + text.trim()).takeLast(20000)
     }
     fun browser(url: String, via: String = "") {
         if (stopped.value) return
+        computerActive.value = true
         activeSurface.value = "browser"
         // onPageStarted + onPageFinished fire for the same URL: update the
         // live address every time, but log the step only once per address.
@@ -93,7 +104,7 @@ object LiveWork {
         if (!same) log("يتصفح فعلياً" + if (via.isNotBlank()) " عبر $via" else "", url, "browser")
     }
     fun stop() {
-        stopped.value = true; working.value = false; linuxActive.value = false
+        stopped.value = true; working.value = false; linuxActive.value = false; computerActive.value = false
         activeSurface.value = ""; currentTitle.value = ""
         log("أوقف آرام المهمة", "أُلغي العمل الجاري فوراً بأمان", "done")
     }
@@ -106,6 +117,10 @@ object LiveWork {
         // clear it. Same for the VPN/Tor badges (their own
         // verified state), all rendered under his name.
         working.value = false
+        // Computer badge ends with the work; the Linux session
+        // badge stays while its session/window is open (1.94).
+        if (activeSurface.value.isBlank())
+            computerActive.value = false
         log("انتهى", summary.take(300), "done")
     }
 }

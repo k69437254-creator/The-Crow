@@ -1092,12 +1092,15 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
     // hand-written template or stalling the task.
     var upstream: Crow161Adapted? = null
     var searchTransient194 = false
+    var outcome198: Crow198SearchOutcome? = null
     for (kw186 in crow186KeywordLadder(searchKeywords, feature)) {
         upstream = try {
-            crow162FindAdaptAndUnify(store, feature, appName,
-                repoNameHint.ifBlank {
+            val outcome = crow162FindAdaptAndUnify(store, feature,
+                appName, repoNameHint.ifBlank {
                     crow148RequestedRepoName(feature) },
                 kw186, crow162CustomKind(customMap))
+            outcome198 = outcome
+            outcome.adapted
         } catch (e: Throwable) {
             if (crow194IsTransientBuildError(e))
                 searchTransient194 = true
@@ -1125,14 +1128,23 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
     if (upstream == null)
         LiveWork.log("بحث تطبيق جاهز مفتوح المصدر",
             "استنفدت سلّم توسيع البحث كله بلا أساس مرخّص " +
-                "مناسب — العدد الحقيقي 0، بناء من القالب " +
-                "المثبت بلا اختلاق مصادر", "step")
+                "مناسب — " +
+                (outcome198?.let { crow198ExhaustionText(it) }
+                    ?: "العدد الحقيقي 0") +
+                "، بناء من القالب المثبت بلا اختلاق مصادر",
+            "step")
+    // 1.98: reference learning rewrites into OUR template —
+    // design signals only, no unlicensed code or assets.
+    val feature198 = if (upstream == null)
+        crow198TemplateFeature(feature,
+            outcome198?.references ?: emptyList())
+        else feature
     val isFlutter = upstream?.files?.containsKey("pubspec.yaml") == true ||
         customMap.keys.any { it.endsWith("pubspec.yaml") } ||
         customMap.keys.any { it.endsWith("lib/main.dart") }
     val planned = (upstream?.files
         ?: if (isFlutter) crow159FlutterScaffold(appName, feature)
-        else androidProjectFiles(appName, feature)).toMutableMap()
+        else androidProjectFiles(appName, feature198)).toMutableMap()
     // Custom app code merges over the scaffold; build-system files
     // stay template-owned and are re-pinned by preflight below.
     customMap.forEach { (path, content) -> planned[path] = content }
@@ -1209,7 +1221,7 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
         // Attempts 2-3: proven templates, escalating.
         if (!repaired197) {
             for (forceWs in listOf(false, true)) {
-                val tpl = androidProjectFiles(appName, feature,
+                val tpl = androidProjectFiles(appName, feature198,
                     forceWorkspace = forceWs)
                 val pf = crow159Preflight(tpl)
                 val enhanced = crow193Enhance(pf.files, appName)
@@ -1231,7 +1243,7 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
             // construction; purpose problems, if any remain,
             // are reported honestly at delivery instead of a
             // dead plan.
-            val tpl = androidProjectFiles(appName, feature,
+            val tpl = androidProjectFiles(appName, feature198,
                 forceWorkspace = true)
             val pf = crow159Preflight(tpl)
             val fixed = crow197RepairQuality(
@@ -1252,8 +1264,16 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
                 "★${upstream.candidate.stars} برخصة " +
                 "${upstream.candidate.licenseSpdx}، عُدّل بهويتنا " +
                 "ورخصته ومصدره ظاهران"
-        else "لا قالب مرخّص مناسب بعد بحث واسع — بُني من " +
-            "القالب المثبت الكامل بصدق دون اختلاق مصدر")
+        else "تطوير بهوية فاخرة بعد بحث موسّع موثق (" +
+            (outcome198?.let {
+                "${it.queriesRun} استعلاماً، " +
+                "${it.resultsFound} نتيجة، " +
+                "${it.licensedSuitable} مرخّصاً مناسباً" }
+                ?: "لا أساس مرخّص مناسب") +
+            ")" +
+            if (outcome198?.referenceBrief.isNullOrBlank())
+                " — بُني بقالبنا الكامل دون اختلاق مصدر"
+            else "؛ " + outcome198!!.referenceBrief)
     Crow196PlanBridge.stepDone(store, 3,
         "اجتاز بوابات الغرض والجودة والتصميم: وظائف حقيقية " +
             "للفكرة، أيقونات مرسومة، خط عربي، تصميم فخم، " +
@@ -1429,21 +1449,39 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
         // proven template again. Never one attempt then stop,
         // never a question, same repo throughout.
         attempt = 0
-        val strategies = crow196RepairStrategies()
+        val strategies = crow198RepairStrategies()
         var strategyIdx = 0
-        while (attempt < 8) {
+        while (attempt < 12) {
             attempt++
             val deadline = System.currentTimeMillis() + 12 * 60 * 1000
             conclusion = ""
             while (System.currentTimeMillis() < deadline) {
                 kotlinx.coroutines.delay(20000)
                 val (c, b) = github.apiRaw("GET",
-                    "/repos/$login/$repo/actions/runs?per_page=3")
+                    "/repos/$login/$repo/actions/runs?per_page=10")
                 if (c != 200) continue
                 val runs = JSONObject(b).optJSONArray("workflow_runs")
                     ?: continue
                 if (runs.length() == 0) continue
-                val run = runs.getJSONObject(0)
+                // 1.98: only the run of OUR latest pushed head
+                // counts — an older run's failure/success must
+                // never decide this build (Somnia stopped after
+                // two attempts on stale evidence).
+                val headSha = try {
+                    val (hc, hb) = github.apiRaw("GET",
+                        "/repos/$login/$repo/branches/main")
+                    if (hc == 200) JSONObject(hb)
+                        .optJSONObject("commit")
+                        ?.optString("sha").orEmpty() else ""
+                } catch (e: Throwable) { "" }
+                var run: JSONObject? = null
+                for (i in 0 until runs.length()) {
+                    val r = runs.getJSONObject(i)
+                    if (headSha.isBlank() ||
+                        r.optString("head_sha") == headSha) {
+                        run = r; break }
+                }
+                if (run == null) continue
                 runId = run.optLong("id")
                 if (run.optString("status") == "completed") {
                     conclusion = run.optString("conclusion"); break
@@ -1454,7 +1492,7 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
                 // Still building past the watch window: keep
                 // watching in the same repair ladder instead of
                 // giving up and reporting a non-result.
-                if (attempt < 8) {
+                if (attempt < 12) {
                     LiveWork.log("البناء ما زال يعمل",
                         "أواصل مراقبته بنفس المستودع دون توقف",
                         "step")
@@ -1481,7 +1519,7 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
                     "log-patch" -> crow159RepairPatch(log, files)
                     "proven-template" -> {
                         val tpl = androidProjectFiles(appName,
-                            feature).toMutableMap()
+                            feature198).toMutableMap()
                         val pf = crow159Preflight(tpl)
                         val enh = crow193Enhance(pf.files, appName).toMutableMap()
                         // Keep attribution/licenses visible.
@@ -1493,7 +1531,7 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
                     }
                     "proven-template-plain" -> {
                         val tpl = androidProjectFiles(appName,
-                            feature).toMutableMap()
+                            feature198).toMutableMap()
                         val pf = crow159Preflight(tpl).files
                             .toMutableMap()
                         files.filterKeys {
@@ -1502,7 +1540,32 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
                             .forEach { (k, v) -> pf[k] = v }
                         pf.filter { (k, v) -> files[k] != v }
                     }
-                    else -> emptyMap() // original-upstream: caller
+                    "workspace-rich" -> {
+                        val tpl = androidProjectFiles(appName,
+                            feature198, forceWorkspace = true)
+                            .toMutableMap()
+                        val pf = crow159Preflight(tpl)
+                        val enh = crow197RepairQuality(
+                            crow193Enhance(pf.files, appName),
+                            appName).toMutableMap()
+                        files.filterKeys {
+                            it == "CROW_NOTICE.md" ||
+                                it.startsWith("licenses/") }
+                            .forEach { (k, v) -> enh[k] = v }
+                        enh.filter { (k, v) -> files[k] != v }
+                    }
+                    "rerun-failed" -> {
+                        // No code change left: rerun the failed
+                        // jobs of THIS run in the same repo
+                        // instead of stopping.
+                        try { github.apiRaw("POST",
+                            "/repos/$login/$repo/actions/runs/" +
+                                "$runId/rerun-failed-jobs",
+                            JSONObject()) } catch (e: Throwable) { }
+                        mapOf("CROW_REPAIR.txt" to
+                            "rerun attempt $attempt run $runId\n")
+                    }
+                    else -> emptyMap()
                 }
                 if (patch.isNotEmpty()) usedStrategy = strategy
             }

@@ -1250,10 +1250,15 @@ fun CrowApp() {
                             // 1.40 item 8: badges once, under his name,
                             // «الغراب يستعمل Tor/VPN/لينكس», never repeated
                             // beside the name.
-                            val netLabels = crow140BannerLabels(
+                            val netLabels = crow198BadgeLabels(
                                 TorState.active.value, TorState.status.value,
                                 VpnState.activeCountry.value, VpnState.status.value,
-                                LiveWork.linuxActive.value)
+                                LiveWork.linuxActive.value,
+                                LiveWork.computerActive.value ||
+                                    crow198ComputerInUse(busy,
+                                        LiveWork.activeSurface.value,
+                                        CrowDesktopState.openApp.value,
+                                        LiveWork.linuxActive.value))
                             if (netLabels.isNotEmpty()) {
                                 Spacer(Modifier.height(8.dp))
                                 Row(Modifier.fillMaxWidth(),
@@ -1266,6 +1271,8 @@ fun CrowApp() {
                                                 Color(0xFFB07BD9)
                                             label.contains("لينكس") ->
                                                 Color(0xFF2ECC71)
+                                            label.contains("كمبيوتر") ->
+                                                Color(0xFF5DB9E8)
                                             else -> Color(0xFFFF5C74) }
                                         Row(Modifier
                                             .shadow(6.dp,

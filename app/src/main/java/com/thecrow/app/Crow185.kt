@@ -27,6 +27,7 @@ fun crow185EnglishBadge(label: String): String {
     val t = label.trim()
     return when {
         t.contains("لينكس") -> "Using Linux"
+        t.contains("كمبيوتر") -> "Using Computer"
         t.contains("Tor") && t.contains("يفعّل") ->
             "Activating Tor"
         t.contains("Tor") -> "Using Tor"

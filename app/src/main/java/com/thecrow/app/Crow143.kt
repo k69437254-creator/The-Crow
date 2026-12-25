@@ -132,6 +132,8 @@ fun crow143ShowForTool(name: String, args: JSONObject): Boolean {
                 "social_conversation", "consult_model"))
             "conversation" else app
     LiveWork.activeSurface.value = app
+    LiveWork.computerActive.value = true
+    if (app == "terminal") LiveWork.linuxActive.value = true
     // 1.53: the terminal surface must show this tool's real work
     // the moment it opens — never a static empty screen.
     if (app == "terminal")

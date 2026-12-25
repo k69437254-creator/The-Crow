@@ -1062,6 +1062,26 @@ fun crow162ExtractDonorZipball(data: ByteArray,
         sources)
 }
 
+
+/** 1.98: resolve a candidate GitHub metadata could not
+ *  licence-classify by reading its real LICENSE file (and an
+ *  explicit README claim). Null = still unlicensed, reference
+ *  only, never copied. Pure. */
+fun crow162ResolveLicense(candidate: Crow161Candidate,
+                          files: Map<String, String>):
+        Crow161Candidate? {
+    if (crow161LicenseAllowed(candidate.licenseSpdx))
+        return candidate
+    val license = c162LicenseEntry(files) ?: return null
+    val readme = files.entries.firstOrNull {
+        it.key.substringAfterLast('/').lowercase()
+            .startsWith("readme") &&
+            !it.value.startsWith("base64:") }?.value.orEmpty()
+    val spdx = crow198DetectLicenseSpdx(license.second, readme)
+    if (!crow161LicenseAllowed(spdx)) return null
+    return candidate.copy(licenseSpdx = spdx)
+}
+
 /** Search wide, adapt the best licensed base with our identity,
  *  then gather up to 10 licensed donor repos of the same idea
  *  and unify one ready file from each. Null = no suitable
@@ -1074,7 +1094,7 @@ suspend fun crow162FindAdaptAndUnify(store: CrowStore,
                                      repoName: String,
                                      englishKeywords: String,
                                      customKind: String = ""):
-        Crow161Adapted? {
+        Crow198SearchOutcome {
     val keywords = englishKeywords.ifBlank {
         crow162SuggestKeywords(feature) }.ifBlank {
         crow161Tokens(feature).joinToString(" ") }
@@ -1082,7 +1102,8 @@ suspend fun crow162FindAdaptAndUnify(store: CrowStore,
         LiveWork.log("بحث تطبيق جاهز مفتوح المصدر",
             "لا كلمات بحث قابلة للاشتقاق من الطلب — بناء من " +
                 "القالب المثبت", "step")
-        return null
+        return Crow198SearchOutcome(null, 0, 0, 0, "",
+            emptyList())
     }
     val token = store.secrets.get("github_token")
     val headers = mutableMapOf(
@@ -1090,7 +1111,7 @@ suspend fun crow162FindAdaptAndUnify(store: CrowStore,
         "X-GitHub-Api-Version" to "2022-11-28")
     if (token.isNotBlank())
         headers["Authorization"] = "Bearer $token"
-    val queries = crow162SearchQueries(keywords)
+    val queries = crow198SearchQueries(keywords, feature)
     val found = LinkedHashMap<String, Crow161Candidate>()
     for ((index, q) in queries.withIndex()) {
         val enc = java.net.URLEncoder.encode(q, "UTF-8")
@@ -1109,7 +1130,7 @@ suspend fun crow162FindAdaptAndUnify(store: CrowStore,
         }
         val scoredSoFar = found.values.count {
             crow161Score(it, keywords) >= 0 }
-        if (scoredSoFar >= 50) break
+        if (scoredSoFar >= 80) break
     }
     val ranked = found.values
         .map { it to crow161Score(it, keywords) }
@@ -1120,11 +1141,25 @@ suspend fun crow162FindAdaptAndUnify(store: CrowStore,
         "بحثت بـ${queries.size} استعلامات عن «$keywords»: " +
             "${found.size} نتيجة، منها ${ranked.size} مرخّصة " +
             "مناسبة بنفس الفكرة (هدف 10 مانحين + أساس)", "step")
-    if (ranked.isEmpty()) {
+    // 1.98: unlicensed public repos are idea/design reference
+    // only; NOASSERTION candidates get their real LICENSE read.
+    val references = crow198ReferenceCandidates(
+        found.values.toList(), keywords)
+    val referenceBrief = crow198ReferenceBrief(references)
+    val maybeLicensed = found.values.filter {
+        crow198MaybeLicensed(it) &&
+            crow198ReferenceCandidates(listOf(it), keywords)
+                .isNotEmpty() }
+        .sortedByDescending { it.stars }.take(8)
+    if (ranked.isEmpty() && maybeLicensed.isEmpty()) {
+        val outcome = Crow198SearchOutcome(null, queries.size,
+            found.size, 0, referenceBrief, references)
         LiveWork.log("بحث تطبيق جاهز مفتوح المصدر",
-            "لا مشروع مرخّص مناسب لـ«$keywords» — العدد " +
-                "الحقيقي 0، بناء من القالب المثبت", "step")
-        return null
+            "لا مشروع مرخّص مناسب لـ«$keywords» بعد " +
+                crow198ExhaustionText(outcome) +
+                " — بناء من القالب المثبت بلا اختلاق مصادر",
+            "step")
+        return outcome
     }
     fun kindMatches(c: Crow161Candidate): Boolean = when {
         customKind == "flutter" ->
@@ -1136,7 +1171,9 @@ suspend fun crow162FindAdaptAndUnify(store: CrowStore,
     }
     var base: Crow161Adapted? = null
     val donorCache = mutableMapOf<String, Crow162DonorSource>()
-    for (candidate in ranked.filter { kindMatches(it) }.take(6)) {
+    for (rawCandidate in (ranked + maybeLicensed)
+            .filter { kindMatches(it) }.take(10)) {
+        var candidate = rawCandidate
         LiveWork.log("وجدت تطبيقاً جاهزاً مفتوح المصدر",
             "${candidate.fullName} ★${candidate.stars} رخصة " +
                 "${candidate.licenseSpdx} — أفحص ملفاته", "step")
@@ -1146,6 +1183,8 @@ suspend fun crow162FindAdaptAndUnify(store: CrowStore,
             headers, timeoutMs = 180000)
         if (code !in 200..299 || data.size < 1000) continue
         val extracted = crow161ExtractZipball(data) ?: continue
+        candidate = crow162ResolveLicense(candidate, extracted)
+            ?: continue
         crow162DonorSourceFromFiles(candidate, extracted)
             ?.let { donorCache[candidate.fullName] = it }
         val adapted = crow161Adapt(candidate, extracted,
@@ -1159,11 +1198,16 @@ suspend fun crow162FindAdaptAndUnify(store: CrowStore,
         break
     }
     val chosenBase = base ?: run {
+        val outcome = Crow198SearchOutcome(null, queries.size,
+            found.size, ranked.size, referenceBrief, references)
         LiveWork.log("بحث تطبيق جاهز مفتوح المصدر",
-            "المرشحون المرخّصون (${ranked.size}) لم يكونوا " +
-                "مشاريع أندرويد قابلة للنسخ كأساس — بناء من " +
-                "القالب المثبت، بلا اختلاق مصادر", "step")
-        return null
+            "المرشحون (${ranked.size} مرخّصاً + " +
+                "${maybeLicensed.size} بفحص رخصة) لم يكونوا " +
+                "مشاريع أندرويد قابلة للنسخ كأساس بعد " +
+                crow198ExhaustionText(outcome) +
+                " — بناء من القالب المثبت، بلا اختلاق مصادر",
+            "step")
+        return outcome
     }
     LiveWork.log("كيّفت التطبيق بهويتنا",
         chosenBase.changes.joinToString("؛ "), "step")
@@ -1171,7 +1215,8 @@ suspend fun crow162FindAdaptAndUnify(store: CrowStore,
     // repo of the same idea, until 10 or candidates run out.
     val donorSources = mutableListOf<Crow162DonorSource>()
     var attempts = 0
-    for (candidate in ranked) {
+    for (rawDonor in ranked + maybeLicensed) {
+        var candidate = rawDonor
         if (donorSources.size >= 10 || attempts >= CROW186_DONOR_ATTEMPTS) break
         if (candidate.fullName == chosenBase.candidate.fullName)
             continue
@@ -1186,9 +1231,14 @@ suspend fun crow162FindAdaptAndUnify(store: CrowStore,
             if (code !in 200..299 || data.size < 1000) null
             else crow162ExtractDonorZipball(data, candidate)
         } ?: continue
-        val pick = crow162PickDonor(source, chosenBase.files,
+        candidate = crow162ResolveLicense(candidate,
+            mapOf(source.licensePath to source.licenseText))
+            ?: continue
+        val resolvedSource = source.copy(candidate = candidate)
+        val pick = crow162PickDonor(resolvedSource,
+            chosenBase.files,
             keywords, donorSources.size + 1) ?: continue
-        donorSources += source
+        donorSources += resolvedSource
         LiveWork.log("مانح مرخّص ${donorSources.size}/10",
             "${candidate.fullName} رخصة " +
                 "${candidate.licenseSpdx} — ملف جاهز " +
@@ -1221,6 +1271,9 @@ suspend fun crow162FindAdaptAndUnify(store: CrowStore,
         note = "هذه نسخة الرجوع لملفات الأساس الأصلية بعد " +
             "تعثّر بناء النسخة الموحدة؛ المانحون غير مضمّنين " +
             "في هذه النسخة.")
-    return Crow161Adapted(chosenBase.candidate, unified.files,
-        original, chosenBase.changes + unified.changes)
+    return Crow198SearchOutcome(
+        Crow161Adapted(chosenBase.candidate, unified.files,
+            original, chosenBase.changes + unified.changes),
+        queries.size, found.size, ranked.size,
+        referenceBrief, references)
 }

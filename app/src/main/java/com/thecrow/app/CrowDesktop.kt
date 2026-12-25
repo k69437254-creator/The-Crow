@@ -78,7 +78,10 @@ import java.util.Locale
 object CrowDesktopState {
     val openApp = mutableStateOf("")
     val showNonce = mutableStateOf(0)
-    fun show(app: String) { openApp.value = app; showNonce.value++ }
+    fun show(app: String) { openApp.value = app; showNonce.value++
+        // 1.98: Using Computer badge while the desktop is in use.
+        LiveWork.computerActive.value = true
+        if (app == "terminal") LiveWork.linuxActive.value = true }
 }
 
 data class DesktopApp(val id: String, val label: String, val icon: ImageVector,
