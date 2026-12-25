@@ -81,6 +81,9 @@ fun Crow188NeuronBrainButton(onClick: () -> Unit,
         animationSpec = infiniteRepeatable(
             tween(if (guardianActive) 1300 else 2600, easing = LinearEasing),
             RepeatMode.Restart), label = "crow188phase")
+    // 1.99.28: badge lives OUTSIDE the clipped circle so
+    // the number is always clearly visible, never cut.
+    Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
     Box(Modifier.size(42.dp)
         .shadow(12.dp, CircleShape,
             ambientColor = accent.copy(alpha = 0.75f),
@@ -147,6 +150,27 @@ fun Crow188NeuronBrainButton(onClick: () -> Unit,
                     accent.copy(alpha = 0.55f),
                     accent.copy(alpha = 0f))),
                 w * halo, soma)
+            if (guardianActive) {
+                // truly neural-visual: expanding green rings
+                // + firing synapse flashes around the soma
+                repeat(3) { r ->
+                    val rt = crow188PulseT(phase, r / 3f)
+                    drawCircle(accent.copy(
+                        alpha = 0.5f * (1f - rt)),
+                        w * (0.14f + 0.34f * rt), soma,
+                        style = Stroke(w * 0.02f))
+                }
+                repeat(12) { i ->
+                    val a = 2.0 * PI * i / 12.0
+                    val ft = crow188PulseT(phase, i / 12f)
+                    val rr = 0.30f + 0.10f * ft
+                    drawCircle(accentLight.copy(
+                        alpha = crow188PulseAlpha(ft)),
+                        w * 0.02f,
+                        p(0.50f + rr * cos(a).toFloat(),
+                            0.47f + rr * sin(a).toFloat()))
+                }
+            }
             nodes.forEachIndexed { i, (nx, ny) ->
                 val node = p(nx, ny)
                 // dendrite branch with a mid joint (organic bend)
@@ -208,9 +232,10 @@ fun Crow188NeuronBrainButton(onClick: () -> Unit,
                 topLeft = p(0.24f, 0.06f),
                 size = Size(w * 0.52f, h * 0.20f))
         }
+    }
         if (guardianUnread > 0) {
             Box(Modifier.align(Alignment.TopEnd)
-                .offset(x = 5.dp, y = (-5).dp)
+                .offset(x = 8.dp, y = (-8).dp)
                 .shadow(8.dp, CircleShape,
                     ambientColor = Blood, spotColor = Blood)
                 .clip(CircleShape)
@@ -220,12 +245,12 @@ fun Crow188NeuronBrainButton(onClick: () -> Unit,
                 .border(1.dp,
                     Color(0xFFFF8FA3).copy(alpha = 0.9f),
                     CircleShape)
-                .padding(horizontal = 5.dp, vertical = 1.dp),
+                .padding(horizontal = 6.dp, vertical = 2.dp),
                 contentAlignment = Alignment.Center) {
                 androidx.compose.material3.Text(
                     crow19926BadgeText(guardianUnread),
                     color = Color.White,
-                    fontSize = 9.5.sp,
+                    fontSize = 11.sp,
                     fontWeight =
                         androidx.compose.ui.text.font
                             .FontWeight.Bold)

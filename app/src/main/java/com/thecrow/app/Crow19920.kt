@@ -56,7 +56,7 @@ import org.json.JSONObject
 
 const val CROW19920_BATCH = true
 const val CROW19920_GUARDIAN_DESCRIPTION =
-    "حيث يهمس الغراب لراعيه في صمت الضباب الأسود"
+    CROW19928_GUARDIAN_PHRASE
 
 /** آرام's exact guardian picture (JPEG, base64). */
 private val CROW19920_GUARDIAN_JPEG_B64 =
@@ -1067,13 +1067,16 @@ fun Crow19920GuardianConversation(store: CrowStore,
         if (atBottom) seenCount = messages.size
     }
     val unseen = (messages.size - seenCount).coerceAtLeast(0)
-    Box((if (fullScreen) Modifier.fillMaxSize()
-            else Modifier.fillMaxWidth())
-        .clip(RoundedCornerShape(20.dp))
-        .border(1.dp, Brush.linearGradient(listOf(
-            Color(0xFF9A9AA5).copy(alpha = 0.55f),
-            Blood.copy(alpha = 0.55f),
-            Color(0xFF3D0A18))), RoundedCornerShape(20.dp))) {
+    // 1.99.28: fully open — full-screen has no rounded
+    // frame, no inset; the conversation IS the screen.
+    Box(if (fullScreen) Modifier.fillMaxSize()
+        else Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .border(1.dp, Brush.linearGradient(listOf(
+                Color(0xFF9A9AA5).copy(alpha = 0.55f),
+                Blood.copy(alpha = 0.55f),
+                Color(0xFF3D0A18))),
+                RoundedCornerShape(20.dp))) {
         if (bg != null) Image(bg.asImageBitmap(),
             contentDescription = null,
             contentScale = ContentScale.Crop,
@@ -1141,11 +1144,7 @@ fun Crow19920GuardianConversation(store: CrowStore,
                             Arrangement.Start
                             else Arrangement.End,
                         verticalAlignment = Alignment.Top) {
-                        if (isCrow) {
-                            CrowAvatar(30)
-                            Spacer(Modifier.width(6.dp))
-                        }
-                        Column(Modifier.fillMaxWidth(0.82f)
+                        Column(Modifier.fillMaxWidth(0.88f)
                             .clip(RoundedCornerShape(
                                 topStart = 16.dp,
                                 topEnd = 16.dp,
@@ -1174,21 +1173,26 @@ fun Crow19920GuardianConversation(store: CrowStore,
                                 RoundedCornerShape(16.dp))
                             .padding(horizontal = 11.dp,
                                 vertical = 9.dp)) {
-                            Text(if (isCrow) "الغراب"
-                                else "راعي الغراب",
-                                color = if (isCrow)
-                                    Color(0xFFFF8FA3)
-                                    else Color(0xFFC9C9D4),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold)
+                            // 1.99.28: English name beside
+                            // his picture, both of them.
+                            Row(verticalAlignment =
+                                    Alignment.CenterVertically) {
+                                if (isCrow) CrowAvatar(26)
+                                else Crow19920GuardianPicture(26)
+                                Spacer(Modifier.width(7.dp))
+                                Text(if (isCrow)
+                                        CROW19928_CROW_NAME
+                                    else CROW19928_GUARDIAN_NAME,
+                                    color = if (isCrow)
+                                        Color(0xFFFF8FA3)
+                                        else Color(0xFFC9C9D4),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold)
+                            }
                             Spacer(Modifier.height(3.dp))
                             Text(m.text, color = Bone,
                                 fontSize = 12.sp,
                                 lineHeight = 17.sp)
-                        }
-                        if (isGuardian) {
-                            Spacer(Modifier.width(6.dp))
-                            Crow19920GuardianPicture(30)
                         }
                     }
                     }

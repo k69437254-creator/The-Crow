@@ -2009,3 +2009,12 @@ prompt notes carry the new rule not the old fifth.
 - فشل رأس ffce6e3 حرفياً: Android تشغيل 51775400782 Status Failure، compileDebugKotlin، Crow19920.kt:1208 Syntax error Expecting '}' و1200 Modifier.align cannot be called in this context.
 - الجذر: قوس إغلاق صف الرسالة سقط عند إعادة بناء محادثة الراعي لقسمها الخاص، فخرج زر النزول من سياق Box.
 - الإصلاح: إعادة القوس الناقص، إصدار 1.99.27 بنفس مفتاح التوقيع، دون Release.
+
+## Crow Agent 1.99.28 (versionCode 143)
+
+- Guardian unread badge number clearly visible outside the clipped brain circle, larger.
+- Green guardian effect truly neural-visual: expanding rings + firing synapse flashes around the soma while the guardian conversation runs.
+- English names Crow Agent / Crow Guardian beside their pictures inside the guardian conversation.
+- Guardian conversation fully open edge-to-edge full-screen, no rounded frame or inset.
+- New luxurious phrase under Crow Guardian: «في حضرة الراعي تُولد الإصلاحات من رماد الفشل».
+- Professional guardian fix: compact error only + involved files, small correction per error, verify before push that every missing reference is defined; one remaining error = no push, back to the guardian in the same round (up to 4 rounds), unverified patch refused whole. No 0% promise.

@@ -4771,7 +4771,7 @@ class CrowTest {
         // description with no feature explanation, no title.
         assertTrue(CROW19920_BATCH)
         assertTrue(CROW19920_GUARDIAN_DESCRIPTION
-            .contains("راعيه"))
+            .contains("الراعي"))
         assertTrue(!CROW19920_GUARDIAN_DESCRIPTION
             .contains("محادثة راعي الغراب"))
         assertTrue(!CROW19920_GUARDIAN_DESCRIPTION
@@ -4868,6 +4868,72 @@ class CrowTest {
         assertTrue(crow19926PromptNote().contains("503"))
         assertTrue(crow19926PromptNote()
             .contains("ينبض"))
+    }
+
+    @Test fun crow19928Batch() {
+        // آرام: clear badge number, truly neural green,
+        // English names beside pictures, fully open screen,
+        // new luxurious phrase, professional guardian fix.
+        assertTrue(CROW19928_BATCH)
+        assertEquals("Crow Agent", CROW19928_CROW_NAME)
+        assertEquals("Crow Guardian", CROW19928_GUARDIAN_NAME)
+        assertTrue(CROW19928_GUARDIAN_PHRASE.isNotBlank())
+        assertTrue(!CROW19928_GUARDIAN_PHRASE
+            .contains("يهمس"))
+        assertEquals(CROW19928_GUARDIAN_PHRASE,
+            CROW19920_GUARDIAN_DESCRIPTION)
+        val log = "e: app/src/main/java/com/crowbuilt/app/" +
+            "MainActivity.kt:42:9 Unresolved reference 'hero'\n" +
+            "e: app/src/main/java/com/crowbuilt/app/" +
+            "MainActivity.kt:50:9 Unresolved reference 'primary'\n" +
+            "BUILD FAILED in 17s\n" +
+            "org.gradle.internal.very.long.stack.trace.line"
+        val errors = crow19928CompactErrors(log)
+        assertEquals(2, errors.size)
+        assertEquals("hero", errors[0].symbol)
+        assertTrue(crow19928CompactErrorText(log)
+            .contains("hero"))
+        assertTrue(!crow19928CompactErrorText(log)
+            .contains("stack.trace"))
+        val files = mapOf(
+            "app/src/main/java/com/crowbuilt/app/MainActivity.kt" to
+                "class MainActivity { val x = hero; val y = primary }",
+            "app/src/main/java/com/crowbuilt/app/Other.kt" to
+                "class Other",
+            "CROW_NOTICE.md" to "notice")
+        val involved = crow19928InvolvedFiles(log, files)
+        assertTrue(involved.keys.any {
+            it.endsWith("MainActivity.kt") })
+        assertTrue(involved.keys.none {
+            it == "CROW_NOTICE.md" })
+        // Patch fixing only one: remaining, NOT verified.
+        val half = mapOf(
+            "app/src/main/java/com/crowbuilt/app/Design.kt" to
+                "val hero = 1")
+        assertEquals(1, crow19928RemainingErrors(
+            log, files, half).size)
+        assertEquals("primary", crow19928RemainingErrors(
+            log, files, half)[0].symbol)
+        assertFalse(crow19928PatchVerified(log, files, half))
+        // Patch defining both: verified, may push.
+        val full = mapOf(
+            "app/src/main/java/com/crowbuilt/app/Design.kt" to
+                "val hero = 1\nval primary = 2")
+        assertTrue(crow19928RemainingErrors(
+            log, files, full).isEmpty())
+        assertTrue(crow19928PatchVerified(log, files, full))
+        assertTrue(crow19928SymbolDefined("hero",
+            files + full))
+        assertFalse(crow19928SymbolDefined("missing", files))
+        assertTrue(crow19928GuardianPrompt("Prism", "a/b",
+            2, log, files).contains("تصحيحاً صغيراً لكل خطأ"))
+        assertTrue(crow19928CrowMessage("a/b", 2, log)
+            .contains("لن أرفع"))
+        assertTrue(crow19928MaxVerifyRounds() in 3..6)
+        assertTrue(crow19928PromptNote().contains("رقم"))
+        assertTrue(crow19928PromptNote().contains("عصبي"))
+        assertTrue(crow19928PromptNote()
+            .contains("لا رفع إلا بعد تحقق"))
     }
 
     @Test fun crow19923Batch() {

@@ -332,8 +332,8 @@ fun Crow19926GuardianScreen(store: CrowStore,
                 Color(0xFF9A9AA5).copy(alpha = 0.55f),
                 Blood.copy(alpha = 0.55f),
                 Color.Transparent))))
-        Box(Modifier.fillMaxSize()
-            .padding(horizontal = 10.dp, vertical = 10.dp)) {
+        // 1.99.28: fully open, edge to edge.
+        Box(Modifier.fillMaxSize()) {
             Crow19920GuardianConversation(store,
                 fullScreen = true)
         }

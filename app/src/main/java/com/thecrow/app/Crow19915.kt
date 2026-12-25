@@ -404,8 +404,8 @@ suspend fun crow19915ConsultGuardian(store: CrowStore,
         store.crowPowerProvider = label
         store.crowPowerVerified = v.message
     }
-    val crowMsg = crow19915CrowMessage(repo, failedRepairs,
-        crow1993FailureReason(log))
+    // 1.99.28: compact error only, never the giant log.
+    val crowMsg = crow19928CrowMessage(repo, failedRepairs, log)
     crow19915RecordConsult(store, repo, failedRepairs,
         "attempted", "رسالة واحدة بالتشخيص الحقيقي إلى $label")
     crow19915RecordMessage(store, "crow", crowMsg)
@@ -432,13 +432,47 @@ suspend fun crow19915ConsultGuardian(store: CrowStore,
             it.base == base } ?: Crow19915Provider(
             if (label == "Gemini") "gemini" else "custom",
             label, base, listOf(model))
-        val chat = crow19920GuardianChat(key, provider, model,
-            "أنت راعي الغراب. وظيفتك الوحيدة إصلاح " +
-                "فشل البناء بدقة برمجية تامة. أجب " +
-                "بالتصحيح الدقيق فقط بصيغة JSON " +
-                "المطلوبة، مختصراً بلا نقاش.",
-            crow19915GuardianPrompt(appName, repo,
-                failedRepairs, log, files))
+        // 1.99.28 verify-before-push loop, same consult:
+        // compact error + involved files, small correction
+        // per error, verified that every missing reference
+        // is defined; one remaining error = no push, back
+        // to the guardian in the same round.
+        var remaining19928 = emptyList<Crow19928Error>()
+        var chat = Crow19920Chat(false, "", model, 0, "")
+        var patch19928: Map<String, String> = emptyMap()
+        var answer19928 = ""
+        for (round19928 in 1..crow19928MaxVerifyRounds()) {
+            if (round19928 > 1) {
+                val back = "لم يُتحقق من تصحيحك: ما يزال " +
+                    "ناقصاً " + remaining19928.joinToString("، ") {
+                        it.symbol.ifBlank { it.text } } +
+                    ". لن أرفع؛ عرّف كل مرجع ناقص فعلاً."
+                crow19915RecordMessage(store, "crow", back)
+                LiveWork.termActivity(
+                    "الغراب ← راعي الغراب: $back")
+            }
+            chat = crow19920GuardianChat(key, provider, model,
+                "أنت Crow Guardian. وظيفتك الوحيدة إصلاح " +
+                    "فشل البناء بدقة تامة. أجب بتصحيح صغير " +
+                    "لكل خطأ بصيغة JSON المطلوبة، مختصراً " +
+                    "بلا نقاش.",
+                crow19928GuardianPrompt(appName, repo,
+                    failedRepairs, log, files, remaining19928))
+            if (!chat.ok) break
+            answer19928 = chat.answer
+            patch19928 = crow1996PatchRelevant(
+                crow1993ParsePatch(answer19928, files),
+                files, log)
+            if (patch19928.isEmpty()) break
+            remaining19928 = crow19928RemainingErrors(
+                log, files, patch19928)
+            if (remaining19928.isEmpty() &&
+                    crow19928PatchVerified(log, files,
+                        patch19928)) break
+            if (remaining19928.isEmpty())
+                remaining19928 = listOf(Crow19928Error(
+                    "", 0, "", "فحص ما قبل الرفع لم يمر"))
+        }
         if (!chat.ok) {
             val code = chat.code
             crow19915RecordConsult(store, repo, failedRepairs,
@@ -460,10 +494,12 @@ suspend fun crow19915ConsultGuardian(store: CrowStore,
             store.crowPowerModel = chat.model
             model = chat.model
         }
-        val resp = chat.answer
-        val answer = resp
-        val patch = crow1996PatchRelevant(
-            crow1993ParsePatch(answer, files), files, log)
+        val answer = answer19928
+        // Unverified after every round: refused whole,
+        // never pushed, honestly recorded.
+        val patch = if (crow19928PatchVerified(
+                log, files, patch19928)) patch19928
+            else emptyMap()
         if (patch.isEmpty()) {
             crow19915RecordConsult(store, repo, failedRepairs,
                 "rejected", "رد بلا تصحيح صالح ذي صلة")
