@@ -2046,3 +2046,9 @@ prompt notes carry the new rule not the old fifth.
 - آرام reported 1.99.31 (5d91e39) build failure 2026-12-25 16:15 Asia/Baghdad; Actions list served stale (crawl 13:06 UTC, before the head), so no literal run conclusion extracted for that head.
 - Root by simulating crow19930Batch assertions in order: after the 1.99.31 remaining-fix, repair.fixed held only "R.array.certs", never "array" — the initial missing-resource pass repairs the resource-type symbol before the symbol loop, which then sees it resolved and never records it; assertTrue(repair.fixed.contains("array")) fails.
 - Fix: initial resource repair also records the resource type symbol as fixed; version 1.99.32 (147), same signing key, no Release.
+
+## 1.99.33 (2026-12-25)
+- آرام reported 1.99.32 (a0710c3) failure 2026-12-25 16:39 Asia/Baghdad.
+- Failure literal: Android Release Signed #258 manual run 51792039327 — Status Failure, task ':app:lintVitalAnalyzeRelease' could not resolve org.codehaus.groovy:groovy:3.0.21 (lint-gradle 31.7.3) from repo.maven.apache.org — Received status code 429 Too Many Requests. Only artifact: the-crow-debug-apk 127 MB; no signed APK.
+- Root: the signed release was gated by lint vital analysis resolving lint's own extra dependencies over the network; a Maven Central rate limit killed the whole signed build although compile/tests were not the failure.
+- Fix: lint { checkReleaseBuilds = false } in app/build.gradle.kts so lintVitalAnalyzeRelease no longer runs or resolves its dependencies for release builds; compile and unit tests still gate. Version 1.99.33 (148), same signing key, no Release.

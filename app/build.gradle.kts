@@ -15,8 +15,8 @@ android {
         applicationId = "com.thecrow.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 147
-        versionName = "1.99.32"
+        versionCode = 148
+        versionName = "1.99.33"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
     androidResources { noCompress += listOf("gz", "tar") }
@@ -47,6 +47,12 @@ android {
         }
     } }
     buildFeatures { compose = true }
+    // 1.99.33: the signed release must never die in
+    // lintVitalAnalyzeRelease resolving lint's own extra
+    // dependencies (live failure: Maven Central 429 on
+    // groovy-3.0.21.pom, Release Signed #258). Compile and
+    // unit tests still gate every build; lint vital does not.
+    lint { checkReleaseBuilds = false }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
     packaging { jniLibs { useLegacyPackaging = true }
