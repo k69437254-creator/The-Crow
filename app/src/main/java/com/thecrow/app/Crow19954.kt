@@ -210,8 +210,10 @@ fun crow19954IsConnected(store: CrowStore,
  *  so wa_ul is required. */
 fun crow19954HasSession(c: Crow19954Connector): Boolean =
     try {
-        val cookies = CookieManager.getInstance()
+        val cookies = CrowBrowser.cookieManagerFor(c.id)
             .getCookie(c.homeUrl).orEmpty()
+            .ifBlank { CookieManager.getInstance()
+                .getCookie(c.homeUrl).orEmpty() }
         val names = cookies.split(';')
             .map { it.substringBefore('=').trim().lowercase() }
             .filter { it.isNotBlank() }
@@ -227,6 +229,7 @@ fun crow19954MarkConnected(store: CrowStore,
     if (c.kind == "web_session" || c.id == "github") {
         // Permanent: flush the session cookies to disk now so
         // the connection survives app restarts/updates.
+        CrowBrowser.flushCookies(c.id)
         try { CookieManager.getInstance().flush() }
         catch (e: Throwable) { }
         store.secrets.put("connector_${c.id}_connected", "1")
@@ -319,6 +322,9 @@ fun crow19954EndSession(store: CrowStore,
         }
         cm.flush()
     } catch (e: Throwable) { }
+    // 1.99.66: clear ITS private profile (cookies +
+    // IndexedDB/localStorage) too, not only shared jar.
+    CrowBrowser.clearEnvProfile(c.id)
     store.secrets.put("connector_${c.id}_connected", "")
     store.secrets.put("connector_${c.id}_account", "")
     if (c.kind == "oauth_device") {

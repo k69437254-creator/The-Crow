@@ -209,6 +209,13 @@ fun crow187IsAppOrder(text: String,
     val raw = text.trim()
     if (raw.isBlank() || raw.length > 2000) return false
     val t = crow162Normalize(raw)
+    // 1.99.66 (آرام live): a connector order or a
+    // messaging order is NEVER an app-build order —
+    // «افتح تطبيق تلجرام» opens Telegram, «قم بمراسلة
+    // maAr» / «راسل @ro_gy» messages the person. These
+    // outrank every build reading, context included.
+    if (crow19963MessagingIntent(raw)) return false
+    if (crow19957UseOrder(raw) != null) return false
     // 1.99.23: negation/cancel («انسى التطبيق لا تصنع») is
     // NEVER a build order — mention alone executes nothing.
     if (crow19923IsNegationOrCancel(raw)) return false
@@ -293,8 +300,9 @@ fun crow187IsAppOrder(text: String,
     val verb = tok187("سوي", "اصنع", "انشئ", "انشي", "ابني",
         "صمم", "برمج", "جهز", "اعمل", "طور", "اخترع", "نفذ",
         "اريد", "ابي", "بدي", "عايز", "ابغي", "احتاج") ||
-        c187Has(t, "صنع تطبيق", "قم ب", "قوم ب", "ابدأ ب",
-            "ابدا ب", "خلينا نسوي", "يلا نسوي", "انشاء تطبيق",
+        c187Has(t, "صنع تطبيق", "قم بصنع", "قوم بصنع",
+            "قم ببناء", "قم بانشاء", "قم بإنشاء", "ابدأ ببناء",
+            "ابدا ببناء", "خلينا نسوي", "يلا نسوي", "انشاء تطبيق",
             "create", "build", "make", "develop", "design")
     // Installing an existing app is its own path, not a build.
     if (c187Has(t, "ثبت", "نزل", "حمل") && !c187Has(t,
@@ -323,12 +331,21 @@ fun crow187IsAppOrder(text: String,
     if (!statementOrAction187 &&
         words.size in 1..7 && raw.length <= 70 &&
         (appNoun || cat)) return true
-    // A bare name answering an app request/name question in context.
+    // A bare name answering an app-name question in
+    // context. 1.99.66 root: ANY short message after plan
+    // context («قم بمراسلة maAr» after Velora messages)
+    // counted as a bare app name and opened a build plan.
+    // Now: the context must actually ask the app name AND
+    // the message must be a plain noun phrase — no action
+    // verb of any kind.
     if (words.size in 1..4 && raw.length <= 50 &&
         t !in listOf("لا", "ما اعرف", "ما ادري", "مو", "اي",
             "نعم", "تمام", "اوكي", "ok", "yes", "no") &&
-        (crow162Normalize(recentContext).contains("اسم التطبيق") ||
-            crow162NewAppScore(recentContext) > 0) &&
+        crow162Normalize(recentContext).contains("اسم التطبيق") &&
+        words.none { w -> w in setOf("قم", "راسل", "مراسلة",
+            "مراسله", "افتح", "استعمل", "استخدم", "شغل",
+            "ادخل", "ارسل", "ابعت", "كلم", "حادث", "اخرج",
+            "توقف", "انشر", "اكتب", "ابحث", "شوف", "اعرض") } &&
         !crow162RecentShowsBuiltApp(recentContext)) return true
     // «يلا نفذ» referring back to an unbuilt app request.
     return crow162IsNewAppRequest(raw, recentContext)

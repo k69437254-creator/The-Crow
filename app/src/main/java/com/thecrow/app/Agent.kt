@@ -712,7 +712,7 @@ ${crow145PromptNote()}
 ${crow147PromptNote()}
 ${crow149PromptNote()}
 ${crow151PromptNote()}
-${crow159PromptNote()}${crow160PromptNote()}${crow161PromptNote()}${crow162PromptNote()}${crow186PromptNote()}${crow187PromptNote()}${crow196PromptNote()}${crow197PromptNote()}${crow198PromptNote()}${crow199PromptNote()}${crow1992PromptNote()}${crow1993PromptNote()}${crow19915PromptNote()}${crow19921PromptNote()}${crow19926PromptNote()}${crow19917PromptNote()}${crow1994PromptNote()}${crow1995PromptNote()}${crow1996PromptNote()}${crow192PromptNote()}${crow163PromptNote()}${crow19923PromptNote()}${crow19928PromptNote()}${crow19930PromptNote()}${crow19934PromptNote()}${crow19935PromptNote()}${crow19938PromptNote()}${crow19939PromptNote()}${crow19940PromptNote()}${crow19941PromptNote()}${crow19946PromptNote()}${crow19948PromptNote()}${crow19949PromptNote()}${crow19950PromptNote()}${crow19951PromptNote()}${crow19953PromptNote()}${crow19954PromptNote()}${crow19955PromptNote()}${crow19957PromptNote()}${crow19958PromptNote()}${crow19960PromptNote()}${crow19962PromptNote()}${crow19963PromptNote()}${crow19964PromptNote()}
+${crow159PromptNote()}${crow160PromptNote()}${crow161PromptNote()}${crow162PromptNote()}${crow186PromptNote()}${crow187PromptNote()}${crow196PromptNote()}${crow197PromptNote()}${crow198PromptNote()}${crow199PromptNote()}${crow1992PromptNote()}${crow1993PromptNote()}${crow19915PromptNote()}${crow19921PromptNote()}${crow19926PromptNote()}${crow19917PromptNote()}${crow1994PromptNote()}${crow1995PromptNote()}${crow1996PromptNote()}${crow192PromptNote()}${crow163PromptNote()}${crow19923PromptNote()}${crow19928PromptNote()}${crow19930PromptNote()}${crow19934PromptNote()}${crow19935PromptNote()}${crow19938PromptNote()}${crow19939PromptNote()}${crow19940PromptNote()}${crow19941PromptNote()}${crow19946PromptNote()}${crow19948PromptNote()}${crow19949PromptNote()}${crow19950PromptNote()}${crow19951PromptNote()}${crow19953PromptNote()}${crow19954PromptNote()}${crow19955PromptNote()}${crow19957PromptNote()}${crow19958PromptNote()}${crow19960PromptNote()}${crow19962PromptNote()}${crow19963PromptNote()}${crow19964PromptNote()}${crow19966PromptNote()}
 قاعدة السكرين والمطابقة: إن طلب آرام سكريناً من مكان مسمّى (مستودع/موقع/تطبيق/صفحة، مثل «سكرين من مستودع فريدا في غيتهوب») افتح ذلك المكان نفسه أولاً بمتصفحك، تحقق من عنوان الصفحة ورابطها أنه المكان المطلوب فعلاً، ثم التقط screenshot target=browser وأرسله. ممنوع إرسال سكرين محادثتنا أو نتيجة سابقة بدل طلبه، وممنوع ادعاء الإغلاق/الإرسال/أي فعل قبل تنفيذه والتحقق من حالته فعلياً. عمّم: نفّذ الطلب نفسه، تحقق النتيجة مقابله قبل الإرسال، وإن اختلفت صحّح بنفسك.
 تطبيقات سطح مكتبك: الأساسية (Home/File Manager/Code Editor/Terminal/Web Browser/Tor Browser/VPN Client/MCP/Phone/Trash) زائد تطبيقات الموصلات المربوطة فعلاً فقط (Gmail/Telegram/Instagram/Facebook/YouTube/GitHub وغيرها تظهر بسطح المكتب حين تُربط من Connectors، مرة واحدة بلا تكرار، ولا تظهر غير المربوطة)، ومراقبة البناء تظهر صفحته الحقيقية بالنافذة الحية، و12 بقائمة Applications (Code Lab وSecurity Center وProject Dashboard وDatabase Explorer وMedia Studio وNotes & Docs وTask Scheduler وNetwork Tools وPassword Vault وAutomation Studio وLearning Center وScreenshot Manager) و6 تطبيقات ذكاء 1.27 (Self Verify وSkill Lab وKnowledge Graph وAgenda وEncrypted Backup وResource Manager)، وكلها تعمل فعلياً. تثبيت تطبيق جديد على سطح مكتبك بـinstall_desktop_app بموافقة آرام وتحقق بصمة فيظهر أيقونة ويعمل. فتح الكمبيوتر يفتح على سطح المكتب نفسه دائماً.
 """.trimIndent()
@@ -964,7 +964,12 @@ class CrowAgent(private val store: CrowStore) {
         // delivery), never model narration, never a continuation
         // question, never waiting for آرام to answer.
         if (attachment == null &&
+            !crow19963MessagingIntent(userText) &&
+            crow19957UseOrder(userText) == null &&
             crow187IsAppOrder(userText, turnRecentContext)) {
+            // 1.99.66: a true app-build order is one of only
+            // two ways GitHub may open (آرام fixed rule).
+            Crow19966GithubGate.allow("app-build-order")
             // 1.96: a new explicit app order clears any stale
             // stop latch (his «طفيه» was for the VPN, then the
             // dreams-app order got questions instead of work).
@@ -1185,13 +1190,14 @@ class CrowAgent(private val store: CrowStore) {
                         Crow19957Session.activeName.value
                     else crow19964PlatformFor(userText))
                 .put("person",
-                    crow19962PersonHandle(userText))
+                    crow19966PersonFrom(userText))
                 // 1.99.63: goal is آرام's own words only;
                 // internal loop instructions live in the
                 // loop itself and never leak to chat.
                 .put("goal", userText)
                 .put("first_message",
-                    crow19962IntroMessage(store.userName))
+                    crow19966FirstMessage(userText,
+                        store.userName))
             crow143ShowForTool("social_conversation", args)
             return try {
                 execute("social_conversation", args, approval,
@@ -2074,6 +2080,30 @@ suspend fun execute(name: String, a: JSONObject,
                 Crow19957Session.activeId.value))
             return crow19957Refusal(
                 Crow19957Session.activeName.value)
+        // 1.99.66 GitHub hard gate (آرام: «امنع فتح
+        // غيتهوب نهائياً»): github_*/build tools run ONLY
+        // on his direct GitHub order, a true app-build
+        // order, or inside a GitHub session he entered by
+        // one of those. A messaging/connector order can
+        // never reach GitHub through the model either.
+        if (name.startsWith("github_") ||
+                name in setOf("build_android_app",
+                    "app_build_custom")) {
+            val ghOk1966 = Crow19966GithubGate.isAllowed() ||
+                crow19966GithubMayOpen(turnUserText) ||
+                (Crow19957Session.activeId.value ==
+                    "github" &&
+                    Crow19966GithubGate.isAllowed())
+            if (!ghOk1966)
+                return "بوابة GitHub: ممنوع فتح GitHub " +
+                    "إلا بطلب آرام المباشر أو بأمر بناء " +
+                    "تطبيق (انشئ/ابني تطبيق). هذا الطلب " +
+                    "ليس واحداً منهما، فنفّذه داخل " +
+                    "الموصّل المقصود ولا تفتح GitHub."
+            Crow19966GithubGate.allow(
+                Crow19966GithubGate.allowedReason
+                    .ifBlank { "direct-or-build-order" })
+        }
         // 1.99.55: repo lock inside execute for every write
         // tool, not only in the model loop.
         if (name in setOf("github_put_file",
@@ -2738,12 +2768,27 @@ suspend fun execute(name: String, a: JSONObject,
                                 "بنفسك مرة واحدة رسمياً، " +
                                 "وبعدها أشتغل داخله طبيعي. " +
                                 "أول تسجيل دخول لا يُلغى."
+                            c.id == "github" &&
+                                !Crow19966GithubGate
+                                    .isAllowed() &&
+                                !crow19966GithubMayOpen(
+                                    turnUserText) ->
+                                "بوابة GitHub: ممنوع فتح " +
+                                "GitHub إلا بطلب آرام " +
+                                "المباشر أو بأمر بناء تطبيق."
                             else -> {
                                 // One connector session at a
-                                // time, live on the computer
-                                // screen step by step.
+                                // time, in its OWN private
+                                // environment, live step by step.
+                                if (c.id == "github")
+                                    Crow19966GithubGate.allow(
+                                        "direct-or-build-order")
                                 crow19957Enter(store, c)
-                                CrowPresence.show("browser",
+                                withContext(Dispatchers.Main) {
+                                    CrowBrowser.switchEnv(
+                                        store.appContext, c.id) }
+                                CrowPresence.show(
+                                    "connector:" + c.id,
                                     byAgentUse = true)
                                 CrowPresence.liveLabel.value =
                                     crow157Isolate(
@@ -2773,10 +2818,18 @@ suspend fun execute(name: String, a: JSONObject,
                 }
                 "browser_open" -> {
                     val url = a.optString("url")
+                    if (crow19966IsGithubUrl(url) &&
+                        !Crow19966GithubGate.isAllowed() &&
+                        !crow19966GithubMayOpen(turnUserText))
+                        "بوابة GitHub: لم أفتح GitHub — " +
+                        "ممنوع إلا بطلب آرام المباشر أو " +
+                        "بأمر بناء تطبيق (انشئ/ابني تطبيق)."
+                    else {
                     val ok = CrowBrowser.open(store.appContext, url)
                     "فتحت فعلياً في كمبيوتري الحي: ${CrowBrowser.url.value} (${CrowBrowser.title.value})" +
                         (if (ok) "" else " — التحميل لم يكتمل تماماً: ${CrowBrowser.lastError.value}") +
                         "\n" + CrowBrowser.extractText().take(8000)
+                    }
                 }
                 "gmail_check" -> {
                     CrowDesktopState.show("gmail")

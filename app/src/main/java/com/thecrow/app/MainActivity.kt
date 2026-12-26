@@ -12,6 +12,7 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.core.content.FileProvider
 import java.io.File
 import androidx.activity.ComponentActivity
@@ -103,6 +104,16 @@ private val Bg = Color(0xFF070708)
 internal val Panel = Color(0xFF111118)
 internal val Panel2 = Color(0xFF1A1A26)
 internal val Blood = Color(0xFFC40F31)
+// 1.99.66 performance: composer sweep stops built once,
+// never rebuilt/sorted from scratch every frame.
+internal val CROW19966_COMPOSER_STOPS = listOf(
+    0f to Blood.copy(alpha = 0.30f),
+    0.18f to Color(0xFFFF1F3D).copy(alpha = 0.95f),
+    0.32f to Color.White.copy(alpha = 0.20f),
+    0.50f to Blood.copy(alpha = 0.35f),
+    0.68f to Color(0xFFFF5C7A).copy(alpha = 0.85f),
+    0.82f to Blood.copy(alpha = 0.30f),
+    1f to Blood.copy(alpha = 0.30f))
 internal val Bone = Color(0xFFE8E4D8)
 internal val Dim = Color(0xFF9A94A8)
 private val UserBubble = Color(0xFF2A0E18)
@@ -323,6 +334,11 @@ fun CrowApp() {
         if (isEmpty()) add(Msg("crow", CROW_WELCOME))
     } }
     var input by remember { mutableStateOf("") }
+    // 1.99.66: measured composer-overlay height; the
+    // message list pads exactly this + 8dp (was a fixed
+    // 118dp leaving a big dead gap above the composer).
+    var composerHeightDp1966 by remember {
+        mutableStateOf(64) }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("متصل") }
     // 1.73: real connectivity for Online/Offline in the header.
@@ -708,8 +724,16 @@ fun CrowApp() {
         // the use-order, the «الموصلات» flow and the panel).
         fun enterConnector(c: Crow19954Connector) {
             awaitingConnectorChoice = false
+            // Direct user entry is one of only two ways
+            // GitHub may open (آرام fixed rule).
+            if (c.id == "github")
+                Crow19966GithubGate.allow("direct-order")
             val entered = crow19957Enter(store, c)
-            CrowPresence.show("browser", byAgentUse = true)
+            // Its OWN private environment + window identity,
+            // never the shared web browser.
+            CrowBrowser.switchEnv(ctx, c.id)
+            CrowPresence.show("connector:" + c.id,
+                byAgentUse = true)
             CrowPresence.liveLabel.value = crow157Isolate(
                 "Using " + c.name)
             splitOpen = true
@@ -721,11 +745,16 @@ fun CrowApp() {
         // posted and says so explicitly in a message below
         // it; Using GitHub shows while building.
         fun autoConnectGithubForBuild() {
+            // Only ever called for a true app-build order:
+            // the second of آرام's two GitHub cases.
+            Crow19966GithubGate.allow("app-build-order")
             val gh = crow19954Connector("github") ?: return
             if (crow19954IsConnected(store, gh)) {
                 crow19957Enter(store, gh)
+                CrowBrowser.switchEnv(ctx, "github")
                 LiveWork.currentUsing.value = "Using GitHub"
-                CrowPresence.show("browser", byAgentUse = true)
+                CrowPresence.show("connector:github",
+                    byAgentUse = true)
                 CrowPresence.liveLabel.value =
                     crow157Isolate("Using GitHub")
                 // 1.99.65: no live window over the chat on
@@ -996,7 +1025,9 @@ fun CrowApp() {
         if (!internalSystem && att == null &&
                 text.isNotEmpty() &&
                 Crow19957Session.isActive()) {
-            CrowPresence.show("browser", byAgentUse = false)
+            CrowPresence.show("connector:" +
+                Crow19957Session.activeId.value,
+                byAgentUse = false)
             CrowPresence.liveLabel.value = crow157Isolate(
                 "Using " + Crow19957Session.activeName.value)
             // 1.99.65: window opens on badge tap / explicit
@@ -1010,7 +1041,12 @@ fun CrowApp() {
             addUser(userMsg( text)); persist()
             // 1.96: an app order while busy joins the running
             // task deterministically — no model questions.
-            if (crow187IsAppOrder(text, messages.takeLast(8)
+            // 1.99.66: messaging/connector orders outrank
+            // app-build even while busy («راسل @ro_gy» inside
+            // Telegram opened a Nova plan + Using GitHub).
+            if (!crow19963MessagingIntent(text) &&
+                crow19957UseOrder(text) == null &&
+                crow187IsAppOrder(text, messages.takeLast(8)
                     .joinToString("\n") { it.text })) {
                 // 1.99.55 root fix: a NEW app order while busy
                 // cancels the old plan/goal/job outright and
@@ -1246,6 +1282,8 @@ fun CrowApp() {
         // plan PINNED in the chat (Telegram-style) before work
         // starts; steps check off on real evidence only.
         if (att == null && !internalSystem &&
+            !crow19963MessagingIntent(text) &&
+            crow19957UseOrder(text) == null &&
             crow187IsAppOrder(text, messages.takeLast(8)
                 .joinToString("\n") { it.text })) {
             // 1.99.47: new app order cancels the old pinned
@@ -1573,6 +1611,13 @@ fun CrowApp() {
                     // browser), official sign-in page,
                     // user-driven, saved session.
                     CrowBrowser.userControl.value = true
+                    if (connectorReturnId == "github")
+                        Crow19966GithubGate.allow(
+                            "direct-order")
+                    if (connectorReturnId.isNotBlank())
+                        CrowBrowser.switchEnv(
+                            store.appContext,
+                            connectorReturnId)
                     CrowDesktopState.show(
                         if (connectorReturnId.isNotBlank())
                             "connector:" + connectorReturnId
@@ -1939,7 +1984,9 @@ fun CrowApp() {
                         LazyColumn(state = listState, modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                             contentPadding = PaddingValues(
-                                top = 10.dp, bottom = 118.dp)) {
+                                top = 10.dp,
+                                bottom = crow19966ListBottomPaddingDp(
+                                    composerHeightDp1966).dp)) {
                             items(messages.size,
                                 key = { i -> messages[i].time
                                     .toString() + ":" + i }) { i ->
@@ -2171,8 +2218,16 @@ fun CrowApp() {
                     // outside the header/messages column, so
                     // no measurement collapse can ride it up
                     // under Settings / My Computer again.
+                    val density1966 = LocalDensity.current
                     Column(Modifier.align(Alignment.BottomCenter)
-                        .fillMaxWidth()) {
+                        .fillMaxWidth()
+                        .onSizeChanged { sz ->
+                            val h = with(density1966) {
+                                sz.height.toDp().value.toInt() }
+                            if (h > 0 &&
+                                h != composerHeightDp1966)
+                                composerHeightDp1966 = h
+                        }) {
                     approval?.let { (title, detail) ->
                         ApprovalCard(title, detail,
                             onAllow = {
@@ -2292,17 +2347,7 @@ fun CrowApp() {
                             Color(0xFF0D0D16))))
                         .drawWithContent {
                             drawContent()
-                            val stops = listOf(
-                                0f to Blood.copy(alpha = 0.30f),
-                                0.18f to Color(0xFFFF1F3D)
-                                    .copy(alpha = 0.95f),
-                                0.32f to Color.White
-                                    .copy(alpha = 0.20f),
-                                0.50f to Blood.copy(alpha = 0.35f),
-                                0.68f to Color(0xFFFF5C7A)
-                                    .copy(alpha = 0.85f),
-                                0.82f to Blood.copy(alpha = 0.30f),
-                                1f to Blood.copy(alpha = 0.30f))
+                            val stops = CROW19966_COMPOSER_STOPS
                             val shifted = stops.map { (pos, c) ->
                                 ((pos + composerPhase172) % 1f) to c
                             }.sortedBy { it.first }
@@ -2455,9 +2500,14 @@ fun CrowApp() {
                             onEnter = { c ->
                                 showConnectorsPanel = false
                                 awaitingConnectorChoice = false
+                                if (c.id == "github")
+                                    Crow19966GithubGate.allow(
+                                        "direct-order")
                                 val entered =
                                     crow19957Enter(store, c)
-                                CrowPresence.show("browser",
+                                CrowBrowser.switchEnv(ctx, c.id)
+                                CrowPresence.show(
+                                    "connector:" + c.id,
                                     byAgentUse = true)
                                 CrowPresence.liveLabel.value =
                                     crow157Isolate(
@@ -4578,12 +4628,10 @@ fun CrowBrowserBox(modifier: Modifier = Modifier, showControl: Boolean = true,
     // 1.29 live scene: while Crow works, redraw the real WebView every
     // 120ms so Aram watches navigation/typing/clicks as they happen,
     // not a stale frame. Stops when idle (battery).
-    var liveTick by remember { mutableIntStateOf(0) }
-    LaunchedEffect(LiveWork.working.value) {
-        while (LiveWork.working.value) {
-            liveTick++; kotlinx.coroutines.delay(120)
-        }
-    }
+    // 1.99.66 performance: no 120ms invalidate loop and
+    // no forced requestLayout per recomposition — the
+    // WebView redraws itself; forcing it hung typing,
+    // sending and opening in-app apps.
     Box(modifier.clip(RoundedCornerShape(12.dp)).background(Panel2)) {
         // 1.53: DuckDuckGo / blank pages NEVER appear in the live
         // window (Aram's order) — only Linux, the computer and the
@@ -4608,13 +4656,18 @@ fun CrowBrowserBox(modifier: Modifier = Modifier, showControl: Boolean = true,
         // screen and login card, renewing as Crow (or آرام) navigates.
         AndroidView(factory = { CrowBrowser.obtain(ctx) },
             update = { wv ->
-                if (liveTick >= 0) wv.invalidate()
-                // الـWebView المشترك قد يحتفظ بعرض سطح أصغر سابق
-                // فيترك شريطاً أبيض؛ أجبره على ملء النافذة كل مرة.
-                wv.layoutParams = android.widget.FrameLayout.LayoutParams(
-                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
-                    android.view.ViewGroup.LayoutParams.MATCH_PARENT)
-                wv.requestLayout()
+                val lp = wv.layoutParams
+                if (lp == null ||
+                    lp.width != android.view.ViewGroup
+                        .LayoutParams.MATCH_PARENT ||
+                    lp.height != android.view.ViewGroup
+                        .LayoutParams.MATCH_PARENT)
+                    wv.layoutParams =
+                        android.widget.FrameLayout.LayoutParams(
+                            android.view.ViewGroup.LayoutParams
+                                .MATCH_PARENT,
+                            android.view.ViewGroup.LayoutParams
+                                .MATCH_PARENT)
             },
             onRelease = { CrowBrowser.detach(it) },
             modifier = Modifier.fillMaxSize())
@@ -4685,8 +4738,10 @@ fun CrowBrowserBox(modifier: Modifier = Modifier, showControl: Boolean = true,
                     trail185.removeAt(0)
             }
         }
-        LaunchedEffect(Unit) {
-            while (true) {
+        // 1.99.66: trail clock runs only while drops
+        // exist — never a forever 50ms loop.
+        LaunchedEffect(trail185.isNotEmpty()) {
+            while (trail185.isNotEmpty()) {
                 kotlinx.coroutines.delay(50)
                 val now = System.currentTimeMillis()
                 trail185.removeAll {

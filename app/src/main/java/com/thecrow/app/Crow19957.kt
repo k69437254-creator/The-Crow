@@ -99,6 +99,8 @@ fun crow19957Exit(store: CrowStore,
     store.secrets.put("connector_session_id", "")
     store.secrets.put("connector_session_name", "")
     if (id == "github") {
+        // Leaving GitHub closes آرام's GitHub gate again.
+        Crow19966GithubGate.clear()
         val disabled = store.secrets.get(
             "github_token_disabled_settings")
         if (disabled.isNotBlank() &&

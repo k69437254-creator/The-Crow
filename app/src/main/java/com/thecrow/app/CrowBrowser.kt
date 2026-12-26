@@ -21,8 +21,10 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.runtime.mutableStateOf
+import androidx.webkit.ProfileStore
 import androidx.webkit.ProxyConfig
 import androidx.webkit.ProxyController
+import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -74,11 +76,143 @@ object CrowBrowser {
 
     @Volatile private var view: WebView? = null
 
+    /** 1.99.66 private connector environments (آرام fixed
+     *  condition): every connector owns its OWN WebView in
+     *  its OWN AndroidX WebKit profile — cookies,
+     *  localStorage and IndexedDB partitioned per app where
+     *  the device WebView supports MULTI_PROFILE — never
+     *  the shared web-browser surface. "browser" is Crow's
+     *  own browser environment. Honest limit: on a WebView
+     *  provider without MULTI_PROFILE the environment is
+     *  still its own WebView + host lock, but shares the
+     *  default cookie jar; and sessions saved in the old
+     *  shared jar do not migrate into a fresh profile, so
+     *  a connector may ask for one fresh sign-in. */
+    val activeEnvId = mutableStateOf("browser")
+    private val envViews = LinkedHashMap<String, WebView>()
+    fun multiProfileSupported(): Boolean = try {
+        WebViewFeature.isFeatureSupported(
+            WebViewFeature.MULTI_PROFILE)
+    } catch (e: Throwable) { false }
+    private fun profileName(envId: String) =
+        "crow_connector_" + envId
+    fun cookieManagerFor(envId: String): CookieManager =
+        try {
+            if (envId != "browser" && multiProfileSupported())
+                ProfileStore.getInstance()
+                    .getOrCreateProfile(profileName(envId))
+                    .cookieManager
+            else CookieManager.getInstance()
+        } catch (e: Throwable) { CookieManager.getInstance() }
+    fun flushCookies(envId: String = activeEnvId.value) {
+        try { cookieManagerFor(envId).flush() }
+        catch (e: Throwable) { }
+    }
+    /** Switch the live surface to [envId]'s own environment
+     *  (main thread; posts when called off it). */
+    fun switchEnv(ctx: Context, envId: String): WebView? {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            Handler(Looper.getMainLooper()).post {
+                switchEnv(ctx, envId) }
+            return envViews[envId]
+        }
+        activeEnvId.value = envId
+        val wv = obtainEnv(ctx, envId)
+        view = wv
+        url.value = wv.url.orEmpty()
+        title.value = wv.title.orEmpty()
+        loading.value = false
+        try { wv.onResume(); wv.resumeTimers() }
+        catch (e: Throwable) { }
+        return wv
+    }
+    /** End one connector environment for real: destroy its
+     *  WebView and clear ITS profile cookies + web storage
+     *  (IndexedDB included), other apps untouched. */
+    fun clearEnvProfile(envId: String) {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            Handler(Looper.getMainLooper()).post {
+                clearEnvProfile(envId) }
+            return
+        }
+        envViews.remove(envId)?.let { wv ->
+            try { wv.stopLoading() } catch (e: Throwable) { }
+            try { (wv.parent as? ViewGroup)?.removeView(wv) }
+            catch (e: Throwable) { }
+            try { wv.destroy() } catch (e: Throwable) { }
+            if (view === wv) view = null
+        }
+        try {
+            if (envId != "browser" && multiProfileSupported()) {
+                val profile = ProfileStore.getInstance()
+                    .getOrCreateProfile(profileName(envId))
+                profile.cookieManager.removeAllCookies(null)
+                profile.cookieManager.flush()
+                profile.webStorage.deleteAllData()
+            }
+        } catch (e: Throwable) { }
+        if (activeEnvId.value == envId) {
+            activeEnvId.value = "browser"
+            url.value = ""; title.value = ""
+            loading.value = false
+        }
+    }
+    private fun trimEnvPool() {
+        // Cap live environments (performance): keep browser
+        // + active + the most recent few; destroy the rest.
+        while (envViews.size > 4) {
+            val victim = envViews.keys.firstOrNull {
+                it != "browser" && it != activeEnvId.value
+            } ?: return
+            val wv = envViews.remove(victim) ?: return
+            try { (wv.parent as? ViewGroup)?.removeView(wv) }
+            catch (e: Throwable) { }
+            try { wv.destroy() } catch (e: Throwable) { }
+        }
+    }
+    /** Connector whose own hosts own [url], if any. */
+    fun envForUrl(url: String): String? {
+        val host = try { URL(url).host.lowercase() }
+            catch (e: Throwable) { return null }
+        if (host.isBlank()) return null
+        return CROW19954_CONNECTORS.firstOrNull { c ->
+            c.id != "browser" &&
+                (crow19966AllowedHosts(c) -
+                    CROW19966_AUTH_HOSTS).any { a ->
+                    host == a || host.endsWith("." + a) }
+        }?.id
+    }
+    /** Hard navigation guard: GitHub only through آرام's
+     *  gate; a connector environment never leaves its own
+     *  hosts. Returns true when navigation is BLOCKED. */
+    fun navigationBlocked(envId: String, target: String):
+            Boolean {
+        if (target.startsWith("about:") ||
+            target.startsWith("data:") ||
+            target.startsWith("blob:")) return false
+        if (crow19966IsGithubUrl(target) &&
+            !Crow19966GithubGate.isAllowed()) {
+            lastError.value = "GitHub ممنوع الفتح إلا " +
+                "بطلب آرام المباشر أو بأمر بناء تطبيق."
+            return true
+        }
+        if (envId != "browser") {
+            val c = crow19954Connector(envId)
+            if (c != null && !crow19966HostAllowed(c, target)) {
+                lastError.value = "بيئة " + c.name +
+                    " الخاصة لا تخرج لموقع آخر."
+                return true
+            }
+        }
+        return false
+    }
+
     /** The one live WebView if it exists yet (never creates one).
      *  1.35.1: Crow135's send-routing guard reads the element under
      *  a generic click's coordinates through this accessor; reaching
      *  the private [view] directly broke compileDebugKotlin. */
-    fun currentView(): WebView? = view
+    fun currentView(): WebView? =
+        envViews[activeEnvId.value] ?: view
 
     /** The live popup WebView for Compose to display, or null when no
      *  popup is open. Never creates one; creation is onCreateWindow's job. */
@@ -224,20 +358,41 @@ object CrowBrowser {
     @Volatile private var pageDone: CompletableDeferred<Boolean>? = null
     @Volatile var onPageFinishedHook: ((String) -> Unit)? = null
 
-    fun obtain(ctx: Context): WebView {
-        view?.let {
-            it.layoutParams = ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT)
+    fun obtain(ctx: Context): WebView =
+        obtainEnv(ctx, activeEnvId.value)
+
+    fun obtainEnv(ctx: Context, envId: String): WebView {
+        envViews[envId]?.let {
+            if (envId == activeEnvId.value) view = it
+            // 1.99.66 performance: never force layoutParams
+            // (a layout pass) when they already fill.
+            val lp = it.layoutParams
+            if (lp == null ||
+                lp.width != ViewGroup.LayoutParams.MATCH_PARENT ||
+                lp.height != ViewGroup.LayoutParams.MATCH_PARENT)
+                it.layoutParams = ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT)
             return it
         }
         val wv = WebView(ctx.applicationContext)
-        applyBrowserPolicy(wv, ctx)
+        // Private profile BEFORE any load/policy, so this
+        // connector's session storage is its own.
+        try {
+            if (envId != "browser" && multiProfileSupported()) {
+                ProfileStore.getInstance()
+                    .getOrCreateProfile(profileName(envId))
+                WebViewCompat.setProfile(wv, profileName(envId))
+            }
+        } catch (e: Throwable) { }
+        applyBrowserPolicy(wv, ctx, envId)
         wv.webChromeClient = object : WebChromeClient() {
             override fun onReceivedTitle(v: WebView?, t: String?) {
-                if (!t.isNullOrBlank()) title.value = t
+                if (envId == activeEnvId.value &&
+                    !t.isNullOrBlank()) title.value = t
             }
             override fun onProgressChanged(v: WebView?, newProgress: Int) {
+                if (envId != activeEnvId.value) return
                 progress.value = newProgress
                 loading.value = newProgress in 1..99
                 // مزامنة حية: عنوان/رابط الصفحة الحالية لحظة بلحظة،
@@ -255,16 +410,23 @@ object CrowBrowser {
         }
         wv.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(v: WebView?, req: WebResourceRequest?): Boolean {
-                // Let the same WebView follow every navigation (agent click,
-                // redirect, آرام's own tap in control mode) and mirror the
-                // new address live; never hand off to an external browser.
-                req?.url?.toString()?.takeIf { it.isNotBlank() }?.let {
-                    url.value = it; LiveWork.browser(it)
+                // 1.99.66: GitHub gate + connector host lock
+                // enforced on EVERY navigation, agent click,
+                // redirect or آرام's own tap alike; never
+                // handed to an external browser either.
+                val target = req?.url?.toString().orEmpty()
+                if (target.isNotBlank() &&
+                    navigationBlocked(envId, target))
+                    return true
+                if (envId == activeEnvId.value &&
+                    target.isNotBlank()) {
+                    url.value = target; LiveWork.browser(target)
                 }
                 return false
             }
             override fun doUpdateVisitedHistory(v: WebView?, u: String?,
                                                 isReload: Boolean) {
+                if (envId != activeEnvId.value) return
                 // تنقلات SPA (تيليغرام/يوتيوب/غيتهاب) تغيّر الرابط دون
                 // تحميل صفحة جديدة: الشريط يتبعها فوراً لا يبقى قديماً.
                 if (!u.isNullOrBlank() && u != url.value) {
@@ -273,20 +435,33 @@ object CrowBrowser {
                 v?.title?.takeIf { it.isNotBlank() }?.let { title.value = it }
             }
             override fun onPageStarted(v: WebView?, u: String?, favicon: Bitmap?) {
+                // Server redirects bypass shouldOverride:
+                // stop a blocked page the moment it starts.
+                if (!u.isNullOrBlank() &&
+                    navigationBlocked(envId, u)) {
+                    try { v?.stopLoading() }
+                    catch (e: Throwable) { }
+                    if (envId == activeEnvId.value)
+                        loading.value = false
+                    return
+                }
+                if (envId != activeEnvId.value) return
                 loading.value = true; progress.value = 5
                 if (!u.isNullOrBlank()) { url.value = u; LiveWork.browser(u) }
                 moveMouse(0.5f, 0.08f, "شريط العنوان")
             }
             override fun onPageFinished(v: WebView?, u: String?) {
+                flushCookies(envId)
+                if (envId != activeEnvId.value) return
                 loading.value = false; progress.value = 100
                 if (!u.isNullOrBlank()) { url.value = u; LiveWork.browser(u) }
                 title.value = v?.title ?: title.value
-                CookieManager.getInstance().flush()
                 pageDone?.complete(true)
                 if (!u.isNullOrBlank()) onPageFinishedHook?.invoke(u)
             }
             override fun onReceivedError(v: WebView?, req: WebResourceRequest?,
                                          err: WebResourceError?) {
+                if (envId != activeEnvId.value) return
                 if (req?.isForMainFrame == true) {
                     // 1.99.10: one automatic cache-bypass retry
                     // so a transient/DNS/cache failure does not
@@ -319,7 +494,9 @@ object CrowBrowser {
                 }
             }
         }
-        view = wv
+        envViews[envId] = wv
+        if (envId == activeEnvId.value) view = wv
+        trimEnvPool()
         return wv
     }
 
@@ -353,7 +530,8 @@ object CrowBrowser {
      *  storage, third-party cookies, mixed-content mode and UA as the
      *  page that opened it — sessions started in the popup are the same
      *  cookie jar the main WebView uses. */
-    private fun applyBrowserPolicy(wv: WebView, ctx: Context) {
+    private fun applyBrowserPolicy(wv: WebView, ctx: Context,
+            envId: String = "browser") {
         // متصفح كامل بJavaScript حقيقي للمواقع الحديثة: JS + DOM storage
         // + cookies + localStorage + تنزيل ملفات + وسائط دون إيماءة.
         wv.settings.javaScriptEnabled = true
@@ -384,7 +562,7 @@ object CrowBrowser {
         // and popups; nothing here ever clears them.
         wv.settings.cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
         wv.settings.userAgentString = USER_AGENT
-        val cookies = CookieManager.getInstance()
+        val cookies = cookieManagerFor(envId)
         cookies.setAcceptCookie(true)
         cookies.setAcceptThirdPartyCookies(wv, true)
         val appCtx = ctx.applicationContext
@@ -421,7 +599,18 @@ object CrowBrowser {
         val transport = msg.obj as? WebView.WebViewTransport ?: return false
         val ctx = parent?.context ?: view?.context ?: return false
         val popup = try { WebView(ctx) } catch (_: Throwable) { return false }
-        applyBrowserPolicy(popup, ctx)
+        // Popup (OAuth/CAPTCHA/2FA) lives in the SAME
+        // private environment as its parent page.
+        try {
+            val envId = activeEnvId.value
+            if (envId != "browser" && multiProfileSupported()) {
+                ProfileStore.getInstance()
+                    .getOrCreateProfile(profileName(envId))
+                WebViewCompat.setProfile(popup,
+                    profileName(envId))
+            }
+        } catch (e: Throwable) { }
+        applyBrowserPolicy(popup, ctx, activeEnvId.value)
         popup.webChromeClient = popupChromeClient()
         popup.webViewClient = popupViewClient()
         val previous = popupView.value
@@ -485,11 +674,12 @@ object CrowBrowser {
     private fun popupViewClient(): WebViewClient = object : WebViewClient() {
         override fun shouldOverrideUrlLoading(v: WebView?,
                                               req: WebResourceRequest?): Boolean {
-            if (v === popupView.value) {
-                req?.url?.toString()?.takeIf { it.isNotBlank() }?.let {
-                    popupUrl.value = it
-                }
-            }
+            val target = req?.url?.toString().orEmpty()
+            if (target.isNotBlank() &&
+                navigationBlocked(activeEnvId.value, target))
+                return true
+            if (v === popupView.value && target.isNotBlank())
+                popupUrl.value = target
             return false
         }
         override fun doUpdateVisitedHistory(v: WebView?, u: String?,
@@ -591,6 +781,10 @@ object CrowBrowser {
                          label: String = "") =
         withContext(Dispatchers.Main) {
             val target = crow19910NormalizeUrl(target)
+            if (activeEnvId.value == "browser")
+                envForUrl(target)?.let { switchEnv(ctx, it) }
+            if (navigationBlocked(activeEnvId.value, target))
+                return@withContext
             val wv = obtain(ctx)
             try { wv.onResume(); wv.resumeTimers() }
             catch (e: Throwable) { }
@@ -609,6 +803,10 @@ object CrowBrowser {
 
     suspend fun open(ctx: Context, target: String): Boolean = withContext(Dispatchers.Main) {
         val target = crow19910NormalizeUrl(target)
+        if (activeEnvId.value == "browser")
+            envForUrl(target)?.let { switchEnv(ctx, it) }
+        if (navigationBlocked(activeEnvId.value, target))
+            return@withContext false
         val wv = obtain(ctx)
         try { wv.onResume(); wv.resumeTimers() }
         catch (e: Throwable) { }

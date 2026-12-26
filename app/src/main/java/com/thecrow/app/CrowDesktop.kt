@@ -600,16 +600,20 @@ private fun DesktopAppContent(store: CrowStore, app: String,
             webApps) { open(it) }
         app == "youtube" -> DesktopSocialApp(store,
             crow173YouTubeUrl(CrowYouTubeState.videoId.value,
-                CrowYouTubeState.query.value))
+                CrowYouTubeState.query.value),
+            envId = "youtube")
         app in SOCIAL_DESKTOP_URLS ->
-            DesktopSocialApp(store, SOCIAL_DESKTOP_URLS[app]!!)
+            DesktopSocialApp(store, SOCIAL_DESKTOP_URLS[app]!!,
+                envId = CrowBrowser.envForUrl(
+                    SOCIAL_DESKTOP_URLS[app]!!) ?: "browser")
         app.startsWith("connector:") -> {
             val c = crow19954Connector(
                 app.removePrefix("connector:"))
             if (c != null)
                 DesktopSocialApp(store,
                     if (crow19954IsConnected(store, c))
-                        c.homeUrl else c.loginUrl)
+                        c.homeUrl else c.loginUrl,
+                    envId = c.id)
             else Text("موصّل غير معروف.",
                 color = Dim, fontSize = 13.sp)
         }
@@ -1784,18 +1788,24 @@ private fun DesktopWebApp(store: CrowStore, id: String) {
  *  its own titled window bound to its real host; another
  *  site's content is never shown under its name. */
 @Composable
-private fun DesktopSocialApp(store: CrowStore, url: String) {
+private fun DesktopSocialApp(store: CrowStore, url: String,
+        envId: String = "browser") {
     val scope = rememberCoroutineScope()
     var note by remember(url) { mutableStateOf("") }
-    LaunchedEffect(url) {
+    LaunchedEffect(url, envId) {
         scope.launch {
             note = ensureVpnForBlockedSite(store, url)
+            // 1.99.66: this connector's OWN private
+            // environment — its own WebView/profile, host
+            // locked; another site never shows under its
+            // name, not even while loading.
+            CrowBrowser.switchEnv(store.appContext, envId)
             if (!crow19962HostMatches(CrowBrowser.url.value, url))
                 CrowBrowser.open(store.appContext, url)
         }
     }
-    if (crow19962HostMatches(CrowBrowser.url.value, url) ||
-        CrowBrowser.loading.value)
+    if (CrowBrowser.activeEnvId.value == envId &&
+        crow19962HostMatches(CrowBrowser.url.value, url))
         CrowBrowserBox(Modifier.fillMaxSize())
     else Column(Modifier.fillMaxSize()
         .background(Color(0xFF0D0D14)).padding(18.dp),

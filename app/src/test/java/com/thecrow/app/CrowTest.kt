@@ -6379,4 +6379,80 @@ class CrowTest {
         assertEquals("Telegram",
             crow19964PlatformFor("راسل @ro_gy"))
     }
+
+    @Test fun crow19966Batch() {
+        assertTrue(CROW19966_BATCH)
+        val planCtx = "خطة Velora Studio اسم التطبيق " +
+            "المراحل المتبقية"
+        // آرام live scenarios, verbatim: connector and
+        // messaging orders are NEVER app-build orders,
+        // even after old plan context.
+        assertFalse(crow187IsAppOrder(
+            "افتح تطبيق تلجرام", planCtx))
+        assertFalse(crow187IsAppOrder(
+            "قم بمراسلة maAr", planCtx))
+        assertFalse(crow187IsAppOrder(
+            "راسل @ro_gy", planCtx))
+        assertTrue(crow19963MessagingIntent(
+            "قم بمراسلة maAr"))
+        assertEquals("telegram",
+            crow19957UseOrder("افتح تطبيق تلجرام")?.id)
+        // True build orders still build.
+        assertTrue(crow187IsAppOrder(
+            "ابني تطبيق مفكرة احترافية وفخمة", ""))
+        assertTrue(crow187IsAppOrder(
+            "قم بصنع تطبيق أحلام فخم", ""))
+        assertTrue(crow187IsAppOrder(
+            "انشئ تطبيق تشغيل موسيقى", ""))
+        // GitHub gate: direct order or build only.
+        assertTrue(crow19966GithubMayOpen("افتح غيتهوب"))
+        assertTrue(crow19966GithubMayOpen(
+            "ابني تطبيق مذكرة"))
+        assertTrue(crow19966GithubMayOpen(
+            "اصلح الكود بالمستودع"))
+        assertFalse(crow19966GithubMayOpen(
+            "افتح تطبيق تلجرام"))
+        assertFalse(crow19966GithubMayOpen(
+            "راسل @ro_gy"))
+        assertFalse(crow19966GithubMayOpen("شنو رأيك"))
+        assertTrue(crow19966IsGithubUrl(
+            "https://github.com/login"))
+        assertFalse(crow19966IsGithubUrl(
+            "https://web.telegram.org/k/"))
+        // Person by name or @handle; requested message.
+        assertEquals("maAr",
+            crow19966PersonFrom("قم بمراسلة maAr"))
+        assertEquals("ro_gy",
+            crow19966PersonFrom("راسل @ro_gy"))
+        assertEquals("أحمد",
+            crow19966PersonFrom("كلم أحمد"))
+        assertEquals("شلونك اليوم",
+            crow19966RequestedMessage(
+                "راسل @ro_gy وقل له شلونك اليوم"))
+        assertEquals("شلونك اليوم",
+            crow19966FirstMessage(
+                "راسل @ro_gy وقل له شلونك اليوم", "آرام"))
+        assertTrue(crow19966FirstMessage(
+            "راسل @ro_gy", "آرام").isNotBlank())
+        // Private environment host lock.
+        val tg = crow19954Connector("telegram")!!
+        assertTrue(crow19966HostAllowed(tg,
+            "https://web.telegram.org/k/#@ro_gy"))
+        assertTrue(crow19966HostAllowed(tg,
+            "https://oauth.telegram.org/auth"))
+        assertFalse(crow19966HostAllowed(tg,
+            "https://github.com/login"))
+        assertFalse(crow19966HostAllowed(tg,
+            "https://discord.com/app"))
+        val gh = crow19954Connector("github")!!
+        assertTrue(crow19966HostAllowed(gh,
+            "https://github.com/login"))
+        assertFalse(crow19966HostAllowed(gh,
+            "https://web.telegram.org/"))
+        // Composer gap: padding follows measured height.
+        assertEquals(72, crow19966ListBottomPaddingDp(64))
+        assertEquals(72, crow19966ListBottomPaddingDp(0))
+        assertTrue(crow19966ListBottomPaddingDp(64) < 118)
+        assertTrue(crow19966PromptNote().contains("GitHub"))
+    }
 }
