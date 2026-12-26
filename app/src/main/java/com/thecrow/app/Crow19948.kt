@@ -141,24 +141,72 @@ fun crow19948RepoSection(repo: String, log: String,
 fun crow19948RejectedFile(store: CrowStore): File =
     File(store.computer, "memory/guardian-rejected.jsonl")
 
-/** Every correction ever rejected on this repo, so the
- *  next consult refuses its repeat BEFORE applying. */
-fun crow19948LoadRejected(store: CrowStore,
-        repo: String): MutableList<String> = try {
+/** Stored fingerprints of every correction ever rejected
+ *  on this repo. Repeat checks compare THESE — never a
+ *  fingerprint recomputed from the stored answer text,
+ *  which is bounded/redacted and so recomputes to a
+ *  different value for a long correction, letting its
+ *  exact repeat through. */
+fun crow19948LoadRejectedFingerprints(store: CrowStore,
+        repo: String): List<String> = try {
     val f = crow19948RejectedFile(store)
-    if (!f.exists()) mutableListOf()
-    // 1.99.53: filter by repo FIRST — other repos must
-    // never evict this repo's rejected corrections.
+    if (!f.exists()) emptyList()
     else f.readLines(Charsets.UTF_8)
         .filter { it.isNotBlank() }
         .mapNotNull { line ->
             try {
                 val o = JSONObject(line)
                 if (o.optString("repo") != repo) null
-                else o.optString("answer")
+                else o.optString("fingerprint")
                     .takeIf { it.isNotBlank() }
+                    // Legacy rows without a stored
+                    // fingerprint: compute once from the
+                    // stored answer as the only evidence.
+                    ?: o.optString("answer")
+                        .takeIf { it.isNotBlank() }
+                        ?.let { crow19941AnswerFingerprint(it) }
             } catch (e: Throwable) { null }
-        }.takeLast(60).toMutableList()
+        }.distinct().takeLast(60)
+} catch (e: Throwable) { emptyList() }
+
+/** A repeat of a rejected correction, judged by the
+ *  STORED fingerprint. Pure given the fingerprint list. */
+fun crow19948IsRejectedRepeat(answer: String,
+        storedFingerprints: List<String>): Boolean =
+    answer.isNotBlank() &&
+        crow19941AnswerFingerprint(answer) in
+            storedFingerprints
+
+/** Every correction ever rejected on this repo, so the
+ *  next consult refuses its repeat BEFORE applying and
+ *  sees what not to repeat. Deduplicated by the stored
+ *  fingerprint, not by recomputing from stored text. */
+fun crow19948LoadRejected(store: CrowStore,
+        repo: String): MutableList<String> = try {
+    val f = crow19948RejectedFile(store)
+    if (!f.exists()) mutableListOf()
+    // 1.99.53: filter by repo FIRST — other repos must
+    // never evict this repo's rejected corrections.
+    else {
+        val byFingerprint = LinkedHashMap<String, String>()
+        f.readLines(Charsets.UTF_8)
+            .filter { it.isNotBlank() }
+            .forEach { line ->
+                try {
+                    val o = JSONObject(line)
+                    if (o.optString("repo") == repo) {
+                        val answer = o.optString("answer")
+                        val fp = o.optString("fingerprint")
+                            .ifBlank {
+                                crow19941AnswerFingerprint(
+                                    answer) }
+                        if (answer.isNotBlank())
+                            byFingerprint[fp] = answer
+                    }
+                } catch (e: Throwable) { }
+            }
+        byFingerprint.values.takeLast(60).toMutableList()
+    }
 } catch (e: Throwable) { mutableListOf() }
 
 /** Record one rejected correction forever (bounded,
@@ -169,6 +217,13 @@ fun crow19948RecordRejected(store: CrowStore, repo: String,
     if (!crow19941IsRejectedRepeat(answer, session))
         session += answer
     try {
+        // Already recorded? Judge by the STORED
+        // fingerprint — recomputing from the bounded
+        // stored text would miss a long correction and
+        // append its duplicate forever.
+        if (crow19948IsRejectedRepeat(answer,
+                crow19948LoadRejectedFingerprints(store,
+                    repo))) return
         val f = crow19948RejectedFile(store)
         f.parentFile?.mkdirs()
         f.appendText(JSONObject()
@@ -176,7 +231,11 @@ fun crow19948RecordRejected(store: CrowStore, repo: String,
             .put("repo", repo)
             .put("fingerprint",
                 crow19941AnswerFingerprint(answer))
-            .put("answer", redactSecrets(answer).take(4000))
+            // Bounded for the consult note, but wide
+            // enough that a normal line-edit correction
+            // is stored whole; the fingerprint above is
+            // of the FULL answer either way.
+            .put("answer", redactSecrets(answer).take(60000))
             .toString() + "\n", Charsets.UTF_8)
     } catch (e: Throwable) { }
 }

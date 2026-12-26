@@ -6085,7 +6085,7 @@ class CrowTest {
             "connector", "instagram"))
         assertFalse(crow19957ToolAllowed(
             "build_android_app", "instagram"))
-        assertFalse(crow19957ToolAllowed(
+        assertTrue(crow19957ToolAllowed(
             "github_push_one_commit", "github"))
         assertTrue(crow19957ToolAllowed(
             "build_android_app", ""))
@@ -6169,5 +6169,36 @@ class CrowTest {
             .contains("تلقائياً"))
         assertTrue(crow19960PromptNote()
             .contains("خانة الموصلات"))
+    }
+
+    @Test fun crow19961Batch() {
+        // Exit any wording ends session, never a plan.
+        assertTrue(crow19957ExitOrder("اخرج من التطبيق"))
+        assertTrue(crow19957ExitOrder("اخرج من غيتهوب"))
+        assertTrue(crow19957ExitOrder("الغي غيتهوب"))
+        assertTrue(crow19957ExitOrder("اطلع من تيليغرام"))
+        assertFalse(crow19957ExitOrder("الغي بناء التطبيق"))
+        assertFalse(crow187IsAppOrder("اخرج من التطبيق"))
+        assertFalse(crow187IsAppOrder("الغي غيتهوب"))
+        assertFalse(crow187IsAppOrder("التطبيق فاشل"))
+        assertFalse(crow187IsAppOrder("هذا تطبيق حلو"))
+        assertTrue(crow187IsAppOrder("ابني تطبيق مفكرة فخمة"))
+        // Use order immediate; mere mention does nothing.
+        assertEquals("telegram",
+            crow19957UseOrder("استعمل تيليغرام")?.id)
+        assertEquals("github",
+            crow19957UseOrder("شغّل غيتهوب")?.id)
+        assertEquals(null, crow19957UseOrder("تيليغرام"))
+        // In-connector command executes inside; outside refused.
+        assertFalse(crow19957OutsideRequest(
+            "انشئ مستودع بأسم Maxcvbnop", "github"))
+        assertTrue(crow19957OutsideRequest(
+            "ابني تطبيق سينما فخم", "github"))
+        assertTrue(crow19957ToolAllowed(
+            "github_create_repo", "github"))
+        assertFalse(crow19957ToolAllowed(
+            "github_create_repo", "telegram"))
+        assertFalse(crow19957ToolAllowed(
+            "build_android_app", "github"))
     }
 }

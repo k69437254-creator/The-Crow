@@ -96,17 +96,74 @@ val DESKTOP_APPS = listOf(
     DesktopApp("browser", "Web Browser", Icons.Filled.Public, Color(0xFFFF8A3C)),
     DesktopApp("tor", "Tor Browser", Icons.Filled.Radar, Color(0xFFB388E0)),
     DesktopApp("vpn", "VPN Client", Icons.Filled.Shield, Color(0xFF9BE7C4)),
-    DesktopApp("gmail", "Gmail", Icons.Filled.Mail, Color(0xFFE85D5D)),
     DesktopApp("mcp", "MCP", Icons.Filled.Hub, Color(0xFF7CE7D4)),
     DesktopApp("phone", "Phone", Icons.Filled.Phone, Color(0xFF5DB9E8)),
-    DesktopApp("trash", "Trash", Icons.Filled.Delete, Color(0xFFB9C4D6)),
-    // 1.29 social apps: real working windows, brand-coloured local icons
-    // (drawn locally, no copied protected assets), persistent sessions.
-    DesktopApp("telegram", "Telegram", Icons.Filled.Send, Color(0xFF2AABEE)),
-    DesktopApp("instagram", "Instagram", Icons.Filled.PhotoCamera, Color(0xFFE1306C)),
-    DesktopApp("facebook", "Facebook", Icons.Filled.Facebook, Color(0xFF1877F2)),
-    DesktopApp("youtube", "YouTube", Icons.Filled.PlayArrow, Color(0xFFFF0033))
+    DesktopApp("trash", "Trash", Icons.Filled.Delete, Color(0xFFB9C4D6))
+    // Gmail/Telegram/Instagram/Facebook/YouTube are NOT
+    // always-on built-ins any more: they appear only as
+    // actually-connected connector apps (below), once.
 )
+
+/** Actually-connected connector apps for the desktop.
+ *  Browser is the core Web Browser, never duplicated. */
+fun crowDesktopConnectorApps(store: CrowStore):
+        List<DesktopApp> =
+    crow19957LinkedConnectors(store)
+        .filter { it.kind != "browser" }
+        .map { c ->
+            val (icon, tint) = when (c.id) {
+                "gmail", "outlook" ->
+                    Icons.Filled.Mail to Color(0xFFE85D5D)
+                "telegram" ->
+                    Icons.Filled.Send to Color(0xFF2AABEE)
+                "instagram" -> Icons.Filled.PhotoCamera to
+                    Color(0xFFE1306C)
+                "facebook", "meta_ads" ->
+                    Icons.Filled.Facebook to
+                        Color(0xFF1877F2)
+                "youtube" -> Icons.Filled.PlayArrow to
+                    Color(0xFFFF0033)
+                "github" -> Icons.Filled.Code to
+                    Color(0xFFD8DCE6)
+                "whatsapp", "discord", "slack" ->
+                    Icons.Filled.Chat to Color(0xFF2ECC71)
+                "google_calendar" ->
+                    Icons.Filled.CalendarMonth to
+                        Color(0xFF5DB9E8)
+                else -> Icons.Filled.Language to
+                    Color(0xFF7FC8E8)
+            }
+            // Native surfaces keep their ids; every other
+            // connector opens its real home in the browser.
+            val id = if (c.id in setOf("gmail", "telegram",
+                    "instagram", "facebook", "youtube"))
+                c.id else "connector:" + c.id
+            DesktopApp(id, c.name, icon, tint)
+        }
+
+/** Full desktop catalog: core + intelligence apps +
+ *  connected connectors + tools/web apps, de-duplicated
+ *  by label (and id). While a connector session runs,
+ *  the browser window is titled with the real app name,
+ *  never "Web Browser". */
+fun crowDesktopCatalog(store: CrowStore,
+        toolApps: List<String>,
+        webApps: List<Pair<String, String>>):
+        List<DesktopApp> {
+    val sessionName = Crow19957Session.activeName.value
+    val base = (DESKTOP_APPS + CROW126_DESKTOP_APPS +
+        CROW127_DESKTOP_APPS).map { d ->
+        if (d.id == "browser" && sessionName.isNotBlank())
+            d.copy(label = sessionName) else d }
+    return (crow172Catalog(base) +
+        crowDesktopConnectorApps(store) +
+        toolApps.map { DesktopApp("tool:$it", it,
+            Icons.Filled.Extension, Color(0xFFE8B93C)) } +
+        webApps.map { DesktopApp(it.first, it.second,
+            Icons.Filled.Language, Color(0xFF7FC8E8)) })
+        .distinctBy { it.label.lowercase() }
+        .distinctBy { it.id }
+}
 
 /** Built-in social desktop apps -> their real web app (session persists). */
 val SOCIAL_DESKTOP_URLS = mapOf(
@@ -402,12 +459,8 @@ fun CrowDesktopScreen(store: CrowStore, back: () -> Unit,
                 // app is its own draggable floating window; the
                 // browser is one window among them, never the whole
                 // computer. Start menu floats above the taskbar.
-                val catalog = crow172Catalog(DESKTOP_APPS +
-                    CROW126_DESKTOP_APPS + CROW127_DESKTOP_APPS) +
-                    toolApps.map { DesktopApp("tool:$it", it,
-                        Icons.Filled.Extension, Color(0xFFE8B93C)) } +
-                    webApps.map { DesktopApp(it.first, it.second,
-                        Icons.Filled.Language, Color(0xFF7FC8E8)) }
+                val catalog = crowDesktopCatalog(store,
+                    toolApps, webApps)
                 BoxWithConstraints(Modifier.fillMaxSize()) {
                     val areaW = constraints.maxWidth.toFloat()
                     val areaH = constraints.maxHeight.toFloat()
@@ -460,12 +513,8 @@ fun CrowDesktopScreen(store: CrowStore, back: () -> Unit,
             }
             // 1.44 taskbar: start (the crow), running windows,
             // settings, live clock + real Tor/VPN state.
-            val taskbarCatalog = crow172Catalog(DESKTOP_APPS +
-                    CROW126_DESKTOP_APPS + CROW127_DESKTOP_APPS) +
-                    toolApps.map { DesktopApp("tool:$it", it,
-                        Icons.Filled.Extension, Color(0xFFE8B93C)) } +
-                    webApps.map { DesktopApp(it.first, it.second,
-                        Icons.Filled.Language, Color(0xFF7FC8E8)) }
+            val taskbarCatalog = crowDesktopCatalog(store,
+                toolApps, webApps)
             Crow144Taskbar(windows, taskbarCatalog,
                     desktopClock(now)
                         .replace(Regex(":\\d{2} "), " "),
@@ -511,12 +560,23 @@ private fun DesktopAppContent(store: CrowStore, app: String,
         app == "terminal" -> DesktopTerminal(store,
             showManualInput = !popupOnly, popupOnly = popupOnly)
         app == "editor" -> Crow144CodeEditor(store)
-        app == "apps" -> DesktopAppsGrid(toolApps, webApps) { open(it) }
+        app == "apps" -> DesktopAppsGrid(store, toolApps,
+            webApps) { open(it) }
         app == "youtube" -> DesktopSocialApp(store,
             crow173YouTubeUrl(CrowYouTubeState.videoId.value,
                 CrowYouTubeState.query.value))
         app in SOCIAL_DESKTOP_URLS ->
             DesktopSocialApp(store, SOCIAL_DESKTOP_URLS[app]!!)
+        app.startsWith("connector:") -> {
+            val c = crow19954Connector(
+                app.removePrefix("connector:"))
+            if (c != null && crow19954IsConnected(store, c))
+                DesktopSocialApp(store, c.homeUrl)
+            else Text(crow157Isolate(
+                "هذا الموصّل غير مربوط بعد — اربطه من " +
+                "الإعدادات > Connectors."),
+                color = Dim, fontSize = 13.sp)
+        }
         app.startsWith("web:") -> DesktopWebApp(store, app)
         app.startsWith("tool:") ->
             DesktopTool(store, app.removePrefix("tool:"))
@@ -556,7 +616,8 @@ private fun DesktopIcon(d: DesktopApp, active: Boolean, onClick: () -> Unit) {
             .border(0.5.dp, Color.White.copy(alpha = 0.14f),
                 RoundedCornerShape(7.dp))
             .padding(horizontal = 5.dp, vertical = 2.dp)) {
-            Text(d.label, color = Color.White, fontSize = 9.sp,
+            Text(crow157Isolate(d.label), color = Color.White,
+            fontSize = 9.sp,
                 fontWeight = FontWeight.Medium, maxLines = 2,
                 textAlign = TextAlign.Center,
                 overflow = TextOverflow.Ellipsis)
@@ -608,8 +669,16 @@ private fun DesktopHome(store: CrowStore, open: (String) -> Unit) {
                 else "متوقف — فعّله من تطبيق VPN") to "vpn",
             ("✉️ Gmail الغراب: " + if (store.secrets.has("agent_email"))
                 store.secrets.get("agent_email") else "غير مضبوط بعد") to "gmail",
-            ("🐙 GitHub بالمتصفح: " + if (store.secrets.has("github_token"))
-                "مربوط بتوكن الإعدادات المشفر" else "غير مربوط بعد") to "browser",
+            ("🐙 GitHub: " + when {
+                crow19958GithubConnectorLinked(store) ->
+                    "مربوط من الموصلات" +
+                        crow19954Connector("github")?.let {
+                            crow19958AccountName(store, it)
+                        }?.takeIf { it.isNotBlank() }
+                            ?.let { " بحساب $it" }.orEmpty()
+                store.secrets.has("github_token") ->
+                    "مربوط بتوكن الإعدادات المشفر"
+                else -> "غير مربوط بعد" }) to "browser",
             ("🔌 MCP: " + CrowMcp.loadServers(store)
                 .count { it.enabled } + " خادم مفعّل مربوط دائماً") to "mcp"
         ).forEach { (label, target) ->
@@ -622,7 +691,8 @@ private fun DesktopHome(store: CrowStore, open: (String) -> Unit) {
                 .clickable { open(target) }
                 .padding(horizontal = 14.dp, vertical = 13.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                Text(label, color = Bone, fontSize = 13.sp,
+                Text(crow157Isolate(label), color = Bone,
+                    fontSize = 13.sp,
                     lineHeight = 18.sp, modifier = Modifier.weight(1f))
                 Spacer(Modifier.width(8.dp))
                 Box(Modifier.size(24.dp).clip(CircleShape)
@@ -638,15 +708,11 @@ private fun DesktopHome(store: CrowStore, open: (String) -> Unit) {
 }
 
 @Composable
-private fun DesktopAppsGrid(toolApps: List<String>,
+private fun DesktopAppsGrid(store: CrowStore,
+                            toolApps: List<String>,
                             webApps: List<Pair<String, String>> = emptyList(),
                             open: (String) -> Unit) {
-    val all = crow172Catalog(DESKTOP_APPS + CROW126_DESKTOP_APPS +
-        CROW127_DESKTOP_APPS) +
-        toolApps.map { DesktopApp("tool:$it", it,
-            Icons.Filled.Extension, Color(0xFFE8B93C)) } +
-        webApps.map { DesktopApp(it.first, it.second,
-            Icons.Filled.Language, Color(0xFF7FC8E8)) }
+    val all = crowDesktopCatalog(store, toolApps, webApps)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
         .padding(horizontal = 4.dp, vertical = 6.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -661,7 +727,8 @@ private fun DesktopAppsGrid(toolApps: List<String>,
                         horizontalAlignment = Alignment.CenterHorizontally) {
                         AppTile(d, 54.dp, 29.dp)
                         Spacer(Modifier.height(6.dp))
-                        Text(d.label, color = Bone, fontSize = 10.5.sp,
+                        Text(crow157Isolate(d.label),
+                            color = Bone, fontSize = 10.5.sp,
                             fontWeight = FontWeight.Medium, maxLines = 2,
                             textAlign = TextAlign.Center,
                             overflow = TextOverflow.Ellipsis)

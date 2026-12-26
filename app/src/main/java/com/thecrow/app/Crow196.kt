@@ -197,45 +197,119 @@ object Crow196PlanBridge {
         null
     @Volatile var activeGeneration: Long = 0L
 
+    // Per-build token: beginBuild mints a token unique to
+    // THIS build run; every report must present it. An old
+    // build still running after a new plan is pinned holds
+    // a superseded/cancelled token, so it can never mark,
+    // fail, wait or bind the new plan — and isCancelled()
+    // tells its repair loop to stop pushing. Token 0 is the
+    // legacy tokenless call, accepted only when no build
+    // has begun (never as a way around a live token).
+    @Volatile private var activeToken: Long = 0L
+    private val tokenSeq =
+        java.util.concurrent.atomic.AtomicLong(
+            System.nanoTime() and Long.MAX_VALUE)
+    private val cancelledTokens = mutableSetOf<Long>()
+    private val cancelledGenerations = mutableSetOf<Long>()
+
     fun beginBuild(store: CrowStore): Long {
         val plan = store.plan196
-        activeGeneration = plan?.generation ?: 0L
-        return activeGeneration
+        var generation = plan?.generation ?: 0L
+        // A plan with no generation, or one whose generation
+        // was cancelled with an older build, gets a fresh
+        // identity for this build; the old build's token
+        // stays cancelled either way.
+        if (plan != null && (generation == 0L ||
+                synchronized(cancelledGenerations) {
+                    generation in cancelledGenerations })) {
+            generation = System.currentTimeMillis()
+            if (generation == activeGeneration) generation++
+            plan.generation = generation
+            store.plan196 = plan
+        }
+        activeGeneration = generation
+        val token = tokenSeq.incrementAndGet()
+        activeToken = token
+        return token
     }
 
-    private fun current(store: CrowStore): Crow196Plan? {
+    /** Latch a cancelled plan/build: its token is dead, so
+     *  the old repair loop stops and its reports are
+     *  refused. generation 0 latches the active build. */
+    fun cancelGeneration(generation: Long) {
+        synchronized(cancelledGenerations) {
+            if (generation != 0L)
+                cancelledGenerations += generation
+            else if (activeGeneration != 0L)
+                cancelledGenerations += activeGeneration
+        }
+        if ((generation == 0L ||
+                generation == activeGeneration) &&
+                activeToken != 0L)
+            synchronized(cancelledTokens) {
+                cancelledTokens += activeToken }
+    }
+
+    /** True when this build was cancelled or superseded by
+     *  a newer build — its loop must stop pushing. */
+    fun isCancelled(token: Long): Boolean =
+        token != 0L && (token != activeToken ||
+            synchronized(cancelledTokens) {
+                token in cancelledTokens })
+
+    private fun current(store: CrowStore,
+                        token: Long): Crow196Plan? {
         val plan = store.plan196 ?: return null
-        if (activeGeneration != 0L &&
-            plan.generation != activeGeneration) return null
+        if (plan.status == "cancelled") return null
+        if (token == 0L) {
+            // Legacy tokenless report: only with no live
+            // build token to check against.
+            if (activeToken != 0L) return null
+            return plan
+        }
+        if (isCancelled(token)) return null
+        // The plan pinned now must be the plan this build
+        // began for — a newer plan (different generation,
+        // or any plan when this build began planless) is
+        // never this build's to mark.
+        if (plan.generation != activeGeneration) return null
+        if (synchronized(cancelledGenerations) {
+                plan.generation != 0L &&
+                    plan.generation in cancelledGenerations })
+            return null
         return plan
     }
 
-    fun stepDone(store: CrowStore, step: Int, proof: String) {
-        val plan = current(store) ?: return
+    fun stepDone(store: CrowStore, step: Int, proof: String,
+                 token: Long = 0L) {
+        val plan = current(store, token) ?: return
         if (plan.finished || plan.failed) return
         val newly = plan.complete(step, proof)
         store.plan196 = plan
         if (newly.isNotEmpty()) listener?.invoke(plan, newly)
     }
 
-    fun failed(store: CrowStore, reason: String) {
-        val plan = current(store) ?: return
+    fun failed(store: CrowStore, reason: String,
+               token: Long = 0L) {
+        val plan = current(store, token) ?: return
         if (plan.finished || plan.failed) return
         plan.failed = true; plan.status = "failed"
         store.plan196 = plan
         failListener?.invoke(plan, reason)
     }
 
-    fun waiting(store: CrowStore, reason: String) {
-        val plan = current(store) ?: return
+    fun waiting(store: CrowStore, reason: String,
+                token: Long = 0L) {
+        val plan = current(store, token) ?: return
         if (plan.finished || plan.failed) return
         plan.status = "waiting"
         store.plan196 = plan
         failListener?.invoke(plan, reason)
     }
 
-    fun bindRepo(store: CrowStore, repo: String) {
-        val plan = current(store) ?: return
+    fun bindRepo(store: CrowStore, repo: String,
+                 token: Long = 0L) {
+        val plan = current(store, token) ?: return
         plan.repo = repo; store.plan196 = plan
     }
 }

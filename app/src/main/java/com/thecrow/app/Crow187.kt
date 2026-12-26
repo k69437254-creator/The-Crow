@@ -215,6 +215,39 @@ fun crow187IsAppOrder(text: String,
     // 1.99.49: mentioning/questioning the guardian is
     // talk, never a build order or a plan.
     if (crow19949IsGuardianMention(raw)) return false
+    // Operating on / judging an existing app is never a
+    // build order, however short: «اخرج من التطبيق»,
+    // «اغلق/احذف/شغل التطبيق», «الغي غيتهوب» are operations
+    // on what exists; «التطبيق فاشل» / «هذا تطبيق حلو» are
+    // complaint/praise. A creation verb still builds
+    // («سوي تطبيق حلو»), and a bare category still builds.
+    run {
+        val toks = t.split(Regex("\\s+"))
+            .map { it.trim('،', '.', '؟', '?', ':', '؛') }
+        val creation187 = toks.any { it in setOf("سوي",
+            "اصنع", "ابني", "انشئ", "انشي", "صمم", "برمج",
+            "جهز", "اعمل", "طور", "create", "build", "make",
+            "develop") } || c187Has(t, "قم بصنع", "قوم بصنع")
+        val operation187 = toks.any { it in setOf("اخرج",
+            "اطلع", "اغلق", "اقفل", "احذف", "شغل", "افتح",
+            "وقف", "اوقف", "طفي", "اشغل", "close", "exit", "delete",
+            "uninstall", "open", "launch") } &&
+            (c187Has(t, "تطبيق", "ابلكيشن", "برنامج") ||
+                crow187Category(raw) != null)
+        val cancelGithub187 = c187Has(t, "غيتهوب",
+            "قيتهوب", "جيت هب", "github") &&
+            toks.any { it in setOf("الغي", "الغاء", "افصل",
+                "احذف", "اقطع", "cancel", "disconnect",
+                "unlink", "remove") }
+        if (operation187 || cancelGithub187) return false
+        val judgement187 = c187Has(t, "التطبيق فاشل",
+            "تطبيق فاشل", "التطبيق خايس", "التطبيق حلو",
+            "هذا تطبيق حلو", "هاي تطبيق حلو", "تطبيق حلو",
+            "التطبيق زين", "التطبيق رائع", "التطبيق تعبان",
+            "التطبيق بطيء", "التطبيق يعلق",
+            "app is bad", "app is great", "app is nice")
+        if (judgement187 && !creation187) return false
+    }
     // 1.99.23: talking ABOUT an app already made («التطبيق
     // اللي سويته امس») is mention, never a new build order.
     if (c187Has(t, "سويته", "بنيته", "صنعته", "اللي سويت",

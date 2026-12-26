@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,7 +30,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -41,7 +44,7 @@ import kotlinx.coroutines.delay
 // «غير مربوط» and it never appeared in the + list. Roots:
 // Telegram Web keeps its auth in localStorage/IndexedDB,
 // not in the stel_* cookies the check demanded, and
-// linking depended on a separate manual «تم، تحقق» tap he
+// linking depended on a separate manual verify tap he
 // can forget. Fix, system-wide for every connector: a
 // real sign-in auto-links — session evidence from cookies
 // OR storage key NAMES (never values) OR the logged-in
@@ -56,10 +59,10 @@ const val CROW19960_BATCH = true
  *  Names only — values are never read. Pure. */
 fun crow19960StorageKeyHints(id: String): List<String> =
     when (id) {
-        "telegram" -> listOf("user_auth", "dc", "auth_key",
-            "tt-global-state", "account")
+        "telegram" -> listOf("user_auth", "auth_key",
+            "tt-global-state")
         "whatsapp" -> listOf("last-wid", "wa_last",
-            "WAMid", "me")
+            "WAMid")
         "discord" -> listOf("token", "user_id_cache")
         "spotify" -> listOf("sp_t", "sp_dc")
         "notion" -> listOf("notion_user_id", "token_v2")
@@ -73,8 +76,10 @@ fun crow19960HasStorageSession(id: String,
     val hints = crow19960StorageKeyHints(id)
     if (hints.isEmpty()) return false
     val keys = keyNames.map { it.lowercase() }
-    return hints.any { h ->
-        keys.any { it.contains(h.lowercase()) } }
+    return hints.any { raw ->
+        val h = raw.lowercase()
+        keys.any { it == h ||
+            (h.length >= 6 && it.contains(h)) } }
 }
 
 /** Logged-in page signal: the browser is on the service's
@@ -206,6 +211,9 @@ fun Crow19960ConnectorsPanel(store: CrowStore,
     @Suppress("UNUSED_EXPRESSION") refresh
     val linked = crow19957LinkedConnectors(store)
     Dialog(onDismissRequest = onClose) {
+        CompositionLocalProvider(
+            LocalLayoutDirection provides
+                LayoutDirection.Rtl) {
         Column(Modifier.fillMaxWidth()
             .heightIn(max = 640.dp)
             .shadow(18.dp, RoundedCornerShape(24.dp),
@@ -222,15 +230,17 @@ fun Crow19960ConnectorsPanel(store: CrowStore,
             Text("موصلات التطبيقات", color = Bone,
                 fontSize = 19.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(4.dp))
-            Text("التطبيقات التي ربطتها فعلاً — اضغط واحداً " +
-                "ليدخل الغراب جلسته ويشتغل داخله قدامك live.",
+            Text("التطبيقات التي ربطتها فعلاً. اضغط واحداً " +
+                "ليدخل الغراب جلسته ويعمل داخله أمامك " +
+                "مباشرة على شاشة الكمبيوتر.",
                 color = Dim, fontSize = 12.5.sp,
                 lineHeight = 18.sp)
             Spacer(Modifier.height(14.dp))
             if (linked.isEmpty())
-                Text("ما عندك تطبيق مربوط بعد — اربط من " +
-                    "الإعدادات > موصلات التطبيقات: اضغط " +
-                    "التطبيق وسجّل دخولك بنفسك، ويُربط " +
+                Text("لا يوجد تطبيق مربوط بعد. اربط من " +
+                    "الإعدادات، ثم موصلات التطبيقات: اضغط " +
+                    "التطبيق، واطّلع على تفاصيله، وسجّل " +
+                    "دخولك بنفسك مرة واحدة، وسيُربط " +
                     "تلقائياً ويظهر هنا.",
                     color = Dim, fontSize = 13.sp,
                     lineHeight = 19.sp)
@@ -256,18 +266,21 @@ fun Crow19960ConnectorsPanel(store: CrowStore,
                     Crow19954Logo(c)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(c.name, color = Bone,
-                            fontSize = 16.sp,
+                        Text(crow19954Isolate(c.name),
+                            color = Bone, fontSize = 16.sp,
                             fontWeight = FontWeight.Bold)
                         Text(when {
-                            active -> "Using " + c.name +
-                                " — الجلسة مفتوحة الآن"
+                            active -> "الجلسة مفتوحة الآن — " +
+                                crow19954Isolate(
+                                    "Using " + c.name)
                             account.isNotBlank() ->
-                                "مربوط ✓ — الحساب: " + account
-                            else -> "مربوط ✓"
+                                "مربوط ✓ — الحساب: " +
+                                    crow19954Isolate(account)
+                            else -> "مربوط ✓ — اضغط للدخول " +
+                                "إلى جلسته"
                             }, color = Dim, fontSize = 12.sp)
                     }
-                    Text(if (active) "●" else "›",
+                    Text(if (active) "●" else "‹",
                         color = if (active)
                             Color(0xFF2ECC71)
                         else Color(0xFFE8A0B0),
@@ -291,6 +304,7 @@ fun Crow19960ConnectorsPanel(store: CrowStore,
                 }
             }
         }
+        }
     }
 }
 
@@ -299,5 +313,8 @@ fun crow19960PromptNote(): String =
     "يربطه تلقائياً — تتحقق الجلسة من الكوكيز أو مفاتيح " +
     "التخزين أو صفحة الحساب نفسها، البطاقة تصير مربوط " +
     "ويظهر التطبيق بقائمة + وبخانة الموصلات، دون زر " +
-    "تحقق يدوي. ضغط «الموصلات» بقائمة + يفتح خانة " +
-    "الموصلات الحقيقية بكل تطبيق مربوط فعلاً."
+    "تحقق يدوي، ولا تثبت الجلسة بمفاتيح تخزين أو " +
+    "كوكيز ضعيفة وحدها. ضغط «الموصلات» بقائمة + يفتح " +
+    "خانة الموصلات الحقيقية بكل تطبيق مربوط فعلاً، " +
+    "والمتصفح الدائم وحساب GitHub بالتوكن وحده لا " +
+    "يظهران فيها."

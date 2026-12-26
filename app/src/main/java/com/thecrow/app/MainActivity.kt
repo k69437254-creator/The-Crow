@@ -360,6 +360,15 @@ fun CrowApp() {
     var showCaps by remember { mutableStateOf(false) }
     var showConnectorsPanel by remember {
         mutableStateOf(false) }
+    // Connectors chat flow: «الموصلات» asked which one —
+    // the next bare connector name enters it.
+    var awaitingConnectorChoice by remember {
+        mutableStateOf(false) }
+    // Back from connector linking returns to the expanded
+    // Connectors settings section with the chosen app.
+    var connectorReturnId by remember { mutableStateOf("") }
+    var settingsExpandConnectors by remember {
+        mutableStateOf(false) }
     var lastComputerTask by remember { mutableStateOf(false) }
     // 1.31 popup computer (Aram's correction of 1.30 split): a small
     // floating window at the TOP of the main chat (~40%), chat stays
@@ -679,6 +688,124 @@ fun CrowApp() {
         fun addUser(m: Msg) {
             if (crow189ShowsUserBubble(internalSystem)) {
                 messages.add(m); persist() } }
+        // Enter a linked connector session live (shared by
+        // the use-order, the «الموصلات» flow and the panel).
+        fun enterConnector(c: Crow19954Connector) {
+            awaitingConnectorChoice = false
+            val entered = crow19957Enter(store, c)
+            CrowPresence.show("browser", byAgentUse = true)
+            CrowPresence.liveLabel.value = crow157Isolate(
+                "Using " + c.name)
+            splitOpen = true
+            scope.launch { CrowBrowser.open(ctx, c.homeUrl) }
+            messages.add(Msg("crow", entered)); persist()
+        }
+        // 1.99.57/58: connector EXIT order is FIRST in
+        // send() — before credentials, close, stop latch,
+        // progress, busy side-chat and app-order routing —
+        // so leaving a session can never be swallowed.
+        if (!internalSystem && att == null &&
+                text.isNotEmpty() &&
+                crow19957ExitOrder(text)) {
+            input = ""; awaitingConnectorChoice = false
+            addUser(userMsg(text)); persist()
+            messages.add(Msg("crow", crow19957Exit(store)))
+            persist(); return
+        }
+        // Delete pinned plan messages + plan bar state,
+        // deterministically; the plan never reopens.
+        if (!internalSystem && att == null &&
+                text.isNotEmpty()) {
+            val pinnedContext = messages.any {
+                it.pinned || it.kind == "plan196" } ||
+                store.plan196 != null ||
+                replyTarget?.pinned == true ||
+                messages.takeLast(8).any {
+                    "مثبت" in it.text }
+            if (crow19958IsDeletePinned(text,
+                    pinnedContext)) {
+                input = ""
+                addUser(userMsg(text)); persist()
+                val oldPlanId = store.plan196?.id ?: ""
+                val removed = messages.count {
+                    it.pinned || it.kind == "plan196" ||
+                        (oldPlanId.isNotBlank() &&
+                            it.planId == oldPlanId) }
+                messages.removeAll {
+                    it.pinned || it.kind == "plan196" ||
+                        (oldPlanId.isNotBlank() &&
+                            it.planId == oldPlanId) }
+                store.plan196 = null
+                if (oldPlanId.isNotBlank()) {
+                    unpinnedPlanId1995 = oldPlanId
+                    store.plan196UnpinnedId = oldPlanId
+                }
+                messages.add(Msg("crow",
+                    if (removed > 0 || oldPlanId.isNotBlank())
+                        "حذفت الرسائل المثبتة يا آرام ✓ " +
+                        "وشلت شريط الخطة المثبتة نهائياً، " +
+                        "وما راح ترجع تنفتح."
+                    else "ما عندي رسائل مثبتة هسه يا آرام؛ " +
+                        "الشريط المثبت فارغ أصلاً."))
+                persist(); return
+            }
+        }
+        // «الموصلات» — luxury panel/card of the enabled/
+        // linked connectors + which one to use; the next
+        // bare connector name enters it. Before app-order.
+        if (!internalSystem && att == null &&
+                text.isNotEmpty() &&
+                crow19958IsConnectorsWord(text)) {
+            input = ""
+            addUser(userMsg(text)); persist()
+            val linked = crow19957LinkedConnectors(store)
+            awaitingConnectorChoice = linked.isNotEmpty()
+            showConnectorsPanel = true
+            messages.add(Msg("crow",
+                if (linked.isEmpty())
+                    "✦ الموصلات\nما عندك موصّل مربوط بعد " +
+                    "يا آرام — اربط واحداً من الإعدادات > " +
+                    crow157Isolate("Connectors") +
+                    " وسجّل دخولك بنفسك مرة واحدة، " +
+                    "وبعدها أستعمله فوراً."
+                else "✦ الموصلات المربوطة\n" +
+                    linked.joinToString("\n") { c ->
+                        val acc = crow19958AccountName(
+                            store, c)
+                        "• " + crow157Isolate(c.name) +
+                            (if (acc.isNotBlank()) " — " +
+                                crow157Isolate(acc)
+                            else " ✓") } +
+                    "\nأي موصّل تريد أستعمل يا آرام؟ " +
+                    "اكتب اسمه وحده أو اضغطه بالخانة."))
+            persist(); return
+        }
+        // Answer to the connectors question: a bare linked
+        // connector name activates/enters it at once.
+        if (!internalSystem && att == null &&
+                text.isNotEmpty() &&
+                awaitingConnectorChoice) {
+            val bare = crow19958BareConnector(text,
+                CROW19954_CONNECTORS)
+            if (bare != null) {
+                input = ""
+                addUser(userMsg(text)); persist()
+                showConnectorsPanel = false
+                if (crow19954IsConnected(store, bare))
+                    enterConnector(bare)
+                else messages.add(Msg("crow",
+                    crow157Isolate(bare.name) +
+                    " غير مربوط بعد يا آرام — اربطه من " +
+                    "الإعدادات > " +
+                    crow157Isolate("Connectors") +
+                    " وسجّل دخولك بنفسك مرة واحدة، أو " +
+                    "اكتب اسم موصّل مربوط ثاني."))
+                persist(); return
+            }
+            // Any other next message cancels the question
+            // and flows on normally — never trapped.
+            awaitingConnectorChoice = false
+        }
         // 1.34: new agent email/password from chat updates the
         // encrypted settings itself; values never reach history,
         // memory, logs or the model — only the sanitized text does.
@@ -754,17 +881,10 @@ fun CrowApp() {
             messages.add(Msg("crow", where)); persist()
             return
         }
-        // 1.99.57: connector session commands — explicit
-        // use/exit only, mere mention does nothing; outside
-        // requests refused until session ends.
-        if (att == null && text.isNotEmpty() &&
-                crow19957ExitOrder(text)) {
-            input = ""
-            addUser(userMsg(text)); persist()
-            messages.add(Msg("crow", crow19957Exit(store)))
-            persist(); return
-        }
-        if (att == null && text.isNotEmpty()) {
+        // 1.99.57: connector use-order / outside-request
+        // refusal (exit already handled FIRST above).
+        if (!internalSystem && att == null &&
+                text.isNotEmpty()) {
             val useConn = crow19957UseOrder(text)
             if (useConn != null) {
                 input = ""
@@ -775,15 +895,7 @@ fun CrowApp() {
                         "آرام — اربطه من الإعدادات > موصلات " +
                         "التطبيقات وسجّل دخولك بنفسك مرة " +
                         "واحدة، وبعدها أستعمله فوراً."))
-                } else {
-                    val entered = crow19957Enter(store, useConn)
-                    CrowPresence.show("browser",
-                        byAgentUse = true)
-                    splitOpen = true
-                    scope.launch {
-                        CrowBrowser.open(ctx, useConn.homeUrl) }
-                    messages.add(Msg("crow", entered))
-                }
+                } else enterConnector(useConn)
                 persist(); return
             }
             if (Crow19957Session.isActive() &&
@@ -795,6 +907,17 @@ fun CrowApp() {
                     Crow19957Session.activeName.value)))
                 persist(); return
             }
+        }
+        // In-session message: the live computer screen
+        // shows on EVERY turn inside a connector session,
+        // titled with the real app name.
+        if (!internalSystem && att == null &&
+                text.isNotEmpty() &&
+                Crow19957Session.isActive()) {
+            CrowPresence.show("browser", byAgentUse = false)
+            CrowPresence.liveLabel.value = crow157Isolate(
+                "Using " + Crow19957Session.activeName.value)
+            splitOpen = true
         }
         // 1.54: Aram messages Crow WHILE he works — answered at
         // once from his actual live state, task never stopped or
@@ -1283,7 +1406,21 @@ fun CrowApp() {
     BackHandler(enabled = loginReq != null) {
         loginDeferred?.complete(false); loginReq = null
     }
-    BackHandler(enabled = loginReq == null && screen != "chat") { screen = "chat" }
+    BackHandler(enabled = loginReq == null && screen != "chat") {
+        if (screen == "computer" &&
+                connectorReturnId.isNotBlank()) {
+            // Back during connector linking returns to
+            // Connectors (expanded, chosen app), not chat.
+            settingsExpandConnectors = true
+            screen = "settings"
+        } else {
+            if (screen == "settings") {
+                settingsExpandConnectors = false
+                connectorReturnId = ""
+            }
+            screen = "chat"
+        }
+    }
 
     // 1.74: full crow color scheme + rounded shapes so settings
     // fields/buttons/switches match the luxury blood-glass cards
@@ -1319,7 +1456,18 @@ fun CrowApp() {
                     Crow19926GuardianScreen(store) {
                         screen = "chat" }
                 screen == "settings" -> SettingsScreen(store,
-                    { screen = "chat" }) { url ->
+                    { settingsExpandConnectors = false
+                      connectorReturnId = ""
+                      screen = "chat" },
+                    expandConnectors =
+                        settingsExpandConnectors,
+                    returnConnectorId = connectorReturnId)
+                    { url ->
+                    connectorReturnId =
+                        crow19958ConnectorForUrl(url)?.id
+                            ?: ""
+                    settingsExpandConnectors =
+                        connectorReturnId.isNotBlank()
                     // Connector tap: official sign-in page in
                     // Crow's own browser, user-driven, saved
                     // session — agent works inside after.
@@ -1335,7 +1483,18 @@ fun CrowApp() {
                             CrowBrowser.userControl.value = true
                         }
                 }
-                screen == "computer" -> ComputerScreen(store, { screen = "chat" }, userDriven = true) { screen = "settings" }
+                screen == "computer" -> {
+                    Crow19954AutoLinkPoll(store) { }
+                    ComputerScreen(store,
+                    { if (connectorReturnId.isNotBlank()) {
+                          settingsExpandConnectors = true
+                          screen = "settings"
+                      } else screen = "chat" },
+                    userDriven = true) {
+                    settingsExpandConnectors = false
+                    connectorReturnId = ""
+                    screen = "settings" }
+                }
                 screen == "live" -> LiveWorkScreen({ screen = "chat" }) {
                     CrowDesktopState.show("browser"); openSplit()
                 }
@@ -1403,10 +1562,14 @@ fun CrowApp() {
                             // the moment work stops/ends, even
                             // if a surface/session/tunnel state
                             // lingers behind it.
-                            val netLabels = (listOf(
-                                Crow19957Session.badge())
-                                .filter { it.isNotBlank() } +
+                            // Connector Using badge only
+                            // during actual work — inside
+                            // the same busy/working gate,
+                            // never for an idle session.
+                            val netLabels =
                                 crow1994VisibleBadgeLabels(
+                                listOf(Crow19957Session.badge())
+                                    .filter { it.isNotBlank() } +
                                 crow198BadgeLabels(
                                 TorState.active.value, TorState.status.value,
                                 VpnState.activeCountry.value, VpnState.status.value,
@@ -1417,7 +1580,7 @@ fun CrowApp() {
                                         CrowDesktopState.openApp.value,
                                         LiveWork.linuxActive.value)),
                                 busy || LiveWork.working.value,
-                                LiveWork.stopped.value))
+                                LiveWork.stopped.value)
                                 .distinct()
                             if (netLabels.isNotEmpty()) {
                                 Spacer(Modifier.height(8.dp))
@@ -1498,7 +1661,8 @@ fun CrowApp() {
                                                         accent185,
                                                         Color(0xFF5E0A1C)))))
                                             Spacer(Modifier.width(5.dp))
-                                            Text(crow185EnglishBadge(label),
+                                            Text(crow157Isolate(
+                                                crow185EnglishBadge(label)),
                                                 fontSize = 11.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 color = Color(0xFFFFD9E0),
@@ -1541,6 +1705,8 @@ fun CrowApp() {
                             Crow178LuxuryBar(CROW182_SETTINGS_BAR,
                                 Icons.Filled.Settings, primary = true,
                                 modifier = Modifier.weight(1f)) {
+                                settingsExpandConnectors = false
+                                connectorReturnId = ""
                                 screen = "settings" }
                             Crow178LuxuryBar(CROW182_COMPUTER_BAR,
                                 Icons.Filled.Computer, primary = false,
@@ -2129,10 +2295,14 @@ fun CrowApp() {
                         Crow19960ConnectorsPanel(store,
                             onEnter = { c ->
                                 showConnectorsPanel = false
+                                awaitingConnectorChoice = false
                                 val entered =
                                     crow19957Enter(store, c)
                                 CrowPresence.show("browser",
                                     byAgentUse = true)
+                                CrowPresence.liveLabel.value =
+                                    crow157Isolate(
+                                        "Using " + c.name)
                                 splitOpen = true
                                 scope.launch {
                                     CrowBrowser.open(ctx,
@@ -2925,6 +3095,8 @@ fun LoginScreen(store: CrowStore, url: String, reason: String, onDone: (Boolean)
 
 @Composable
 fun SettingsScreen(store: CrowStore, back: () -> Unit,
+        expandConnectors: Boolean = false,
+        returnConnectorId: String = "",
         onOpenConnector: (String) -> Unit = {}) {
     // Application-level scope: work survives leaving the chat/screen.
     val scope = remember { kotlinx.coroutines.CoroutineScope(
@@ -2946,6 +3118,69 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit,
         // 1.74: luxury crow hero header (avatar, title, lock line).
         Crow174SettingsHero(back)
         Spacer(Modifier.height(16.dp))
+        if (expandConnectors) {
+            // Return from connector linking: Connectors
+            // section expanded at once, chosen app first
+            // and highlighted — never back to chat/closed.
+            val chosen = crow19954Connector(
+                returnConnectorId)
+            val ordered = listOfNotNull(chosen) +
+                CROW19954_CONNECTORS.filter {
+                    it.id != returnConnectorId }
+            Crow195LuxuryPanel(
+                crow157Isolate(CROW19958_CONNECTORS_TITLE),
+                if (chosen != null) crow157Isolate(
+                    chosen.name) else "",
+                true) {
+                Text(crow157Isolate(
+                    CROW19958_CONNECTORS_DESC),
+                    color = Dim, fontSize = 12.sp,
+                    lineHeight = 18.sp)
+                Spacer(Modifier.height(10.dp))
+                ordered.forEach { c ->
+                    val connected =
+                        crow19954IsConnected(store, c)
+                    val account =
+                        crow19958AccountName(store, c)
+                    Row(Modifier.fillMaxWidth()
+                        .padding(bottom = 8.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(if (c.id ==
+                                returnConnectorId)
+                            Blood.copy(alpha = 0.28f)
+                            else Panel2)
+                        .border(1.dp, if (c.id ==
+                                returnConnectorId) Blood
+                            else Blood.copy(alpha = 0.35f),
+                            RoundedCornerShape(16.dp))
+                        .clickable {
+                            onOpenConnector(
+                                if (connected) c.homeUrl
+                                else c.loginUrl) }
+                        .padding(horizontal = 14.dp,
+                            vertical = 11.dp),
+                        verticalAlignment =
+                            Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(crow157Isolate(c.name),
+                                color = Bone,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold)
+                            Text(crow157Isolate(when {
+                                connected &&
+                                    account.isNotBlank() ->
+                                    "مربوط ✓ — " + account
+                                connected -> "مربوط ✓"
+                                else -> "غير مربوط" }),
+                                color = Dim, fontSize = 12.sp)
+                        }
+                        Text("›", color = Color(0xFFE8A0B0),
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
         Crow162SettingsSection("👤", "Identity",
             crow194SettingsDescription("Identity")) {
         // 1.96 item 5: luxurious Identity card.
@@ -3244,9 +3479,13 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit,
         }
         // 1.99.54: old Social Tokens slot replaced entirely
         // by app connectors, same 🔗 icon + section design.
-        Crow19954ConnectorsSection(store, onOpenConnector) {
-            note193("connectors", it) }
-        Crow193InlineNote(notes193["connectors"].orEmpty())
+        if (!expandConnectors) {
+            Crow19954ConnectorsSection(store,
+                onOpenConnector) {
+                note193("connectors", it) }
+            Crow193InlineNote(
+                notes193["connectors"].orEmpty())
+        }
         Crow162SettingsSection("📁", "Device Files",
             crow194SettingsDescription("Device Files")) {
         // 1.96 item 5: luxurious Device Files card.
@@ -3377,6 +3616,11 @@ fun GithubConnectCard(store: CrowStore, onNote: (String) -> Unit) {
     // no connector is linked may a token be added — then
     // it is the real account.
     val connectorLinked = crow19958GithubConnectorLinked(store)
+    // On disconnect the parked settings-token flag is
+    // cleared, so the token alternative is usable again.
+    LaunchedEffect(connectorLinked) {
+        if (!connectorLinked)
+            crow19958ClearGithubDisabled(store) }
     val connectorAccount = crow19958AccountName(store,
         crow19954Connector("github")!!)
     val clipboard = LocalClipboardManager.current
@@ -3396,8 +3640,11 @@ fun GithubConnectCard(store: CrowStore, onNote: (String) -> Unit) {
                 Crow180ArtMedallion("🐙", 46, 36, 0.85f)
                 Spacer(Modifier.width(8.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("ربط GitHub", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Bone)
-                    Text(when {
+                    Text(crow157Isolate("ربط GitHub"),
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Bone)
+                    Text(crow157Isolate(when {
                         connectorLinked &&
                             connectorAccount.isNotBlank() ->
                             "مرتبط من الموصلات بحساب " +
@@ -3409,11 +3656,25 @@ fun GithubConnectCard(store: CrowStore, onNote: (String) -> Unit) {
                             "مرتبط بحساب $login ✓"
                         else ->
                             "ربط الحساب مباشرة لتمكين الغراب من الكتابة في المستودعات والرفع إليها."
-                        }, color = Dim, fontSize = 12.sp)
+                        }), color = Dim, fontSize = 12.sp)
                 }
             }
             Spacer(Modifier.height(12.dp))
-            if (login.isNotBlank()) {
+            if (connectorLinked) {
+                // Connector account is the real one: the
+                // WHOLE alternative (Client ID / device
+                // flow / manual token / token test) is
+                // hidden while it is linked.
+                Text(crow157Isolate(
+                    "حساب الموصلات هو الأساسي" +
+                    (if (connectorAccount.isNotBlank())
+                        ": " + connectorAccount else "")) +
+                    " — خيارات الربط البديلة معطّلة " +
+                    "ومخفية ما دام مربوطاً من " +
+                    crow157Isolate("Connectors") + ".",
+                    color = Dim, fontSize = 12.sp,
+                    lineHeight = 18.sp)
+            } else if (login.isNotBlank()) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Crow195LuxuryButton("اختبار الاتصال",
                         Modifier.weight(1f)) {
@@ -3424,7 +3685,9 @@ fun GithubConnectCard(store: CrowStore, onNote: (String) -> Unit) {
                         } }
                     Crow195GhostButton("فصل الحساب",
                         Modifier.weight(1f)) {
-                        store.secrets.put("github_token", ""); store.githubLogin = ""
+                        store.secrets.put("github_token", "")
+                        crow19958ClearGithubDisabled(store)
+                        store.githubLogin = ""
                         login = ""; onNote("تم فصل GitHub.") }
                 }
             } else if (userCode.isNotBlank()) {
@@ -3497,15 +3760,8 @@ fun GithubConnectCard(store: CrowStore, onNote: (String) -> Unit) {
             // a connector account is linked; otherwise the
             // user may add a token and it is the real
             // account. Encrypted, never shown after saving.
+            if (crow19958FallbackEnabled(connectorLinked)) {
             Spacer(Modifier.height(14.dp))
-            if (!crow19958FallbackEnabled(connectorLinked)) {
-                Text("خيار التوكن البديل معطّل — حساب " +
-                    "الموصلات مربوط وهو الأساسي" +
-                    if (connectorAccount.isNotBlank())
-                        ": " + connectorAccount else ".",
-                    color = Dim, fontSize = 12.sp,
-                    lineHeight = 18.sp)
-            } else {
                 Text("البديل: إن لم تربط حساباً من " +
                     "الموصلات تستطيع إضافة توكن هنا " +
                     "ويكون هو الحساب الحقيقي. يُحفظ " +

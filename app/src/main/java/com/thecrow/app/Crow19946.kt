@@ -36,7 +36,12 @@ fun crow19946CanonicalName(feature: String,
             !explicit19955.contains("الغراب") &&
             !explicit19955.contains("crow", true))
         return explicit19955
-    val cat = crow187Category(feature + " " + hint)
+    // Category from the feature FIRST; the hint is only a
+    // fallback — a stale hint naming another category must
+    // never rename this app (feature+hint matching let the
+    // hint's category win by list order).
+    val cat = crow187Category(feature)
+        ?: crow187Category(hint)
     if (cat != null) return crow193BrandName(cat.slug)
     if (hint.isNotBlank() &&
             !hint.contains("crow", ignoreCase = true) &&
@@ -56,7 +61,8 @@ fun crow19946CanonicalName(feature: String,
 /** Category slug that fixes name + icon together. Pure. */
 fun crow19946Slug(feature: String,
                   appNameHint: String = ""): String =
-    crow187Category(feature + " " + appNameHint)?.slug
+    (crow187Category(feature)
+        ?: crow187Category(appNameHint))?.slug
         ?: "velora"
 
 /** Distinctive launcher foreground, deterministic per
@@ -243,7 +249,12 @@ fun crow19946CancelOldPlanForNewOrder(store: CrowStore,
         return false
     val hadOld = current != null
     Crow154Inbox.clear()
-    Crow196PlanBridge.activeGeneration = 0L
+    // Latch the old build's token dead (not merely forget
+    // its generation, which disabled the check): its repair
+    // loop stops pushing and it can never mark/fail/bind
+    // the new plan pinned after this cancel.
+    Crow196PlanBridge.cancelGeneration(
+        current?.generation ?: 0L)
     try { crow147ClearPlan(store) } catch (e: Throwable) { }
     store.plan196 = null
     store.plan196UnpinnedId = ""

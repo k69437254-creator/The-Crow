@@ -17,6 +17,76 @@ const val CROW19958_SETTINGS_TITLE = "Crow Settings"
 const val CROW19958_SETTINGS_DESC =
     "Identity, mind, connectors and access — encrypted " +
     "on this device. Open any section to manage it."
+const val CROW19958_CONNECTORS_TITLE = "Connectors"
+const val CROW19958_CONNECTORS_DESC =
+    "Your linked apps, ready for Crow to use live inside " +
+    "your own saved sessions. Choose one to enter it, or " +
+    "link a new app once with your own official sign-in."
+
+/** Chat word «الموصلات» (exact/near, shadda-insensitive via
+ *  crow162Normalize) opens the connectors panel. Pure. */
+fun crow19958IsConnectorsWord(text: String): Boolean {
+    val t = crow162Normalize(text).trim()
+        .trim('.', '؟', '?', '!', '،', ' ')
+    return t in setOf("الموصلات", "موصلات", "connectors",
+        "افتح الموصلات", "اعرض الموصلات", "وريني الموصلات",
+        "افتح موصلات", "اعرض موصلات")
+}
+
+/** Bare connector name (English id/name or Arabic alias,
+ *  nothing else) — used only as the answer to the
+ *  connectors panel question. Pure. */
+fun crow19958BareConnector(text: String,
+        pool: List<Crow19954Connector>):
+        Crow19954Connector? {
+    val t = crow162Normalize(text).trim()
+        .trim('.', '؟', '?', '!', '،', ' ')
+    if (t.isBlank() || t.length > 40) return null
+    return pool.firstOrNull { c ->
+        t == crow162Normalize(c.name) ||
+            t == c.id.replace('_', ' ') ||
+            t == c.id ||
+            crow19957ArabicAlias(c.id).any {
+                t == crow162Normalize(it) } }
+}
+
+/** «احذف الرسائل المثبتة» / «حذف المثبتة» / «الغيهن كلهن»
+ *  (the last only with a pinned plan in context). Pure. */
+fun crow19958IsDeletePinned(text: String,
+        pinnedContext: Boolean): Boolean {
+    val t = crow162Normalize(text).trim()
+        .trim('.', '؟', '?', '!', '،', ' ')
+    val pinnedWord = "مثبت" in t || "pinned" in t
+    val deleteWord = listOf("احذف", "حذف", "الغي", "امسح",
+        "شيل", "ازيل", "delete", "remove", "unpin")
+        .any { it in t }
+    if (pinnedWord && deleteWord) return true
+    if (!pinnedContext) return false
+    return t in setOf("الغيهن كلهن", "الغيهن", "احذفهن كلهن",
+        "احذفهن", "امسحهن كلهن", "شيلهن كلهن", "الغهن كلهن")
+}
+
+/** Which connector a settings open-URL belongs to (the
+ *  return target for Back from connector linking). Pure. */
+fun crow19958ConnectorForUrl(url: String):
+        Crow19954Connector? {
+    val u = url.trim().lowercase()
+    if (u.isBlank()) return null
+    fun host(v: String) = v.lowercase()
+        .removePrefix("https://").removePrefix("http://")
+        .substringBefore("/")
+    return CROW19954_CONNECTORS.firstOrNull { c ->
+        u.startsWith(c.loginUrl.lowercase()) ||
+            u.startsWith(c.homeUrl.lowercase()) ||
+            host(u) == host(c.loginUrl) ||
+            host(u) == host(c.homeUrl) }
+}
+
+/** Disconnect cleanup: the parked settings-token flag must
+ *  never outlive the connector link. */
+fun crow19958ClearGithubDisabled(store: CrowStore) {
+    store.secrets.put("github_token_disabled_settings", "")
+}
 
 /** Is a GitHub account linked through the CONNECTORS list
  *  (official web session), as opposed to a settings token?
@@ -138,4 +208,9 @@ fun crow19958PromptNote(): String =
     "قوائم الإعدادات مغلقة عند الدخول وتفتح بتأثير " +
     "فخم، وإشعارات الراعي غير المفتوحة تظهر على صورته " +
     "بقائمة نظام الغراب، وعنوان الإعدادات Crow Settings " +
-    "بأيقونة قفل ووصف احترافي."
+    "بأيقونة قفل ووصف احترافي. كلمة «الموصلات» بالمحادثة " +
+    "تفتح خانة الموصلات المربوطة وتسأل أيها يستعمل، واسم " +
+    "الموصّل وحده بعدها يدخله. «احذف الرسائل المثبتة» " +
+    "تحذف رسائل الخطة المثبتة وشريطها نهائياً. شارة Using " +
+    "للموصّل تظهر أثناء العمل الفعلي فقط، وكل رسالة داخل " +
+    "جلسة موصّل تعرض شاشة الكمبيوتر الحية باسمه الحقيقي."

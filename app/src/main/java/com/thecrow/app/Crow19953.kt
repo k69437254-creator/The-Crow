@@ -1306,11 +1306,33 @@ fun crow19953CoreAction(slug: String): String = when (slug) {
     """
 }
 
+/** Honest gate problem when no category engine and no
+ *  purpose-specific template kind knows this feature:
+ *  shipping the generic workspace silently is forbidden —
+ *  the build must fail honestly instead. Null when a real
+ *  category/kind engine exists. Pure. */
+fun crow19953UnknownCategoryProblem(feature: String):
+        String? {
+    if (crow187Category(feature) != null) return null
+    if (crow145AppKind(feature) in setOf("calculator",
+            "youtube_downloader", "converter",
+            "image_analysis", "cinema")) return null
+    return "فئة التطبيق غير معروفة لمحرك فئات مثبت ولا " +
+        "قالب غرض خاص لها — رفضت تسليم قالب عام صامتاً " +
+        "بدل تطبيق حقيقي لغرضه"
+}
+
 /** Repair any base into the proven category engine, keeping
  *  its package and every non-activity file (licences,
  *  attribution, build system) untouched. Pure. */
 fun crow19953RepairToCategory(files: Map<String, String>,
         appName: String, feature: String): Map<String, String> {
+    // Flutter base: its MainActivity is the Flutter host —
+    // replacing it with the Kotlin category engine breaks
+    // the app while pubspec.yaml still ships. Never touch
+    // it; the gate judges the Flutter app as it stands.
+    if (files.keys.any { it.endsWith("pubspec.yaml") })
+        return files
     val cat = crow187Category(feature) ?: return files
     if (cat.slug == "cinema")
         return crow19940Repair(files, appName, feature)
