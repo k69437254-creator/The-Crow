@@ -28,7 +28,7 @@ object Crow19957Session {
 fun crow19957LinkedConnectors(store: CrowStore):
         List<Crow19954Connector> =
     CROW19954_CONNECTORS.filter {
-        it.id != "browser" && crow19954IsConnected(store, it) }
+        crow19954IsConnected(store, it) }
 
 fun crow19957Enter(store: CrowStore,
                    c: Crow19954Connector): String {
@@ -131,6 +131,17 @@ fun crow19957ArabicAlias(id: String): List<String> = when (id) {
     "telegram" -> listOf("تيليغرام", "تلغرام", "تليجرام")
     "x" -> listOf("تويتر", "اكس")
     "whatsapp" -> listOf("واتساب", "واتس")
+    "browser" -> listOf("المتصفح", "متصفحي", "متصفح")
+    "tiktok" -> listOf("تيكتوك", "تيك توك")
+    "discord" -> listOf("ديسكورد")
+    "reddit" -> listOf("ريديت")
+    "linkedin" -> listOf("لينكد ان", "لينكدان")
+    "twitch" -> listOf("تويتش")
+    "pinterest" -> listOf("بينترست")
+    "snapchat" -> listOf("سناب شات", "سناب")
+    "spotify" -> listOf("سبوتيفاي")
+    "notion" -> listOf("نوشن")
+    "slack" -> listOf("سلاك")
     else -> emptyList()
 }
 

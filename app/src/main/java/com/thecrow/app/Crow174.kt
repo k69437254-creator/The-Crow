@@ -86,7 +86,10 @@ fun Crow174SettingsHero(back: () -> Unit) {
                 }
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("إعدادات الغراب", color = Bone, fontSize = 22.sp,
+                    // 1.99.58 (آرام): English name, professional
+                    // description, lock icon.
+                    Text(CROW19958_SETTINGS_TITLE, color = Bone,
+                        fontSize = 22.sp,
                         fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(3.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -94,20 +97,33 @@ fun Crow174SettingsHero(back: () -> Unit) {
                             tint = Color(0xFFE8A0B0),
                             modifier = Modifier.size(13.dp))
                         Spacer(Modifier.width(5.dp))
-                        Text("اضغط أي قسم لفتحه وطيّه. كل شيء يُحفظ " +
-                            "مشفراً على جهازك فقط.",
+                        Text(CROW19958_SETTINGS_DESC,
                             color = Dim, fontSize = 12.5.sp,
                             lineHeight = 17.sp)
                     }
                 }
                 Spacer(Modifier.width(12.dp))
-                Box(Modifier.shadow(10.dp, CircleShape,
-                    ambientColor = Blood.copy(alpha = 0.7f),
-                    spotColor = Blood.copy(alpha = 0.7f))
+                // 1.99.58: luxurious lock medallion.
+                Box(Modifier.size(58.dp)
+                    .shadow(12.dp, CircleShape,
+                        ambientColor = Blood.copy(alpha = 0.75f),
+                        spotColor = Blood.copy(alpha = 0.75f))
                     .clip(CircleShape)
-                    .border(1.5.dp, Blood.copy(alpha = 0.8f),
-                        CircleShape)) {
-                    CrowAvatar(58)
+                    .background(Brush.radialGradient(listOf(
+                        Color(0xFF5E0A1C), Color(0xFF2A0E18),
+                        Color(0xFF12060D))))
+                    .border(1.5.dp, Blood.copy(alpha = 0.9f),
+                        CircleShape),
+                    contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(48.dp).clip(CircleShape)
+                        .border(1.dp,
+                            Color.White.copy(alpha = 0.16f),
+                            CircleShape),
+                        contentAlignment = Alignment.Center) {
+                        Icon(Icons.Filled.Lock, "Crow Settings",
+                            tint = Color(0xFFFFD9E0),
+                            modifier = Modifier.size(27.dp))
+                    }
                 }
             }
         }

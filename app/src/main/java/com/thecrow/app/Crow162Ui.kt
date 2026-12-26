@@ -6,6 +6,8 @@ import android.view.Gravity
 import android.widget.TextView
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -653,7 +655,20 @@ fun Crow162LongPressMenu(mine: Boolean, hasText: Boolean,
 fun Crow162SettingsSection(emoji: String, title: String, desc: String,
                            initiallyExpanded: Boolean = false,
                            content: @Composable ColumnScope.() -> Unit) {
-    var expanded by remember(title) { mutableStateOf(initiallyExpanded) }
+    // 1.99.58 (آرام screenshot): every settings section is
+    // CLOSED on entry; he opens it himself. Never auto-open.
+    var expanded by remember(title) { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(title) {
+        expanded = false }
+    // 1.99.58 (آرام): luxurious crow opening effect — the
+    // card springs open, blood glow deepens, the arrow
+    // turns, a crimson sheen sweeps the header line and
+    // the content rises in. Closing folds it back calmly.
+    val openProgress by animateFloatAsState(
+        targetValue = if (expanded) 1f else 0f,
+        animationSpec = spring(dampingRatio = 0.82f,
+            stiffness = 260f),
+        label = "crow19958section")
     // 1.75: even more luxurious — real drawn artwork instead of the
     // emoji glyph, travelling red sheen around the border, deeper
     // blood-glass; «اسمك»/«عقل الغراب» get a hero treatment (bigger
@@ -665,13 +680,16 @@ fun Crow162SettingsSection(emoji: String, title: String, desc: String,
     val radius = RoundedCornerShape(CROW174_CARD_RADIUS_DP.dp)
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         Column(Modifier.fillMaxWidth().padding(bottom = 14.dp)
-            .animateContentSize()
-            .shadow(if (expanded) 12.dp else 6.dp, radius,
+            .animateContentSize(
+                animationSpec = spring(dampingRatio = 0.86f,
+                    stiffness = 300f))
+            .shadow((6f + 9f * openProgress).dp, radius,
                 ambientColor = Blood.copy(alpha = 0.40f),
                 spotColor = Blood.copy(alpha = 0.40f))
             .clip(radius)
             .background(crow174CardBrush(expanded))
-            .border(1.dp, Blood.copy(alpha = crow174BorderAlpha(expanded)),
+            .border((1f + openProgress).dp,
+                Blood.copy(alpha = 0.38f + 0.52f * openProgress),
                 radius)
             // 1.93 (item 17): the composer's travelling red line
             // around every settings card frame.
@@ -728,10 +746,21 @@ fun Crow162SettingsSection(emoji: String, title: String, desc: String,
                         if (expanded) "طي القسم" else "فتح القسم",
                         tint = if (expanded) Color(0xFFE8A0B0) else Dim,
                         modifier = Modifier.size(21.dp)
-                            .rotate(if (expanded) 180f else 0f))
+                            .rotate(180f * openProgress)
+                            .graphicsLayer {
+                                val sc = 1f + 0.18f *
+                                    openProgress
+                                scaleX = sc; scaleY = sc })
                 }
             }
             Box(if (expanded) Modifier.fillMaxWidth()
+                    .alpha(0.25f + 0.75f * openProgress)
+                    .graphicsLayer {
+                        translationY = (1f - openProgress) *
+                            26f
+                        val sc = 0.985f + 0.015f *
+                            openProgress
+                        scaleX = sc; scaleY = sc }
                 else Modifier.fillMaxWidth().height(0.dp)
                     .clipToBounds().alpha(0f)) {
                 Column(Modifier.fillMaxWidth()

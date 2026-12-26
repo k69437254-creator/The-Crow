@@ -6094,4 +6094,48 @@ class CrowTest {
         assertTrue(crow19957PromptNote()
             .contains("GitHub موصّل حقيقي"))
     }
+
+    @Test fun crow19958Batch() {
+        assertTrue(CROW19958_BATCH)
+        // Famous tools + real browser in the catalog.
+        val ids = CROW19954_CONNECTORS.map { it.id }
+        for (id in listOf("github", "telegram", "instagram",
+                "facebook", "youtube", "whatsapp", "browser",
+                "tiktok", "discord", "reddit", "linkedin",
+                "twitch", "pinterest", "snapchat", "spotify",
+                "notion", "slack"))
+            assertTrue(id, id in ids)
+        assertEquals("tiktok",
+            crow19957UseOrder("استعمل تطبيق تيكتوك")?.id)
+        assertEquals("browser",
+            crow19957UseOrder("استعمل تطبيق المتصفح")?.id)
+        // Real account extraction, reserved paths rejected.
+        assertEquals("octocat", crow19958ExtractAccount(
+            "github", "https://github.com/octocat", "", ""))
+        assertEquals("", crow19958ExtractAccount(
+            "github", "https://github.com/login", "", ""))
+        assertEquals("some.user", crow19958ExtractAccount(
+            "instagram",
+            "https://www.instagram.com/some.user/", "", ""))
+        assertEquals("creator", crow19958ExtractAccount(
+            "tiktok", "https://www.tiktok.com/@creator",
+            "", ""))
+        assertEquals("chan", crow19958ExtractAccount(
+            "youtube", "https://www.youtube.com/@chan",
+            "", ""))
+        // Fallback disabled while connector linked.
+        assertFalse(crow19958FallbackEnabled(true))
+        assertTrue(crow19958FallbackEnabled(false))
+        // Settings closed on entry; English lock hero.
+        assertFalse(crow19958SectionStartsOpen())
+        assertEquals("Crow Settings",
+            CROW19958_SETTINGS_TITLE)
+        assertTrue(CROW19958_SETTINGS_DESC
+            .contains("encrypted"))
+        // Guardian badge only for unopened replies.
+        assertTrue(crow19958GuardianBadgeVisible(2))
+        assertFalse(crow19958GuardianBadgeVisible(0))
+        assertTrue(crow19958PromptNote()
+            .contains("اسم الحساب"))
+    }
 }

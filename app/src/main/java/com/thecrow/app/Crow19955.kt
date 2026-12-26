@@ -192,6 +192,17 @@ fun crow19955HasSessionCookie(connectorId: String,
         "outlook" -> listOf("rpsecureauth", "wlssc",
             "mspauth", "mspprof")
         "whatsapp" -> listOf("wa_ul", "wa_lang_pref")
+        "tiktok" -> listOf("sessionid", "sid_tt", "uid_tt")
+        "discord" -> listOf("__dcfduid", "__sdcfduid")
+        "reddit" -> listOf("reddit_session", "token_v2")
+        "linkedin" -> listOf("li_at", "jsessionid")
+        "twitch" -> listOf("auth-token", "login")
+        "pinterest" -> listOf("_pinterest_sess", "_auth")
+        "snapchat" -> listOf("__host-sc-a-session", "sc-a-nonce")
+        "spotify" -> listOf("sp_dc", "sp_key")
+        "notion" -> listOf("token_v2", "notion_user_id")
+        "slack" -> listOf("d", "lc")
+        "github" -> listOf("user_session", "logged_in")
         else -> emptyList()
     }
     if (hints.isEmpty()) return names.isNotEmpty()

@@ -518,6 +518,10 @@ fun Crow175CapsHero(busy: Boolean, subtitle: String,
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
+            // 1.99.58 (آرام): unopened guardian replies badge
+            // his picture here in the Crow System list.
+            val guardianUnread = Crow19926GuardianState
+                .unread.value
             Box(contentAlignment = Alignment.Center) {
                 Box(Modifier.size((58 * (1f + ring * 0.35f)).dp)
                     .clip(CircleShape)
@@ -531,6 +535,32 @@ fun Crow175CapsHero(busy: Boolean, subtitle: String,
                     // exactly as sent — no drawn approximation.
                     Crow19920GuardianPicture(
                         (56 * breathe).toInt().coerceAtLeast(50))
+                }
+                if (crow19958GuardianBadgeVisible(
+                        guardianUnread)) {
+                    Box(Modifier.align(Alignment.TopEnd)
+                        .offset(x = 7.dp, y = (-7).dp)
+                        .shadow(9.dp, CircleShape,
+                            ambientColor = Blood,
+                            spotColor = Blood)
+                        .clip(CircleShape)
+                        .background(Brush.radialGradient(
+                            listOf(Color(0xFF3A3A44),
+                                Color(0xFF141419),
+                                Color(0xFF050507))))
+                        .border(1.5.dp,
+                            Color(0xFFE01B3C)
+                                .copy(alpha = 0.95f),
+                            CircleShape)
+                        .padding(horizontal = 7.dp,
+                            vertical = 2.dp),
+                        contentAlignment = Alignment.Center) {
+                        Text(crow19926BadgeText(
+                                guardianUnread),
+                            color = Color.White,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold)
+                    }
                 }
             }
             Spacer(Modifier.width(12.dp))

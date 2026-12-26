@@ -2951,7 +2951,7 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit,
         Crow174SettingsHero(back)
         Spacer(Modifier.height(16.dp))
         Crow162SettingsSection("👤", "Identity",
-            crow194SettingsDescription("Identity"), initiallyExpanded = true) {
+            crow194SettingsDescription("Identity")) {
         // 1.96 item 5: luxurious Identity card.
         Crow195LuxuryPanel("هويتك عند الغراب",
             if (store.userName.isNotBlank()) "محفوظة" else "غير محفوظة",
@@ -2973,7 +2973,7 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit,
         }
         Crow162SettingsSection("🧠", "Crow Mind",
             crow194SettingsDescription("Crow Mind"),
-            initiallyExpanded = true) {
+            ) {
         // 1.96 item 5: luxurious Crow Mind card.
         Crow195LuxuryPanel("عقل الغراب",
             if (store.secrets.has("azure_key")) "مختوم ومشفر" else "غير مكتمل",
@@ -3373,6 +3373,16 @@ fun GithubConnectCard(store: CrowStore, onNote: (String) -> Unit) {
     var verifyUrl by remember { mutableStateOf("") }
     var connecting by remember { mutableStateOf(false) }
     var login by remember { mutableStateOf(store.githubLogin) }
+    var manualToken by remember { mutableStateOf("") }
+    var savingToken by remember { mutableStateOf(false) }
+    // 1.99.58 (آرام): the connector account is the real one
+    // shown here; the manual-token fallback is disabled
+    // while a connector account is linked, and only when
+    // no connector is linked may a token be added — then
+    // it is the real account.
+    val connectorLinked = crow19958GithubConnectorLinked(store)
+    val connectorAccount = crow19958AccountName(store,
+        crow19954Connector("github")!!)
     val clipboard = LocalClipboardManager.current
     // 1.95 item 4: luxurious GitHub card frame.
     Card(Modifier.fillMaxWidth()
@@ -3391,9 +3401,19 @@ fun GithubConnectCard(store: CrowStore, onNote: (String) -> Unit) {
                 Spacer(Modifier.width(8.dp))
                 Column(Modifier.weight(1f)) {
                     Text("ربط GitHub", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Bone)
-                    Text(if (login.isNotBlank()) "مرتبط بحساب $login ✓"
-                        else "ربط الحساب مباشرة لتمكين الغراب من الكتابة في المستودعات والرفع إليها.",
-                        color = Dim, fontSize = 12.sp)
+                    Text(when {
+                        connectorLinked &&
+                            connectorAccount.isNotBlank() ->
+                            "مرتبط من الموصلات بحساب " +
+                                connectorAccount + " ✓"
+                        connectorLinked ->
+                            "مرتبط من الموصلات ✓ — حساب " +
+                                "الموصلات هو الأساسي"
+                        login.isNotBlank() ->
+                            "مرتبط بحساب $login ✓"
+                        else ->
+                            "ربط الحساب مباشرة لتمكين الغراب من الكتابة في المستودعات والرفع إليها."
+                        }, color = Dim, fontSize = 12.sp)
                 }
             }
             Spacer(Modifier.height(12.dp))
@@ -3477,9 +3497,62 @@ fun GithubConnectCard(store: CrowStore, onNote: (String) -> Unit) {
                     colors = ButtonDefaults.buttonColors(containerColor = Blood)) {
                     Text(if (connecting) "جارٍ الاتصال…" else "ربط الحساب على GitHub") }
             }
-            // 1.99.55: no manual token paste ever — official
-            // device-flow sign-in only, token encrypted and
-            // never shown (آرام's connector condition).
+            // 1.99.58 (آرام): fallback token — disabled while
+            // a connector account is linked; otherwise the
+            // user may add a token and it is the real
+            // account. Encrypted, never shown after saving.
+            Spacer(Modifier.height(14.dp))
+            if (!crow19958FallbackEnabled(connectorLinked)) {
+                Text("خيار التوكن البديل معطّل — حساب " +
+                    "الموصلات مربوط وهو الأساسي" +
+                    if (connectorAccount.isNotBlank())
+                        ": " + connectorAccount else ".",
+                    color = Dim, fontSize = 12.sp,
+                    lineHeight = 18.sp)
+            } else {
+                Text("البديل: إن لم تربط حساباً من " +
+                    "الموصلات تستطيع إضافة توكن هنا " +
+                    "ويكون هو الحساب الحقيقي. يُحفظ " +
+                    "مشفراً ولا يظهر بعد الحفظ.",
+                    color = Dim, fontSize = 12.sp,
+                    lineHeight = 18.sp)
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(manualToken,
+                    { manualToken = it },
+                    Modifier.fillMaxWidth(),
+                    label = { Text("توكن GitHub (بديل)") },
+                    singleLine = true,
+                    visualTransformation =
+                        PasswordVisualTransformation())
+                Spacer(Modifier.height(8.dp))
+                Crow195LuxuryButton(
+                    if (savingToken) "جارٍ التحقق…"
+                    else "حفظ التوكن والتحقق",
+                    Modifier.fillMaxWidth()) {
+                    val tok = manualToken.trim()
+                    if (tok.isBlank()) {
+                        onNote("أدخل التوكن أولاً.")
+                    } else if (!savingToken) {
+                        savingToken = true
+                        scope.launch {
+                            val who = testConnection(
+                                "github", "", tok, "")
+                            savingToken = false
+                            if (who.contains("متصل")) {
+                                store.secrets.put(
+                                    "github_token", tok)
+                                login = who.substringAfter(
+                                    "الحساب: ").trim()
+                                store.githubLogin = login
+                                manualToken = ""
+                                onNote("ارتبط GitHub " +
+                                    "بحساب $login ✓ " +
+                                    "التوكن مشفر ولا يظهر.")
+                            } else onNote(who)
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -4752,6 +4825,10 @@ fun CapabilitiesCard(store: CrowStore, busy: Boolean,
     val torOn = TorState.active.value
     // 1.99.20 (آرام): conversation hidden until Crow
     // Guardian itself is tapped, then it opens.
+    // 1.99.58: refresh the unopened-replies badge on his
+    // picture in this Crow System list.
+    LaunchedEffect(Unit) {
+        Crow19926GuardianState.refresh(store) }
 
     Dialog(onDismissRequest = onClose) {
         Column(Modifier.fillMaxWidth().heightIn(max = 680.dp)

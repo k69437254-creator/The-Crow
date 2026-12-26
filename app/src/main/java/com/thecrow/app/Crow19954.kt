@@ -92,6 +92,46 @@ val CROW19954_CONNECTORS = listOf(
     Crow19954Connector("whatsapp", "WhatsApp", "💬",
         "محادثاتك في جلسة ويب رسمية محفوظة — إرسال بموافقتك",
         "https://web.whatsapp.com", "https://web.whatsapp.com",
+        "web_session"),
+    Crow19954Connector("tiktok", "TikTok", "🎵",
+        "حسابك وفيديوهاتك في جلسة رسمية محفوظة",
+        "https://www.tiktok.com/login",
+        "https://www.tiktok.com", "web_session"),
+    Crow19954Connector("discord", "Discord", "🎮",
+        "سيرفراتك ومحادثاتك في جلسة رسمية محفوظة",
+        "https://discord.com/login", "https://discord.com/app",
+        "web_session"),
+    Crow19954Connector("reddit", "Reddit", "👽",
+        "حسابك ومجتمعاتك في جلسة رسمية محفوظة",
+        "https://www.reddit.com/login",
+        "https://www.reddit.com", "web_session"),
+    Crow19954Connector("linkedin", "LinkedIn", "💼",
+        "حسابك المهني في جلسة رسمية محفوظة",
+        "https://www.linkedin.com/login",
+        "https://www.linkedin.com", "web_session"),
+    Crow19954Connector("twitch", "Twitch", "🟣",
+        "قناتك وبثوثك في جلسة رسمية محفوظة",
+        "https://www.twitch.tv/login",
+        "https://www.twitch.tv", "web_session"),
+    Crow19954Connector("pinterest", "Pinterest", "📌",
+        "لوحاتك ودبابيسك في جلسة رسمية محفوظة",
+        "https://www.pinterest.com/login/",
+        "https://www.pinterest.com", "web_session"),
+    Crow19954Connector("snapchat", "Snapchat", "👻",
+        "حسابك في جلسة ويب رسمية محفوظة",
+        "https://web.snapchat.com",
+        "https://web.snapchat.com", "web_session"),
+    Crow19954Connector("spotify", "Spotify", "🎧",
+        "مكتبتك وقوائمك في جلسة رسمية محفوظة",
+        "https://accounts.spotify.com/login",
+        "https://open.spotify.com", "web_session"),
+    Crow19954Connector("notion", "Notion", "📓",
+        "صفحاتك ومساحة عملك في جلسة رسمية محفوظة",
+        "https://www.notion.so/login",
+        "https://www.notion.so", "web_session"),
+    Crow19954Connector("slack", "Slack", "💬",
+        "مساحات عملك وقنواتك في جلسة رسمية محفوظة",
+        "https://slack.com/signin", "https://app.slack.com",
         "web_session"))
 
 fun crow19954Connector(id: String): Crow19954Connector? =
@@ -148,6 +188,7 @@ fun crow19954Disconnect(store: CrowStore,
     // itself is آرام's tap on the service page (honest: a
     // shared browser cookie jar is never nuked for one site).
     store.secrets.put("connector_${c.id}_connected", "")
+    store.secrets.put("connector_${c.id}_account", "")
     if (c.kind == "oauth_device") {
         store.secrets.put("github_token", "")
         store.secrets.put("connector_github_connected", "")
@@ -200,8 +241,12 @@ fun Crow19954ConnectorsSection(store: CrowStore,
         @Suppress("UNUSED_EXPRESSION") refresh
         CROW19954_CONNECTORS.forEach { c ->
             val connected = crow19954IsConnected(store, c)
+            val account19958 = crow19958AccountName(store, c)
             Crow195LuxuryPanel(c.name,
-                if (connected) "مربوط ✓" else "غير مربوط",
+                if (connected && account19958.isNotBlank())
+                    "مربوط ✓ — الحساب: " + account19958
+                else if (connected) "مربوط ✓"
+                else "غير مربوط",
                 connected) {
                 Row(Modifier.fillMaxWidth()) {
                     Crow19954Logo(c)
@@ -249,6 +294,7 @@ fun Crow19954ConnectorsSection(store: CrowStore,
                             Modifier.weight(1f)) {
                             if (crow19954HasSession(c)) {
                                 crow19954MarkConnected(store, c)
+                                crow19958CaptureAccount(store, c)
                                 refresh++
                                 onNote("ارتبط " + c.name +
                                     " ✓ جلستك محفوظة " +
