@@ -194,10 +194,10 @@ fun crow19962WindowTitle(appId: String, url: String): String {
         return crow19954Connector(
             appId.removePrefix("connector:"))?.name
             ?: appId.removePrefix("connector:")
-    crow19954Connector(appId)?.let { return it.name }
     if (appId == "browser")
         return crow19958ConnectorForUrl(url)?.name
             ?: "Web Browser"
+    crow19954Connector(appId)?.let { return it.name }
     return appId.removePrefix("tool:").removePrefix("web:")
 }
 

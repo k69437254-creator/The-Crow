@@ -3730,8 +3730,8 @@ class CrowTest {
         assertTrue(CROW193_BATCH)
         // Items 15+16: short luxurious English settings names.
         assertEquals(listOf("Identity", "Crow Mind", "Crow Power",
-            "Vision", "GitHub Link", "Consent", "Agent Phone", "Crow Mail",
-            "موصلات التطبيقات", "Device Files", "Model Keys",
+            "موصلات التطبيقات", "Vision", "GitHub Link", "Consent",
+            "Agent Phone", "Crow Mail", "Device Files", "Model Keys",
             "Media Key", "Local Log", "Crow Skills"),
             CROW193_SETTINGS_TITLES)
         // Items 1-11+18: آرام's chosen picture per slot.
@@ -6196,7 +6196,8 @@ class CrowTest {
             "github_create_repo", "github"))
         assertFalse(crow19957ToolAllowed(
             "github_create_repo", "telegram"))
-        assertFalse(crow19957ToolAllowed(
+        // 1.99.62: build runs inside the GitHub session.
+        assertTrue(crow19957ToolAllowed(
             "build_android_app", "github"))
     }
 
