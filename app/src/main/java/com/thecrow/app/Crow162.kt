@@ -1125,6 +1125,15 @@ suspend fun crow162FindAdaptAndUnify(store: CrowStore,
             "https://api.github.com/search/repositories?q=$enc" +
                 "&sort=$sort&order=desc&per_page=100",
             headers = headers, timeoutMs = 30000)
+        if (code == 403 || code == 429) {
+            // 1.99.55: rate limit is NOT documented
+            // exhaustion — checkpoint/resume, never a false
+            // «لا نتائج» template fallback.
+            if (found.isEmpty()) throw java.io.IOException(
+                "Unable to resolve host api.github.com " +
+                "rate limit HTTP $code")
+            break
+        }
         if (code != 200) continue
         val items = JSONObject(body).optJSONArray("items")
             ?: continue

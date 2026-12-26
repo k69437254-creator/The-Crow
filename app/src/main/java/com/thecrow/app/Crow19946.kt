@@ -29,8 +29,13 @@ const val CROW19946_BATCH = true
 fun crow19946CanonicalName(feature: String,
                            appNameHint: String = ""): String {
     val hint = appNameHint.trim()
-    // 1.99.47: category wins over any hint — a stale default
-    // «Velora Studio» hint must not rename a notes app.
+    // 1.99.55: a name آرام explicitly chose («اسمه …») wins
+    // always; only a stale/model hint loses to the category.
+    val explicit19955 = crow187ExplicitName(feature)
+    if (explicit19955.isNotBlank() &&
+            !explicit19955.contains("الغراب") &&
+            !explicit19955.contains("crow", true))
+        return explicit19955
     val cat = crow187Category(feature + " " + hint)
     if (cat != null) return crow193BrandName(cat.slug)
     if (hint.isNotBlank() &&
@@ -237,6 +242,9 @@ fun crow19946CancelOldPlanForNewOrder(store: CrowStore,
             current.goal.trim() == newGoal.trim())
         return false
     val hadOld = current != null
+    Crow154Inbox.clear()
+    Crow196PlanBridge.activeGeneration = 0L
+    try { crow147ClearPlan(store) } catch (e: Throwable) { }
     store.plan196 = null
     store.plan196UnpinnedId = ""
     store.lockedRepo194 = ""

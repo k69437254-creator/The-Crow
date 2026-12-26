@@ -116,7 +116,9 @@ fun crow19954HasSession(c: Crow19954Connector): Boolean =
     try {
         val cookies = CookieManager.getInstance()
             .getCookie(c.homeUrl)
-        !cookies.isNullOrBlank() && cookies.contains("=")
+        // 1.99.55: known session-cookie NAME required —
+        // any stray cookie no longer proves sign-in.
+        crow19955HasSessionCookie(c.id, cookies.orEmpty())
     } catch (e: Throwable) { false }
 
 fun crow19954MarkConnected(store: CrowStore,

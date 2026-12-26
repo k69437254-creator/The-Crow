@@ -133,10 +133,7 @@ fun crow19941LuxuryScore(feature: String,
     // 1.99.46: the canonical launcher icon (deterministic
     // from the category, stamped by repair) is accepted
     // always — the icon is never a reason to rebuild.
-    if (iconKinds < 6 ||
-            !crow19946HasCanonicalIcon(files) &&
-            !files.keys.any { it.contains("ic_launcher") } &&
-            !rawHas("ic_launcher", "Icons."))
+    if (iconKinds < 6 && !crow19946HasCanonicalIcon(files))
         missing += "أيقونات مميزة متنوعة (6 أنواع على الأقل)"
     // 5. Distinctive name: luxurious brand, never Crow/generic.
     // 1.99.46: judge the label AS SHIPPED in the manifest,

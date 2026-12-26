@@ -147,9 +147,24 @@ fun crow19923IsNegationOrCancel(text: String): Boolean {
 fun crow19923IsWorkCancel(text: String): Boolean {
     if (!crow19923IsNegationOrCancel(text)) return false
     val t = crow141Normalize(text)
+    // 1.99.55: asking/quoting about cancelling anywhere in
+    // the message («يعني لا تصنع التطبيق؟», «قال لي لا
+    // تصنع») is talk, not a stop order.
+    if (text.contains("؟") || text.contains("?")) {
+        val imperative = listOf("توقف", "انسى", "الغي",
+            "اترك").any { t.startsWith(crow141Normalize(it)) }
+        if (!imperative) return false
+    }
+    if (listOf("قال لي", "قاللي", "يقول", "يعني", "قصدك",
+            "he said", "she said").any {
+            t.contains(crow141Normalize(it)) }) return false
     val question = listOf("ليش", "لماذا", "هل", "شلون", "كيف",
         "شنو", "متى").any { t.startsWith(crow141Normalize(it)) }
     if (question) return false
+    // «بطل التطبيق» = star of the app, not cancel.
+    if (t.startsWith(crow141Normalize("بطل")) &&
+        !listOf("نهائيا", "خلاص", "لا تصنع", "لا تسوي").any {
+            t.contains(crow141Normalize(it)) }) return false
     return true
 }
 

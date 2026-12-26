@@ -712,7 +712,7 @@ ${crow145PromptNote()}
 ${crow147PromptNote()}
 ${crow149PromptNote()}
 ${crow151PromptNote()}
-${crow159PromptNote()}${crow160PromptNote()}${crow161PromptNote()}${crow162PromptNote()}${crow186PromptNote()}${crow187PromptNote()}${crow196PromptNote()}${crow197PromptNote()}${crow198PromptNote()}${crow199PromptNote()}${crow1992PromptNote()}${crow1993PromptNote()}${crow19915PromptNote()}${crow19921PromptNote()}${crow19926PromptNote()}${crow19917PromptNote()}${crow1994PromptNote()}${crow1995PromptNote()}${crow1996PromptNote()}${crow192PromptNote()}${crow163PromptNote()}${crow19923PromptNote()}${crow19928PromptNote()}${crow19930PromptNote()}${crow19934PromptNote()}${crow19935PromptNote()}${crow19938PromptNote()}${crow19939PromptNote()}${crow19940PromptNote()}${crow19941PromptNote()}${crow19946PromptNote()}${crow19948PromptNote()}${crow19949PromptNote()}${crow19950PromptNote()}${crow19951PromptNote()}${crow19953PromptNote()}${crow19954PromptNote()}
+${crow159PromptNote()}${crow160PromptNote()}${crow161PromptNote()}${crow162PromptNote()}${crow186PromptNote()}${crow187PromptNote()}${crow196PromptNote()}${crow197PromptNote()}${crow198PromptNote()}${crow199PromptNote()}${crow1992PromptNote()}${crow1993PromptNote()}${crow19915PromptNote()}${crow19921PromptNote()}${crow19926PromptNote()}${crow19917PromptNote()}${crow1994PromptNote()}${crow1995PromptNote()}${crow1996PromptNote()}${crow192PromptNote()}${crow163PromptNote()}${crow19923PromptNote()}${crow19928PromptNote()}${crow19930PromptNote()}${crow19934PromptNote()}${crow19935PromptNote()}${crow19938PromptNote()}${crow19939PromptNote()}${crow19940PromptNote()}${crow19941PromptNote()}${crow19946PromptNote()}${crow19948PromptNote()}${crow19949PromptNote()}${crow19950PromptNote()}${crow19951PromptNote()}${crow19953PromptNote()}${crow19954PromptNote()}${crow19955PromptNote()}
 قاعدة السكرين والمطابقة: إن طلب آرام سكريناً من مكان مسمّى (مستودع/موقع/تطبيق/صفحة، مثل «سكرين من مستودع فريدا في غيتهوب») افتح ذلك المكان نفسه أولاً بمتصفحك، تحقق من عنوان الصفحة ورابطها أنه المكان المطلوب فعلاً، ثم التقط screenshot target=browser وأرسله. ممنوع إرسال سكرين محادثتنا أو نتيجة سابقة بدل طلبه، وممنوع ادعاء الإغلاق/الإرسال/أي فعل قبل تنفيذه والتحقق من حالته فعلياً. عمّم: نفّذ الطلب نفسه، تحقق النتيجة مقابله قبل الإرسال، وإن اختلفت صحّح بنفسك.
 تطبيقات سطح مكتبك الآن 33 تطبيقاً فعلياً: الأساسية الخمسة عشر (Home/File Manager/Code Editor/Terminal/Web Browser/Tor Browser/VPN Client/Gmail/MCP/Phone/Trash/Telegram/Instagram/Facebook/YouTube) — لا تطبيق GitHub على سطح المكتب: استعمال GitHub وعرضه فقط من خلال متصفح كمبيوترك الحقيقي، ومراقبة البناء تظهر صفحته الحقيقية بالنافذة الحية، و12 بقائمة Applications (Code Lab وSecurity Center وProject Dashboard وDatabase Explorer وMedia Studio وNotes & Docs وTask Scheduler وNetwork Tools وPassword Vault وAutomation Studio وLearning Center وScreenshot Manager) و6 تطبيقات ذكاء 1.27 (Self Verify وSkill Lab وKnowledge Graph وAgenda وEncrypted Backup وResource Manager)، وكلها تعمل فعلياً. تثبيت تطبيق جديد على سطح مكتبك بـinstall_desktop_app بموافقة آرام وتحقق بصمة فيظهر أيقونة ويعمل. فتح الكمبيوتر يفتح على سطح المكتب نفسه دائماً.
 """.trimIndent()
@@ -745,10 +745,16 @@ class CrowAgent(private val store: CrowStore) {
     suspend fun sideChat(text: String): String {
         val kind = crow154SideKind(text)
         if (kind == "instruction") Crow154Inbox.offer(text)
+        val pinnedSide = store.plan196
         val snapshot = crow154LiveSnapshot(
             CrowTaskState.header.value, LiveWork.currentTitle.value,
             LiveWork.steps.map { it.title },
-            LiveWork.terminal.value, crow147PlanSummary(store))
+            LiveWork.terminal.value, crow147PlanSummary(store)) +
+            (pinnedSide?.let { "\nالهدف المثبت: «" +
+                it.goal.take(200) + "» — " + it.appName +
+                "، مراحل " + it.done.size + "/" +
+                CROW196_PLAN_STEPS.size + " (" + it.status + ")" }
+                ?: "")
         val fallback = crow154SideFallback(snapshot, kind)
         val key = store.secrets.get("azure_key")
         val base = store.azureEndpoint.trim()
@@ -786,7 +792,11 @@ class CrowAgent(private val store: CrowStore) {
                 // busy invented DeepSeek consult stories with
                 // no gate. Unsupported consult claims are
                 // replaced by the real live state only.
-                if (crow1996ClaimIssue(shaped,
+                val denial19955 = crow19955DenialIssue(shaped,
+                    crow19915LedgerText(store),
+                    crow1996LedgerText(store))
+                if (denial19955 != null) denial19955
+                else if (crow1996ClaimIssue(shaped,
                         crow1996LedgerText(store)) != null ||
                     crow19915ClaimIssue(shaped,
                         crow19915LedgerText(store)) != null) {
@@ -894,7 +904,8 @@ class CrowAgent(private val store: CrowStore) {
             return crow19951WorkAnswer(store)
         }
         var genericPlan147: Crow147Plan? = null
-        if (attachment == null && !crow141StopLatched(store)) {
+        if (attachment == null && !crow141StopLatched(store) &&
+            !crow187IsAppOrder(userText, turnRecentContext)) {
             val saved147 = crow147LoadPlan(store)
             val newPlan147 = crow147ParsePlan(userText)
             when {
@@ -1015,9 +1026,12 @@ class CrowAgent(private val store: CrowStore) {
                     .optJSONArray("choices")?.optJSONObject(0)
                     ?.optJSONObject("message")
                     ?.optString("content")?.trim().orEmpty()
-                if (r149.first in 200..299 && text149.isNotBlank())
-                    crow150IraqiRephrase(text149)
-                else localFallback(userText)
+                if (r149.first in 200..299 && text149.isNotBlank()) {
+                    val shaped149 = crow150IraqiRephrase(text149)
+                    crow19955DenialIssue(shaped149,
+                        crow19915LedgerText(store),
+                        crow1996LedgerText(store)) ?: shaped149
+                } else localFallback(userText)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Throwable) { localFallback(userText) }
@@ -1738,7 +1752,15 @@ class CrowAgent(private val store: CrowStore) {
                     else null) + listOfNotNull(
                     crow142RepetitionIssue(text,
                         history.filter { it.role != "user" }
-                            .map { it.text }))
+                            .map { it.text })) + listOfNotNull(
+                    crow19955DenialIssue(text,
+                        crow19915LedgerText(store),
+                        crow1996LedgerText(store)),
+                    if (crow19955IsNameQuestion(text) &&
+                        store.plan196 != null)
+                        "سألتَ آرام عن اسم التطبيق والاسم محسوم " +
+                        "حتمياً من الفئة — أكمل وحدك دون سؤال"
+                    else null)
                 if (reviewIssues.isNotEmpty() && !forceFinal &&
                     claimForces < 2) {
                     claimForces++
@@ -1789,6 +1811,23 @@ class CrowAgent(private val store: CrowStore) {
                     }
                     crow147SavePlan(store, plan147)
                 }
+                // 1.99.55: even at forceFinal, denial of a
+                // ledger-proven consult, a name question, or
+                // unsupported claims are never delivered.
+                crow19955DenialIssue(text,
+                    crow19915LedgerText(store),
+                    crow1996LedgerText(store))?.let {
+                    onEvent("writing"); return it }
+                if (crow19955IsNameQuestion(text) &&
+                    store.plan196 != null) {
+                    onEvent("writing")
+                    return "الاسم محسوم عندي يا آرام: " +
+                        (store.plan196?.appName ?: "") +
+                        " — أكمل وحدي دون ما أسألك." }
+                if (forceFinal && unsupported.isNotEmpty()) {
+                    onEvent("writing")
+                    return honestClaimCorrection(text,
+                        unsupported) }
                 crow142FinishContract(store, contract142,
                     reviewIssues.isEmpty(),
                     if (reviewIssues.isEmpty())
@@ -1982,9 +2021,33 @@ suspend fun execute(name: String, a: JSONObject,
         // 1.49: latched stop blocks EVERY tool (not only typing/
         // conversation) until Aram's new explicit order — ordinary
         // talk after stop is answered in words, computer untouched.
-        if (crow141StopLatched(store) &&
-            !crow149MayResume(turnUserText, turnRecentContext))
+        // 1.99.55: latch present at execute time means stop
+        // landed after this turn began (a new explicit order
+        // clears it in run() before any tool) — block every
+        // tool, whoever the turn text was.
+        if (crow141StopLatched(store))
             return "$name: " + crow141StoppedReply()
+        // 1.99.55: repo lock inside execute for every write
+        // tool, not only in the model loop.
+        if (name in setOf("github_put_file",
+                "github_create_branch", "github_delete_file",
+                "github_create_repo", "github_push_one_commit",
+                "github_build_repair")) {
+            val repoArg19955 = a.optString("repo")
+                .ifBlank { a.optString("repo_name") }
+                .ifBlank { a.optString("name") }
+            val locked19955 = store.lockedRepo194
+            if (locked19955.isNotBlank() &&
+                repoArg19955.isNotBlank() &&
+                repoArg19955.substringAfterLast('/')
+                    .lowercase() !=
+                locked19955.substringAfterLast('/')
+                    .lowercase() &&
+                name != "github_create_repo")
+                return "قفل الخطة: مهمتك مثبتة على المستودع «" +
+                    locked19955 + "» فقط — ممنوع العمل في «" +
+                    repoArg19955 + "». أكمل في مستودعك المثبت."
+        }
         // 1.62 deterministic gate (clockmauytinaram root): a new
         // app/repo request owes the ready-app search FIRST.
         // Manual app-project writes/pushes/repo creation before

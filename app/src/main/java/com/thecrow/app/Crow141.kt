@@ -70,7 +70,15 @@ private fun crow141Contains(t: String, vararg phrases: String): Boolean =
  */
 fun crow141IsStopRequest(text: String): Boolean {
     val t = crow141Normalize(text)
-    if (t.isBlank() || t.length > 90) return false
+    if (t.isBlank()) return false
+    // 1.99.55: a long angry message containing an explicit
+    // stop/cancel still stops — length never vetoes it.
+    if (t.length > 90) return crow19923IsWorkCancel(text) ||
+        listOf("توقف", "اوقف", "وقف كلشي", "stop everything",
+            "stop now").any {
+            t.contains(crow141Normalize(it)) } &&
+        !listOf("لا توقف", "لا تتوقف").any {
+            t.contains(crow141Normalize(it)) }
     // 1.44: a progress question («اين وصلت بعملك») is NEVER a
     // stop order — Aram live: it was misread as «أوقف» and
     // everything stopped mid-build.

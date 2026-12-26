@@ -530,6 +530,7 @@ fun CrowApp() {
         // checkpoint, and no later turn/proactive/resume path can
         // reopen what Aram stopped. Popup closes, header idle.
         crow141LatchStop(store, "أوقف آرام المهمة بنفسه")
+        Crow154Inbox.clear()
         // 1.99.23: the pinned plan bar dies with the stop.
         for (i in messages.indices)
             if (messages[i].pinned)
@@ -718,7 +719,18 @@ fun CrowApp() {
             addUser(userMsg( text)); persist()
             val lastStep = LiveWork.steps.lastOrNull()
             val plan147 = crow147PlanSummary(store)
+            val pinned19955 = store.plan196
             val where = when {
+                pinned19955 != null ->
+                    "هدفك المثبت يا آرام: «" +
+                    pinned19955.goal.take(160) + "» — " +
+                    pinned19955.appName + "، أنجزت " +
+                    pinned19955.done.size + " من " +
+                    CROW196_PLAN_STEPS.size + " مراحل (" +
+                    pinned19955.status + ")" +
+                    (pinned19955.repo.takeIf { it.isNotBlank() }
+                        ?.let { "، المستودع $it" } ?: "") +
+                    ". أكمل وأرجع بالدليل."
                 plan147.isNotBlank() ->
                     "بعدني على خطتك المتتبعة يا آرام وما وقفت: " +
                     plan147 + ". أكمل بالتسلسل وأرجع بالدليل."
@@ -749,10 +761,54 @@ fun CrowApp() {
             // task deterministically — no model questions.
             if (crow187IsAppOrder(text, messages.takeLast(8)
                     .joinToString("\n") { it.text })) {
-                Crow154Inbox.offer(text)
+                // 1.99.55 root fix: a NEW app order while busy
+                // cancels the old plan/goal/job outright and
+                // starts alone — never queued into the old
+                // task (Velora/Echo 0/5 root).
+                Crow149Epoch.bump()
+                workJob?.cancel(); workJob = null
+                busy = false; activities.clear()
+                crow19946CancelOldPlanForNewOrder(store, text)
+                val uBusy = crow187Understand(text, "")
+                val planBusy = Crow196Plan(
+                    id = "plan-" + System.currentTimeMillis(),
+                    goal = text,
+                    appName = crow19946CanonicalName(text,
+                        uBusy.appName),
+                    generation = System.currentTimeMillis())
+                store.plan196 = planBusy
+                for (i in messages.indices)
+                    if (messages[i].pinned)
+                        messages[i] =
+                            messages[i].copy(pinned = false)
                 messages.add(Msg("crow",
-                    "وصل أمر التطبيق يا آرام وانضم لشغلي الجاري؛ " +
-                    "أنفّذه بنفسي دون أسئلة وأرجع لك بالدليل."))
+                    crow196PlanText(planBusy),
+                    kind = "plan196", pinned = true,
+                    planId = planBusy.id))
+                messages.add(Msg("crow",
+                    "ألغيت الخطة القديمة يا آرام وبدأت طلبك " +
+                    "الجديد وحده دون أسئلة؛ أرجع لك بالدليل."))
+                persist()
+                scope.launch {
+                    kotlinx.coroutines.delay(400)
+                    input = text
+                    send(internalSystem = true)
+                }
+                return
+            }
+            // 1.99.55: guardian/idea/work questions while busy
+            // are answered deterministically from the ledger
+            // and pinned goal, never by the model.
+            val deterministicBusy = when {
+                crow19949IsGuardianMention(text) ->
+                    crow19949GuardianAnswer(store)
+                crow19950IsIdeaQuestion(text) ->
+                    crow19950IdeaAnswer(store)
+                crow19951IsWorkQuestion(text) ->
+                    crow19951WorkAnswer(store)
+                else -> null }
+            if (deterministicBusy != null) {
+                messages.add(Msg("crow", deterministicBusy))
                 persist(); return
             }
             scope.launch {
@@ -937,7 +993,8 @@ fun CrowApp() {
                 id = "plan-" + System.currentTimeMillis(),
                 goal = text,
                 appName = crow19946CanonicalName(text,
-                    u196.appName))
+                    u196.appName),
+                generation = System.currentTimeMillis())
             store.plan196 = plan196
             for (i in messages.indices)
                 if (messages[i].pinned)
@@ -3228,8 +3285,6 @@ fun GithubConnectCard(store: CrowStore, onNote: (String) -> Unit) {
     var verifyUrl by remember { mutableStateOf("") }
     var connecting by remember { mutableStateOf(false) }
     var login by remember { mutableStateOf(store.githubLogin) }
-    var manualToken by remember { mutableStateOf("") }
-    var showManual by remember { mutableStateOf(false) }
     val clipboard = LocalClipboardManager.current
     // 1.95 item 4: luxurious GitHub card frame.
     Card(Modifier.fillMaxWidth()
@@ -3334,60 +3389,9 @@ fun GithubConnectCard(store: CrowStore, onNote: (String) -> Unit) {
                     colors = ButtonDefaults.buttonColors(containerColor = Blood)) {
                     Text(if (connecting) "جارٍ الاتصال…" else "ربط الحساب على GitHub") }
             }
-            Spacer(Modifier.height(12.dp))
-            // 1.95 item 4: impressive manual alternative,
-            // professional token entry with paste.
-            Crow195GhostButton(
-                if (showManual) "إخفاء الطريقة البديلة"
-                else "طريقة بديلة: رمز وصول يدوي",
-                Modifier.fillMaxWidth()) {
-                showManual = !showManual }
-            if (showManual) {
-                Spacer(Modifier.height(10.dp))
-                Crow195LuxuryPanel("رمز الوصول اليدوي",
-                    if (store.secrets.has("github_token"))
-                        "محفوظ مشفراً" else "غير محفوظ",
-                    store.secrets.has("github_token")) {
-                Crow195ManualTokenSteps()
-                Row(Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End) {
-                    Crow195PasteButton {
-                        clipboard.getText()?.text?.trim()
-                            ?.takeIf { it.isNotBlank() }
-                            ?.let { manualToken = it } } }
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(manualToken, { manualToken = it },
-                    Modifier.fillMaxWidth(),
-                    label = { Text("GitHub Token") },
-                    placeholder = { Text("ghp_… أو github_pat_…",
-                        color = Dim) },
-                    singleLine = true,
-                    visualTransformation =
-                        PasswordVisualTransformation())
-                if (manualToken.isNotBlank())
-                    Text("طول الرمز: ${manualToken.trim().length} حرفاً — يُحفظ مشفراً ولا يظهر مطلقاً.",
-                        color = Dim, fontSize = 11.sp,
-                        modifier = Modifier.padding(top = 6.dp))
-                Spacer(Modifier.height(12.dp))
-                Crow195LuxuryButton("حفظ رمز الوصول واختباره",
-                    Modifier.fillMaxWidth(),
-                    enabled = manualToken.isNotBlank()) {
-                    store.secrets.put("github_token",
-                        manualToken.trim())
-                    manualToken = ""
-                    onNote("حُفظ رمز الوصول مشفراً ✓")
-                    scope.launch {
-                        val who = testConnection("github", "",
-                            store.secrets.get("github_token"), "")
-                        if (who.contains("الحساب:")) {
-                            login = who.substringAfter("الحساب: ")
-                                .trim()
-                            store.githubLogin = login
-                        }
-                        onNote(who)
-                    } }
-                }
-            }
+            // 1.99.55: no manual token paste ever — official
+            // device-flow sign-in only, token encrypted and
+            // never shown (آرام's connector condition).
         }
     }
 }

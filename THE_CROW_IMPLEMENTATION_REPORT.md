@@ -2210,3 +2210,13 @@ Mail، Instagram، Facebook، Meta Ads Manager، YouTube، Telegram، X.
   وينفذ أمره من المحادثة بحذافيره. أكد آرام: «إي عادي حَبيبي اني
   اسجل دخول بس لازم يكون الربط حقيقي ويبقى شغال ودائم وأمان واهم
   شي الوكيل يگدر يستعمل التطبيق الموصل بشكل حقيقي وتام وينفذ».
+
+## 1.99.55 — whole-system repair, second layer (audits closed)
+
+- New app order while busy cancels the old plan/goal/job/inbox/147 plan and starts alone with a pinned plan (Velora/Echo 0/5 root); pinned plan carries generation + repo + status, stale builds cannot mark a new plan, failed plans never complete later, and every early build exit sets failed or declared waiting instead of silent 0/5.
+- Intent door unified: conversational category mention is talk, explicit creation order is never vetoed by a later question word, verb substrings (مطور/نفذت/تسويق) order nothing, cancelled clause never contaminates the new goal/category, explicit name آرام chose wins, strictIntent uses the same app-order door, plan 147 cannot swallow an app order, guardian/idea/work questions while busy answer deterministically from ledger/pinned goal, progress answers from the pinned plan first.
+- Guardian/DeepSeek denial is checked against the consult ledger in side chat, direct answers and final delivery (including forceFinal); name questions are blocked deterministically.
+- Stop: long stop messages still stop, quoted/questioned cancellation does not, attachment alone or «اشرح لي ليش توقفت» never clears the latch, execute() blocks every tool while latched, repo lock enforced inside execute for write tools.
+- Generated apps: pubspec preflight pins only environment SDK (`sdk: flutter` intact), unique stable package per app so apps coexist, calculator chains (2+3+4=9), workspace screens beyond 3 are distinct favourites/categories/settings, canonical launcher icon passes luxury icon criterion, GitHub search 403/429 is transient checkpoint/resume never false exhaustion.
+- Connectors: session evidence requires a known session-cookie name; manual GitHub token paste removed entirely — official device flow only, token encrypted, never shown. First official sign-in remains آرام's, CAPTCHA/2FA shown never bypassed.
+- Tests: crow19955Batch covers pubspec, unique package, mention vs order, cancelled-clause category, explicit name, plan identity/round-trip, denial vs ledger, name question, session cookies, long stop, quoted cancel, resume guards and calculator chaining.

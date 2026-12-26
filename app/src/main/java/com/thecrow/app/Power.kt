@@ -24,12 +24,12 @@ import java.util.zip.ZipOutputStream
 fun strictIntent(text: String): String? {
     // 1.99.23: «لا تصنع تطبيق» is a refusal, not build_apk.
     if (crow19923IsNegationOrCancel(text)) return null
+    if (crow19949IsGuardianMention(text)) return null
     val t = text.lowercase()
     return when {
-        listOf("apk", "تطبيق", "ابني", "ابنِ", "بناء تطبيق", "android studio", "اندرويد ستوديو", "أندرويد ستوديو")
-            .any { t.contains(it) } &&
-            listOf("اصنع", "انشئ", "أنشئ", "ابني", "ابن", "سوّي", "سوي", "اعمل", "build", "create", "make", "ملف")
-                .any { t.contains(it) } -> "build_apk"
+        // 1.99.55: same intent door as the pinned plan —
+        // mention/question never builds under an old plan.
+        crow187IsAppOrder(text) -> "build_apk"
         // «شغّل أغنية/فيديو» = تشغيل حقيقي بالمحادثة يبقى مشتغلاً،
         // لا تصفح صفحة ثم مغادرتها ولا ادعاء تشغيل.
         isYoutubePlayRequest(text) -> "youtube_play"
@@ -547,11 +547,15 @@ fun androidProjectFiles(appName: String, feature: String,
         "notes", "timer") &&
         crow187Category(feature)?.let {
             it.slug != "cinema" } == true
-    return if (!engineUsed19953 &&
+    val baseFiles = if (!engineUsed19953 &&
             kind in setOf("calculator", "notes", "timer",
             "converter", "image_analysis"))
         crow197InjectNavigation(files, safeName)
     else files
+    // 1.99.55: unique package per app — generated apps
+    // coexist on the phone instead of replacing each other.
+    return crow19955ApplyUniquePackage(baseFiles, safeName,
+        feature)
 }
 
 private fun calculatorActivity(name: String): String = """
@@ -621,7 +625,20 @@ private fun calculatorActivity(name: String): String = """
                 key == "±" -> { val v = -(current.toDoubleOrNull() ?: 0.0); current = fmt(v); show(current) }
                 key == "%" -> { val v = (current.toDoubleOrNull() ?: 0.0) / 100.0; current = fmt(v); show(current) }
                 key in listOf("+", "-", "×", "÷") -> {
-                    stored = current.toDoubleOrNull() ?: stored; op = key; fresh = true
+                    // 1.99.55: chain — 2+3+4=9, not 7.
+                    val cur = current.toDoubleOrNull()
+                    stored = if (op.isNotBlank() && cur != null &&
+                        !fresh) when (op) {
+                        "+" -> stored + cur
+                        "-" -> stored - cur
+                        "×" -> stored * cur
+                        "÷" -> if (cur == 0.0) Double.NaN
+                            else stored / cur
+                        else -> cur }
+                    else cur ?: stored
+                    if (stored.isNaN()) { show("خطأ"); current = "" }
+                    else { current = fmt(stored); show(current) }
+                    op = key; fresh = true
                 }
                 key == "=" -> {
                     val rhs = current.toDoubleOrNull() ?: 0.0
@@ -1081,8 +1098,12 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
     // accepted by the gate always; never ask, never rebuild
     // because of name or icon.
     val appName = crow19946CanonicalName(feature, appNameHint)
-    if (!approval("build_android_app", "بناء تطبيق: $appName — $feature"))
+    Crow196PlanBridge.beginBuild(store)
+    if (!approval("build_android_app", "بناء تطبيق: $appName — $feature")) {
+        Crow196PlanBridge.failed(store,
+            "رفض آرام الموافقة على البناء")
         return "رفض آرام الموافقة على بناء التطبيق. لم يُبنَ شيء."
+    }
     // 1.99.30 (آرام): every new app attempt deletes the
     // guardian conversation and starts a fresh one.
     crow19930ResetConversation(store, appName)
@@ -1097,10 +1118,15 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
     val customMap = linkedMapOf<String, String>()
     if (customFilesJson.isNotBlank()) {
         val custom = try { JSONObject(customFilesJson) } catch (e: Throwable) {
+            Crow196PlanBridge.failed(store,
+                "ملفات مخصصة غير صالحة")
             return "ملفات التطبيق المخصص ليست JSON صالحة: ${e.message}" }
         custom.keys().forEach { path ->
             githubSafePath(path)?.let { customMap[it] = custom.optString(path) }
-                ?: return "مسار ملف غير آمن رُفض: $path" }
+                ?: run {
+                    Crow196PlanBridge.failed(store,
+                        "مسار ملف غير آمن: $path")
+                    return "مسار ملف غير آمن رُفض: $path" } }
     }
     // 1.61/1.62 (آرام): a ready open-source app first — ALWAYS,
     // even when the model supplied custom files (the old
@@ -1155,6 +1181,8 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
         store.saveCheckpoint(
             crow194PendingBuildText(appName, feature),
             store.checkpointAttempt + 1)
+        Crow196PlanBridge.waiting(store,
+            "بانتظار عودة الاتصال لاستئناف البحث الجاهز")
         return crow194BuildWaitingText(appName)
     }
     if (upstream == null)
@@ -1386,6 +1414,8 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
     // GitHub was never linked at all.
     val github = GitHub { store.secrets.get("github_token") }
     if (store.secrets.get("github_token").isBlank()) {
+        Crow196PlanBridge.waiting(store,
+            "بانتظار ربط GitHub لبناء APK فعلياً")
         onAttachment(CreatedMedia(zip, "file", ""))
         return "صنعت مشروع تطبيق «$appName» كاملاً متحققاً من اكتماله وأرسلته ZIP (${zip.length() / 1024}KB). " +
             "لبناء APK فعلياً اربط GitHub من الإعدادات واطلب البناء من جديد. " +
@@ -1414,8 +1444,12 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
             store.saveCheckpoint(
                 crow194PendingBuildText(appName, feature),
                 store.checkpointAttempt + 1)
+            Crow196PlanBridge.waiting(store,
+                "بانتظار عودة الاتصال إلى GitHub")
             return crow194BuildWaitingText(appName)
         }
+        Crow196PlanBridge.waiting(store,
+            "بانتظار إعادة ربط GitHub")
         return "تعذّر التحقق من حساب GitHub لبناء «$appName» " +
             "(التوكن مرفوض أو الحساب غير متاح). لم أسلّم ZIP " +
             "بديلاً؛ أعد ربط GitHub من الإعدادات واطلب البناء " +
@@ -1464,6 +1498,7 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
             crow192CanonicalRepo(appName, feature, searchKeywords)),
         appName)
     store.lockedRepo194 = repo
+    Crow196PlanBridge.bindRepo(store, "$login/$repo")
     if (registered192.isNotBlank() || discovered192.isNotBlank())
         LiveWork.log("مستودع المهمة نفسه",
             "أكمل بنفس مستودع هذا التطبيق $login/$repo — " +

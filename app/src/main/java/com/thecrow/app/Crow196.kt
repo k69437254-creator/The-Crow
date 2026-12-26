@@ -85,12 +85,18 @@ data class Crow196Plan(
     // out of sequence (strict order آرام demanded).
     val held: MutableMap<Int, String> = mutableMapOf(),
     var finished: Boolean = false,
-    var failed: Boolean = false) {
+    var failed: Boolean = false,
+    // 1.99.55: generation identity — a stale build from a
+    // cancelled plan can never mark the new plan's stages.
+    var generation: Long = 0L,
+    var repo: String = "",
+    var status: String = "running") {
 
     /** Mark a step done on real evidence. Returns the steps
      *  newly checked IN SEQUENCE (held evidence flushes when
      *  its predecessors land); empty when held or duplicate. */
     fun complete(step: Int, proof: String): List<Int> {
+        if (failed || status == "cancelled") return emptyList()
         if (step !in 1..CROW196_PLAN_STEPS.size) return emptyList()
         if (step in done) return emptyList()
         if (proof.isNotBlank()) held[step] = proof
@@ -103,7 +109,8 @@ data class Crow196Plan(
             evidence[next] = p
             newly += next
         }
-        if (done.size == CROW196_PLAN_STEPS.size) finished = true
+        if (done.size == CROW196_PLAN_STEPS.size) {
+            finished = true; status = "finished" }
         return newly
     }
 
@@ -117,6 +124,8 @@ data class Crow196Plan(
             it.key.toString() }))
         .put("held", JSONObject(held.mapKeys { it.key.toString() }))
         .put("finished", finished).put("failed", failed)
+        .put("generation", generation).put("repo", repo)
+        .put("status", status)
         .toString()
 
     companion object {
@@ -136,6 +145,9 @@ data class Crow196Plan(
                         e.optString(k) } } }
             plan.finished = o.optBoolean("finished")
             plan.failed = o.optBoolean("failed")
+            plan.generation = o.optLong("generation")
+            plan.repo = o.optString("repo")
+            plan.status = o.optString("status", "running")
             if (plan.id.isBlank()) null else plan
         } catch (e: Throwable) { null }
     }
@@ -183,21 +195,48 @@ object Crow196PlanBridge {
         null
     @Volatile var failListener: ((Crow196Plan, String) -> Unit)? =
         null
+    @Volatile var activeGeneration: Long = 0L
+
+    fun beginBuild(store: CrowStore): Long {
+        val plan = store.plan196
+        activeGeneration = plan?.generation ?: 0L
+        return activeGeneration
+    }
+
+    private fun current(store: CrowStore): Crow196Plan? {
+        val plan = store.plan196 ?: return null
+        if (activeGeneration != 0L &&
+            plan.generation != activeGeneration) return null
+        return plan
+    }
 
     fun stepDone(store: CrowStore, step: Int, proof: String) {
-        val plan = store.plan196 ?: return
-        if (plan.finished) return
+        val plan = current(store) ?: return
+        if (plan.finished || plan.failed) return
         val newly = plan.complete(step, proof)
         store.plan196 = plan
         if (newly.isNotEmpty()) listener?.invoke(plan, newly)
     }
 
     fun failed(store: CrowStore, reason: String) {
-        val plan = store.plan196 ?: return
+        val plan = current(store) ?: return
         if (plan.finished || plan.failed) return
-        plan.failed = true
+        plan.failed = true; plan.status = "failed"
         store.plan196 = plan
         failListener?.invoke(plan, reason)
+    }
+
+    fun waiting(store: CrowStore, reason: String) {
+        val plan = current(store) ?: return
+        if (plan.finished || plan.failed) return
+        plan.status = "waiting"
+        store.plan196 = plan
+        failListener?.invoke(plan, reason)
+    }
+
+    fun bindRepo(store: CrowStore, repo: String) {
+        val plan = current(store) ?: return
+        plan.repo = repo; store.plan196 = plan
     }
 }
 

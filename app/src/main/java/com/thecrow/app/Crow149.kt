@@ -55,8 +55,13 @@ fun crow149StopVerified(busy: Boolean, popupOpen: Boolean,
  */
 fun crow149MayResume(text: String, recent: String = "",
                      hasAttachment: Boolean = false): Boolean {
-    if (hasAttachment) return true
     val t = crow141Normalize(text)
+    // 1.99.55: an attachment alone, or asking why he
+    // stopped, never clears the latch.
+    if (hasAttachment && t.isBlank()) return false
+    if (listOf("اشرح لي ليش", "ليش توقفت", "لماذا توقفت",
+            "ما اريد شرح", "مو اريد شرح").any {
+            t.contains(crow141Normalize(it)) }) return false
     if (t.isBlank()) return false
     if (crow141IsStopRequest(text)) return false
     // 1.99.23: negation/cancel never resumes, never clears
@@ -82,7 +87,7 @@ fun crow149MayResume(text: String, recent: String = "",
         "ابن", "اصلح", "صلح", "ارسل", "راسل", "حاور", "ناقش",
         "شغل", "نزل", "حمل", "اكتب", "اقرا", "افحص", "تحقق",
         "تاكد", "جيب", "اعمل", "انشئ", "صمم", "ترجم", "حلل",
-        "ارسم", "ولد", "جهز", "رتب", "احسب", "لخص", "اشرح",
+        "ارسم", "ولد", "جهز", "رتب", "احسب", "لخص",
         "ادخل", "سجل", "ثبت", "ارفع", "انشر", "كمل", "واصل",
         "استمر", "ابدا", "خلينا", "يلا",
         "open", "search", "build", "fix", "send", "write",

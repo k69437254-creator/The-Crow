@@ -207,7 +207,7 @@ private fun c187Has(t: String, vararg p: String) =
 fun crow187IsAppOrder(text: String,
                       recentContext: String = ""): Boolean {
     val raw = text.trim()
-    if (raw.isBlank() || raw.length > 400) return false
+    if (raw.isBlank() || raw.length > 2000) return false
     val t = crow162Normalize(raw)
     // 1.99.23: negation/cancel («انسى التطبيق لا تصنع») is
     // NEVER a build order — mention alone executes nothing.
@@ -221,24 +221,45 @@ fun crow187IsAppOrder(text: String,
             "الي سويت", "اللي بنيت", "الي بنيت", "امس",
             "قبل شويه سويت", "سويته قبل")) return false
     if (crow162IsExistingAppFix(raw)) return false
-    // Questions / discussion / statements are talk, not an order.
-    if (c187Has(t, "؟", "شنو", "شلون", "ليش", "هل ", "كيف",
-            "متى", "وين", "كم سعر", "منو", "رايك", "اقترح",
-            "فكره تطبيق", "لو سوينا", "اذا سوينا", "اشرح",
-            "عرفني", "قارن", "الفرق", "عندي", "هذا التطبيق",
-            "هاي ", "كان ", "صار ", "ما هو", "ماهي", "شنهي"))
+    // 1.99.55: conversational mention («أحب السينما»,
+    // «باجر نروح سينما») is talk, never a build.
+    if (crow19955IsConversationalMention(raw) &&
+        !c187Has(t, "سوي", "اصنع", "ابني", "انشئ", "انشي",
+            "صمم", "برمج", "create", "build", "make"))
+        return false
+    // Questions / discussion are talk — but only when no
+    // explicit creation order stands in the message. «عندي
+    // فكرة: سوّي تطبيق موسيقى» and «سوّي تطبيق يجيب أخبار
+    // شنو صار» are orders; a later question word must not
+    // veto them (1.99.55 audit root).
+    val imperative187 = c187Has(t, "سوي", "اصنع", "ابني",
+        "انشئ", "انشي", "صمم", "برمج", "جهز", "قم بصنع",
+        "قوم بصنع", "create", "build", "make", "develop")
+    if (!imperative187 && c187Has(t, "؟", "شنو", "شلون",
+            "ليش", "هل ", "كيف", "متى", "وين", "كم سعر",
+            "منو", "رايك", "اقترح", "فكره تطبيق", "لو سوينا",
+            "اذا سوينا", "اشرح", "عرفني", "قارن", "الفرق",
+            "عندي", "هذا التطبيق", "هاي ", "كان ", "صار ",
+            "ما هو", "ماهي", "شنهي"))
         return false
     if (raw.contains('?') && !c187Has(t, "سوي", "اصنع",
             "ابني", "انشئ", "انشي")) return false
     // 1.96 (آرام live): «قم بصنع تطبيق أحلام فخم» matched NO
     // verb («بصنع» is not «اصنع») and fell to clarifying
     // questions. Every form of the creation-verb class counts.
-    val verb = c187Has(t, "سوي", "صنع", "نشئ", "انشاء",
-        "ابني", "ابن ", "بني", "صمم", "برمج", "جهز", "اعمل",
-        "قم ب", "قوم ب", "طور", "اخترع", "نفذ", "ابدأ ب",
-        "ابدا ب", "اريد", "ريد ", "ابي", "بدي", "عايز", "ابغي",
-        "احتاج", "خلينا نسوي", "يلا نسوي", "create", "build",
-        "make", "develop", "design")
+    // 1.99.55: token-aware verbs — «مطور»/«نفذت»/«تسويق»
+    // contain verb substrings but order nothing.
+    val tokens187 = t.split(Regex("\\s+"))
+        .map { it.trim('،', '.', '؟', '?', ':', '؛') }
+    fun tok187(vararg vs: String) = vs.any { v ->
+        tokens187.any { it == v || it.startsWith(v + "لي") ||
+            it == v + "لنا" } }
+    val verb = tok187("سوي", "اصنع", "انشئ", "انشي", "ابني",
+        "صمم", "برمج", "جهز", "اعمل", "طور", "اخترع", "نفذ",
+        "اريد", "ابي", "بدي", "عايز", "ابغي", "احتاج") ||
+        c187Has(t, "صنع تطبيق", "قم ب", "قوم ب", "ابدأ ب",
+            "ابدا ب", "خلينا نسوي", "يلا نسوي", "انشاء تطبيق",
+            "create", "build", "make", "develop", "design")
     // Installing an existing app is its own path, not a build.
     if (c187Has(t, "ثبت", "نزل", "حمل") && !c187Has(t,
             "صنع", "سوي", "ابني", "نشئ", "صمم",
@@ -254,6 +275,8 @@ fun crow187IsAppOrder(text: String,
         (appNoun || cat)) return true
     // A bare name answering an app request/name question in context.
     if (words.size in 1..4 && raw.length <= 50 &&
+        t !in listOf("لا", "ما اعرف", "ما ادري", "مو", "اي",
+            "نعم", "تمام", "اوكي", "ok", "yes", "no") &&
         (crow162Normalize(recentContext).contains("اسم التطبيق") ||
             crow162NewAppScore(recentContext) > 0) &&
         !crow162RecentShowsBuiltApp(recentContext)) return true
@@ -301,9 +324,12 @@ fun crow187Understand(text: String, recentContext: String = "",
         "سوي", "انشئ", "انشي", "صمم", "برمج", "جهز", "اعمل",
         "قم ب", "طور", "create", "build", "make")
         .any { crow162Normalize(text).contains(it) }
+    // 1.99.55: cancelled clause never contaminates the new
+    // goal/category («انسى السينما، سوّي مذكرة»).
+    val positive187 = crow19955PositiveSegment(text)
     val source = if (creationOrder ||
         crow162NewAppScore(text) > 0 ||
-        crow187Category(text) != null) text
+        crow187Category(text) != null) positive187
         else (recentContext.trim() + "\n" + text.trim())
             .takeLast(600)
     val cat = crow187Category(source)

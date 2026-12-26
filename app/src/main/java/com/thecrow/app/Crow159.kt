@@ -101,19 +101,14 @@ private fun c159PinPubspec(content: String,
         if (clean != raw) fixes += "pubspec: اسم حزمة صالح ($clean)"
         "name: $clean"
     }
-    // Dart SDK constraint locked to the pinned Flutter generation.
-    if (Regex("(?m)^\\s*sdk:\\s*['\"]?[^'\"\\n]+").containsMatchIn(c)) {
-        val pinned = c.replace(
-            Regex("(?m)^(\\s*)sdk:\\s*['\"]?[^'\"\\n]+['\"]?\\s*$"),
-            "$1sdk: '${Crow159Pins.DART_SDK}'")
+    // Dart SDK constraint locked to the pinned Flutter
+    // generation — environment only, never `sdk: flutter`
+    // dependency lines (1.99.55 audit root).
+    run {
+        val pinned = crow19955PinPubspecSdk(c,
+            Crow159Pins.DART_SDK)
         if (pinned != c) { fixes += "pubspec: قفل Dart SDK على " +
             Crow159Pins.DART_SDK; c = pinned }
-    } else {
-        c = c.replace(Regex("(?m)^environment:\\s*$"),
-            "environment:\n  sdk: '${Crow159Pins.DART_SDK}'")
-        if (!c.contains("environment:"))
-            c += "\nenvironment:\n  sdk: '${Crow159Pins.DART_SDK}'\n"
-        fixes += "pubspec: إضافة Dart SDK المقفل"
     }
     // Known packages pinned to the template generation.
     listOf("flutter_lints" to Crow159Pins.FLUTTER_LINTS,

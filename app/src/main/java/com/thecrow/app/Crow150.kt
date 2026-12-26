@@ -539,6 +539,10 @@ fun crow150WorkspaceActivity(name: String, spec: Crow150AppSpec): String {
             // never selection-only tabs over the same list.
             if (screen == 1) { renderAdd(); renderBottom(); return }
             if (screen == 2) { renderStats(); renderBottom(); return }
+            // 1.99.55: screens beyond 3 are DISTINCT (favourites
+            // / categories+settings), never home content again.
+            if (screen >= 3) { renderExtra(screen);
+                renderBottom(); return }
             // Search
             val search = EditText(this).apply {
                 hint = "ابحث هنا…"; setText(query)
@@ -689,6 +693,72 @@ fun crow150WorkspaceActivity(name: String, spec: Crow150AppSpec): String {
                 content.addView(row)
             }
             renderBottom()
+        }
+
+        private fun renderExtra(which: Int) {
+            val all = load()
+            if (which == 3) {
+                content.addView(label(favLabel(), 22f,
+                    CrowDesign.text, true))
+                val favs = all.filter { parts(it)[3] == "1" }
+                if (favs.isEmpty()) content.addView(label(
+                    "لا عناصر في " + favLabel() + " بعد — " +
+                    "أضفها من الرئيسية", 16f, CrowDesign.dim))
+                favs.forEach { item ->
+                    val p = parts(item)
+                    val card = LinearLayout(this).apply {
+                        orientation = LinearLayout.VERTICAL
+                        background = CrowDesign.card()
+                        setPadding(24, 20, 24, 20)
+                        setOnClickListener { detail(item) } }
+                    card.addView(label(p[0], 18f,
+                        CrowDesign.text, true))
+                    card.addView(label(p[2] +
+                        if (p[1].isNotBlank()) " • " + p[1]
+                        else "", 14f, CrowDesign.gold))
+                    card.addView(Button(this).apply {
+                        text = "إزالة من " + favLabel()
+                        setTextColor(CrowDesign.text)
+                        background = CrowDesign.ghost()
+                        setOnClickListener { toggleFav(item) } })
+                    content.addView(card)
+                }
+                return
+            }
+            content.addView(label(screens.getOrElse(which) {
+                "الإعدادات" }, 22f, CrowDesign.text, true))
+            content.addView(label("التصنيفات", 18f,
+                CrowDesign.gold, true))
+            all.map { parts(it)[2] }.distinct().forEach { cat ->
+                content.addView(Button(this).apply {
+                    text = cat + " (" + all.count {
+                        parts(it)[2] == cat } + ")"
+                    setTextColor(CrowDesign.text)
+                    background = CrowDesign.chip(category == cat)
+                    setOnClickListener {
+                        category = cat; screen = 0; render() } })
+            }
+            val prefs = getSharedPreferences("settings",
+                MODE_PRIVATE)
+            var compact = prefs.getBoolean("compact", false)
+            content.addView(Button(this).apply {
+                text = if (compact) "العرض: مضغوط ✓"
+                    else "العرض: واسع"
+                setTextColor(CrowDesign.text)
+                background = CrowDesign.primary()
+                setOnClickListener {
+                    compact = !compact
+                    prefs.edit().putBoolean("compact", compact)
+                        .apply(); render() } })
+            content.addView(Button(this).apply {
+                text = "مسح كل العناصر"
+                setTextColor(CrowDesign.text)
+                background = CrowDesign.ghost()
+                setOnClickListener {
+                    save(emptyList()); render() } })
+            content.addView(label("العناصر المحفوظة: " +
+                all.size + " • تبقى بعد إغلاق التطبيق",
+                15f, CrowDesign.dim))
         }
 
         private fun renderAdd() {

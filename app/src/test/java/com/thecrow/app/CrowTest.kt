@@ -409,8 +409,14 @@ class CrowTest {
     @Test fun androidProjectIsCompleteAndBuildable() {
         val files = androidProjectFiles("حاسبة الغراب", "تطبيق حاسبة صغير")
         assertTrue(files.containsKey(".github/workflows/android.yml"))
-        assertTrue(files["app/src/main/java/com/crowbuilt/app/MainActivity.kt"]!!.contains("class MainActivity"))
-        assertTrue(files["app/build.gradle.kts"]!!.contains("com.crowbuilt.app"))
+        assertTrue(files.entries.first {
+            it.key.endsWith("/MainActivity.kt") }.value
+            .contains("class MainActivity"))
+        // 1.99.55: unique package, never the shared one.
+        assertTrue(files["app/build.gradle.kts"]!!
+            .contains("com.crowbuilt."))
+        assertFalse(files["app/build.gradle.kts"]!!
+            .contains("\"com.crowbuilt.app\""))
         assertTrue(files[".github/workflows/android.yml"]!!.contains("assembleDebug"))
     }
     @Test fun chickenMeshIsChicken() {
@@ -1994,18 +2000,21 @@ class CrowTest {
             assertTrue(files.keys.any { it.contains("/test/") })
             assertEquals(f + ": " + verifyProjectCompleteness(files),
                 emptyList<String>(), verifyProjectCompleteness(files))
-            val main = files["app/src/main/java/com/crowbuilt/app/MainActivity.kt"]!!
+            val main = files.entries.first {
+                it.key.endsWith("/MainActivity.kt") }.value
             assertTrue(main.contains("CrowDesign"))
             assertTrue(main.contains("setOnClickListener"))
         }
         // Gate refuses fake/dead-button projects.
         val fake = androidProjectFiles("تطبيقي", "تطبيق مصاريف").toMutableMap()
-        fake["app/src/main/java/com/crowbuilt/app/MainActivity.kt"] =
-            fake["app/src/main/java/com/crowbuilt/app/MainActivity.kt"]!!
-                .replace("CrowDesign", "Color")
+        val fakeMainKey = fake.keys.first {
+            it.endsWith("/MainActivity.kt") }
+        fake[fakeMainKey] = fake[fakeMainKey]!!
+            .replace("CrowDesign", "Color")
         assertTrue(verifyProjectCompleteness(fake).isNotEmpty())
         val dead = androidProjectFiles("تطبيقي", "تطبيق مصاريف").toMutableMap()
-        dead["app/src/main/java/com/crowbuilt/app/MainActivity.kt"] =
+        dead[dead.keys.first {
+            it.endsWith("/MainActivity.kt") }] =
             "package com.crowbuilt.app\nclass MainActivity { fun x() { " +
             "val b = CrowDesign; b.setOnClickListener {} } }"
         assertTrue(verifyProjectCompleteness(dead).isNotEmpty())
@@ -5954,5 +5963,93 @@ class CrowTest {
             .contains("ولا تُلصق يدوياً"))
         assertTrue(crow19954PromptNote()
             .contains("Meta Ads Manager"))
+    }
+
+    @Test fun crow19955Batch() {
+        assertTrue(CROW19955_BATCH)
+        // pubspec: environment pinned, sdk: flutter intact.
+        val pub = crow19955PinPubspecSdk(
+            "name: x\nenvironment:\n  sdk: '>=3.0.0'\n" +
+            "dependencies:\n  flutter:\n    sdk: flutter\n" +
+            "dev_dependencies:\n  flutter_test:\n" +
+            "    sdk: flutter\n", "^3.5.0")
+        assertTrue(pub.contains("sdk: '^3.5.0'"))
+        assertEquals(2, Regex("sdk: flutter")
+            .findAll(pub).count())
+        // Unique stable package per app.
+        val p1 = crow19955UniquePackage("Lumen Notes",
+            "ابني تطبيق مفكرة")
+        val p2 = crow19955UniquePackage("Echo Music",
+            "ابني تطبيق موسيقى")
+        assertTrue(p1 != p2)
+        assertEquals(p1, crow19955UniquePackage(
+            "Lumen Notes", "ابني تطبيق مفكرة"))
+        val notes = androidProjectFiles("Lumen Notes",
+            "ابني تطبيق مفكرة احترافية وفخمة")
+        val music = androidProjectFiles("Echo Music",
+            "ابني تطبيق تشغيل موسيقى")
+        assertTrue(notes["app/build.gradle.kts"]!!
+            .contains(p1))
+        assertTrue(music["app/build.gradle.kts"]!!
+            .contains(p2))
+        // Mention is talk; explicit order is never vetoed.
+        assertFalse(crow187IsAppOrder("أحب السينما"))
+        assertFalse(crow187IsAppOrder("باجر نروح سينما"))
+        assertFalse(crow187IsAppOrder("اني مطور تطبيقات"))
+        assertTrue(crow187IsAppOrder(
+            "عندي فكرة: سوّي تطبيق موسيقى"))
+        assertTrue(crow187IsAppOrder(
+            "هاي المرة سوّي تطبيق سينما"))
+        assertTrue(crow187IsAppOrder(
+            "سوّي تطبيق يجيب أخبار شنو صار بالعالم"))
+        assertTrue(crow187IsAppOrder("سينما"))
+        // Cancelled clause does not contaminate the new goal.
+        val u = crow187Understand(
+            "انسى تطبيق السينما، سوّي تطبيق مذكرة")
+        assertEquals("notes", u.category)
+        // Explicit name wins.
+        assertEquals("نجمتي",
+            crow19946CanonicalName(
+                "ابني تطبيق مفكرة اسمه نجمتي", ""))
+        // Plan identity: failed plan never completes later.
+        val plan = Crow196Plan("p1", "هدف", "Lumen Notes",
+            generation = 7L)
+        plan.failed = true; plan.status = "failed"
+        assertTrue(plan.complete(1, "دليل").isEmpty())
+        assertFalse(plan.finished)
+        val roundTrip = Crow196Plan.fromJson(plan.toJson())!!
+        assertEquals(7L, roundTrip.generation)
+        assertEquals("failed", roundTrip.status)
+        // Guardian denial vs ledger.
+        assertTrue(crow19955DenialIssue(
+            "ما راسلت الراعي يا آرام",
+            "{\"repo\":\"x\"}", "") != null)
+        assertTrue(crow19955DenialIssue(
+            "ما راسلت الراعي يا آرام", "", "") == null)
+        // Name question gate.
+        assertTrue(crow19955IsNameQuestion(
+            "شنو اسم التطبيق؟ اختر اسم"))
+        // Session cookie names, not any cookie.
+        assertTrue(crow19955HasSessionCookie("instagram",
+            "mid=abc; sessionid=xyz"))
+        assertFalse(crow19955HasSessionCookie("instagram",
+            "mid=abc; ig_did=xyz"))
+        assertTrue(crow19955HasSessionCookie("gmail",
+            "SID=abc; HSID=def"))
+        // Long stop still stops; quoted cancel does not.
+        assertTrue(crow141IsStopRequest(
+            "توقف عن كل شيء هسه وانسَ التطبيق نهائياً " +
+            "ولا تراسل أحد ولا تكمل أي شغل بعد اليوم أبداً"))
+        assertFalse(crow19923IsWorkCancel(
+            "يعني لا تصنع التطبيق؟"))
+        assertFalse(crow19923IsWorkCancel("قال لي لا تصنع"))
+        assertFalse(crow149MayResume("", "", true))
+        assertFalse(crow149MayResume("اشرح لي ليش توقفت"))
+        // Calculator chains.
+        val calc = androidProjectFiles("حاسبة", "آلة حاسبة")
+        assertTrue(calc.values.any {
+            it.contains("2+3+4=9") })
+        assertTrue(crow19955PromptNote()
+            .contains("حزمة فريدة"))
     }
 }
