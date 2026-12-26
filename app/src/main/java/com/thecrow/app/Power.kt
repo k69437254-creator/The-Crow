@@ -1532,6 +1532,8 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
     // correction twice on this repo, learn across attempts.
     val seenPatches19930 = crow19930LoadAttempts(store,
         "$login/$repo").map { it.fingerprint }.toMutableSet()
+    // 1.99.50: no futile repair attempts without progress.
+    val errorHistory19950 = mutableListOf<String>()
     suspend fun watchAndRepair(files: MutableMap<String, String>) {
         // 1.96 (آرام live): build failed after ONE self-repair
         // attempt because an empty log patch broke the loop.
@@ -1737,6 +1739,36 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
                             " بنفس المستودع", "step")
                 }
             }
+            // 1.99.50: same error signature 3x = futile
+            // circling (attempt 12 live) — escalate straight
+            // to the proven verified template path.
+            val sig19950 = crow19950ErrorSignature(log)
+            if (patch.isEmpty() &&
+                    crow19950IsFutile(errorHistory19950,
+                        sig19950)) {
+                val tpl19950 = androidProjectFiles(appName,
+                    feature198).toMutableMap()
+                val enh19950 = crow193Enhance(
+                    crow159Preflight(tpl19950).files,
+                    appName).toMutableMap()
+                files.filterKeys {
+                    it == "CROW_NOTICE.md" ||
+                        it.startsWith("licenses/") }
+                    .forEach { (k, v) -> enh19950[k] = v }
+                val alt19950 = crow19934AutoRepair(log,
+                    files, enh19950.filter {
+                        (k, v) -> files[k] != v })
+                if (alt19950.patch.isNotEmpty()) {
+                    patch = alt19950.patch
+                    usedStrategy = "futile-escalation-19950"
+                    errorHistory19950.clear()
+                    LiveWork.log("لا إصلاح عبثي بلا تقدم",
+                        "نفس الخطأ ثلاث مرات — صعّدت مباشرة " +
+                            "لمسار مثبت متحقق بنفس المستودع",
+                        "step")
+                }
+            }
+            errorHistory19950 += sig19950
             // Pick the next strategy that yields a real change.
             var picks = 0
             while (patch.isEmpty() && picks < 24) {

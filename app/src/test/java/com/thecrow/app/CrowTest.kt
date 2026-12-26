@@ -5771,4 +5771,21 @@ class CrowTest {
         assertTrue(crow19949PromptNote()
             .contains("سجل الاستشارة الحقيقي"))
     }
+
+    @Test fun crow19950Batch() {
+        assertTrue(CROW19950_BATCH)
+        assertTrue(crow19950IsIdeaQuestion(
+            "شنو فكرة التطبيق؟"))
+        assertFalse(crow19950IsIdeaQuestion(
+            "ابني تطبيق مفكرة فخمة"))
+        val sig = crow19950ErrorSignature(
+            "e: Main.kt:2:20 Unresolved reference 'array'")
+        assertTrue(sig.contains("array"))
+        assertTrue(crow19950IsFutile(listOf(sig, sig), sig))
+        assertFalse(crow19950IsFutile(listOf(sig), sig))
+        assertFalse(crow19950IsFutile(
+            listOf(sig, "other"), sig))
+        assertTrue(crow19950PromptNote()
+            .contains("الهدف الأصلي المثبت"))
+    }
 }
