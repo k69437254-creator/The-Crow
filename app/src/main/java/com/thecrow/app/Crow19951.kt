@@ -53,7 +53,9 @@ fun crow19951WorkClaimIssue(text: String, goal: String,
         .any { t.contains(crow162Normalize(it)) }
     if (assertsIdea && goal.isNotBlank()) {
         val goalTokens = crow162Normalize(goal)
-            .split(Regex("\\s+")).filter { it.length >= 3 }
+            .split(Regex("\\s+")).filter { it.length >= 3 &&
+                it !in setOf("ابني", "تطبيق", "اصنع",
+                    "سوّي", "سوي", "اريد", "أريد") }
             .toSet()
         val overlap = goalTokens.count { t.contains(it) }
         if (overlap == 0)
