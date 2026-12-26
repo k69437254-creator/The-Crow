@@ -232,6 +232,9 @@ fun crow187IsAppOrder(text: String,
     // فكرة: سوّي تطبيق موسيقى» and «سوّي تطبيق يجيب أخبار
     // شنو صار» are orders; a later question word must not
     // veto them (1.99.55 audit root).
+    if (listOf("شلون", "كيف", "شنو", "ليش", "هل", "متى",
+            "وين", "منو", "how", "what", "why").any {
+            t.startsWith(it) }) return false
     val imperative187 = c187Has(t, "سوي", "اصنع", "ابني",
         "انشئ", "انشي", "صمم", "برمج", "جهز", "قم بصنع",
         "قوم بصنع", "create", "build", "make", "develop")

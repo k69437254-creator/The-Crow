@@ -2220,3 +2220,7 @@ Mail، Instagram، Facebook، Meta Ads Manager، YouTube، Telegram، X.
 - Generated apps: pubspec preflight pins only environment SDK (`sdk: flutter` intact), unique stable package per app so apps coexist, calculator chains (2+3+4=9), workspace screens beyond 3 are distinct favourites/categories/settings, canonical launcher icon passes luxury icon criterion, GitHub search 403/429 is transient checkpoint/resume never false exhaustion.
 - Connectors: session evidence requires a known session-cookie name; manual GitHub token paste removed entirely — official device flow only, token encrypted, never shown. First official sign-in remains آرام's, CAPTCHA/2FA shown never bypassed.
 - Tests: crow19955Batch covers pubspec, unique package, mention vs order, cancelled-clause category, explicit name, plan identity/round-trip, denial vs ledger, name question, session cookies, long stop, quoted cancel, resume guards and calculator chaining.
+
+## 1.99.56 — CI repair of 1.99.55 (run 51904296116, 4 test failures)
+
+- How-to question start («شلون اسوي تطبيق متجر؟») is talk even though it contains a creation verb; strictIntent build_apk requires an app noun/apk so «اصنع لي صورة بقرة» is media, not an app; attachment-alone resume kept as the established intentional behavior; unique-package test uses the exact feature string. Literal CI failure evidence: Android run 51904296116 testDebugUnitTest (crow187, crow149, strictIntent, crow19955Batch).

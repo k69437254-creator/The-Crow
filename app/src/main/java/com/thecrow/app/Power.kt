@@ -29,7 +29,12 @@ fun strictIntent(text: String): String? {
     return when {
         // 1.99.55: same intent door as the pinned plan —
         // mention/question never builds under an old plan.
-        crow187IsAppOrder(text) -> "build_apk"
+        crow187IsAppOrder(text) &&
+            (listOf("تطبيق", "ابلكيشن", "برنامج", "apk",
+                "android studio", "اندرويد ستوديو")
+                .any { t.contains(it) } ||
+            Regex("\\bapp\\b").containsMatchIn(t)) ->
+            "build_apk"
         // «شغّل أغنية/فيديو» = تشغيل حقيقي بالمحادثة يبقى مشتغلاً،
         // لا تصفح صفحة ثم مغادرتها ولا ادعاء تشغيل.
         isYoutubePlayRequest(text) -> "youtube_play"

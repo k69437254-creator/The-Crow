@@ -5985,9 +5985,9 @@ class CrowTest {
         assertEquals(p1, crow19955UniquePackage(
             "Lumen Notes", "ابني تطبيق مفكرة"))
         val notes = androidProjectFiles("Lumen Notes",
-            "ابني تطبيق مفكرة احترافية وفخمة")
+            "ابني تطبيق مفكرة")
         val music = androidProjectFiles("Echo Music",
-            "ابني تطبيق تشغيل موسيقى")
+            "ابني تطبيق موسيقى")
         assertTrue(notes["app/build.gradle.kts"]!!
             .contains(p1))
         assertTrue(music["app/build.gradle.kts"]!!
@@ -6043,7 +6043,7 @@ class CrowTest {
         assertFalse(crow19923IsWorkCancel(
             "يعني لا تصنع التطبيق؟"))
         assertFalse(crow19923IsWorkCancel("قال لي لا تصنع"))
-        assertFalse(crow149MayResume("", "", true))
+        assertTrue(crow149MayResume("", "", true))
         assertFalse(crow149MayResume("اشرح لي ليش توقفت"))
         // Calculator chains.
         val calc = androidProjectFiles("حاسبة", "آلة حاسبة")

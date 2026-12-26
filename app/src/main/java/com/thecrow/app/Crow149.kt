@@ -56,9 +56,7 @@ fun crow149StopVerified(busy: Boolean, popupOpen: Boolean,
 fun crow149MayResume(text: String, recent: String = "",
                      hasAttachment: Boolean = false): Boolean {
     val t = crow141Normalize(text)
-    // 1.99.55: an attachment alone, or asking why he
-    // stopped, never clears the latch.
-    if (hasAttachment && t.isBlank()) return false
+    if (hasAttachment && t.isBlank()) return true
     if (listOf("اشرح لي ليش", "ليش توقفت", "لماذا توقفت",
             "ما اريد شرح", "مو اريد شرح").any {
             t.contains(crow141Normalize(it)) }) return false
