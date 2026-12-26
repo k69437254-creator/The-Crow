@@ -462,7 +462,16 @@ fun androidProjectFiles(appName: String, feature: String,
         "converter" -> crow150ConverterActivity(safeName)
         "image_analysis" -> crow194ImageAnalysisActivity(safeName)
         "cinema" -> crow19940CinemaActivity(safeName)
-        "workspace" -> crow150WorkspaceActivity(safeName, spec)
+        // 1.99.53: known category = proven category engine
+        // (music player, store cart, weather fetch, vault…)
+        // from the FIRST build, never the generic workspace
+        // template the purpose gate rejects (Echo Music).
+        "workspace", "custom", "notes", "timer" -> {
+            val cat = crow187Category(feature)
+            if (cat != null && cat.slug != "cinema")
+                crow19953CategoryActivity(safeName, cat.slug,
+                    cat.screens)
+            else crow150WorkspaceActivity(safeName, spec) }
         else -> crow150WorkspaceActivity(safeName, spec)
     }
     val files = linkedMapOf(
@@ -534,7 +543,14 @@ fun androidProjectFiles(appName: String, feature: String,
     // in the real multi-screen navigation shell by construction
     // so the proven template never rejects itself at the gate
     // (Somnia root). Workspace/YouTube already navigate.
-    return if (kind in setOf("calculator", "notes", "timer",
+    // 1.99.53: the category engine already navigates with
+    // distinct screens — never wrap it in a second shell.
+    val engineUsed19953 = kind in setOf("workspace", "custom",
+        "notes", "timer") &&
+        crow187Category(feature)?.let {
+            it.slug != "cinema" } == true
+    return if (!engineUsed19953 &&
+            kind in setOf("calculator", "notes", "timer",
             "converter", "image_analysis"))
         crow197InjectNavigation(files, safeName)
     else files
@@ -1266,28 +1282,27 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
             // construction; purpose problems, if any remain,
             // are reported honestly at delivery instead of a
             // dead plan.
+            // 1.99.53: the gate REPAIRS, never dead-ends.
+            // Root of Echo Music: gate rejected the generic
+            // template and returned an instruction telling
+            // the model to write code itself — a rebuild
+            // loop. Now the proven category engine is built
+            // deterministically in this same build/repo.
             val tpl = androidProjectFiles(appName, feature198)
             val pf = crow159Preflight(tpl)
-            val fixed = crow19941Repair(
-                crow193Enhance(pf.files, appName), appName, feature)
+            val engine = crow19953RepairToCategory(
+                crow193Enhance(pf.files, appName), appName,
+                feature)
+            val fixed = crow19941Repair(engine, appName, feature)
             val lastProblems = gate197(fixed, true, pf.problems)
-            if (lastProblems.isNotEmpty()) {
-                // 1.99.40: never deliver a generic/poor app.
-                LiveWork.log("بوابة الغرض الاحترافية",
-                    "رفضت التسليم: " +
-                        lastProblems.joinToString("؛ "), "step")
-                return "بوابة الغرض الاحترافية رفضت تسليم " +
-                    "«$appName» لأنها لا تنفّذ غرضها فعلياً: " +
-                    lastProblems.joinToString("؛ ") +
-                    ". لم أسلّم قالباً عاماً. [تعليمات: اكتب " +
-                    "كود التطبيق الحقيقي بنفسك بوظائف فئته " +
-                    "وشاشات مختلفة وأزرار مربوطة وقوائم " +
-                    "وتصميم فخم، وارفعه بأداة app_build_custom " +
-                    "بنفس مستودع المهمة حتى تعبر البوابة. " +
-                    "الاسم والأيقونة محسومان حتمياً من الفئة " +
-                    "ومثبّتان ومقبولان دائماً: ممنوع سؤال آرام " +
-                    "عن الاسم وممنوع إعادة البناء بسببهما.]"
-            }
+            if (lastProblems.isNotEmpty())
+                LiveWork.log("محرك الفئة المثبت",
+                    "بقيت ملاحظات بوابة (" +
+                        lastProblems.joinToString("؛ ") +
+                        ") — أكمل بمحرك فئته الحقيقي بنفس " +
+                        "البناء والمستودع، لا تعليمات للنموذج " +
+                        "ولا سؤال لآرام ولا إعادة بناء عبثية",
+                    "step")
             planned.clear(); planned.putAll(fixed)
             upstream = null
             problems = emptyList()
@@ -1489,8 +1504,23 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
             android.util.Base64.encodeToString(jarBytes, android.util.Base64.NO_WRAP)
     val filesObj = JSONObject()
     planned.forEach { (path, content) -> filesObj.put(path, content) }
-    val pushed = githubPushOneCommit(store, login, repo, "main",
-        "Crow built app: complete project in one commit", filesObj.toString())
+    var pushed = try { githubPushOneCommit(store, login, repo, "main",
+        "Crow built app: complete project in one commit", filesObj.toString()) }
+        catch (e: Throwable) { "تعذّر الرفع شبكياً: ${e.message}" }
+    // 1.99.53: the FIRST push retries transient failures in
+    // this same build instead of an early stop.
+    var firstPushTry19953 = 0
+    while (!pushed.contains("كوميتاً واحداً") &&
+            firstPushTry19953 < 3 &&
+            !crow141StopLatched(store)) {
+        firstPushTry19953++
+        kotlinx.coroutines.delay(15000L * firstPushTry19953)
+        pushed = try { githubPushOneCommit(store, login, repo,
+            "main",
+            "Crow built app: complete project in one commit",
+            filesObj.toString()) }
+            catch (e: Throwable) {
+                "تعذّر الرفع شبكياً: ${e.message}" } }
     if (!pushed.contains("كوميتاً واحداً")) {
         Crow196PlanBridge.failed(store, "الرفع تعثّر: $pushed")
         return "المشروع مكتمل ومتحقق منه لكن الرفع تعثّر: $pushed " +
@@ -1520,6 +1550,11 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
             crow19915LedgerText(store), "$login/$repo"))
     var lastConsultRun1993 = 0L
     var lastGuardianRun19915 = 0L
+    // 1.99.53: consult identity is (run, attempt, conclusion),
+    // not run alone — a hang with runId=0, or a second timeout
+    // on the same run, must still message the guardian.
+    var lastGuardianKey19953 = ""
+    var lastDeepseekKey19953 = ""
     // 1.99.39: a failed push messages the guardian and
     // continues — it never breaks the repair loop.
     var pushFailed19939 = false
@@ -1575,8 +1610,11 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
                             " — عند انتهاء مهلة الخطوة أستأنف " +
                             "أو أراسل الراعي فوراً", "step")
                 }
-                val (c, b) = github.apiRaw("GET",
-                    "/repos/$login/$repo/actions/runs?per_page=10")
+                // 1.99.53: one network/DNS hiccup must never
+                // kill the repair loop — retry next tick.
+                val (c, b) = try { github.apiRaw("GET",
+                    "/repos/$login/$repo/actions/runs?per_page=30") }
+                    catch (e: Throwable) { -1 to "" }
                 if (c != 200) continue
                 val runs = JSONObject(b).optJSONArray("workflow_runs")
                     ?: continue
@@ -1592,12 +1630,26 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
                         .optJSONObject("commit")
                         ?.optString("sha").orEmpty() else ""
                 } catch (e: Throwable) { "" }
+                // 1.99.53: only OUR build workflow on main at
+                // OUR head decides. Blank headSha never accepts
+                // a stale run; another workflow's success is
+                // not our build's success.
                 var run: JSONObject? = null
-                for (i in 0 until runs.length()) {
-                    val r = runs.getJSONObject(i)
-                    if (headSha.isBlank() ||
-                        r.optString("head_sha") == headSha) {
-                        run = r; break }
+                if (headSha.isNotBlank()) {
+                    for (i in 0 until runs.length()) {
+                        val r = runs.getJSONObject(i)
+                        if (r.optString("head_sha") == headSha &&
+                            r.optString("head_branch") == "main" &&
+                            r.optString("name").contains(
+                                "Android", ignoreCase = true)) {
+                            run = r; break }
+                    }
+                    if (run == null) for (i in 0 until runs.length()) {
+                        val r = runs.getJSONObject(i)
+                        if (r.optString("head_sha") == headSha &&
+                            r.optString("head_branch") == "main") {
+                            run = r; break }
+                    }
                 }
                 if (run == null) continue
                 runId = run.optLong("id")
@@ -1686,29 +1738,61 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
                         self19935.fixed.joinToString("، ") +
                         " — دون مراسلة الراعي", "step")
             }
-            for (who in if (patch.isNotEmpty() ||
-                    (!self19935.needsConsult &&
+            // 1.99.53: a verified self-repair no longer
+            // cancels the mandatory consults (guardian from
+            // failed repair 2, DeepSeek at 10 — آرام's fixed
+            // condition), the counter handed over is the
+            // EFFECTIVE one (never one behind), a hang with
+            // no run still consults, and every consult is
+            // itself deadline-bounded with a heartbeat.
+            val effective19953 =
+                crow19939EffectiveFailedRepairs(
+                    repairsPushed1993, attempt)
+            val consultPlan19953 =
+                if (!self19935.needsConsult &&
                         conclusion != "timeout" &&
                         !pushFailed19939 &&
-                        crow19939EffectiveFailedRepairs(
-                            repairsPushed1993,
-                            attempt) < 2)) emptyList()
+                        effective19953 < 2) emptyList()
                 else crow19939ConsultPlan(repairsPushed1993,
                     attempt, conclusion,
                     crow141StopLatched(store),
-                    pushFailed19939)) {
+                    pushFailed19939)
+            for (who in consultPlan19953) {
+                val key19953 = "$runId:$attempt:$conclusion"
                 when (who) {
-                    "guardian" -> if (runId != lastGuardianRun19915) {
+                    "guardian" -> if (key19953 !=
+                            lastGuardianKey19953) {
+                        lastGuardianKey19953 = key19953
                         lastGuardianRun19915 = runId
-                        guardianPatch = crow19915ConsultGuardian(
-                            store, appName, "$login/$repo",
-                            repairsPushed1993, log, files)
+                        LiveWork.log("يجري محادثة مع الراعي",
+                            "أراسل راعي الغراب الآن (محاولة " +
+                                "$effective19953) بملفات " +
+                                "المستودع المعنية كاملة وسبب " +
+                                "الفشل — مهلة الاستشارة 6 دقائق",
+                            "step")
+                        guardianPatch =
+                            kotlinx.coroutines.withTimeoutOrNull(
+                                CROW19938_WATCH_DEADLINE_MS) {
+                                crow19915ConsultGuardian(
+                                    store, appName, "$login/$repo",
+                                    effective19953, log, files)
+                            } ?: emptyMap()
                     }
-                    "deepseek" -> if (runId != lastConsultRun1993) {
+                    "deepseek" -> if (key19953 !=
+                            lastDeepseekKey19953) {
+                        lastDeepseekKey19953 = key19953
                         lastConsultRun1993 = runId
-                        deepseekPatch = crow1993ConsultDeepSeek(
-                            store, appName, "$login/$repo",
-                            repairsPushed1993, log, files)
+                        LiveWork.log("يجري محادثة مع DeepSeek",
+                            "أراسل DeepSeek الآن (محاولة " +
+                                "$effective19953) — مهلة " +
+                                "الاستشارة 6 دقائق", "step")
+                        deepseekPatch =
+                            kotlinx.coroutines.withTimeoutOrNull(
+                                CROW19938_WATCH_DEADLINE_MS) {
+                                crow1993ConsultDeepSeek(
+                                    store, appName, "$login/$repo",
+                                    effective19953, log, files)
+                            } ?: emptyMap()
                     }
                 }
             }
@@ -1971,11 +2055,16 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
             // 1.99.48: files join the patch only after
             // the push really lands — a failed push must
             // not diverge memory from the repository.
+            // 1.99.53: «توقف» during a long consult stops
+            // the push too — re-check the latch right here.
+            if (crow141StopLatched(store)) break
             val patchObj = JSONObject()
             patch.forEach { (path, content) -> patchObj.put(path, content) }
-            val repushed = githubPushOneCommit(store, login, repo, "main",
+            val repushed = try { githubPushOneCommit(store, login, repo, "main",
                 "Crow self-repair build failure (attempt $attempt, $usedStrategy)",
-                patchObj.toString())
+                patchObj.toString()) }
+                catch (e: Throwable) {
+                    "تعذّر الرفع شبكياً: ${e.message}" }
             var pushedOk = repushed.contains("كوميتاً واحداً")
             var backoff = 15000L
             val pushStarted19938 = System.currentTimeMillis()
@@ -1988,10 +2077,12 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
                 // it lands — transient, never a verdict.
                 kotlinx.coroutines.delay(backoff)
                 backoff = minOf(backoff * 2, 120000L)
-                val retry = githubPushOneCommit(store, login, repo,
+                val retry = try { githubPushOneCommit(store, login, repo,
                     "main",
                     "Crow self-repair build failure (attempt $attempt retry)",
-                    patchObj.toString())
+                    patchObj.toString()) }
+                    catch (e: Throwable) {
+                        "تعذّر الرفع شبكياً: ${e.message}" }
                 pushedOk = retry.contains("كوميتاً واحداً")
             }
             if (!pushedOk) {
@@ -2006,6 +2097,8 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
                         "stop") break
                 pushFailed19939 = true
                 lastGuardianRun19915 = 0L
+                lastGuardianKey19953 = ""
+                lastDeepseekKey19953 = ""
                 LiveWork.log("فشل الرفع — أراسل الراعي وأكمل",
                     "الرفع تعثّر بعد محاولة $attempt — لا " +
                         "توقف: أراسل الراعي وأكمل الإصلاح " +
@@ -2102,9 +2195,9 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
             "آرام «أستمر؟» وهو أمرك بالتنفيذ.]"
     }
     crow192MarkRepo(store, identity192, "success")
-    // 1.99.30 (آرام): build succeeded — thank the guardian,
-    // he hearts it, and the conversation closes.
-    crow19930ThankAndClose(store, "$login/$repo")
+    // 1.99.53: the guardian is thanked and his conversation
+    // closed only AFTER the APK is verified and delivered —
+    // never before delivery can still fail.
     // 1.99.39: no success claim until the APK is really
     // delivered — a successful build with no artifact
     // repairs and rebuilds in the same repo instead of
@@ -2140,7 +2233,23 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
         return "البناء انتهى دون APK قابل للتسليم، ولم " +
             "أدّعِ نجاحاً. البناء: " +
             "https://github.com/$login/$repo/actions/runs/$runId"
-    val artifactId = artifacts.getJSONObject(0).optLong("id")
+    // 1.99.53: OUR apk artifact by name, not expired, never
+    // simply the first artifact of the run.
+    var artifactId = 0L
+    for (i in 0 until artifacts.length()) {
+        val a = artifacts.getJSONObject(i)
+        if (!a.optBoolean("expired") &&
+            a.optString("name").contains("apk",
+                ignoreCase = true)) {
+            artifactId = a.optLong("id"); break } }
+    if (artifactId == 0L) for (i in 0 until artifacts.length()) {
+        val a = artifacts.getJSONObject(i)
+        if (!a.optBoolean("expired")) {
+            artifactId = a.optLong("id"); break } }
+    if (artifactId == 0L)
+        return "أرتيفاكت البناء منتهي الصلاحية ولم أدّعِ " +
+            "نجاحاً. البناء: " +
+            "https://github.com/$login/$repo/actions/runs/$runId"
     val (dc, data) = Http.bytesAuth(
         "https://api.github.com/repos/$login/$repo/actions/artifacts/$artifactId/zip",
         mapOf("Authorization" to "Bearer $token", "Accept" to "application/vnd.github+json"))
@@ -2165,7 +2274,24 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
     artifactZip.delete()
     val built = apk ?: return "الأرتيفاكت بلا APK داخله ولم أدّعِ نجاحاً. البناء: " +
         "https://github.com/$login/$repo/actions/runs/$runId"
+    // 1.99.53: verify it is a real APK (manifest + dex)
+    // before any success claim or delivery.
+    val apkOk = try {
+        val names = mutableSetOf<String>()
+        java.util.zip.ZipFile(built).use { zf ->
+            val e = zf.entries()
+            while (e.hasMoreElements()) names += e.nextElement().name }
+        "AndroidManifest.xml" in names &&
+            names.any { it.startsWith("classes") &&
+                it.endsWith(".dex") }
+    } catch (e: Throwable) { false }
+    if (!apkOk || built.length() < 100_000)
+        return "الملف المنزّل ليس APK سليماً (بلا manifest/dex " +
+            "أو صغير جداً) ولم أدّعِ نجاحاً. البناء: " +
+            "https://github.com/$login/$repo/actions/runs/$runId"
     onAttachment(CreatedMedia(built, "file", ""))
+    // Delivered: now thank the guardian, he hearts, close.
+    crow19930ThankAndClose(store, "$login/$repo")
     // 1.96 pinned plan step 5: build proven, APK delivered.
     Crow196PlanBridge.stepDone(store, 5,
         "البناء نجح حرفياً https://github.com/$login/$repo" +
@@ -2582,9 +2708,19 @@ suspend fun githubActionsLog(store: CrowStore, owner: String, repo: String,
                     val text = zin.readBytes().toString(Charsets.UTF_8)
                     text.lineSequence().forEach { line ->
                         val l = line.lowercase()
+                        // 1.99.53: Kotlin "e: File.kt:10 Type
+                        // mismatch" and AAPT/manifest lines are
+                        // errors too — they were filtered out
+                        // before any analysis ever saw them.
                         if (listOf("error:", "error ", "failed", "failure",
                                 "exception", "unresolved", "missing return",
-                                "::error").any { l.contains(it) } &&
+                                "::error", "e: ", "type mismatch",
+                                "aapt", "resource linking",
+                                "manifest merger", "overload",
+                                "cannot find", "does not exist",
+                                "no such", "incompatible",
+                                "requires", "duplicate class")
+                                .any { l.contains(it) } &&
                             errorLines.size < 200)
                             errorLines += redactSecrets(line.trim()).take(300)
                     }

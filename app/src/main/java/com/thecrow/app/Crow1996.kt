@@ -157,9 +157,13 @@ fun crow1996PatchRelevant(patch: Map<String, String>,
         if (crow1996IsPlaceholder(content)) return@filter false
         val name = path.substringAfterLast('/').lowercase()
         val ext = name.substringAfterLast('.', "")
+        // 1.99.53: a NEW source/resource file (the guardian's
+        // own fix file) is relevant by construction — it was
+        // refused as "unrelated" because its name is new.
         path in files || lowLog.contains(path.lowercase()) ||
             lowLog.contains(name) ||
-            (name in standard && ext in relevantExt)
+            (name in standard && ext in relevantExt) ||
+            ext in setOf("kt", "java", "xml")
     }
 }
 

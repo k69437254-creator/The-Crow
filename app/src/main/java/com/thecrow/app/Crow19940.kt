@@ -700,8 +700,14 @@ class MainActivity : Activity() {
  *  Pure. */
 fun crow19940Repair(files: Map<String, String>, appName: String,
                     feature: String): Map<String, String> {
-    if (crow187Category(feature)?.slug != "cinema")
-        return crow197RepairQuality(files, appName)
+    // 1.99.53: every category has a proven engine now —
+    // music/store/maps/… no longer fall into the generic
+    // shell the purpose gate then rejects forever.
+    if (crow187Category(feature)?.slug != "cinema") {
+        val engine = crow19953RepairToCategory(files, appName,
+            feature)
+        return if (engine != files) engine
+            else crow197RepairQuality(files, appName) }
     val entry = files.entries.firstOrNull {
         it.key.endsWith("MainActivity.kt") } ?: return files
     val pkg = Regex("(?m)^\\s*package\\s+([\\w.]+)")

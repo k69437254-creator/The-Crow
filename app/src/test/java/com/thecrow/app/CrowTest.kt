@@ -5809,4 +5809,118 @@ class CrowTest {
         assertTrue(crow19951PromptNote()
             .contains("ممنوع هلوسة"))
     }
+
+    @Test fun crow19953Batch() {
+        // آرام: «صلح المنظومة بالكامل كافي ترقيع» — Echo
+        // Music was rejected as a generic template and the
+        // gate dead-ended into a model instruction. Every
+        // category now has a proven engine passing purpose
+        // + luxury 10/10 + quality by construction.
+        assertTrue(CROW19953_BATCH)
+        val cases = listOf(
+            "Echo Music" to "ابني تطبيق تشغيل موسيقى",
+            "Velora Market" to "ابني تطبيق متجر الكتروني",
+            "Lumen Notes" to "ابني تطبيق مفكرة احترافية وفخمة",
+            "Velora Cinema" to "ابني تطبيق سينما",
+            "Atlas Maps" to "ابني تطبيق خرائط",
+            "Aurora Weather" to "ابني تطبيق طقس",
+            "Noor Times" to "ابني تطبيق مواقيت صلاة",
+            "Safa Quran" to "ابني تطبيق قرآن",
+            "Lingua" to "ابني تطبيق ترجمة",
+            "Scanora" to "ابني تطبيق ماسح مستندات",
+            "Vaultiq" to "ابني تطبيق كلمات سر",
+            "Atelier" to "ابني تطبيق رسم",
+            "Playora" to "ابني تطبيق لعبة",
+            "Vireo" to "ابني تطبيق فيديو",
+            "Nova Chat" to "ابني تطبيق دردشة",
+            "Prism Gallery" to "ابني تطبيق معرض صور",
+            "Orbit Tasks" to "ابني تطبيق مهام",
+            "PulseFit" to "ابني تطبيق لياقة وتمارين",
+            "Saffron" to "ابني تطبيق وصفات طبخ",
+            "Aurelia Wallet" to "ابني تطبيق مصاريف ومحفظة",
+            "Delivra" to "ابني تطبيق توصيل طعام",
+            "EstateIQ" to "ابني تطبيق عقارات",
+            "Talentora" to "ابني تطبيق وظائف",
+            "Voyageur" to "ابني تطبيق سفر ورحلات",
+            "Kidora" to "ابني تطبيق أطفال",
+            "Meridian" to "ابني تطبيق أخبار",
+            "Chrona" to "ابني تطبيق تقويم ومواعيد",
+            "Chrono" to "ابني تطبيق منبه ومؤقت",
+            "Somnia" to "ابني تطبيق أحلام",
+            "VitaCare" to "ابني تطبيق صحة وأدوية",
+            "Lumina Learn" to "ابني تطبيق تعليم ودروس")
+        for ((name, feature) in cases) {
+            val files = crow19941Repair(
+                crow193Enhance(
+                    androidProjectFiles(name, feature), name),
+                name, feature)
+            val problems = verifyProjectCompleteness(files) +
+                crow193QualityProblems(files, feature) +
+                crow194PurposeProblems(feature, files) +
+                crow194DesignProblems(files) +
+                crow19940Problems(feature, files) +
+                crow19941LuxuryProblems(feature, files, name)
+            assertTrue("$name/$feature: $problems",
+                problems.isEmpty())
+            val main = files.entries.first {
+                it.key.endsWith("MainActivity.kt") }.value
+            assertFalse("$name generic tasks template",
+                main.contains("البدء بالمهمة الأولى"))
+        }
+        // Music really plays, store really carts.
+        val music = androidProjectFiles("Echo Music",
+            "ابني تطبيق تشغيل موسيقى").values.joinToString("\n")
+        assertTrue(music.contains("MediaPlayer"))
+        assertTrue(music.contains("playlist"))
+        assertTrue(music.contains("seekTo"))
+        val store = androidProjectFiles("Velora Market",
+            "ابني تطبيق متجر").values.joinToString("\n")
+        assertTrue(store.contains("addToCart"))
+        assertTrue(store.contains("cartTotal"))
+        assertTrue(store.contains("إتمام الطلب"))
+        // Gate repairs a generic base into the category
+        // engine, keeping licences/attribution untouched.
+        val generic = androidProjectFiles("Velora Studio",
+            "تطبيق غامض").toMutableMap()
+        generic["CROW_NOTICE.md"] = "licence notice"
+        generic["licenses/MIT.txt"] = "MIT"
+        val repaired = crow19953RepairToCategory(generic,
+            "Echo Music", "ابني تطبيق تشغيل موسيقى")
+        assertEquals("licence notice",
+            repaired["CROW_NOTICE.md"])
+        assertEquals("MIT", repaired["licenses/MIT.txt"])
+        assertTrue(repaired.values.joinToString("\n")
+            .contains("MediaPlayer"))
+        // Non-symbol errors are not "gone" by default.
+        val typeLog = "e: MainActivity.kt:10 Type mismatch"
+        assertTrue(crow19928RemainingErrors(typeLog,
+            mapOf("MainActivity.kt" to "class A"),
+            emptyMap()).isNotEmpty())
+        assertTrue(crow19928RemainingErrors(typeLog,
+            mapOf("MainActivity.kt" to "class A"),
+            mapOf("MainActivity.kt" to "class B"))
+            .isEmpty())
+        // AAPT resource symbol extracted.
+        assertTrue(crow19928CompactErrors(
+            "error: resource array/notes not found")
+            .any { it.symbol == "array/notes" })
+        // Definition in a comment is not a definition.
+        assertFalse(crow19928SymbolDefined("hero",
+            mapOf("A.kt" to "// val hero = 1")))
+        assertTrue(crow19928SymbolDefined("hero",
+            mapOf("A.kt" to "val hero = 1")))
+        // Library resources are never missing.
+        assertTrue(crow19930MissingResources(mapOf(
+            "app/src/main/res/layout/a.xml" to
+                "<View style=\"@style/Theme.Material3\" />",
+            "app/src/main/AndroidManifest.xml" to
+                "<manifest />")).isEmpty())
+        // Guardian's new fix file is relevant.
+        assertTrue(crow1996PatchRelevant(
+            mapOf("app/src/main/java/x/CrowGuardianFixes.kt"
+                to "package x\nval fix = 1"),
+            emptyMap(), "error: something").isNotEmpty())
+        assertTrue(crow19953PromptNote()
+            .contains("محرك مثبت"))
+    }
 }

@@ -216,8 +216,17 @@ fun crow19941LuxuryProblems(feature: String,
 fun crow19941Repair(files: Map<String, String>, appName: String,
                     feature: String): Map<String, String> {
     val canonical = crow19946CanonicalName(feature, appName)
-    val out = crow193Enhance(
-        crow19940Repair(files, canonical, feature), canonical)
+    // 1.99.53: a ready base that already passes purpose +
+    // luxury keeps its real functions untouched (only the
+    // design layer + name/icon stamp). Rebuilding every
+    // base into a shell destroyed working templates; only
+    // a failing base is repaired into the category engine.
+    val passes = crow19940Problems(feature, files).isEmpty() &&
+        crow19941LuxuryProblems(feature, files, canonical)
+            .isEmpty()
+    val base = if (passes) files
+        else crow19940Repair(files, canonical, feature)
+    val out = crow193Enhance(base, canonical)
     return crow19946StampNameAndIcon(out, feature, appName)
 }
 

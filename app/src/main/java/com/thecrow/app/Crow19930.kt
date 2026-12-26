@@ -272,8 +272,11 @@ fun crow19930MissingResources(
                         .orEmpty()
                     else -> tag
                 }
-                if (type in CROW19930_RES_TYPES)
+                if (type in CROW19930_RES_TYPES) {
                     defined += type to m.groupValues[2]
+                    // Theme.App in XML is R.style.Theme_App.
+                    defined += type to
+                        m.groupValues[2].replace('.', '_') }
             }
     }
     val missing = LinkedHashSet<Pair<String, String>>()
@@ -283,7 +286,18 @@ fun crow19930MissingResources(
             .findAll(body).forEach { m ->
                 val t = m.groupValues[1]
                 val n = m.groupValues[2]
-                if (t in CROW19930_RES_TYPES &&
+                // 1.99.53: library resources (Material/
+                // AppCompat/androidx attrs & styles) are
+                // provided by dependencies — never "missing",
+                // never shadowed by a local substitute.
+                val library = n.startsWith("Theme_") ||
+                    n.startsWith("Widget_") ||
+                    n.startsWith("com_google") ||
+                    n.startsWith("abc_") ||
+                    n.startsWith("material") ||
+                    n.startsWith("m3_") ||
+                    n.startsWith("design_")
+                if (t in CROW19930_RES_TYPES && !library &&
                         (t to n) !in defined)
                     missing += t to n
             }
@@ -292,8 +306,15 @@ fun crow19930MissingResources(
                 .findAll(body).forEach { m ->
                     val t = m.groupValues[1]
                     val n = m.groupValues[2]
-                    if (t in CROW19930_RES_TYPES &&
-                            (t to n) !in defined)
+                    val library = n.contains('.') ||
+                        n.startsWith("Theme.") ||
+                        n.startsWith("Widget.") ||
+                        n.startsWith("android:") ||
+                        t == "attr"
+                    if (t in CROW19930_RES_TYPES && !library &&
+                            (t to n) !in defined &&
+                            (t to n.replace('.', '_'))
+                                !in defined)
                         missing += t to n
                 }
     }
@@ -542,7 +563,11 @@ private fun crow19930ReplaceUnknown(symbol: String,
                 !path.endsWith(".dart")) return@forEach
         if (!word.containsMatchIn(body)) return@forEach
         val fixedBody = body.lines().joinToString("\n") { line ->
-            if (!word.containsMatchIn(line)) line
+            // 1.99.53: never rewrite import/package lines
+            // ("import x.0" was a self-inflicted break).
+            if (!word.containsMatchIn(line) ||
+                    line.trimStart().startsWith("import ") ||
+                    line.trimStart().startsWith("package ")) line
             else {
                 val literal = when {
                     line.contains("Text(") ||

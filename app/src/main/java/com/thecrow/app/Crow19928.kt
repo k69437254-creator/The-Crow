@@ -45,8 +45,16 @@ fun crow19928CompactErrors(log: String): List<Crow19928Error> {
             low.contains("failed to resolve")
         if (!isError) continue
         if (low.contains("compilation error. see log")) continue
+        // 1.99.53: resource errors carry their symbol too
+        // (AAPT "resource array/notes not found").
         val symbol = unresolved.find(line)?.groupValues
-            ?.get(1)?.trim().orEmpty()
+            ?.get(1)?.trim()?.ifBlank { null }
+            ?: Regex("""resource\s+(\w+)/(\w+)\s+not found""")
+                .find(line)?.let {
+                    it.groupValues[1] + "/" + it.groupValues[2] }
+            ?: Regex("""cannot find symbol\s+(\w+)""")
+                .find(line)?.groupValues?.get(1)
+            ?: ""
         val fl = fileLine.find(line)
         val file = fl?.groupValues?.get(1)?.trimStart('/')
             .orEmpty()
@@ -133,7 +141,10 @@ fun crow19928SymbolDefined(symbol: String,
         """\b""")
     val res = Regex("""(R\.\w+\.""" + esc + """\b|@\w+/""" +
         esc + """\b|name\s*=\s*"""" + esc + """")""")
-    return files.values.any { body ->
+    // 1.99.53: a definition inside a comment/string is not
+    // a definition — check code only.
+    return files.values.any { rawBody ->
+        val body = crow19940CodeOnly(rawBody)
         def.containsMatchIn(body) ||
             imp.containsMatchIn(body) ||
             (symbol.contains('.') &&
@@ -148,9 +159,14 @@ fun crow19928RemainingErrors(log: String,
         files: Map<String, String>,
         patch: Map<String, String>): List<Crow19928Error> {
     val merged = files + patch
+    // 1.99.53: a non-symbol error (type mismatch, overload,
+    // AAPT, manifest…) is NOT "gone" by default — it remains
+    // unless the patch actually touches its file.
     return crow19928CompactErrors(log).filter { e ->
-        e.symbol.isNotBlank() &&
+        if (e.symbol.isNotBlank())
             !crow19928SymbolDefined(e.symbol, merged)
+        else e.file.isBlank() || patch.keys.none { path ->
+            path.endsWith(e.file) || e.file.endsWith(path) }
     }
 }
 

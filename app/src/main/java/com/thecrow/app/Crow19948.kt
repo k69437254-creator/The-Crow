@@ -147,8 +147,10 @@ fun crow19948LoadRejected(store: CrowStore,
         repo: String): MutableList<String> = try {
     val f = crow19948RejectedFile(store)
     if (!f.exists()) mutableListOf()
+    // 1.99.53: filter by repo FIRST — other repos must
+    // never evict this repo's rejected corrections.
     else f.readLines(Charsets.UTF_8)
-        .filter { it.isNotBlank() }.takeLast(60)
+        .filter { it.isNotBlank() }
         .mapNotNull { line ->
             try {
                 val o = JSONObject(line)
@@ -156,7 +158,7 @@ fun crow19948LoadRejected(store: CrowStore,
                 else o.optString("answer")
                     .takeIf { it.isNotBlank() }
             } catch (e: Throwable) { null }
-        }.toMutableList()
+        }.takeLast(60).toMutableList()
 } catch (e: Throwable) { mutableListOf() }
 
 /** Record one rejected correction forever (bounded,
