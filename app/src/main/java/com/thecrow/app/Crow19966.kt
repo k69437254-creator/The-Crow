@@ -207,7 +207,22 @@ fun crow19966AllowedHosts(c: Crow19954Connector):
             "accounts.spotify.com", "spotify.com")
         else -> emptySet()
     }
-    return own + extra + CROW19966_AUTH_HOSTS
+    // Sign-in hosts are per-connector, never global:
+    // telegram.org in every environment let web.telegram
+    // load inside GitHub's environment (CI root).
+    val auth = when (c.id) {
+        "telegram" -> setOf("oauth.telegram.org")
+        "gmail", "google_calendar", "google_workspace",
+        "youtube" -> setOf("accounts.google.com")
+        "facebook", "meta_ads", "instagram" -> setOf(
+            "www.facebook.com", "m.facebook.com",
+            "graph.facebook.com")
+        "outlook" -> setOf("login.microsoftonline.com",
+            "login.live.com")
+        else -> setOf("challenges.cloudflare.com",
+            "appleid.apple.com")
+    }
+    return own + extra + auth
 }
 
 /** May this URL load inside connector [c]'s private
