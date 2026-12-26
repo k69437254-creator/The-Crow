@@ -244,7 +244,7 @@ fun explicitComputerRequest(text: String): Boolean {
     val t = text.lowercase()
     return listOf("كمبيوترك", "حاسوبك", "سطح مكتب", "استعرض شاشة",
         "افتح المتصفح", "افتح موقع", "ادخل موقع", "سجل دخول",
-        "تسجيل دخول", "افتح تيليغرام", "افتح انستا", "افتح فيسبوك",
+        "تسجيل دخول", "افتح تيليغرام", "افتح تلجرام", "افتح انستا", "افتح فيسبوك",
         "افتح يوتيوب", "افتح جيميل", "افتح gmail", "show your computer",
         "open your computer", "open the browser").any { t.contains(it) } ||
         (extractUrl(text) != null &&

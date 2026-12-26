@@ -148,7 +148,7 @@ fun crow140ConsultWorthy(taskText: String, failureCount: Int,
 fun crow140SocialUrlFor(text: String): String? {
     val t = text.lowercase()
     return when {
-        listOf("تيليغرام", "تليجرام", "telegram").any { t.contains(it) } ->
+        listOf("تيليغرام", "تلجرام", "تليجرام", "telegram").any { t.contains(it) } ->
             "https://web.telegram.org/k/"
         listOf("انستا", "إنستا", "instagram").any { t.contains(it) } ->
             "https://www.instagram.com/direct/inbox/"

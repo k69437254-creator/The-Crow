@@ -6454,5 +6454,12 @@ class CrowTest {
         assertEquals(72, crow19966ListBottomPaddingDp(0))
         assertTrue(crow19966ListBottomPaddingDp(64) < 118)
         assertTrue(crow19966PromptNote().contains("GitHub"))
+        // 1.99.67: تلجرام matches in every router.
+        assertEquals("https://web.telegram.org/k/",
+            crow140SocialUrlFor("راسل فلان تلجرام"))
+        assertEquals("telegram",
+            computerAppForRequest("افتح تطبيق تلجرام"))
+        assertTrue(explicitComputerRequest(
+            "افتح تلجرام"))
     }
 }

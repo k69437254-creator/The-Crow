@@ -123,6 +123,16 @@ fun crow19957Exit(store: CrowStore,
 
 fun crow19957Restore(store: CrowStore) {
     val id = store.secrets.get("connector_session_id")
+    // 1.99.67: a GitHub session is NEVER restored on
+    // startup — GitHub opens only on آرام's direct order
+    // or an app-build order, not because a build session
+    // was left sticky (his «يفتح GitHub بشكل مستمر»).
+    if (id == "github") {
+        store.secrets.put("connector_session_id", "")
+        store.secrets.put("connector_session_name", "")
+        Crow19966GithubGate.clear()
+        return
+    }
     val c = crow19957LinkedConnectors(store)
         .firstOrNull { it.id == id }
     if (c != null) {

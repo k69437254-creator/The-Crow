@@ -2768,6 +2768,17 @@ suspend fun execute(name: String, a: JSONObject,
                                 "بنفسك مرة واحدة رسمياً، " +
                                 "وبعدها أشتغل داخله طبيعي. " +
                                 "أول تسجيل دخول لا يُلغى."
+                            Crow19957Session.isActive() &&
+                                c.id != Crow19957Session
+                                    .activeId.value &&
+                                crow19957UseOrder(turnUserText)
+                                    ?.id != c.id ->
+                                "أنت داخل جلسة " +
+                                Crow19957Session.activeName
+                                    .value + " يا آرام؛ لا " +
+                                "أفتح موصّلاً آخر من داخله. " +
+                                "اخرج من الجلسة أولاً أو " +
+                                "اطلب الموصل الآخر صراحة."
                             c.id == "github" &&
                                 !Crow19966GithubGate
                                     .isAllowed() &&

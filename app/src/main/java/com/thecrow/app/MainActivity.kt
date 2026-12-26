@@ -757,9 +757,10 @@ fun CrowApp() {
                     byAgentUse = true)
                 CrowPresence.liveLabel.value =
                     crow157Isolate("Using GitHub")
-                // 1.99.65: no live window over the chat on
-                // auto-connect; Using GitHub badge tap opens it.
-                scope.launch { CrowBrowser.open(ctx, gh.homeUrl) }
+                // 1.99.67: auto-connect never loads/opens
+                // the GitHub page itself; the Using GitHub
+                // badge tap (or build monitoring through
+                // the gate) is what shows it.
                 messages.add(Msg("crow",
                     "شغّلت موصّل " + crow157Isolate("GitHub") +
                     " تلقائياً يا آرام واتصلت به، وأبني " +

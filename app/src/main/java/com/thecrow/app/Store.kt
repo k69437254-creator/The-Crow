@@ -34,13 +34,21 @@ data class Msg(val role: String, val text: String, val time: Long = System.curre
 /** Secrets are encrypted with an AndroidKeyStore AES-GCM key; never written in code or plain prefs. */
 class SecretStore(ctx: Context) {
     private val prefs = ctx.getSharedPreferences("crow_secrets", Context.MODE_PRIVATE)
+    // 1.99.67 performance root: the KeyStore was reloaded
+    // on EVERY secret get/put, and connected-checks run in
+    // composition for 23 connectors — opening apps/settings
+    // decrypted through a fresh KeyStore load each time.
+    @Volatile private var cachedKey: SecretKey? = null
     private fun key(): SecretKey {
+        cachedKey?.let { return it }
         val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        (ks.getEntry("crow_master", null) as? KeyStore.SecretKeyEntry)?.let { return it.secretKey }
+        (ks.getEntry("crow_master", null) as? KeyStore.SecretKeyEntry)?.let {
+            cachedKey = it.secretKey; return it.secretKey }
         val gen = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
         gen.init(KeyGenParameterSpec.Builder("crow_master", KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
             .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build())
-        return gen.generateKey()
+        val made = gen.generateKey()
+        cachedKey = made; return made
     }
     fun put(name: String, value: String) {
         if (value.isBlank()) { prefs.edit().remove(name).apply(); return }

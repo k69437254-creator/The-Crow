@@ -178,7 +178,8 @@ fun computerAppForRequest(text: String): String? {
         listOf("يوتيوب", "youtube").any { t.contains(it) } -> "youtube"
         listOf("جيميل", "gmail", "بريدك", "ايميلك", "إيميلك")
             .any { t.contains(it) } -> "gmail"
-        t.contains("تيليغرام") || t.contains("telegram") -> "telegram"
+        listOf("تيليغرام", "تلجرام", "تليجرام", "telegram")
+            .any { t.contains(it) } -> "telegram"
         t.contains("انستا") || t.contains("instagram") -> "instagram"
         t.contains("فيسبوك") || t.contains("facebook") -> "facebook"
         listOf("متصفح", "browser").any { t.contains(it) } -> "browser"
