@@ -5925,4 +5925,34 @@ class CrowTest {
         assertTrue(crow19953PromptNote()
             .contains("محرك مثبت"))
     }
+
+    @Test fun crow19954Batch() {
+        // آرام: Manus-style ready connectors — tap, sign in
+        // himself once officially, agent works inside.
+        assertTrue(CROW19954_BATCH)
+        val ids = CROW19954_CONNECTORS.map { it.id }
+        for (id in listOf("github", "browser", "gmail",
+                "google_calendar", "instagram", "outlook",
+                "google_workspace", "meta_ads", "youtube",
+                "telegram", "facebook", "x"))
+            assertTrue(id, id in ids)
+        // Every connector points at its official https page.
+        assertTrue(CROW19954_CONNECTORS.all {
+            it.loginUrl.startsWith("https://") &&
+                it.homeUrl.startsWith("https://") })
+        assertEquals("gmail",
+            crow19954Connector("Gmail")?.id)
+        assertEquals("meta_ads",
+            crow19954Connector("Meta Ads Manager")?.id)
+        assertTrue(crow19954Connector("nope") == null)
+        // GitHub is the official device flow, never a paste.
+        assertEquals("oauth_device",
+            crow19954Connector("github")?.kind)
+        assertTrue(crow19954PromptNote()
+            .contains("أول تسجيل دخول لا"))
+        assertTrue(crow19954PromptNote()
+            .contains("ولا تُلصق يدوياً"))
+        assertTrue(crow19954PromptNote()
+            .contains("Meta Ads Manager"))
+    }
 }

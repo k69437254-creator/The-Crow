@@ -525,6 +525,8 @@ private fun crowToolsPart5(all: JSONArray) {
     .put(tool("account_status", "تحقق أن إيميل/باسورد الغراب بالإعدادات جاهزان فعلياً لتسجيل الدخول (لا يكشف القيم أبداً)", JSONObject(), emptyList()))
     .put(tool("site_login", "سجّل دخول موقع بنفسك تماماً بإيميل الغراب ورقم آرام وباسورده المشفر من الإعدادات دون تدخل آرام، تحقق من الجلسة وسجّلها بسجلك المشفر؛ CAPTCHA/2FA/رمز فقط يعرض له دون تجاوز",
         JSONObject().put("url", s("رابط الموقع أو اسمه")).put("reason", s("سبب الدخول")), listOf("url")))
+    .put(tool("connector", "موصّلات جاهزة مثل Manus: action=list/status تعرض المربوط وغير المربوط، action=open مع id يفتح الموصّل المربوط (github/browser/gmail/google_calendar/google_workspace/outlook/instagram/facebook/meta_ads/youtube/telegram/x) في كمبيوترك الحي وتشتغل داخله طبيعي بجلسته المحفوظة المشفرة. غير المربوط لا يُفتح ولا يُدّعى: آرام يضغطه بالإعدادات ويسجل دخوله بنفسه مرة واحدة رسمياً أولاً",
+        JSONObject().put("action", s("list/status/open")).put("id", s("معرف الموصّل عند open")), listOf("action")))
     .put(tool("browser_open", "افتح موقعاً فعلياً في كمبيوترك الحي واقرأ صفحته؛ يظهر الموقع نفسه لآرام ويتحدث مع تنقلك",
         JSONObject().put("url", s("الرابط الكامل")), listOf("url")))
     .put(tool("gmail_check", "افتح Gmail الغراب داخل سطح مكتب كمبيوتره وسجّل بنفسك بإيميله وباسورده المشفرين من الإعدادات، اقرأ آخر الرسائل واستخرج أكواد وروابط التأكيد؛ عند دخول/إنشاء حساب بموقع ووصل كود أو رابط تأكيد إلى Gmail استعمل هذا ثم اكتب الكود بالموقع بـbrowser_type أو افتح رابط التأكيد بـbrowser_open. البيانات مشفرة لا تُكشف، وكابتشا/2FA يعرض لآرام دون تجاوز",
@@ -710,7 +712,7 @@ ${crow145PromptNote()}
 ${crow147PromptNote()}
 ${crow149PromptNote()}
 ${crow151PromptNote()}
-${crow159PromptNote()}${crow160PromptNote()}${crow161PromptNote()}${crow162PromptNote()}${crow186PromptNote()}${crow187PromptNote()}${crow196PromptNote()}${crow197PromptNote()}${crow198PromptNote()}${crow199PromptNote()}${crow1992PromptNote()}${crow1993PromptNote()}${crow19915PromptNote()}${crow19921PromptNote()}${crow19926PromptNote()}${crow19917PromptNote()}${crow1994PromptNote()}${crow1995PromptNote()}${crow1996PromptNote()}${crow192PromptNote()}${crow163PromptNote()}${crow19923PromptNote()}${crow19928PromptNote()}${crow19930PromptNote()}${crow19934PromptNote()}${crow19935PromptNote()}${crow19938PromptNote()}${crow19939PromptNote()}${crow19940PromptNote()}${crow19941PromptNote()}${crow19946PromptNote()}${crow19948PromptNote()}${crow19949PromptNote()}${crow19950PromptNote()}${crow19951PromptNote()}${crow19953PromptNote()}
+${crow159PromptNote()}${crow160PromptNote()}${crow161PromptNote()}${crow162PromptNote()}${crow186PromptNote()}${crow187PromptNote()}${crow196PromptNote()}${crow197PromptNote()}${crow198PromptNote()}${crow199PromptNote()}${crow1992PromptNote()}${crow1993PromptNote()}${crow19915PromptNote()}${crow19921PromptNote()}${crow19926PromptNote()}${crow19917PromptNote()}${crow1994PromptNote()}${crow1995PromptNote()}${crow1996PromptNote()}${crow192PromptNote()}${crow163PromptNote()}${crow19923PromptNote()}${crow19928PromptNote()}${crow19930PromptNote()}${crow19934PromptNote()}${crow19935PromptNote()}${crow19938PromptNote()}${crow19939PromptNote()}${crow19940PromptNote()}${crow19941PromptNote()}${crow19946PromptNote()}${crow19948PromptNote()}${crow19949PromptNote()}${crow19950PromptNote()}${crow19951PromptNote()}${crow19953PromptNote()}${crow19954PromptNote()}
 قاعدة السكرين والمطابقة: إن طلب آرام سكريناً من مكان مسمّى (مستودع/موقع/تطبيق/صفحة، مثل «سكرين من مستودع فريدا في غيتهوب») افتح ذلك المكان نفسه أولاً بمتصفحك، تحقق من عنوان الصفحة ورابطها أنه المكان المطلوب فعلاً، ثم التقط screenshot target=browser وأرسله. ممنوع إرسال سكرين محادثتنا أو نتيجة سابقة بدل طلبه، وممنوع ادعاء الإغلاق/الإرسال/أي فعل قبل تنفيذه والتحقق من حالته فعلياً. عمّم: نفّذ الطلب نفسه، تحقق النتيجة مقابله قبل الإرسال، وإن اختلفت صحّح بنفسك.
 تطبيقات سطح مكتبك الآن 33 تطبيقاً فعلياً: الأساسية الخمسة عشر (Home/File Manager/Code Editor/Terminal/Web Browser/Tor Browser/VPN Client/Gmail/MCP/Phone/Trash/Telegram/Instagram/Facebook/YouTube) — لا تطبيق GitHub على سطح المكتب: استعمال GitHub وعرضه فقط من خلال متصفح كمبيوترك الحقيقي، ومراقبة البناء تظهر صفحته الحقيقية بالنافذة الحية، و12 بقائمة Applications (Code Lab وSecurity Center وProject Dashboard وDatabase Explorer وMedia Studio وNotes & Docs وTask Scheduler وNetwork Tools وPassword Vault وAutomation Studio وLearning Center وScreenshot Manager) و6 تطبيقات ذكاء 1.27 (Self Verify وSkill Lab وKnowledge Graph وAgenda وEncrypted Backup وResource Manager)، وكلها تعمل فعلياً. تثبيت تطبيق جديد على سطح مكتبك بـinstall_desktop_app بموافقة آرام وتحقق بصمة فيظهر أيقونة ويعمل. فتح الكمبيوتر يفتح على سطح المكتب نفسه دائماً.
 """.trimIndent()
@@ -2610,6 +2612,40 @@ suspend fun execute(name: String, a: JSONObject,
                 "download_and_run" -> powerDownloadAndRun(store, a.optString("url"),
                     a.optString("path"), approval, onAttachment)
                 "power_status" -> powerStatus(store)
+                "connector" -> {
+                    val act = a.optString("action").lowercase()
+                    if (act == "open") {
+                        val c = crow19954Connector(
+                            a.optString("id"))
+                        when {
+                            c == null -> "موصّل غير معروف. " +
+                                "الجاهزة:\n" +
+                                crow19954StatusText(store)
+                            !crow19954IsConnected(store, c) ->
+                                c.name + " غير مربوط بعد. " +
+                                "اضغطه من الإعدادات > " +
+                                "Connectors وسجّل دخولك " +
+                                "بنفسك مرة واحدة رسمياً، " +
+                                "وبعدها أشتغل داخله طبيعي. " +
+                                "أول تسجيل دخول لا يُلغى."
+                            else -> {
+                                val ok = CrowBrowser.open(
+                                    store.appContext, c.homeUrl)
+                                "فتحت موصّل " + c.name +
+                                    " المربوط فعلياً في " +
+                                    "كمبيوتري الحي: " +
+                                    CrowBrowser.url.value +
+                                    " (" + CrowBrowser.title.value +
+                                    ")" + (if (ok) "" else
+                                    " — التحميل لم يكتمل: " +
+                                    CrowBrowser.lastError.value) +
+                                    "\n" + CrowBrowser
+                                        .extractText().take(8000)
+                            }
+                        }
+                    } else "الموصّلات الجاهزة:\n" +
+                        crow19954StatusText(store)
+                }
                 "browser_open" -> {
                     val url = a.optString("url")
                     val ok = CrowBrowser.open(store.appContext, url)

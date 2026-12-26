@@ -1216,7 +1216,23 @@ fun CrowApp() {
                 screen == CROW19926_GUARDIAN_SCREEN ->
                     Crow19926GuardianScreen(store) {
                         screen = "chat" }
-                screen == "settings" -> SettingsScreen(store) { screen = "chat" }
+                screen == "settings" -> SettingsScreen(store,
+                    { screen = "chat" }) { url ->
+                    // Connector tap: official sign-in page in
+                    // Crow's own browser, user-driven, saved
+                    // session — agent works inside after.
+                    CrowBrowser.userControl.value = true
+                    CrowDesktopState.show("browser")
+                    screen = "computer"
+                    kotlinx.coroutines.CoroutineScope(
+                        kotlinx.coroutines.Dispatchers.Main)
+                        .launch {
+                            CrowBrowser.showLive(
+                                store.appContext, url,
+                                label = "تسجيل دخولك بنفسك")
+                            CrowBrowser.userControl.value = true
+                        }
+                }
                 screen == "computer" -> ComputerScreen(store, { screen = "chat" }, userDriven = true) { screen = "settings" }
                 screen == "live" -> LiveWorkScreen({ screen = "chat" }) {
                     CrowDesktopState.show("browser"); openSplit()
@@ -2767,7 +2783,8 @@ fun LoginScreen(store: CrowStore, url: String, reason: String, onDone: (Boolean)
 }
 
 @Composable
-fun SettingsScreen(store: CrowStore, back: () -> Unit) {
+fun SettingsScreen(store: CrowStore, back: () -> Unit,
+        onOpenConnector: (String) -> Unit = {}) {
     // Application-level scope: work survives leaving the chat/screen.
     val scope = remember { kotlinx.coroutines.CoroutineScope(
         kotlinx.coroutines.SupervisorJob() + Dispatchers.Main) }
@@ -2989,6 +3006,9 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit) {
         }
         Crow193InlineNote(notes193["vision"].orEmpty())
         }
+        Crow19954ConnectorsSection(store, onOpenConnector) {
+            note193("connectors", it) }
+        Crow193InlineNote(notes193["connectors"].orEmpty())
         Crow162SettingsSection("🐙", "GitHub Link",
             crow194SettingsDescription("GitHub Link")) {
         GithubConnectCard(store) { note193("github", it) }
