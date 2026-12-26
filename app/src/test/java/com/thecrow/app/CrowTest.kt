@@ -301,15 +301,14 @@ class CrowTest {
     @Test fun desktopAppsAndGmailExtract() {
         // 1.58: no GitHub desktop app — GitHub only through the
         // agent computer's real browser.
+        // 1.99.61: only core apps built in; social/Gmail appear
+        // only as actually-connected connector apps.
         assertEquals(listOf("home", "files", "editor", "terminal",
-            "browser", "tor", "vpn", "gmail", "mcp",
-            "phone", "trash", "telegram", "instagram", "facebook",
-            "youtube"),
+            "browser", "tor", "vpn", "mcp", "phone", "trash"),
             DESKTOP_APPS.map { it.id })
         assertEquals(listOf("Home", "File Manager", "Code Editor",
             "Terminal", "Web Browser", "Tor Browser", "VPN Client",
-            "Gmail", "MCP", "Phone", "Trash", "Telegram",
-            "Instagram", "Facebook", "YouTube"),
+            "MCP", "Phone", "Trash"),
             DESKTOP_APPS.map { it.label })
         val mail = "Your verification code is 482913. Confirm here: " +
             "https://example.com/verify?token=abc123. Another code 771204."
@@ -755,9 +754,9 @@ class CrowTest {
         val appIds = DESKTOP_APPS.map { it.id } +
             CROW126_DESKTOP_APPS.map { it.id } + CROW127_DESKTOP_APPS.map { it.id }
         assertEquals(appIds.size, appIds.distinct().size)
-        assertEquals(15, DESKTOP_APPS.size)
+        assertEquals(10, DESKTOP_APPS.size)
         val prompt = systemPrompt("", false)
-        assertTrue(prompt.contains("33 تطبيقاً"))
+        assertTrue(prompt.contains("الموصلات"))
         assertTrue(prompt.contains("self_verify"))
         assertTrue(prompt.contains("deep_research_verified"))
         // Pure intelligence helpers.
@@ -3294,9 +3293,8 @@ class CrowTest {
             CROW127_DESKTOP_APPS).map { it.id }
         assertEquals(ids.size, ids.distinct().size)
         assertTrue(ids.containsAll(listOf("files", "terminal",
-            "browser", "gmail", "editor", "codelab", "security",
-            "database", "notes", "vault", "selfverify", "backup127",
-            "telegram", "youtube")))
+            "browser", "editor", "codelab", "security",
+            "database", "notes", "vault", "selfverify", "backup127")))
     }
 
     @Test fun crow179StaticScreensAndCapsTitle() {
