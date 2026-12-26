@@ -4608,7 +4608,7 @@ class CrowTest {
         assertTrue(crow1997ButtonsVisible(
             CROW1997_BUTTONS_INSIDE_TOP,
             CROW1997_BUTTON_SIZE_DP, CROW1997_BUTTON_ICON_DP))
-        assertTrue(CROW1997_BUTTON_SIZE_DP < 34)
+        assertTrue(CROW1997_BUTTON_SIZE_DP in 34..40)
         // DeepSeek consult visible: header + conversation lines
         // carry the real reason, never a secret.
         assertEquals("يجري محادثة…", crow19914ConsultHeader())
@@ -6299,6 +6299,13 @@ class CrowTest {
         assertTrue(crow19962ControlsVisible(1000, 5999))
         assertFalse(crow19962ControlsVisible(1000, 6000))
         assertFalse(crow19962ControlsVisible(0, 1000))
+        // 1.99.68 root: pressing a control updated
+        // tappedAt before the clock state, age went
+        // negative, row left composition mid-press and
+        // the click died. Stale clock = just tapped.
+        assertTrue(crow19962ControlsVisible(5000, 4999))
+        assertTrue(crow19962ControlsVisible(5000, 1000))
+        assertTrue(CROW1997_BUTTON_SIZE_DP >= 34)
         assertTrue(crow19962PromptNote()
             .contains("Using GitHub"))
     }

@@ -163,11 +163,19 @@ fun crow19962SettingsOrder(): List<String> = listOf(
     "Crow Mail", "Device Files", "Model Keys",
     "Media Key", "Local Log", "Crow Skills")
 
-/** Popup controls: visible only for 5s after a tap. */
+/** Popup controls: visible only for 5s after a tap.
+ * 1.99.68 root (آرام live: «لا استطيع الضغط على
+ * الخيارات»): pressing a control updated tappedAt
+ * BEFORE the clock state caught up, so now-tapped was
+ * negative, the row left composition mid-press, and
+ * the click was cancelled before finger-up — every
+ * press hid the very button being pressed. A stale
+ * clock (negative age) is a just-tapped control:
+ * visible. Only a real age >= 5s hides it. */
 fun crow19962ControlsVisible(tappedAtMs: Long,
                              nowMs: Long): Boolean =
-    tappedAtMs > 0 && nowMs - tappedAtMs in
-        0 until CROW19962_CONTROLS_MS
+    tappedAtMs > 0 &&
+        nowMs - tappedAtMs < CROW19962_CONTROLS_MS
 
 private fun crow19962Host(url: String): String =
     url.trim().lowercase().removePrefix("https://")

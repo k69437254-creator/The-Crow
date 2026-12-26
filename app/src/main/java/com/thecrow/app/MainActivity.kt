@@ -2112,10 +2112,26 @@ fun CrowApp() {
                                                 val ev =
                                                     awaitPointerEvent(
                                                         androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                                                // Down transition
+                                                // only: moves must
+                                                // not recompose the
+                                                // controls mid-press.
                                                 if (ev.changes.any {
-                                                        it.pressed })
-                                                    controlsTappedAt =
+                                                        it.pressed &&
+                                                        !it.previousPressed }) {
+                                                    // 1.99.68: tap and
+                                                    // clock move
+                                                    // together, so a
+                                                    // press on a
+                                                    // control never
+                                                    // hides it
+                                                    // mid-press.
+                                                    val tapNow =
                                                         System.currentTimeMillis()
+                                                    controlsTappedAt =
+                                                        tapNow
+                                                    controlsNow = tapNow
+                                                }
                                             }
                                         }
                                     }
@@ -2135,10 +2151,17 @@ fun CrowApp() {
                                 // the window on a visible pill —
                                 // full size, never clipped above it.
                                 Box(Modifier
-                                    .align(Alignment.TopCenter)) {
-                                if (crow19962ControlsVisible(
+                                    .align(Alignment.TopCenter)
+                                    .zIndex(3f)) {
+                                // 1.99.68: real fade in/out;
+                                // the row stays composed and
+                                // tappable while visible.
+                                AnimatedVisibility(
+                                    visible = crow19962ControlsVisible(
                                         controlsTappedAt,
-                                        controlsNow)) {
+                                        controlsNow),
+                                    enter = fadeIn(tween(180)),
+                                    exit = fadeOut(tween(450))) {
                                 Row(Modifier
                                     .padding(top = CROW1997_BUTTONS_TOP_PADDING_DP.dp,
                                         end = CROW1997_BUTTONS_END_PADDING_DP.dp)
