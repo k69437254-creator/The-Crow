@@ -2156,7 +2156,7 @@ fun CrowApp() {
                                 // 1.99.68: real fade in/out;
                                 // the row stays composed and
                                 // tappable while visible.
-                                AnimatedVisibility(
+                                androidx.compose.animation.AnimatedVisibility(
                                     visible = crow19962ControlsVisible(
                                         controlsTappedAt,
                                         controlsNow),
