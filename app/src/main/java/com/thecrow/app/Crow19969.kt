@@ -256,7 +256,7 @@ suspend fun crow19969OpenPersonChat(store: CrowStore,
         attempt++
         crow141CheckStop(store)
         val tag = crow19969Tag()
-            ?: run { delay(1200); continue }
+        if (tag == null) { delay(1200); continue }
         if (tag.optBoolean("captcha"))
             return "blocked:CAPTCHA ظاهر بالصفحة"
         if (tag.optBoolean("hasComposer") &&
