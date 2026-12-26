@@ -273,8 +273,22 @@ fun crow187IsAppOrder(text: String,
     val cat = crow187Category(raw) != null
     if (verb && (appNoun || cat)) return true
     // Name alone: a short noun phrase naming the app/category.
+    // 1.99.59 (CI run 51906117347 root): a statement or an
+    // unrelated action that merely CONTAINS an app/category
+    // word is talk, never a build — «اني مطور تطبيقات» is a
+    // profession, «انشر منشور جديد بصورة الغروب» is a post
+    // order inside a connector, neither builds an app.
     val words = t.split(Regex("\\s+")).filter { it.isNotBlank() }
-    if (words.size in 1..7 && raw.length <= 70 &&
+    val statementOrAction187 = words.any { w ->
+        w in setOf("اني", "انا", "احنا", "هو", "هي", "مطور",
+            "مهندس", "مبرمج", "انشر", "نشر", "ارسل", "ابعت",
+            "افتح", "استعمل", "استخدم", "احب", "اروح", "نروح",
+            "باجر", "عندي", "عندك", "اشتري", "ابيع", "العب",
+            "اتفرج", "اشاهد", "اسمع", "اقرا", "اكتب", "صور",
+            "post", "publish", "send", "open", "use", "i",
+            "my", "developer", "engineer") }
+    if (!statementOrAction187 &&
+        words.size in 1..7 && raw.length <= 70 &&
         (appNoun || cat)) return true
     // A bare name answering an app request/name question in context.
     if (words.size in 1..4 && raw.length <= 50 &&

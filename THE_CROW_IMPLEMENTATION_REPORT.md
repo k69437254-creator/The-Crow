@@ -2241,3 +2241,9 @@ Mail، Instagram، Facebook، Meta Ads Manager، YouTube، Telegram، X.
 - Unopened guardian replies show a luxurious black-glass blood-framed badge on Crow Guardian's picture in the Crow System list (refreshed on open, cleared when he opens the guardian section), in addition to the header brain badge.
 - Settings hero: English «Crow Settings», professional English description, luxurious lock medallion icon.
 - Tests: crow19958Batch (catalog, Arabic use-orders for TikTok/browser, account extraction with reserved-path rejection, fallback gating, closed-on-entry, English hero, guardian badge visibility).
+
+## 1.99.59 — CI failure root fix (run 51906117347, Status Failure)
+
+- Literal failure: Android Release Signed #296 run 51906117347 on 4b58cf7, testDebugUnitTest, two AssertionErrors: crow19955Batch (CrowTest.kt:5998) and crow19957Batch (CrowTest.kt:6075). No artifacts.
+- Root: the name-alone branch of crow187IsAppOrder treated any short phrase containing an app/category word as a build order, so «اني مطور تطبيقات» (a profession statement) and «انشر منشور جديد بصورة الغروب» (a post order inside a connector session) both counted as app-creation orders.
+- Fix: name-alone builds only for a genuine noun phrase — statement/action tokens (اني/مطور/انشر/ارسل/افتح/استعمل/احب/باجر/post/send/open…) make it talk or an in-connector action, never a build. Explicit creation orders and bare category names («سينما», «تطبيق موسيقى فخم») still build at once. Regression assertions added.

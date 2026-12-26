@@ -6137,5 +6137,14 @@ class CrowTest {
         assertFalse(crow19958GuardianBadgeVisible(0))
         assertTrue(crow19958PromptNote()
             .contains("اسم الحساب"))
+        // 1.99.59 CI root: statement/action containing an
+        // app/category word builds nothing.
+        assertFalse(crow187IsAppOrder("اني مطور تطبيقات"))
+        assertFalse(crow187IsAppOrder(
+            "انشر منشور جديد بصورة الغروب"))
+        assertFalse(crow19957OutsideRequest(
+            "انشر منشور جديد بصورة الغروب", "instagram"))
+        assertTrue(crow187IsAppOrder("تطبيق موسيقى فخم"))
+        assertTrue(crow187IsAppOrder("سينما"))
     }
 }
