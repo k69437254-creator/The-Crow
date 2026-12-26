@@ -5660,4 +5660,92 @@ class CrowTest {
         assertTrue(crow19946PromptNote()
             .contains("ممنوع إعادة"))
     }
+
+    @Test fun crow19948Batch() {
+        // آرام live: Lumen Notes fixed, but 'array' repeated
+        // through 7 repairs and the guardian repeated the
+        // same rejected correction; guardian must see the
+        // repository (link + involved files complete,
+        // private = files themselves complete).
+        assertTrue(CROW19948_BATCH)
+        val manifest = "app/src/main/AndroidManifest.xml" to
+            "<manifest package=\"com.crowbuilt.app\" />"
+        // 1. Plain 'array' variable: defined by the crow
+        // himself, verified vanished, no guardian needed.
+        val plain = mapOf(manifest,
+            "app/src/main/java/com/crowbuilt/app/Main.kt" to
+                "package com.crowbuilt.app\n" +
+                "class Main { val n = array.size }")
+        val logPlain = "e: app/src/main/java/com/crowbuilt/" +
+            "app/Main.kt:2:20 Unresolved reference 'array'"
+        assertTrue(crow19948PlainUsage("array", plain))
+        val selfPlain = crow19935SelfRepair(logPlain, plain)
+        assertTrue(selfPlain.remaining.isEmpty())
+        assertTrue(selfPlain.patch.values.any {
+            it.contains("val array") })
+        assertFalse(selfPlain.needsConsult)
+        // 2. R.array.notes with only <string name="notes">:
+        // missing resource really created, not false-defined.
+        val collision = mapOf(manifest,
+            "app/src/main/res/values/strings.xml" to
+                "<resources><string name=\"notes\">" +
+                "ملاحظات</string></resources>",
+            "app/src/main/java/com/crowbuilt/app/Main.kt" to
+                "package com.crowbuilt.app\n" +
+                "class Main { val n = R.array.notes }")
+        assertTrue(crow19930MissingResources(collision)
+            .contains("array" to "notes"))
+        val logRes = "e: app/src/main/java/com/crowbuilt/" +
+            "app/Main.kt:2:20 Unresolved reference 'array'"
+        val selfRes = crow19935SelfRepair(logRes, collision)
+        assertTrue(selfRes.remaining.isEmpty())
+        assertTrue(selfRes.patch.values.any {
+            it.contains("string-array name=\"notes\"") })
+        // 3. Guardian sees the repository: link + involved
+        // files COMPLETE (tail line present) + reason.
+        val tail = "// آخر سطر بالملف الكامل"
+        val withTail = collision + ("app/src/main/java/" +
+            "com/crowbuilt/app/Main.kt" to
+            "package com.crowbuilt.app\n" +
+            "class Main { val n = R.array.notes }\n" + tail)
+        val prompt = crow19935ConsultPrompt(
+            "راعي الغراب Crow Guardian", "Lumen Notes",
+            "crow1999max-afk/lumen-notes", 7, logRes,
+            withTail, emptyList())
+        assertTrue(prompt.contains(
+            "https://github.com/crow1999max-afk/lumen-notes"))
+        assertTrue(prompt.contains("الملفات المعنية كاملة"))
+        assertTrue(prompt.contains("إذا كان المستودع خاصاً"))
+        assertTrue(prompt.contains(tail))
+        assertTrue(prompt.contains("سبب الفشل"))
+        assertTrue(crow19948RepoUrl("a/b") ==
+            "https://github.com/a/b")
+        // 4. Rejected repeat refused even whitespace-tweaked;
+        // a different alternative passes.
+        val rejected = listOf(
+            "{\"edits\":[{\"path\":\"x.kt\"," +
+            "\"find\":\"val a = 1\"," +
+            "\"replace\":\"val a = 2\"}]}")
+        assertTrue(crow19941IsRejectedRepeat(
+            "{ \"edits\" : [ { \"path\" : \"x.kt\" , " +
+            "\"find\" : \"val  a   = 1\" , " +
+            "\"replace\" : \"val a  =  2\" } ] }",
+            rejected))
+        assertFalse(crow19941IsRejectedRepeat(
+            "{\"edits\":[{\"path\":\"x.kt\"," +
+            "\"find\":\"val a = 1\"," +
+            "\"replace\":\"val a = 3\"}]}", rejected))
+        // 5. Previous live scenarios still hold: empty
+        // edits refused, canonical name, negation.
+        assertTrue(crow19935IsEmptyEdits("{\"edits\":[]}"))
+        assertEquals("Lumen Notes",
+            crow19946CanonicalName(
+                "تطبيق مفكرة احترافية وفخمة", "أثر عابر"))
+        assertTrue(crow19923IsNegationOrCancel(
+            "انسى امر التطبيق نهائياً يا غبي"))
+        assertTrue(crow19948PromptNote()
+            .contains("يشوف"))
+        assertTrue(crow19948PromptNote()
+            .contains("خاص"))
+    }
 }

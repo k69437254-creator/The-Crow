@@ -391,6 +391,9 @@ fun crow19934StrictRemaining(log: String,
                 "layout", "id", "style", "attr", "mipmap",
                 "raw", "xml", "menu", "anim", "animator",
                 "font", "plurals", "fraction") &&
+                // 1.99.48: plain 'array' is a variable,
+                // never resolved by a resource file.
+                !crow19948PlainUsage(name, merged) &&
                 missingRes.none { it.first == name } &&
                 merged.values.any {
                     it.contains("R.$name.") })

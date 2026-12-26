@@ -126,12 +126,14 @@ suspend fun crow1993ConsultDeepSeek(store: CrowStore,
         // push; one remaining error = no push, back to
         // DeepSeek with the exact remaining in the same round.
         var remaining19934 = emptyList<Crow19928Error>()
-        val rejected19941 = mutableListOf<String>()
+        val rejected19941 =
+            crow19948LoadRejected(store, repo)
         var patch: Map<String, String> = emptyMap()
         var httpCode19934 = 0
         for (round19934 in 1..crow19928MaxVerifyRounds()) {
             var prompt = crow1993ConsultPrompt(appName, repo,
-                failedRepairs, log, files, remaining19934)
+                failedRepairs, log, files, remaining19934) +
+                crow19941RejectedNote(rejected19941)
             if (remaining19934.isNotEmpty())
                 prompt += "\nتصحيحك السابق لم يُتحقق منه: " +
                     "ما يزال ناقصاً " +
@@ -176,7 +178,8 @@ suspend fun crow1993ConsultDeepSeek(store: CrowStore,
             val raw = crow1996PatchRelevant(
                 crow1993ParsePatch(answer, files), files, log)
             if (raw.isEmpty()) {
-                rejected19941 += answer
+                crow19948RecordRejected(store, repo,
+                    answer, rejected19941)
                 remaining19934 = listOf(Crow19928Error(
                     "", 0, "",
                     "edits فارغة أو رد بلا تصحيح سطر بسطر صالح — مرفوض فوراً"))
@@ -193,7 +196,8 @@ suspend fun crow1993ConsultDeepSeek(store: CrowStore,
             if (remaining19934.isEmpty())
                 remaining19934 = full.map {
                     Crow19928Error("", 0, "", it) }
-            rejected19941 += answer
+            crow19948RecordRejected(store, repo,
+                    answer, rejected19941)
         }
         if (httpCode19934 != 0) {
             crow1996RecordConsult(store, repo, failedRepairs,

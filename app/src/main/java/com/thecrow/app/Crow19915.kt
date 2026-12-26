@@ -432,7 +432,10 @@ suspend fun crow19915ConsultGuardian(store: CrowStore,
             .map { it.fingerprint }.toMutableSet()
         // 1.99.41: rejected corrections themselves go back
         // to the guardian; any repeat refused BEFORE apply.
-        val rejected19941 = mutableListOf<String>()
+        // 1.99.48: rejected corrections persist across
+        // consults — never repeated in a later repair.
+        val rejected19941 =
+            crow19948LoadRejected(store, repo)
         for (round19928 in 1..crow19928MaxVerifyRounds()) {
             if (round19928 > 1) {
                 val back = "لم يُتحقق من تصحيحك: ما يزال " +
@@ -477,7 +480,8 @@ suspend fun crow19915ConsultGuardian(store: CrowStore,
             }
             if (crow19935AnswerKind(answer19928) !=
                     Crow19935AnswerKind.OK) {
-                rejected19941 += answer19928
+                crow19948RecordRejected(store, repo,
+                        answer19928, rejected19941)
                 remaining19928 = self19935.remaining
                     .ifEmpty { listOf(Crow19928Error(
                         "", 0, "",
@@ -493,7 +497,8 @@ suspend fun crow19915ConsultGuardian(store: CrowStore,
                 crow1993ParsePatch(answer19928, files),
                 files, log)
             if (rawPatch19930.isEmpty()) {
-                rejected19941 += answer19928
+                crow19948RecordRejected(store, repo,
+                        answer19928, rejected19941)
                 remaining19928 = self19935.remaining
                     .ifEmpty { listOf(Crow19928Error(
                         "", 0, "",
@@ -519,7 +524,8 @@ suspend fun crow19915ConsultGuardian(store: CrowStore,
                     .filter { it.isNotBlank() }
                     .joinToString("، "))
             if (crow19930IsRepeat(patch19928, seen19930)) {
-                rejected19941 += answer19928
+                crow19948RecordRejected(store, repo,
+                        answer19928, rejected19941)
                 remaining19928 = listOf(Crow19928Error(
                     "", 0, "",
                     "نفس التصحيح السابق مكرراً — مرفوض"))
@@ -535,7 +541,8 @@ suspend fun crow19915ConsultGuardian(store: CrowStore,
             if (remaining19928.isEmpty())
                 remaining19928 = fullProblems19930.map {
                     Crow19928Error("", 0, "", it) }
-            rejected19941 += answer19928
+            crow19948RecordRejected(store, repo,
+                        answer19928, rejected19941)
             patch19928 = emptyMap()
         }
         if (!chat.ok) {

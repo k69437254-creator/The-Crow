@@ -38,9 +38,14 @@ fun crow19941AnswerFingerprint(answer: String): String {
             if (edits == null) answer.trim()
             else (0 until edits.length()).map { i ->
                 val e = edits.optJSONObject(i)
-                listOf(e?.optString("path").orEmpty().trim(),
-                    e?.optString("find").orEmpty().trim(),
-                    e?.optString("replace").orEmpty().trim())
+                // 1.99.48: whitespace-tweaked repeats are
+                // still the same rejected correction.
+                fun norm(s: String) = s.trim()
+                    .replace(Regex("\\s+"), " ")
+                listOf(norm(e?.optString("path").orEmpty()),
+                    norm(e?.optString("find").orEmpty()),
+                    norm(e?.optString("replace").orEmpty()),
+                    norm(e?.optString("create").orEmpty()))
                     .joinToString("\u0001")
             }.sorted().joinToString("\u0002")
         } catch (e: Throwable) { answer.trim() }

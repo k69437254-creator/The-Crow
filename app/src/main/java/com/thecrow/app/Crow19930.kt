@@ -257,14 +257,23 @@ fun crow19930MissingResources(
         Regex("""@\+id/(\w+)""").findAll(body).forEach { m ->
             defined += "id" to m.groupValues[1]
         }
-        Regex("""name\s*=\s*"([\w.]+)"""")
+        // 1.99.48: tag-aware only. Registering name="x"
+        // under EVERY type made R.array.notes look defined
+        // when only <string name="notes"> existed, so the
+        // 'array' error repeated through 7 repairs.
+        Regex("""<([\w-]+)[^>]*\bname\s*=\s*"([\w.]+)"""")
             .findAll(body).forEach { m ->
-                // values files: type from the tag is unknown
-                // here, so register under every values type.
-                for (t in listOf("string", "color", "dimen",
-                        "bool", "integer", "array", "style",
-                        "attr", "plurals", "fraction", "id"))
-                    defined += t to m.groupValues[1]
+                val tag = m.groupValues[1].lowercase()
+                val type = when (tag) {
+                    "string-array", "integer-array", "array" ->
+                        "array"
+                    "item" -> Regex("""type\s*=\s*"(\w+)"""")
+                        .find(m.value)?.groupValues?.get(1)
+                        .orEmpty()
+                    else -> tag
+                }
+                if (type in CROW19930_RES_TYPES)
+                    defined += type to m.groupValues[2]
             }
     }
     val missing = LinkedHashSet<Pair<String, String>>()
@@ -574,9 +583,12 @@ private fun crow19930RepairOne(symbol: String,
                 resourceFixed = true
     }
     if (resourceFixed) return true
-    if (s in CROW19930_RES_TYPES) {
+    if (s in CROW19930_RES_TYPES &&
+            !crow19948PlainUsage(s, merged)) {
         // R.array with no concrete reference left: an empty
         // arrays file makes the resource class exist.
+        // 1.99.48: a PLAIN symbol named 'array' is a
+        // variable, not a resource — define it below.
         return crow19930MergeResource(patch, merged, s,
             "crow_guardian_empty")
     }
@@ -621,6 +633,9 @@ private fun crow19930SymbolResolved(symbol: String,
     if (crow19928SymbolDefined(symbol, files)) return true
     val s = symbol.trim().substringAfterLast('.')
     if (s !in CROW19930_RES_TYPES) return false
+    // 1.99.48: plain 'array' usage is never resolved by a
+    // resource file — it needs a real definition.
+    if (crow19948PlainUsage(s, files)) return false
     if (crow19930MissingResources(files).any { it.first == s })
         return false
     return files.values.any { it.contains("R.$s.") } ||

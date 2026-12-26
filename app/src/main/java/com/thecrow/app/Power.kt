@@ -1936,7 +1936,9 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
                         "حقيقي مضمون قبل الرفع بنفس " +
                         "المستودع، لا توقف", "step")
             }
-            files.putAll(patch)
+            // 1.99.48: files join the patch only after
+            // the push really lands — a failed push must
+            // not diverge memory from the repository.
             val patchObj = JSONObject()
             patch.forEach { (path, content) -> patchObj.put(path, content) }
             val repushed = githubPushOneCommit(store, login, repo, "main",
@@ -1980,6 +1982,7 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
                 continue
             }
             pushFailed19939 = false
+            files.putAll(patch)
             // 1.99.30: learn from this attempt forever.
             seenPatches19930 += crow19930Fingerprint(patch)
             crow19930RecordAttempt(store, "$login/$repo",

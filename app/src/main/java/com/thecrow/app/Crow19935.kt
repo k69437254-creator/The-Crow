@@ -189,8 +189,10 @@ fun crow19935ConsultPrompt(who: String, appName: String,
         append(". edits الفارغة مرفوضة فوراً؛ عرّف كل ")
         append("مرجع متبقٍ فعلاً بتصحيح سطر بسطر.\n")
     }
-    append("\nمقتطفات أسطر الخطأ فقط:\n")
-    append(crow19935Excerpts(log, files))
+    // 1.99.48 (آرام): the guardian sees the repository —
+    // link + involved files COMPLETE + failure reason;
+    // private repo = the files themselves complete.
+    append(crow19948RepoSection(repo, log, files))
     append("\n").append(crow19934EditFormatNote())
     append("\nedits الفارغة مرفوضة فوراً {\"edits\":[]} ولا ")
     append("تُقبل إجابة بلا تصحيح. سيُتحقق تحققاً صارماً ")
@@ -208,6 +210,11 @@ fun crow19935CrowMessage(repo: String, failedRepairs: Int,
     append(failedRepairs).append(" إصلاحات فاشلة. ")
     append("أسطر الخطأ فقط:\n")
     append(crow19935ErrorLinesOnly(log))
+    append("\nرابط المستودع: ")
+    append(crow19948RepoUrl(repo))
+    append(" — وأرسلت لك الملفات المعنية كاملة وسبب ")
+    append("الفشل، وإذا المستودع خاص فالملفات نفسها ")
+    append("كاملة عندك الآن.")
     if (remaining.isNotEmpty()) {
         append("\nالمتبقي المجهول: ")
         append(remaining.joinToString("، ") {
