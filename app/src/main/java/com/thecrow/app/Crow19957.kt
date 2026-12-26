@@ -456,8 +456,8 @@ fun crow19957Refusal(activeName: String,
 /** Tools allowed inside a connector session: the live
  *  browser surface for every session, plus the active
  *  connector's native tools only (github_* in GitHub,
- *  gmail_* in Gmail, calendar_* in Calendar; social/web
- *  connectors work through connector + browser_*/real_*).
+ *  gmail tools in Gmail, calendar tools in Calendar; social
+ *  connectors work through connector and browser tools).
  *  App-build tools stay blocked in every session. Pure. */
 fun crow19957ToolAllowed(tool: String,
                          activeId: String): Boolean {

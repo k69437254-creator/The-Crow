@@ -205,7 +205,7 @@ fun crow19948LoadRejected(store: CrowStore,
                     }
                 } catch (e: Throwable) { }
             }
-        byFingerprint.values.takeLast(60).toMutableList()
+        byFingerprint.values.toList().takeLast(60).toMutableList()
     }
 } catch (e: Throwable) { mutableListOf() }
 
