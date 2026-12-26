@@ -67,6 +67,11 @@ fun crow149MayResume(text: String, recent: String = "",
     if (crow19923IsNegationOrCancel(text)) return false
     if (crow144ProgressQuestion(text)) return false
     if (crow144ExplicitExecuteOrder(text, recent)) return true
+    // 1.99.70 (آرام: يفهم الأوامر كلها وينفذ كلشي):
+    // one explicit-order gate for busy/idle/stopped —
+    // «طلع لك الحساب ترا اختاره» / «لازم تنتظر» resume
+    // and execute, never direct talk.
+    if (crow19970IsExplicitOrder(text)) return true
     // 1.96: an app order is a NEW explicit order — a stale stop
     // latch (e.g. «طفيه» meant for the VPN) never swallows it
     // into clarifying questions (آرام's dreams-app screenshot).
@@ -125,6 +130,7 @@ fun crow149DirectAnswer(text: String, recent: String = "",
     if (t.isBlank() || t.length > 220) return false
     if (crow141IsStopRequest(text)) return false
     if (crow144ProgressQuestion(text)) return false
+    if (crow19970IsExplicitOrder(text)) return false
     if (crow149MayResume(text, recent)) return false
     if (extractUrl(text) != null) return false
     // Needs live/current info or real search — not direct.
