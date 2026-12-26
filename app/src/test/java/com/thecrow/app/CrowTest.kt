@@ -5788,4 +5788,25 @@ class CrowTest {
         assertTrue(crow19950PromptNote()
             .contains("الهدف الأصلي المثبت"))
     }
+
+    @Test fun crow19951Batch() {
+        assertTrue(CROW19951_BATCH)
+        assertTrue(crow19951IsWorkQuestion("وين وصلت؟"))
+        assertTrue(crow19951IsWorkQuestion(
+            "شنو فكرة التطبيق؟"))
+        assertFalse(crow19951IsWorkQuestion(
+            "ابني تطبيق مفكرة فخمة"))
+        // Invented idea unrelated to pinned goal blocked.
+        assertTrue(crow19951WorkClaimIssue(
+            "فكرة التطبيق هي CrowDesign تصميم ذكي",
+            "ابني تطبيق مفكرة احترافية وفخمة",
+            emptyList()) != null)
+        // Answer tied to the goal passes.
+        assertTrue(crow19951WorkClaimIssue(
+            "فكرة التطبيق هي مفكرة احترافية وفخمة",
+            "ابني تطبيق مفكرة احترافية وفخمة",
+            listOf("tool-result")) == null)
+        assertTrue(crow19951PromptNote()
+            .contains("ممنوع هلوسة"))
+    }
 }
