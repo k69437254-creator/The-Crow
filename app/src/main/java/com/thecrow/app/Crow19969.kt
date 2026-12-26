@@ -100,8 +100,9 @@ fun crow19969CanonicalApp(app: String,
  *  sequence instead of blocking. Pure. */
 fun crow19969OwnMistakenDraft(draft: String,
                               pending: String): Boolean {
-    val d = crow136Normalize(draft)
-    val p = crow136Normalize(pending)
+    val handle = Regex("@[A-Za-z0-9_]+[،,:]?")
+    val d = crow136Normalize(draft.replace(handle, " "))
+    val p = crow136Normalize(pending.replace(handle, " "))
     if (d.isBlank() || p.isBlank()) return false
     return d == p || d.contains(p) || p.contains(d)
 }
