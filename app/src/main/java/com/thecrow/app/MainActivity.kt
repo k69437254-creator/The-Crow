@@ -2165,6 +2165,7 @@ fun CrowApp() {
                         }
                     }
                     }
+                    }
                     // 1.99.64 (آرام live): composer anchored
                     // to the BOTTOM of the chat box itself,
                     // outside the header/messages column, so
@@ -2482,7 +2483,6 @@ fun CrowApp() {
           }
         }
     }
-}
 }
 
 @Composable
