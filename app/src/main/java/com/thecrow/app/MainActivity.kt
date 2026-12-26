@@ -1112,6 +1112,33 @@ fun CrowApp() {
                 messages.add(Msg("crow", deterministicBusy))
                 persist(); return
             }
+            // 1.99.70 (آرام: لازم يفهم الأوامر كلها
+            // وينفذ كلشي أرسله له): an explicit order /
+            // correction while busy EXECUTES, joining the
+            // running task — never side-talk claiming
+            // completion («لازم تنتظر 30 ثانية» was
+            // answered «انتظرت» with nothing executed).
+            if (crow19970IsExplicitOrder(text)) {
+                Crow149Epoch.bump()
+                workJob?.cancel(); workJob = null
+                busy = false; activities.clear()
+                val original1970 = store.openTaskText
+                    .trim()
+                val combined1970 =
+                    if (original1970.isNotBlank() &&
+                        original1970 != text)
+                        "تصحيح/أمر إضافي من آرام أثناء " +
+                            "الشغل نفّذه الآن: " + text +
+                            "\nالمهمة الأصلية: " +
+                            original1970
+                    else text
+                scope.launch {
+                    kotlinx.coroutines.delay(300)
+                    input = combined1970
+                    send(internalSystem = true)
+                }
+                return
+            }
             scope.launch {
                 val answer = try {
                     withContext(Dispatchers.IO) { agent.sideChat(
@@ -1420,7 +1447,8 @@ fun CrowApp() {
                 // 1.43: actual work ended — close the live window
                 // the agent opened (Aram's own window / playing
                 // media stays). «اغلقه» still latches until new work.
-                crow143WorkEnded(CrowPlayback.playing.value)
+                crow143WorkEnded(CrowPlayback.playing.value,
+                    Crow19957Session.isActive())
                 if (!CrowPresence.popupOpen.value) splitOpen = false
                 store.pendingTask = ""
                 // Task registry closes ONLY when a result/failure was

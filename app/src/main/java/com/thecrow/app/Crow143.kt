@@ -147,14 +147,22 @@ fun crow143ShowForTool(name: String, args: JSONObject): Boolean {
  *  A window Aram opened himself, or media still playing for him,
  *  stays. Pure decision + effect separated for tests. */
 fun crow143ShouldAutoClose(openedByAgentUse: Boolean,
-                           mediaPlaying: Boolean): Boolean =
-    openedByAgentUse && !mediaPlaying
+                           mediaPlaying: Boolean,
+                           connectorSessionActive: Boolean =
+                               false): Boolean =
+    // 1.99.70 (آرام: يبقى عارض التلغرام ما يغلقه):
+    // inside a connector session the app stays
+    // displayed after a turn ends.
+    openedByAgentUse && !mediaPlaying &&
+        !connectorSessionActive
 
-fun crow143WorkEnded(mediaPlaying: Boolean) {
+fun crow143WorkEnded(mediaPlaying: Boolean,
+                     connectorSessionActive: Boolean =
+                         false) {
     CrowPresence.liveLabel.value = ""
     CrowPresence.liveSurface.value = ""
     if (crow143ShouldAutoClose(CrowPresence.openedByAgentUse,
-            mediaPlaying))
+            mediaPlaying, connectorSessionActive))
         CrowPresence.closeAuto()
 }
 

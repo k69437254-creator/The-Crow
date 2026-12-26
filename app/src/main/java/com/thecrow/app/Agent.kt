@@ -712,7 +712,7 @@ ${crow145PromptNote()}
 ${crow147PromptNote()}
 ${crow149PromptNote()}
 ${crow151PromptNote()}
-${crow159PromptNote()}${crow160PromptNote()}${crow161PromptNote()}${crow162PromptNote()}${crow186PromptNote()}${crow187PromptNote()}${crow196PromptNote()}${crow197PromptNote()}${crow198PromptNote()}${crow199PromptNote()}${crow1992PromptNote()}${crow1993PromptNote()}${crow19915PromptNote()}${crow19921PromptNote()}${crow19926PromptNote()}${crow19917PromptNote()}${crow1994PromptNote()}${crow1995PromptNote()}${crow1996PromptNote()}${crow192PromptNote()}${crow163PromptNote()}${crow19923PromptNote()}${crow19928PromptNote()}${crow19930PromptNote()}${crow19934PromptNote()}${crow19935PromptNote()}${crow19938PromptNote()}${crow19939PromptNote()}${crow19940PromptNote()}${crow19941PromptNote()}${crow19946PromptNote()}${crow19948PromptNote()}${crow19949PromptNote()}${crow19950PromptNote()}${crow19951PromptNote()}${crow19953PromptNote()}${crow19954PromptNote()}${crow19955PromptNote()}${crow19957PromptNote()}${crow19958PromptNote()}${crow19960PromptNote()}${crow19962PromptNote()}${crow19963PromptNote()}${crow19964PromptNote()}${crow19966PromptNote()}${crow19969PromptNote()}
+${crow159PromptNote()}${crow160PromptNote()}${crow161PromptNote()}${crow162PromptNote()}${crow186PromptNote()}${crow187PromptNote()}${crow196PromptNote()}${crow197PromptNote()}${crow198PromptNote()}${crow199PromptNote()}${crow1992PromptNote()}${crow1993PromptNote()}${crow19915PromptNote()}${crow19921PromptNote()}${crow19926PromptNote()}${crow19917PromptNote()}${crow1994PromptNote()}${crow1995PromptNote()}${crow1996PromptNote()}${crow192PromptNote()}${crow163PromptNote()}${crow19923PromptNote()}${crow19928PromptNote()}${crow19930PromptNote()}${crow19934PromptNote()}${crow19935PromptNote()}${crow19938PromptNote()}${crow19939PromptNote()}${crow19940PromptNote()}${crow19941PromptNote()}${crow19946PromptNote()}${crow19948PromptNote()}${crow19949PromptNote()}${crow19950PromptNote()}${crow19951PromptNote()}${crow19953PromptNote()}${crow19954PromptNote()}${crow19955PromptNote()}${crow19957PromptNote()}${crow19958PromptNote()}${crow19960PromptNote()}${crow19962PromptNote()}${crow19963PromptNote()}${crow19964PromptNote()}${crow19966PromptNote()}${crow19969PromptNote()}${crow19970PromptNote()}
 قاعدة السكرين والمطابقة: إن طلب آرام سكريناً من مكان مسمّى (مستودع/موقع/تطبيق/صفحة، مثل «سكرين من مستودع فريدا في غيتهوب») افتح ذلك المكان نفسه أولاً بمتصفحك، تحقق من عنوان الصفحة ورابطها أنه المكان المطلوب فعلاً، ثم التقط screenshot target=browser وأرسله. ممنوع إرسال سكرين محادثتنا أو نتيجة سابقة بدل طلبه، وممنوع ادعاء الإغلاق/الإرسال/أي فعل قبل تنفيذه والتحقق من حالته فعلياً. عمّم: نفّذ الطلب نفسه، تحقق النتيجة مقابله قبل الإرسال، وإن اختلفت صحّح بنفسك.
 تطبيقات سطح مكتبك: الأساسية (Home/File Manager/Code Editor/Terminal/Web Browser/Tor Browser/VPN Client/MCP/Phone/Trash) زائد تطبيقات الموصلات المربوطة فعلاً فقط (Gmail/Telegram/Instagram/Facebook/YouTube/GitHub وغيرها تظهر بسطح المكتب حين تُربط من Connectors، مرة واحدة بلا تكرار، ولا تظهر غير المربوطة)، ومراقبة البناء تظهر صفحته الحقيقية بالنافذة الحية، و12 بقائمة Applications (Code Lab وSecurity Center وProject Dashboard وDatabase Explorer وMedia Studio وNotes & Docs وTask Scheduler وNetwork Tools وPassword Vault وAutomation Studio وLearning Center وScreenshot Manager) و6 تطبيقات ذكاء 1.27 (Self Verify وSkill Lab وKnowledge Graph وAgenda وEncrypted Backup وResource Manager)، وكلها تعمل فعلياً. تثبيت تطبيق جديد على سطح مكتبك بـinstall_desktop_app بموافقة آرام وتحقق بصمة فيظهر أيقونة ويعمل. فتح الكمبيوتر يفتح على سطح المكتب نفسه دائماً.
 """.trimIndent()
@@ -772,7 +772,14 @@ class CrowAgent(private val store: CrowStore) {
             "\nممنوع ادعاء مراسلة DeepSeek أو راعي الغراب أو " +
             "أخذ إصلاحهما أو تطبيقه دون سجل الاستشارة أعلاه.\n" +
             "إن كانت رسالته إضافة أو تعليمة جديدة أكّد باختصار " +
-            "إنها انضمت للمهمة الجارية وأنت مستمر. دون أدوات."))
+            "إنها انضمت للمهمة الجارية وأنت مستمر. دون أدوات. " +
+            // 1.99.70: side-talk must never claim an
+            // execution («انتظرت/اخترته/نفذت») — explicit
+            // orders execute through the order gate, and
+            // this path has no tools to execute with.
+            "ممنوع نهائياً ادعاء أنك انتظرت أو اخترت أو " +
+            "نفذت أمره بهذا الرد الجانبي؛ الأوامر الصريحة " +
+            "تنفذ ببوابة الأوامر لا بهذا الكلام."))
         msgs.put(JSONObject().put("role", "user").put("content", text))
         val body = JSONObject().put("model", store.azureModel)
             .put("messages", msgs).put("tool_choice", "none")
@@ -1179,18 +1186,36 @@ class CrowAgent(private val store: CrowStore) {
         // Telegram; never narrated instead of sent.
         val anySocial = attachment == null &&
             crow19963MessagingIntent(userText)
+        // 1.99.70 (آرام: لازم يفهم الأوامر كلها وينفذ
+        // كلشي): his correction about the visible
+        // account/result («طلع لك الحساب ترا اختاره»,
+        // «لازم تنتظر 30 ثانية») EXECUTES the saved
+        // social messaging — wait in search, choose the
+        // correct name, enter, message, stay displayed —
+        // never answered as talk with a claimed wait.
+        val savedSocial1970 =
+            crow136SavedSocialPerson(store)
+        val socialCorrection = attachment == null &&
+            crow19970IsSocialCorrection(userText) &&
+            (Crow19957Session.isActive() ||
+                savedSocial1970.first.isNotBlank())
         if (attachment == null &&
             (crow140SocialIntent(userText) ||
-                inSessionSocial || anySocial) &&
+                inSessionSocial || anySocial ||
+                socialCorrection) &&
             !crow141StopLatched(store)) {
             onEvent("waiting-model")
             val args = JSONObject()
                 .put("platform",
-                    if (inSessionSocial)
+                    if (inSessionSocial ||
+                        (socialCorrection &&
+                            Crow19957Session.isActive()))
                         Crow19957Session.activeName.value
-                    else crow19964PlatformFor(userText))
+                    else crow19964PlatformFor(userText)
+                        .ifBlank { savedSocial1970.second })
                 .put("person",
-                    crow19966PersonFrom(userText))
+                    crow19966PersonFrom(userText)
+                        .ifBlank { savedSocial1970.first })
                 // 1.99.63: goal is آرام's own words only;
                 // internal loop instructions live in the
                 // loop itself and never leak to chat.

@@ -6517,4 +6517,67 @@ class CrowTest {
         assertTrue(crow19969PromptNote()
             .contains("خانة البحث"))
     }
+
+    @Test fun crow19970Batch() {
+        // آرام live: search "ro_gy", result appeared as
+        // display name "Aram / last seen recently" under
+        // Chats and Contacts; Crow never chose it, said
+        // no writing box, sent 0.
+        assertTrue(crow19970ResultScore(
+            "Aram last seen recently", "ro_gy",
+            "contacts") > 0)
+        assertTrue(crow19970ResultScore(
+            "Aram", "ro_gy", "chats") > 0)
+        assertEquals(100, crow19970ResultScore(
+            "Aram @ro_gy", "ro_gy", "global"))
+        // Global Search channels with another handle
+        // are never the person.
+        assertEquals(-1, crow19970ResultScore(
+            "OB/GYN End rotation @GynObsUOB94, " +
+                "654 subscribers", "ro_gy", "global"))
+        assertEquals(-1, crow19970ResultScore(
+            "Gym League @GymLeagueRBLX, 288 subscribers",
+            "ro_gy", "global"))
+        assertEquals(-1, crow19970ResultScore(
+            "Chats and Contacts", "ro_gy", "contacts"))
+        assertEquals(-1, crow19970ResultScore(
+            "Chats", "ro_gy", "chats"))
+        assertEquals(-1, crow19970ResultScore(
+            "Show More", "ro_gy", "global"))
+        // Name search still matches by name.
+        assertTrue(crow19970ResultScore(
+            "أحمد last seen recently", "أحمد",
+            "contacts") > 0)
+        // His corrections are orders to execute.
+        assertTrue(crow19970IsSocialCorrection(
+            "طلع لك الحساب ترا اختاره"))
+        assertTrue(crow19970IsSocialCorrection(
+            "لازم تنتظر 30 ثانية"))
+        assertTrue(crow19970IsSocialCorrection(
+            "ابقى عارض التلغرام ما تغلقه"))
+        assertTrue(crow19970IsExplicitOrder(
+            "لازم تنتظر 30 ثانية"))
+        assertTrue(crow19970IsExplicitOrder(
+            "طلع لك الحساب ترا اختاره"))
+        assertTrue(crow19970IsExplicitOrder(
+            "قم بمراسلة ro_gy"))
+        assertTrue(crow19970IsExplicitOrder(
+            "افتح تطبيق تلجرام"))
+        // Questions and ordinary talk are not orders.
+        assertFalse(crow19970IsExplicitOrder(
+            "ليش ما تنفذ الاوامر؟"))
+        assertFalse(crow19970IsExplicitOrder(
+            "شنو هي الاوامر الي اگدر اخليك تنفذها؟"))
+        assertFalse(crow19970IsExplicitOrder("مرحبا"))
+        assertFalse(crow19970IsExplicitOrder("تمام"))
+        assertFalse(crow19970IsSocialCorrection(
+            "ليش ما اخترته؟"))
+        assertTrue(crow19970PromptNote()
+            .contains("خانة البحث"))
+        // Telegram stays displayed in its session.
+        assertFalse(crow143ShouldAutoClose(
+            true, false, true))
+        assertTrue(crow143ShouldAutoClose(
+            true, false, false))
+    }
 }

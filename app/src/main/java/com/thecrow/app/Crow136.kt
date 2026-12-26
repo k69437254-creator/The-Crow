@@ -421,6 +421,15 @@ fun crow136MarkStopped(store: CrowStore, reason: String) {
     store.clearCheckpoint()
 }
 
+/** 1.99.70: saved social person/platform, so آرام's
+ *  correction («طلع لك الحساب ترا اختاره») resumes
+ *  messaging THAT person instead of talk. */
+fun crow136SavedSocialPerson(store: CrowStore):
+        Pair<String, String> {
+    val s = crow136LoadSession(store) ?: return "" to ""
+    return s.person to s.platform
+}
+
 private fun crow136LoadSession(store: CrowStore): Crow136Session? =
     crow136LoadSessionFile(crow136SessionFile(store))
 
@@ -841,6 +850,19 @@ private suspend fun crow136WaitReply(store: CrowStore,
                 "finish")
             return Crow136Wait("deadline", lastReply, crow136Snapshot())
         CrowTaskState.lastProgressAt = now
+        // 1.99.70 (آرام: يبقى عارض التلغرام ما يغلقه
+        // وينتظر جواب الشخص ويجاوبه): keep the app
+        // displayed the whole wait; show() respects
+        // آرام's own hide/close and the stop latch.
+        if (s.person.isNotBlank() ||
+            crow140IsSocialHost(s.host)) {
+            val active1970 =
+                Crow19957Session.activeId.value
+            CrowPresence.show(
+                if (active1970.isNotBlank())
+                    "connector:$active1970" else "browser",
+                byAgentUse = true)
+        }
         // Visible executing state the whole wait, never «متصل»
         // while the loop is polling the other model's reply.
         CrowTaskState.header.value =
@@ -1137,7 +1159,7 @@ suspend fun crow136Tool(store: CrowStore, name: String,
         // retrying the sequence inside its send attempts.
         if (s.person.isNotBlank() &&
             crow140IsSocialHost(s.host)) {
-            val opened = crow19969OpenPersonChat(store,
+            val opened = crow19970OpenPersonChat(store,
                 s.person, s.pendingText)
             if (opened.startsWith("blocked:")) {
                 s.phase = "blocked"
@@ -1186,6 +1208,30 @@ suspend fun crow136Tool(store: CrowStore, name: String,
                 "توقفت المحادثة الطويلة عند عائق حقيقي: ${s.reason}. " +
                 "الصفحة معروضة لك بتحكمك اللمسي لتكمله بنفسك دون " +
                 "تجاوز مني؛ بعدها قل «استمر» وأكمل من الجلسة المحفوظة.")
+        }
+        // 1.99.70 (آرام live: result appeared, Crow said
+        // no writing box, sent 0): a social person with
+        // no composer yet is NOT blocked — wait in the
+        // search box, choose the correct name, enter his
+        // account. Telegram stays displayed.
+        if (!snap.hasComposer && s.phase != "waiting_reply" &&
+            s.person.isNotBlank() &&
+            crow140IsSocialHost(s.host)) {
+            val reopened = crow19970OpenPersonChat(store,
+                s.person, s.pendingText)
+            if (reopened.startsWith("blocked:")) {
+                s.phase = "blocked"
+                s.reason = reopened.removePrefix("blocked:")
+                crow136SaveSession(store, s)
+                CrowBrowser.userControl.value = true
+                return crow136Summary(s,
+                    "توقفت عند عائق حقيقي: ${s.reason}. " +
+                    "الصفحة معروضة لك بتحكمك اللمسي " +
+                    "لإكماله بنفسك دون تجاوز مني؛ بعدها " +
+                    "أكمل مراسلة ${s.person} من الجلسة " +
+                    "المحفوظة.")
+            }
+            snap = crow136Snapshot()
         }
         if (!snap.hasComposer && s.phase != "waiting_reply") {
             s.phase = "blocked"
@@ -1447,7 +1493,7 @@ suspend fun crow136Tool(store: CrowStore, name: String,
                             // blocked «استمر» return.
                             if (s.person.isNotBlank() &&
                                 crow140IsSocialHost(s.host))
-                                crow19969OpenPersonChat(store,
+                                crow19970OpenPersonChat(store,
                                     s.person, s.pendingText)
                             snap = crow136Snapshot()
                         }
@@ -1547,6 +1593,15 @@ suspend fun crow136Tool(store: CrowStore, name: String,
                                 "الإرسال أو يوقفك آرام")
                         delay(waitSec * 1000)
                         if (!snap.hasComposer &&
+                            s.person.isNotBlank() &&
+                            crow140IsSocialHost(s.host)) {
+                            // 1.99.70: keep Telegram
+                            // displayed, never close/reload
+                            // it — wait in search, choose
+                            // the correct name, enter again.
+                            crow19970OpenPersonChat(store,
+                                s.person, s.pendingText)
+                        } else if (!snap.hasComposer &&
                             s.url.isNotBlank()) {
                             CrowBrowser.open(store.appContext,
                                 s.url)
