@@ -78,14 +78,20 @@ import java.util.Locale
 object CrowDesktopState {
     val openApp = mutableStateOf("")
     val showNonce = mutableStateOf(0)
-    fun show(app: String) { openApp.value = app; showNonce.value++
+    fun show(app: String) {
+        // 1.99.69: canonical connector identity at the
+        // one door every window opens through.
+        val canon = crow19969CanonicalApp(app,
+            Crow19957Session.activeId.value)
+        openApp.value = canon; showNonce.value++
         // 1.98: Using Computer badge while the desktop is in use.
         LiveWork.computerActive.value = true
-        if (app == "terminal") LiveWork.linuxActive.value = true }
+        if (canon == "terminal") LiveWork.linuxActive.value = true }
 }
 
 data class DesktopApp(val id: String, val label: String, val icon: ImageVector,
-                      val tint: Color)
+                      val tint: Color,
+                      val connectorId: String? = null)
 
 val DESKTOP_APPS = listOf(
     DesktopApp("home", "Home", Icons.Filled.Home, Color(0xFFD8DCE6)),
@@ -160,12 +166,14 @@ fun crowDesktopConnectorApps(store: CrowStore):
                 else -> Icons.Filled.Language to
                     Color(0xFF7FC8E8)
             }
-            // Native surfaces keep their ids; every other
-            // connector opens its real home in the browser.
-            val id = if (c.id in setOf("gmail", "telegram",
-                    "instagram", "facebook", "youtube"))
-                c.id else "connector:" + c.id
-            DesktopApp(id, c.name, icon, tint)
+            // 1.99.69: ONE canonical identity for every
+            // connector (connector:<id>) in catalog,
+            // window, taskbar and live surface, carrying
+            // its real official logo — never a bare id
+            // that misses the catalog and falls back to a
+            // browser globe under a Telegram title.
+            DesktopApp(crow19969ConnectorAppId(c.id),
+                c.name, icon, tint, connectorId = c.id)
         }
 
 /** Full desktop catalog: core + intelligence apps +
@@ -337,8 +345,10 @@ fun CrowDesktopScreen(store: CrowStore, back: () -> Unit,
             app = ""; CrowDesktopState.openApp.value = ""
             return
         }
-        windows = crow144Open(windows, id)
-        app = id; CrowDesktopState.openApp.value = id
+        val canon = crow19969CanonicalApp(id,
+            Crow19957Session.activeId.value)
+        windows = crow144Open(windows, canon)
+        app = canon; CrowDesktopState.openApp.value = canon
         startOpen = false
     }
     fun syncFocused() {
@@ -355,7 +365,8 @@ fun CrowDesktopScreen(store: CrowStore, back: () -> Unit,
         // In «حاسوبي» never hijack an app Aram himself is using.
         val surface = LiveWork.activeSurface.value
         if (LiveWork.working.value && surface.isNotBlank() &&
-            (popupOnly || app in listOf("", "terminal", "browser")) &&
+            (popupOnly || app in listOf("", "terminal", "browser") ||
+                app.startsWith("connector:")) &&
             app != surface) open(surface)
     }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -503,7 +514,11 @@ fun CrowDesktopScreen(store: CrowStore, back: () -> Unit,
                                 w.appId.removePrefix("tool:")
                                     .removePrefix("web:"),
                                 Icons.Filled.Language,
-                                Color(0xFFB9C4D6))
+                                Color(0xFFB9C4D6),
+                                connectorId = w.appId
+                                    .removePrefix("connector:")
+                                    .takeIf { w.appId
+                                        .startsWith("connector:") })
                         val d = d0.copy(label =
                             crow19962WindowTitle(w.appId,
                                 CrowBrowser.url.value)
@@ -609,7 +624,15 @@ private fun DesktopAppContent(store: CrowStore, app: String,
         app.startsWith("connector:") -> {
             val c = crow19954Connector(
                 app.removePrefix("connector:"))
-            if (c != null)
+            if (c != null && c.id == "gmail")
+                DesktopGmail(store) { open("browser") }
+            else if (c != null && c.id == "youtube")
+                DesktopSocialApp(store,
+                    crow173YouTubeUrl(
+                        CrowYouTubeState.videoId.value,
+                        CrowYouTubeState.query.value),
+                    envId = "youtube")
+            else if (c != null)
                 DesktopSocialApp(store,
                     if (crow19954IsConnected(store, c))
                         c.homeUrl else c.loginUrl,

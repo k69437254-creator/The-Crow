@@ -287,7 +287,9 @@ fun Crow144Tile(d: DesktopApp, tile: androidx.compose.ui.unit.Dp,
             .background(Brush.verticalGradient(listOf(
                 Color.White.copy(alpha = 0.34f),
                 Color.White.copy(alpha = 0.02f)))))
-        Icon(d.icon, d.label, tint = Color.White,
+        val conn = d.connectorId?.let { crow19954Connector(it) }
+        if (conn != null) Crow19954Logo(conn, glyph)
+        else Icon(d.icon, d.label, tint = Color.White,
             modifier = Modifier.size(glyph))
     }
 }
@@ -380,7 +382,11 @@ fun Crow144Taskbar(windows: List<Crow144Window>,
             crow144Taskbar(windows).forEach { w ->
                 val d = catalog.firstOrNull { it.id == w.appId }
                     ?: DesktopApp(w.appId, w.appId,
-                        Icons.Filled.Language, Color(0xFFB9C4D6))
+                        Icons.Filled.Language, Color(0xFFB9C4D6),
+                        connectorId = w.appId
+                            .removePrefix("connector:")
+                            .takeIf { w.appId
+                                .startsWith("connector:") })
                 val active = w.appId == focused && !w.minimized
                 Column(horizontalAlignment =
                     Alignment.CenterHorizontally,

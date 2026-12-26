@@ -6469,4 +6469,51 @@ class CrowTest {
         assertTrue(explicitComputerRequest(
             "افتح تلجرام"))
     }
+
+    @Test fun crow19969Batch() {
+        // آرام live: «راسل @Ro_gy» — intro written into
+        // Telegram SEARCH, 0 sent. Search is never composer.
+        assertEquals("search", crow19969FieldKind(
+            "search", "Search", "", "searchbox", "", false))
+        assertEquals("search", crow19969FieldKind(
+            "text", "بحث", "", "", "chat-search", false))
+        assertEquals("search", crow19969FieldKind(
+            "text", "Search chats", "", "", "", false))
+        assertEquals("message", crow19969FieldKind(
+            "text", "Message", "", "", "", false))
+        assertEquals("message", crow19969FieldKind(
+            "", "اكتب رسالة", "", "", "", true))
+        assertEquals("message", crow19969FieldKind(
+            "", "", "", "", "input-message", true))
+        assertEquals("password", crow19969FieldKind(
+            "password", "", "", "", "", false))
+        // Search box gets ONLY the @user or name.
+        assertEquals("Ro_gy", crow19969SearchQuery("@Ro_gy"))
+        assertEquals("أحمد", crow19969SearchQuery(" أحمد "))
+        // Own mistaken draft is cleared by Crow himself.
+        assertTrue(crow19969OwnMistakenDraft(
+            "مرحباً @ro_gy، أنا الغراب، وكيل آرام أويال. " +
+                "كيف حالك اليوم؟",
+            "مرحباً، أنا الغراب، وكيل آرام أويال. " +
+                "كيف حالك اليوم؟"))
+        assertFalse(crow19969OwnMistakenDraft(
+            "مسودة آرام نفسه", "مرحباً، أنا الغراب"))
+        // One canonical connector identity everywhere.
+        assertEquals("connector:telegram",
+            crow19969ConnectorAppId("telegram"))
+        assertEquals("connector:telegram",
+            crow19969CanonicalApp("telegram", ""))
+        assertEquals("connector:telegram",
+            crow19969CanonicalApp("browser", "telegram"))
+        assertEquals("browser",
+            crow19969CanonicalApp("browser", ""))
+        assertEquals("connector:github",
+            crow19969CanonicalApp("connector:github",
+                "telegram"))
+        for (c in CROW19954_CONNECTORS)
+            assertEquals("connector:" + c.id,
+                crow19969CanonicalApp(c.id, ""))
+        assertTrue(crow19969PromptNote()
+            .contains("خانة البحث"))
+    }
 }

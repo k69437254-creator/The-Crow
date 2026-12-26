@@ -390,6 +390,8 @@ private class Crow136Session {
     var repeatedCount: Int = 0
     var sentHost: String = ""
     var satisfaction: Int = 0
+    var person: String = ""   // 1.99.69 social person @user/name
+    var platform: String = "" // 1.99.69 social platform
     var durationSec: Long = 0      // 1.51 timed budget, 0 = untimed
     var deadlineAt: Long = 0       // 1.51 real deadline epoch ms
     val exchanges = mutableListOf<Pair<String, String>>() // crow|other
@@ -455,6 +457,8 @@ private fun crow136LoadSessionFile(f: File): Crow136Session? {
         s.satisfaction = o.optInt("satisfaction")
         s.durationSec = o.optLong("durationSec")
         s.deadlineAt = o.optLong("deadlineAt")
+        s.person = o.optString("person")
+        s.platform = o.optString("platform")
         val ex = o.optJSONArray("exchanges") ?: JSONArray()
         for (i in 0 until ex.length()) {
             val e = ex.optJSONObject(i) ?: continue
@@ -486,6 +490,8 @@ private fun crow136SaveSession(store: CrowStore, s: Crow136Session) {
             .put("satisfaction", s.satisfaction)
             .put("durationSec", s.durationSec)
             .put("deadlineAt", s.deadlineAt)
+            .put("person", s.person.take(120))
+            .put("platform", s.platform.take(80))
             .put("exchanges", JSONArray(s.exchanges.takeLast(24).map {
                 JSONObject().put("role", it.first)
                     .put("text", redactSecrets(it.second).take(6000)) }))
@@ -555,11 +561,30 @@ function label(e){return ((e.innerText||e.value||'')+' '+
   (e.getAttribute('title')||'')+' '+
   (e.getAttribute('data-testid')||'')).trim()
   .replace(/\s+/g,' ').slice(0,120);}
+function kind136(e){
+  var t=(e.type||'').toLowerCase();
+  var hay=((e.getAttribute('placeholder')||'')+' '+
+    (e.getAttribute('aria-label')||'')+' '+
+    (e.getAttribute('role')||'')+' '+(e.id||'')+' '+
+    ((e.className&&e.className.baseVal!==undefined?
+      e.className.baseVal:e.className)||'')).toLowerCase();
+  if(t==='password')return 'password';
+  if(t==='search'||e.getAttribute('role')==='searchbox'||
+     /search|بحث|ابحث|find people|find a chat|search chats/.test(hay))
+    return 'search';
+  if(/message|رسالة|اكتب رسالة|write a message|type a message|send a message|reply|comment|تعليق/.test(hay))
+    return 'message';
+  if(e.isContentEditable)return 'message';
+  return 'other';}
 var comp=null,best=0;
 [].slice.call(document.querySelectorAll(
   'textarea,[contenteditable="true"],input[type="text"],input:not([type])'))
  .forEach(function(e){if(!vis(e)||e.type==='password')return;
-   var r=e.getBoundingClientRect();var score=r.width*r.height+
+   // 1.99.69: search box is never the message composer.
+   if(kind136(e)==='search')return;
+   var r=e.getBoundingClientRect();
+   var score=(kind136(e)==='message'?1000000:0)+
+     r.width*r.height+
      (r.bottom>window.innerHeight*0.5?100000:0);
    if(score>best){best=score;comp=e;}});
 var gen=false,genLabel='';
@@ -1069,6 +1094,12 @@ suspend fun crow136Tool(store: CrowStore, name: String,
             "step")
     }
     s.host = CrowBrowser.hostOf(s.url)
+    // 1.99.69: social person/platform ride the session so
+    // آرام's search-then-open sequence runs before sending.
+    a.optString("person").trim().takeIf { it.isNotBlank() }
+        ?.let { s.person = it }
+    a.optString("platform").trim().takeIf { it.isNotBlank() }
+        ?.let { s.platform = it }
     CrowPresence.show("browser", byAgentUse = true)
     crow136SaveSession(store, s)
 
@@ -1082,6 +1113,30 @@ suspend fun crow136Tool(store: CrowStore, name: String,
             LiveWork.log("يفتح صفحة النموذج الآخر", s.url, "browser")
             CrowBrowser.open(store.appContext, s.url)
             delay(2500)
+        }
+        // 1.99.69 (آرام's exact sequence): messaging a
+        // person — search box gets ONLY the @user/name,
+        // his account is opened from the matching result,
+        // the real chat composer is verified. The message
+        // is never typed into search. Still searching is
+        // not a return to آرام: the loop below keeps
+        // retrying the sequence inside its send attempts.
+        if (s.person.isNotBlank() &&
+            crow140IsSocialHost(s.host)) {
+            val opened = crow19969OpenPersonChat(store,
+                s.person, s.pendingText)
+            if (opened.startsWith("blocked:")) {
+                s.phase = "blocked"
+                s.reason = opened.removePrefix("blocked:")
+                crow136SaveSession(store, s)
+                CrowBrowser.userControl.value = true
+                return crow136Summary(s,
+                    "توقفت عند عائق حقيقي: ${s.reason}. " +
+                    "الصفحة معروضة لك بتحكمك اللمسي " +
+                    "لإكماله بنفسك دون تجاوز مني؛ بعدها " +
+                    "أكمل مراسلة ${s.person} من الجلسة " +
+                    "المحفوظة.")
+            }
         }
         var snap = crow136Snapshot()
         // Continuing a thread already open on the page with no saved
@@ -1365,9 +1420,25 @@ suspend fun crow136Tool(store: CrowStore, name: String,
                         val pendingNorm =
                             crow136Normalize(s.pendingText)
                         if (draft.isNotBlank() &&
+                            crow19969OwnMistakenDraft(draft,
+                                s.pendingText) &&
+                            draftNorm != pendingNorm) {
+                            // 1.99.69: Crow's own mistaken
+                            // text — clear it himself and
+                            // redo آرام's sequence, never a
+                            // blocked «استمر» return.
+                            if (s.person.isNotBlank() &&
+                                crow140IsSocialHost(s.host))
+                                crow19969OpenPersonChat(store,
+                                    s.person, s.pendingText)
+                            snap = crow136Snapshot()
+                        }
+                        if (draft.isNotBlank() &&
                             draftNorm != pendingNorm &&
                             !pendingNorm.startsWith(draftNorm) &&
-                            !draftNorm.startsWith(pendingNorm)) {
+                            !draftNorm.startsWith(pendingNorm) &&
+                            !crow19969OwnMistakenDraft(draft,
+                                s.pendingText)) {
                             s.phase = "blocked"
                             s.reason = "نص موجود أصلاً بخانة " +
                                 "كتابة ${s.host}"

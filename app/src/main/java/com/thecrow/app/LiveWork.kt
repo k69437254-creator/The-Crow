@@ -142,7 +142,8 @@ object LiveWork {
                 if (Crow19957Session.isActive())
                     "Using " + Crow19957Session.activeName.value
                 else "Using Computer" }
-        activeSurface.value = "browser"
+        activeSurface.value = crow19969CanonicalApp(
+            "browser", Crow19957Session.activeId.value)
         // onPageStarted + onPageFinished fire for the same URL: update the
         // live address every time, but log the step only once per address.
         val same = browserUrl.value == url &&

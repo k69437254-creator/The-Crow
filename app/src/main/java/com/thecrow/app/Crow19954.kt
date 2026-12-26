@@ -595,12 +595,18 @@ fun Crow19954DetailSheet(c: Crow19954Connector,
 /** Real official logo image; unique emoji medallion
  *  fallback while loading or offline. Logos belong to
  *  their owners. */
+private val crow19969LogoCache =
+    java.util.concurrent.ConcurrentHashMap<String,
+        android.graphics.Bitmap>()
+
 @Composable
-fun Crow19954Logo(c: Crow19954Connector) {
+fun Crow19954Logo(c: Crow19954Connector,
+                  size: androidx.compose.ui.unit.Dp = 40.dp) {
     var bitmap by remember(c.id) {
-        mutableStateOf<android.graphics.Bitmap?>(null) }
+        mutableStateOf(crow19969LogoCache[c.id]) }
     androidx.compose.runtime.LaunchedEffect(c.id) {
-        bitmap = kotlinx.coroutines.withContext(
+        if (bitmap == null) bitmap =
+            kotlinx.coroutines.withContext(
             kotlinx.coroutines.Dispatchers.IO) {
             try {
                 val conn = java.net.URL(crow19954LogoUrl(c))
@@ -608,9 +614,11 @@ fun Crow19954Logo(c: Crow19954Connector) {
                     as java.net.HttpURLConnection
                 conn.connectTimeout = 8000
                 conn.readTimeout = 8000
-                conn.inputStream.use {
+                if (conn.responseCode !in 200..299) null
+                else conn.inputStream.use {
                     android.graphics.BitmapFactory
                         .decodeStream(it) }
+                    ?.also { crow19969LogoCache[c.id] = it }
             } catch (e: Throwable) { null }
         }
     }
@@ -619,13 +627,14 @@ fun Crow19954Logo(c: Crow19954Connector) {
         androidx.compose.foundation.Image(
             bitmap = bmp.asImageBitmap(),
             contentDescription = c.name,
-            modifier = Modifier.width(40.dp).height(40.dp)
-                .clip(RoundedCornerShape(10.dp)))
-    else Box(Modifier.width(40.dp).height(40.dp)
-        .clip(RoundedCornerShape(10.dp))
+            modifier = Modifier.width(size).height(size)
+                .clip(RoundedCornerShape(size * 0.25f)))
+    else Box(Modifier.width(size).height(size)
+        .clip(RoundedCornerShape(size * 0.25f))
         .background(Color(0xFF2A0E18))
         .border(1.dp, Blood.copy(alpha = 0.6f),
-            RoundedCornerShape(10.dp)),
+            RoundedCornerShape(size * 0.25f)),
         contentAlignment = Alignment.Center) {
-        Text(c.emoji, fontSize = 22.sp) }
+        Text(c.emoji,
+            fontSize = (size.value * 0.55f).sp) }
 }

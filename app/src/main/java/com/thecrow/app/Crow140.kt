@@ -566,6 +566,8 @@ private suspend fun crow140Social(store: CrowStore,
         .put("goal", fullGoal)
         .put("url", url)
         .put("first_message", first)
+        .put("person", person)
+        .put("platform", platform)
         .put("resume", "true")) ?: "تعذّرت المحادثة."
 }
 

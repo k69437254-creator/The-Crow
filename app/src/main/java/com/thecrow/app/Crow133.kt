@@ -169,20 +169,46 @@ function crow133Editable(e){return !!e&&(e.tagName==='TEXTAREA'||
   e.isContentEditable||(e.tagName==='INPUT'&&
   /text|search|email|tel|url|number|password/
     .test((e.type||'text').toLowerCase())));}
+function crow133FieldKind(e){
+  var t=(e.type||'').toLowerCase();
+  var hay=((e.getAttribute('placeholder')||'')+' '+
+    (e.getAttribute('aria-label')||'')+' '+
+    (e.getAttribute('role')||'')+' '+(e.id||'')+' '+
+    crow133Cls(e)).toLowerCase();
+  if(t==='password')return 'password';
+  if(t==='search'||e.getAttribute('role')==='searchbox'||
+     /search|بحث|ابحث|find people|find a chat|search chats/.test(hay))
+    return 'search';
+  if(/message|رسالة|اكتب رسالة|write a message|type a message|send a message|reply|comment|تعليق/.test(hay))
+    return 'message';
+  if(e.isContentEditable)return 'message';
+  return 'other';}
 function crow133Pick(sel){
   if(sel){var e=document.querySelector(sel);
     return crow133Visible(e)&&!e.disabled&&!e.readOnly?e:null;}
+  // 1.99.69 (آرام live): a search box is NEVER the
+  // message composer. With the chat not yet open the
+  // search box was the biggest visible input, so the
+  // whole intro message was typed into Telegram search.
   var ae=document.activeElement;
   if(crow133Editable(ae)&&crow133Visible(ae)&&!ae.disabled&&
-      !ae.readOnly)return ae;
+      !ae.readOnly&&crow133FieldKind(ae)!=='search'&&
+      crow133FieldKind(ae)!=='password')return ae;
   var cands=[].slice.call(document.querySelectorAll(
     'textarea,[contenteditable="true"],[contenteditable=""],' +
-    'input[type=text],input[type=search],input:not([type])'))
+    'input[type=text],input:not([type])'))
     .filter(function(e){return crow133Visible(e)&&!e.disabled&&
-      !e.readOnly;});
+      !e.readOnly&&crow133FieldKind(e)!=='search'&&
+      crow133FieldKind(e)!=='password';});
   cands.sort(function(a,b){
     var ra=a.getBoundingClientRect(),rb=b.getBoundingClientRect();
-    return (rb.width*rb.height)-(ra.width*ra.height);});
+    var sa=(crow133FieldKind(a)==='message'?1000000:0)+
+      ra.width*ra.height+
+      (ra.bottom>window.innerHeight*0.5?100000:0);
+    var sb=(crow133FieldKind(b)==='message'?1000000:0)+
+      rb.width*rb.height+
+      (rb.bottom>window.innerHeight*0.5?100000:0);
+    return sb-sa;});
   return cands[0]||null;}
 function crow133Field(){var e=window.__crow133Field;
   if(e&&e.isConnected&&crow133Visible(e))return e;

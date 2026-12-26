@@ -83,8 +83,14 @@ object CrowPresence {
         if (!byAgentUse) {
             suppressAgentShow = false; hiddenByBadge = false }
         if (app.isNotBlank()) {
-            popupApp.value = app
-            CrowDesktopState.show(app)
+            // 1.99.69: "browser" inside a connector
+            // session IS that connector — title and icon
+            // from one identity, never a browser globe
+            // under a Telegram title.
+            val canon = crow19969CanonicalApp(app,
+                Crow19957Session.activeId.value)
+            popupApp.value = canon
+            CrowDesktopState.show(canon)
         }
         if (byAgentUse && hiddenByBadge) return
         openedByAgentUse = byAgentUse
@@ -105,8 +111,10 @@ object CrowPresence {
         hiddenByBadge = false
         suppressAgentShow = false
         if (app.isNotBlank()) {
-            popupApp.value = app
-            CrowDesktopState.show(app)
+            val canon = crow19969CanonicalApp(app,
+                Crow19957Session.activeId.value)
+            popupApp.value = canon
+            CrowDesktopState.show(canon)
         }
         openedByAgentUse = false
         popupOpen.value = true
