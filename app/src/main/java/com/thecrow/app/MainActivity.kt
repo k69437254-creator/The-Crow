@@ -554,10 +554,11 @@ fun CrowApp() {
         // reopen what Aram stopped. Popup closes, header idle.
         crow141LatchStop(store, "أوقف آرام المهمة بنفسه")
         Crow154Inbox.clear()
-        // 1.99.23: the pinned plan bar dies with the stop.
-        for (i in messages.indices)
-            if (messages[i].pinned)
-                messages[i] = messages[i].copy(pinned = false)
+        // 1.99.23/65: plan bar AND plan bubbles die with
+        // the stop; connector session ends, window closes.
+        messages.removeAll { it.kind == "plan196" || it.pinned }
+        crow19957Exit(store, silent = true)
+        splitOpen = false
         // 1.47: stop parks the tracked plan stopped too — it
         // never auto-resumes behind آرام's back.
         crow147LoadPlan(store)?.let {
@@ -727,7 +728,8 @@ fun CrowApp() {
                 CrowPresence.show("browser", byAgentUse = true)
                 CrowPresence.liveLabel.value =
                     crow157Isolate("Using GitHub")
-                splitOpen = true
+                // 1.99.65: no live window over the chat on
+                // auto-connect; Using GitHub badge tap opens it.
                 scope.launch { CrowBrowser.open(ctx, gh.homeUrl) }
                 messages.add(Msg("crow",
                     "شغّلت موصّل " + crow157Isolate("GitHub") +
@@ -750,6 +752,12 @@ fun CrowApp() {
         // send() — before credentials, close, stop latch,
         // progress, busy side-chat and app-order routing —
         // so leaving a session can never be swallowed.
+        if (!internalSystem && text.isNotEmpty() &&
+                crow141IsStopRequest(text)) {
+            input = ""; awaitingConnectorChoice = false
+            addUser(userMsg(text)); persist()
+            stopWork(); return
+        }
         if (!internalSystem && att == null &&
                 text.isNotEmpty() &&
                 crow19963ExitIntent(text)) {
@@ -991,7 +999,8 @@ fun CrowApp() {
             CrowPresence.show("browser", byAgentUse = false)
             CrowPresence.liveLabel.value = crow157Isolate(
                 "Using " + Crow19957Session.activeName.value)
-            splitOpen = true
+            // 1.99.65: window opens on badge tap / explicit
+            // show only, never over every chat turn.
         }
         // 1.54: Aram messages Crow WHILE he works — answered at
         // once from his actual live state, task never stopped or
@@ -1019,10 +1028,8 @@ fun CrowApp() {
                         uBusy.appName),
                     generation = System.currentTimeMillis())
                 store.plan196 = planBusy
-                for (i in messages.indices)
-                    if (messages[i].pinned)
-                        messages[i] =
-                            messages[i].copy(pinned = false)
+                messages.removeAll {
+                    it.kind == "plan196" || it.pinned }
                 messages.add(Msg("crow",
                     crow196PlanText(planBusy),
                     kind = "plan196", pinned = true,
@@ -1034,6 +1041,20 @@ fun CrowApp() {
                 autoConnectGithubForBuild()
                 scope.launch {
                     kotlinx.coroutines.delay(400)
+                    input = text
+                    send(internalSystem = true)
+                }
+                return
+            }
+            // 1.99.65: a messaging order while busy EXECUTES
+            // (cancels the running job and runs the social
+            // loop), never answered as side-talk.
+            if (crow19963MessagingIntent(text)) {
+                Crow149Epoch.bump()
+                workJob?.cancel(); workJob = null
+                busy = false; activities.clear()
+                scope.launch {
+                    kotlinx.coroutines.delay(300)
                     input = text
                     send(internalSystem = true)
                 }
@@ -1239,9 +1260,8 @@ fun CrowApp() {
                     u196.appName),
                 generation = System.currentTimeMillis())
             store.plan196 = plan196
-            for (i in messages.indices)
-                if (messages[i].pinned)
-                    messages[i] = messages[i].copy(pinned = false)
+            messages.removeAll {
+                it.kind == "plan196" || it.pinned }
             messages.add(Msg("crow", crow196PlanText(plan196),
                 kind = "plan196", pinned = true,
                 planId = plan196.id))

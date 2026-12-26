@@ -6372,5 +6372,11 @@ class CrowTest {
         assertFalse(crow19964MayDeliverZip(false, true))
         assertTrue(crow19964MayDeliverZip(false, false))
         assertTrue(crow19964PromptNote().contains("ZIP"))
+        assertEquals("Instagram",
+            crow19964PlatformFor("راسل فلان انستغرام"))
+        assertEquals("WhatsApp",
+            crow19964PlatformFor("دزله واتساب"))
+        assertEquals("Telegram",
+            crow19964PlatformFor("راسل @ro_gy"))
     }
 }

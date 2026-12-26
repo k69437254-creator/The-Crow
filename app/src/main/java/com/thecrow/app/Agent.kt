@@ -1168,16 +1168,22 @@ class CrowAgent(private val store: CrowStore) {
         val inSessionSocial = attachment == null &&
             Crow19957Session.isActive() &&
             crow19963MessagingIntent(userText)
+        // 1.99.65: a messaging order executes in ANY
+        // connector, in or out of a session — platform
+        // from the session, else named in the order, else
+        // Telegram; never narrated instead of sent.
+        val anySocial = attachment == null &&
+            crow19963MessagingIntent(userText)
         if (attachment == null &&
             (crow140SocialIntent(userText) ||
-                inSessionSocial) &&
+                inSessionSocial || anySocial) &&
             !crow141StopLatched(store)) {
             onEvent("waiting-model")
             val args = JSONObject()
                 .put("platform",
                     if (inSessionSocial)
                         Crow19957Session.activeName.value
-                    else userText)
+                    else crow19964PlatformFor(userText))
                 .put("person",
                     crow19962PersonHandle(userText))
                 // 1.99.63: goal is آرام's own words only;

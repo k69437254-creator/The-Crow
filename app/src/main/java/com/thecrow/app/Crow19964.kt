@@ -70,3 +70,23 @@ fun crow19964PromptNote(): String =
     "ZIP بدل APK وممنوع «بانتظار ربط GitHub» وهو موصّل، " +
     "وخطة قديمة لا تحكم على طلب جديد. ترتيب المراحل " +
     "المتبقية صحيح 1 ثم 2 ثم 3 لا معكوساً.\n"
+
+/** Platform named in a messaging order, any connector;
+ *  Telegram when none is named. Pure. */
+fun crow19964PlatformFor(text: String): String {
+    val t = text.lowercase()
+    return when {
+        listOf("انستغرام", "انستقرام", "instagram", "insta")
+            .any { it in t } -> "Instagram"
+        listOf("فيسبوك", "facebook", "فيس").any { it in t } ->
+            "Facebook"
+        listOf("واتساب", "whatsapp", "واتس").any { it in t } ->
+            "WhatsApp"
+        listOf("تيكتوك", "tiktok").any { it in t } -> "TikTok"
+        listOf("ديسكورد", "discord").any { it in t } -> "Discord"
+        listOf("غيتهوب", "github").any { it in t } -> "GitHub"
+        listOf("يوتيوب", "youtube").any { it in t } -> "YouTube"
+        listOf("اكس", "تويتر", "twitter").any { it in t } -> "X"
+        else -> "Telegram"
+    }
+}
