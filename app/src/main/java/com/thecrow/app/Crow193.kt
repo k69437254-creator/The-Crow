@@ -75,7 +75,7 @@ const val CROW193_BATCH = true
 /** Short luxurious English settings names (items 15+16). */
 val CROW193_SETTINGS_TITLES = listOf(
     "Identity", "Crow Mind", "Crow Power", "Vision", "GitHub Link", "Consent",
-    "Agent Phone", "Crow Mail", "Social Tokens", "Device Files",
+    "Agent Phone", "Crow Mail", "موصلات التطبيقات", "Device Files",
     "Model Keys", "Media Key", "Local Log", "Crow Skills")
 
 fun crow193HeroSection(title: String): Boolean =
@@ -92,7 +92,7 @@ fun crow193IconKind(title: String, emoji: String = ""): String =
         title == "Consent" || emoji.contains("🛡") -> "consent"
         title == "Agent Phone" || emoji.contains("📱") -> "phone"
         title == "Crow Mail" || emoji.contains("✉") -> "mail"
-        title == "Social Tokens" || emoji.contains("🔗") -> "social"
+        title == "موصلات التطبيقات" || emoji.contains("🔗") -> "social"
         title == "Device Files" || emoji.contains("📁") -> "files"
         title == "Model Keys" || emoji.contains("🔑") -> "api"
         title == "Media Key" || emoji.contains("🎨") -> "media"

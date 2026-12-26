@@ -3724,7 +3724,7 @@ class CrowTest {
         // Items 15+16: short luxurious English settings names.
         assertEquals(listOf("Identity", "Crow Mind", "Crow Power",
             "Vision", "GitHub Link", "Consent", "Agent Phone", "Crow Mail",
-            "Social Tokens", "Device Files", "Model Keys",
+            "موصلات التطبيقات", "Device Files", "Model Keys",
             "Media Key", "Local Log", "Crow Skills"),
             CROW193_SETTINGS_TITLES)
         // Items 1-11+18: آرام's chosen picture per slot.
@@ -3734,7 +3734,7 @@ class CrowTest {
         assertEquals("consent", crow193IconKind("Consent"))
         assertEquals("phone", crow193IconKind("Agent Phone"))
         assertEquals("mail", crow193IconKind("Crow Mail"))
-        assertEquals("social", crow193IconKind("Social Tokens"))
+        assertEquals("social", crow193IconKind("موصلات التطبيقات"))
         assertEquals("files", crow193IconKind("Device Files"))
         assertEquals("api", crow193IconKind("Model Keys"))
         assertEquals("media", crow193IconKind("Media Key"))
@@ -5934,7 +5934,7 @@ class CrowTest {
         for (id in listOf("github", "browser", "gmail",
                 "google_calendar", "instagram", "outlook",
                 "google_workspace", "meta_ads", "youtube",
-                "telegram", "facebook", "x"))
+                "telegram", "facebook", "x", "whatsapp"))
             assertTrue(id, id in ids)
         // Every connector points at its official https page.
         assertTrue(CROW19954_CONNECTORS.all {

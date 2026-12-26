@@ -17,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -87,7 +88,11 @@ val CROW19954_CONNECTORS = listOf(
         "web_session"),
     Crow19954Connector("x", "X", "𝕏",
         "حسابك في جلسة رسمية محفوظة — تصفح ونشر بموافقتك",
-        "https://x.com", "https://x.com", "web_session"))
+        "https://x.com", "https://x.com", "web_session"),
+    Crow19954Connector("whatsapp", "WhatsApp", "💬",
+        "محادثاتك في جلسة ويب رسمية محفوظة — إرسال بموافقتك",
+        "https://web.whatsapp.com", "https://web.whatsapp.com",
+        "web_session"))
 
 fun crow19954Connector(id: String): Crow19954Connector? =
     CROW19954_CONNECTORS.firstOrNull {
@@ -116,8 +121,22 @@ fun crow19954HasSession(c: Crow19954Connector): Boolean =
 
 fun crow19954MarkConnected(store: CrowStore,
         c: Crow19954Connector) {
-    if (c.kind == "web_session")
+    if (c.kind == "web_session") {
+        // Permanent: flush the session cookies to disk now so
+        // the connection survives app restarts/updates.
+        try { CookieManager.getInstance().flush() }
+        catch (e: Throwable) { }
         store.secrets.put("connector_${c.id}_connected", "1")
+    }
+}
+
+/** Official site icon (real logo) for a connector, loaded
+ *  from the service's own favicon; no ownership claimed. */
+fun crow19954LogoUrl(c: Crow19954Connector): String {
+    val domain = c.homeUrl.removePrefix("https://")
+        .substringBefore("/")
+    return "https://www.google.com/s2/favicons?domain=" +
+        domain + "&sz=128"
 }
 
 fun crow19954Disconnect(store: CrowStore,
@@ -155,7 +174,12 @@ fun crow19954PromptNote(): String =
     "وفك ربط لكل موصّل. حد صادق: أول تسجيل دخول لا " +
     "يُلغى — لا خدمة تسمح لك تسجل دخولك كآرام دونه، " +
     "وكابتشا/2FA يعرض عليه دون تجاوز. لا تشتغل داخل " +
-    "موصّل غير مربوط ولا تدّعِ ربطاً بلا جلسة/توكن حقيقي."
+    "موصّل غير مربوط ولا تدّعِ ربطاً بلا جلسة/توكن حقيقي. " +
+    "إن أمرك آرام من المحادثة باستعمال تطبيق معين افتح " +
+    "موصّله المربوط ونفّذ ما يريد بالضبط بحذافيره داخل " +
+    "حسابه الذي ربطه، بأدوات المتصفح الحقيقية، وأكّد " +
+    "النتيجة بدليل من الصفحة نفسها. الربط دائم وآمن: " +
+    "الجلسة محفوظة ومفرّغة للقرص والتوكن مشفر وباقٍ."
 
 /** Manus-style connectors section: tap, sign in yourself
  *  once officially, agent works inside. */
@@ -164,15 +188,24 @@ fun Crow19954ConnectorsSection(store: CrowStore,
         onOpen: (String) -> Unit,
         onNote: (String) -> Unit) {
     var refresh by remember { mutableStateOf(0) }
-    Crow162SettingsSection("🔌", "Connectors",
-        "موصّلات جاهزة: اختر واحداً واضغطه وسجّل دخولك بنفسك مرة واحدة رسمياً، وبعدها الوكيل شغال طبيعي داخله. التوكن والجلسة مشفران ولا يظهران ولا يُلصقان يدوياً. أول تسجيل دخول لا يُلغى — هذا حد كل الخدمات.") {
+    // 1.99.54: replaces the old Social Tokens slot entirely,
+    // keeping its 🔗 icon and professional section design.
+    Crow162SettingsSection("🔗", "موصلات التطبيقات",
+        "كل تطبيقاتك هنا بأسمائها وصورها الحقيقية: اختر تطبيقاً واضغطه وسجّل دخولك بنفسك مرة واحدة رسمياً، وبعدها الوكيل يستعمله بشكل حقيقي وتام وينفذ أوامرك من المحادثة بحذافيرها. الربط دائم وآمن، الجلسة والتوكن مشفران وباقيان ولا يظهران. أول تسجيل دخول رسمي بيدك، ولا تجاوز CAPTCHA/2FA.") {
         // refresh read so state changes recompose the list
         @Suppress("UNUSED_EXPRESSION") refresh
         CROW19954_CONNECTORS.forEach { c ->
             val connected = crow19954IsConnected(store, c)
-            Crow195LuxuryPanel(c.emoji + " " + c.name,
+            Crow195LuxuryPanel(c.name,
                 if (connected) "مربوط ✓" else "غير مربوط",
                 connected) {
+                Row(Modifier.fillMaxWidth()) {
+                    Crow19954Logo(c)
+                    Spacer(Modifier.width(10.dp))
+                    Text(c.name, color = Bone, fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold)
+                }
+                Spacer(Modifier.height(6.dp))
                 Text(c.description, color = Dim,
                     fontSize = 12.sp, lineHeight = 18.sp)
                 Spacer(Modifier.height(10.dp))
@@ -237,4 +270,35 @@ fun Crow19954ConnectorsSection(store: CrowStore,
             color = Dim, fontSize = 12.sp, lineHeight = 18.sp,
             modifier = Modifier.padding(top = 4.dp))
     }
+}
+
+/** Real official logo image; emoji medallion fallback while
+ *  loading or offline. Logos belong to their owners. */
+@Composable
+fun Crow19954Logo(c: Crow19954Connector) {
+    var bitmap by remember(c.id) {
+        mutableStateOf<android.graphics.Bitmap?>(null) }
+    androidx.compose.runtime.LaunchedEffect(c.id) {
+        bitmap = kotlinx.coroutines.withContext(
+            kotlinx.coroutines.Dispatchers.IO) {
+            try {
+                val conn = java.net.URL(crow19954LogoUrl(c))
+                    .openConnection()
+                    as java.net.HttpURLConnection
+                conn.connectTimeout = 8000
+                conn.readTimeout = 8000
+                conn.inputStream.use {
+                    android.graphics.BitmapFactory
+                        .decodeStream(it) }
+            } catch (e: Throwable) { null }
+        }
+    }
+    val bmp = bitmap
+    if (bmp != null)
+        androidx.compose.foundation.Image(
+            bitmap = bmp.asImageBitmap(),
+            contentDescription = c.name,
+            modifier = Modifier.width(40.dp).height(40.dp))
+    else
+        Text(c.emoji, fontSize = 30.sp)
 }

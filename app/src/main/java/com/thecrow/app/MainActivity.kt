@@ -3006,9 +3006,6 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit,
         }
         Crow193InlineNote(notes193["vision"].orEmpty())
         }
-        Crow19954ConnectorsSection(store, onOpenConnector) {
-            note193("connectors", it) }
-        Crow193InlineNote(notes193["connectors"].orEmpty())
         Crow162SettingsSection("🐙", "GitHub Link",
             crow194SettingsDescription("GitHub Link")) {
         GithubConnectCard(store) { note193("github", it) }
@@ -3104,43 +3101,11 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit,
         }
         Crow193InlineNote(notes193["mail"].orEmpty())
         }
-        Crow162SettingsSection("🔗", "Social Tokens",
-            crow194SettingsDescription("Social Tokens")) {
-        // 1.96 item 5: luxurious Social Tokens card.
-        Crow195LuxuryPanel("رموز منصات التواصل",
-            "مختومة ومشفرة", true) {
-        Text("رموز الوصول الشخصية فقط، تُحفظ مشفرة ولا تظهر مطلقاً، وبها يستخدم الغراب واجهات تيليغرام وX وواتساب بدلاً من التصفح اليدوي. يُترك غير المطلوب فارغاً.",
-            color = Dim, fontSize = 12.sp)
-        var tgToken by remember { mutableStateOf("") }
-        var xBearer by remember { mutableStateOf("") }
-        var xAccess by remember { mutableStateOf("") }
-        var waToken by remember { mutableStateOf("") }
-        var waPhoneId by remember { mutableStateOf(store.secrets.get("whatsapp_phone_id")) }
-        listOf(
-            Triple("Telegram Bot token", tgToken, { v: String -> tgToken = v }),
-            Triple("X Bearer token", xBearer, { v: String -> xBearer = v }),
-            Triple("X Access token", xAccess, { v: String -> xAccess = v }),
-            Triple("WhatsApp token", waToken, { v: String -> waToken = v })
-        ).forEach { (label, value, set) ->
-            OutlinedTextField(value, set, Modifier.fillMaxWidth(),
-                label = { Text(label + " (فارغ للإبقاء)") }, singleLine = true,
-                visualTransformation = PasswordVisualTransformation())
-        }
-        OutlinedTextField(waPhoneId, { waPhoneId = it }, Modifier.fillMaxWidth(),
-            label = { Text("WhatsApp Phone Number ID") }, singleLine = true)
-        Button(onClick = {
-            if (tgToken.isNotBlank()) store.secrets.put("telegram_bot_token", tgToken.trim())
-            if (xBearer.isNotBlank()) store.secrets.put("x_bearer_token", xBearer.trim())
-            if (xAccess.isNotBlank()) store.secrets.put("x_access_token", xAccess.trim())
-            if (waToken.isNotBlank()) store.secrets.put("whatsapp_token", waToken.trim())
-            if (waPhoneId.isNotBlank()) store.secrets.put("whatsapp_phone_id", waPhoneId.trim())
-            tgToken = ""; xBearer = ""; xAccess = ""; waToken = ""
-            note193("social", "حُفظت رموز التواصل مشفرة ✓")
-        }, colors = ButtonDefaults.buttonColors(containerColor = Blood),
-            modifier = Modifier.padding(top = 8.dp)) { Text("حفظ الرموز") }
-        }
-        Crow193InlineNote(notes193["social"].orEmpty())
-        }
+        // 1.99.54: old Social Tokens slot replaced entirely
+        // by app connectors, same 🔗 icon + section design.
+        Crow19954ConnectorsSection(store, onOpenConnector) {
+            note193("connectors", it) }
+        Crow193InlineNote(notes193["connectors"].orEmpty())
         Crow162SettingsSection("📁", "Device Files",
             crow194SettingsDescription("Device Files")) {
         // 1.96 item 5: luxurious Device Files card.
