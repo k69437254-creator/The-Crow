@@ -400,6 +400,7 @@ fun CrowApp() {
     var unpinnedPlanId1995 by remember {
         mutableStateOf(store.plan196UnpinnedId) }
     LaunchedEffect(Unit) {
+        crow19957Restore(store)
         Crow196PlanBridge.listener = { plan, newly ->
             CrowBackground.scope.launch(Dispatchers.Main) {
                 val i = messages.indexOfFirst {
@@ -750,6 +751,48 @@ fun CrowApp() {
             }
             messages.add(Msg("crow", where)); persist()
             return
+        }
+        // 1.99.57: connector session commands — explicit
+        // use/exit only, mere mention does nothing; outside
+        // requests refused until session ends.
+        if (att == null && text.isNotEmpty() &&
+                crow19957ExitOrder(text)) {
+            input = ""
+            addUser(userMsg(text)); persist()
+            messages.add(Msg("crow", crow19957Exit(store)))
+            persist(); return
+        }
+        if (att == null && text.isNotEmpty()) {
+            val useConn = crow19957UseOrder(text)
+            if (useConn != null) {
+                input = ""
+                addUser(userMsg(text)); persist()
+                if (!crow19954IsConnected(store, useConn)) {
+                    messages.add(Msg("crow",
+                        useConn.name + " غير مربوط بعد يا " +
+                        "آرام — اربطه من الإعدادات > موصلات " +
+                        "التطبيقات وسجّل دخولك بنفسك مرة " +
+                        "واحدة، وبعدها أستعمله فوراً."))
+                } else {
+                    val entered = crow19957Enter(store, useConn)
+                    CrowPresence.show("browser",
+                        byAgentUse = true)
+                    splitOpen = true
+                    scope.launch {
+                        CrowBrowser.open(ctx, useConn.homeUrl) }
+                    messages.add(Msg("crow", entered))
+                }
+                persist(); return
+            }
+            if (Crow19957Session.isActive() &&
+                crow19957OutsideRequest(text,
+                    Crow19957Session.activeId.value)) {
+                input = ""
+                addUser(userMsg(text)); persist()
+                messages.add(Msg("crow", crow19957Refusal(
+                    Crow19957Session.activeName.value)))
+                persist(); return
+            }
         }
         // 1.54: Aram messages Crow WHILE he works — answered at
         // once from his actual live state, task never stopped or
@@ -1358,7 +1401,10 @@ fun CrowApp() {
                             // the moment work stops/ends, even
                             // if a surface/session/tunnel state
                             // lingers behind it.
-                            val netLabels = crow1994VisibleBadgeLabels(
+                            val netLabels = (listOf(
+                                Crow19957Session.badge())
+                                .filter { it.isNotBlank() } +
+                                crow1994VisibleBadgeLabels(
                                 crow198BadgeLabels(
                                 TorState.active.value, TorState.status.value,
                                 VpnState.activeCountry.value, VpnState.status.value,
@@ -1369,7 +1415,8 @@ fun CrowApp() {
                                         CrowDesktopState.openApp.value,
                                         LiveWork.linuxActive.value)),
                                 busy || LiveWork.working.value,
-                                LiveWork.stopped.value)
+                                LiveWork.stopped.value))
+                                .distinct()
                             if (netLabels.isNotEmpty()) {
                                 Spacer(Modifier.height(8.dp))
                                 Row(Modifier.fillMaxWidth(),
@@ -1949,6 +1996,8 @@ fun CrowApp() {
                         // camera / photos / videos / files menu, and each
                         // option goes only to its own place.
                         var attachMenu by remember { mutableStateOf(false) }
+                        var connectorMenu by remember {
+                            mutableStateOf(false) }
                         OutlinedTextField(value = input, onValueChange = { input = it },
                             modifier = Modifier.weight(1f).heightIn(min = CROW194_COMPOSER_FIELD_MIN_DP.dp),
                             placeholder = { Text("مراسلة", color = Dim) },
@@ -2003,6 +2052,45 @@ fun CrowApp() {
                                                     attachMenu = false
                                                     filesPicker.launch(
                                                         attachMimeTypes("files"))
+                                                }
+                                                // 1.99.57: + ->
+                                                // connectors, only
+                                                // apps actually
+                                                // linked.
+                                                AttachMenuRow(
+                                                    Icons.Outlined
+                                                        .AttachFile,
+                                                    "الموصلات") {
+                                                    connectorMenu =
+                                                        !connectorMenu
+                                                }
+                                                if (connectorMenu) {
+                                                    val linked =
+                                                        crow19957LinkedConnectors(store)
+                                                    if (linked.isEmpty())
+                                                        Text(
+                                                            "ما عندك تطبيق مربوط بعد — اربط من الإعدادات > موصلات التطبيقات",
+                                                            color = Dim,
+                                                            fontSize = 13.sp,
+                                                            modifier = Modifier.padding(horizontal = 22.dp, vertical = 8.dp))
+                                                    linked.forEach { c ->
+                                                        AttachMenuRow(
+                                                            Icons.Outlined.AttachFile,
+                                                            c.emoji + " " + c.name +
+                                                            if (Crow19957Session.activeId.value == c.id)
+                                                                " • Using" else "") {
+                                                            attachMenu = false
+                                                            connectorMenu = false
+                                                            val entered =
+                                                                crow19957Enter(store, c)
+                                                            CrowPresence.show("browser", byAgentUse = true)
+                                                            splitOpen = true
+                                                            scope.launch {
+                                                                CrowBrowser.open(ctx, c.homeUrl) }
+                                                            messages.add(Msg("crow", entered))
+                                                            persist()
+                                                        }
+                                                    }
                                                 }
                                             }
                                         }

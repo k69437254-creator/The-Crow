@@ -6052,4 +6052,46 @@ class CrowTest {
         assertTrue(crow19955PromptNote()
             .contains("حزمة فريدة"))
     }
+
+    @Test fun crow19957Batch() {
+        assertTrue(CROW19957_BATCH)
+        // Explicit use order only; mention does nothing.
+        assertEquals("instagram",
+            crow19957UseOrder("استعمل تطبيق Instagram")?.id)
+        assertEquals("telegram",
+            crow19957UseOrder("استخدم موصل تيليغرام")?.id)
+        assertEquals("github",
+            crow19957UseOrder("استعمل تطبيق GitHub")?.id)
+        assertTrue(crow19957UseOrder("أحب Instagram") == null)
+        assertTrue(crow19957UseOrder("Instagram") == null)
+        assertTrue(crow19957ExitOrder(
+            "اخرج من تطبيق Instagram"))
+        assertTrue(crow19957ExitOrder("انهي جلسة الموصل"))
+        // Outside requests refused during a session.
+        assertTrue(crow19957OutsideRequest(
+            "ابني تطبيق مفكرة", "instagram"))
+        assertTrue(crow19957OutsideRequest(
+            "استعمل تطبيق Telegram", "instagram"))
+        assertFalse(crow19957OutsideRequest(
+            "انشر منشور جديد بصورة الغروب", "instagram"))
+        assertFalse(crow19957OutsideRequest(
+            "اخرج من تطبيق Instagram", "instagram"))
+        assertTrue(crow19957Refusal("Instagram")
+            .contains("أنهِ جلسة الموصل أولاً"))
+        // One connector only: tools gated to live browser.
+        assertTrue(crow19957ToolAllowed(
+            "browser_click", "instagram"))
+        assertTrue(crow19957ToolAllowed(
+            "connector", "instagram"))
+        assertFalse(crow19957ToolAllowed(
+            "build_android_app", "instagram"))
+        assertFalse(crow19957ToolAllowed(
+            "github_push_one_commit", "github"))
+        assertTrue(crow19957ToolAllowed(
+            "build_android_app", ""))
+        assertTrue(crow19957PromptNote()
+            .contains("Using"))
+        assertTrue(crow19957PromptNote()
+            .contains("GitHub موصّل حقيقي"))
+    }
 }

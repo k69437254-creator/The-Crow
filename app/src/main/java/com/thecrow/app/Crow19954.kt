@@ -44,7 +44,7 @@ data class Crow19954Connector(
 val CROW19954_CONNECTORS = listOf(
     Crow19954Connector("github", "GitHub", "🐙",
         "مستودعاتك وبناؤها — ربط رسمي برمز موافقة، التوكن مشفر ولا يظهر",
-        "https://github.com/login/device",
+        "https://github.com/login",
         "https://github.com", "oauth_device"),
     Crow19954Connector("browser", "My Browser", "🌐",
         "متصفح الغراب نفسه بجلساته المحفوظة — الوكيل يشتغل داخله طبيعي",
@@ -105,7 +105,8 @@ fun crow19954Connector(id: String): Crow19954Connector? =
  *  sign-in flag (set only after a cookie check). Pure-ish. */
 fun crow19954IsConnected(store: CrowStore,
         c: Crow19954Connector): Boolean = when (c.kind) {
-    "oauth_device" -> store.secrets.has("github_token")
+    "oauth_device" -> store.secrets.has("github_token") ||
+        store.secrets.get("connector_github_connected") == "1"
     "browser" -> true
     else -> store.secrets.get("connector_${c.id}_connected") == "1"
 }
@@ -123,7 +124,7 @@ fun crow19954HasSession(c: Crow19954Connector): Boolean =
 
 fun crow19954MarkConnected(store: CrowStore,
         c: Crow19954Connector) {
-    if (c.kind == "web_session") {
+    if (c.kind == "web_session" || c.id == "github") {
         // Permanent: flush the session cookies to disk now so
         // the connection survives app restarts/updates.
         try { CookieManager.getInstance().flush() }
@@ -149,6 +150,7 @@ fun crow19954Disconnect(store: CrowStore,
     store.secrets.put("connector_${c.id}_connected", "")
     if (c.kind == "oauth_device") {
         store.secrets.put("github_token", "")
+        store.secrets.put("connector_github_connected", "")
         store.githubLogin = ""
     }
     return "انفك ربط ${c.name} — الغراب ما يشتغل داخله بعد. " +
@@ -224,10 +226,12 @@ fun Crow19954ConnectorsSection(store: CrowStore,
                         Modifier.weight(1f)) {
                         if (c.kind == "oauth_device" &&
                                 !connected) {
-                            onNote("ربط GitHub الرسمي من بطاقة " +
-                                "GitHub Link بالأسفل: رمز " +
-                                "موافقة واحد، التوكن ينحفظ " +
-                                "مشفراً ولا يظهر ولا يُلصق.")
+                            onNote("سجّل دخولك بنفسك في " +
+                                "GitHub الرسمي داخل متصفح " +
+                                "الغراب ثم ارجع واضغط «تم، " +
+                                "تحقق» — أو اربط برمز موافقة " +
+                                "من بطاقة GitHub Link. التوكن " +
+                                "مشفر ولا يظهر ولا يُلصق.")
                             onOpen(c.loginUrl)
                         } else {
                             onOpen(if (connected) c.homeUrl
@@ -240,7 +244,7 @@ fun Crow19954ConnectorsSection(store: CrowStore,
                         }
                     }
                     if (!connected &&
-                            c.kind == "web_session")
+                            c.kind != "browser")
                         Crow195GhostButton("تم، تحقق",
                             Modifier.weight(1f)) {
                             if (crow19954HasSession(c)) {

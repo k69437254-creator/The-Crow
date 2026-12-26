@@ -712,7 +712,7 @@ ${crow145PromptNote()}
 ${crow147PromptNote()}
 ${crow149PromptNote()}
 ${crow151PromptNote()}
-${crow159PromptNote()}${crow160PromptNote()}${crow161PromptNote()}${crow162PromptNote()}${crow186PromptNote()}${crow187PromptNote()}${crow196PromptNote()}${crow197PromptNote()}${crow198PromptNote()}${crow199PromptNote()}${crow1992PromptNote()}${crow1993PromptNote()}${crow19915PromptNote()}${crow19921PromptNote()}${crow19926PromptNote()}${crow19917PromptNote()}${crow1994PromptNote()}${crow1995PromptNote()}${crow1996PromptNote()}${crow192PromptNote()}${crow163PromptNote()}${crow19923PromptNote()}${crow19928PromptNote()}${crow19930PromptNote()}${crow19934PromptNote()}${crow19935PromptNote()}${crow19938PromptNote()}${crow19939PromptNote()}${crow19940PromptNote()}${crow19941PromptNote()}${crow19946PromptNote()}${crow19948PromptNote()}${crow19949PromptNote()}${crow19950PromptNote()}${crow19951PromptNote()}${crow19953PromptNote()}${crow19954PromptNote()}${crow19955PromptNote()}
+${crow159PromptNote()}${crow160PromptNote()}${crow161PromptNote()}${crow162PromptNote()}${crow186PromptNote()}${crow187PromptNote()}${crow196PromptNote()}${crow197PromptNote()}${crow198PromptNote()}${crow199PromptNote()}${crow1992PromptNote()}${crow1993PromptNote()}${crow19915PromptNote()}${crow19921PromptNote()}${crow19926PromptNote()}${crow19917PromptNote()}${crow1994PromptNote()}${crow1995PromptNote()}${crow1996PromptNote()}${crow192PromptNote()}${crow163PromptNote()}${crow19923PromptNote()}${crow19928PromptNote()}${crow19930PromptNote()}${crow19934PromptNote()}${crow19935PromptNote()}${crow19938PromptNote()}${crow19939PromptNote()}${crow19940PromptNote()}${crow19941PromptNote()}${crow19946PromptNote()}${crow19948PromptNote()}${crow19949PromptNote()}${crow19950PromptNote()}${crow19951PromptNote()}${crow19953PromptNote()}${crow19954PromptNote()}${crow19955PromptNote()}${crow19957PromptNote()}
 قاعدة السكرين والمطابقة: إن طلب آرام سكريناً من مكان مسمّى (مستودع/موقع/تطبيق/صفحة، مثل «سكرين من مستودع فريدا في غيتهوب») افتح ذلك المكان نفسه أولاً بمتصفحك، تحقق من عنوان الصفحة ورابطها أنه المكان المطلوب فعلاً، ثم التقط screenshot target=browser وأرسله. ممنوع إرسال سكرين محادثتنا أو نتيجة سابقة بدل طلبه، وممنوع ادعاء الإغلاق/الإرسال/أي فعل قبل تنفيذه والتحقق من حالته فعلياً. عمّم: نفّذ الطلب نفسه، تحقق النتيجة مقابله قبل الإرسال، وإن اختلفت صحّح بنفسك.
 تطبيقات سطح مكتبك الآن 33 تطبيقاً فعلياً: الأساسية الخمسة عشر (Home/File Manager/Code Editor/Terminal/Web Browser/Tor Browser/VPN Client/Gmail/MCP/Phone/Trash/Telegram/Instagram/Facebook/YouTube) — لا تطبيق GitHub على سطح المكتب: استعمال GitHub وعرضه فقط من خلال متصفح كمبيوترك الحقيقي، ومراقبة البناء تظهر صفحته الحقيقية بالنافذة الحية، و12 بقائمة Applications (Code Lab وSecurity Center وProject Dashboard وDatabase Explorer وMedia Studio وNotes & Docs وTask Scheduler وNetwork Tools وPassword Vault وAutomation Studio وLearning Center وScreenshot Manager) و6 تطبيقات ذكاء 1.27 (Self Verify وSkill Lab وKnowledge Graph وAgenda وEncrypted Backup وResource Manager)، وكلها تعمل فعلياً. تثبيت تطبيق جديد على سطح مكتبك بـinstall_desktop_app بموافقة آرام وتحقق بصمة فيظهر أيقونة ويعمل. فتح الكمبيوتر يفتح على سطح المكتب نفسه دائماً.
 """.trimIndent()
@@ -2027,6 +2027,12 @@ suspend fun execute(name: String, a: JSONObject,
         // tool, whoever the turn text was.
         if (crow141StopLatched(store))
             return "$name: " + crow141StoppedReply()
+        // 1.99.57: connector session = that connector only.
+        if (Crow19957Session.isActive() &&
+            !crow19957ToolAllowed(name,
+                Crow19957Session.activeId.value))
+            return crow19957Refusal(
+                Crow19957Session.activeName.value)
         // 1.99.55: repo lock inside execute for every write
         // tool, not only in the model loop.
         if (name in setOf("github_put_file",
@@ -2692,6 +2698,18 @@ suspend fun execute(name: String, a: JSONObject,
                                 "وبعدها أشتغل داخله طبيعي. " +
                                 "أول تسجيل دخول لا يُلغى."
                             else -> {
+                                // One connector session at a
+                                // time, live on the computer
+                                // screen step by step.
+                                crow19957Enter(store, c)
+                                CrowPresence.show("browser",
+                                    byAgentUse = true)
+                                LiveWork.browser(c.homeUrl)
+                                LiveWork.log(
+                                    "Using " + c.name,
+                                    "أفتح " + c.name +
+                                    " قدامك live وأشتغل داخله",
+                                    "step")
                                 val ok = CrowBrowser.open(
                                     store.appContext, c.homeUrl)
                                 "فتحت موصّل " + c.name +

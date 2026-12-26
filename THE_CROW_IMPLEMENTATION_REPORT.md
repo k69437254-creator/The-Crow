@@ -2224,3 +2224,10 @@ Mail، Instagram، Facebook، Meta Ads Manager، YouTube، Telegram، X.
 ## 1.99.56 — CI repair of 1.99.55 (run 51904296116, 4 test failures)
 
 - How-to question start («شلون اسوي تطبيق متجر؟») is talk even though it contains a creation verb; strictIntent build_apk requires an app noun/apk so «اصنع لي صورة بقرة» is media, not an app; attachment-alone resume kept as the established intentional behavior; unique-package test uses the exact feature string. Literal CI failure evidence: Android run 51904296116 testDebugUnitTest (crow187, crow149, strictIntent, crow19955Batch).
+
+## 1.99.57 — connector session mode
+
+- + menu gains «الموصلات» listing ONLY apps actually linked (not the whole catalog, not My Browser); choosing one enters its session, shows «Using <app>» above, opens it live on the computer screen. One connector at a time — entering another replaces the session.
+- «استعمل تطبيق (الاسم)» enters at once; mere mention of an app name does nothing. «اخرج من تطبيق (الاسم)» ends the session. While a session is active the goal is that connector only: app-creation or unrelated requests are refused with «أنهِ جلسة الموصل أولاً…», and execute() blocks every non-browser tool.
+- GitHub is a real connector in the list (web sign-in session or official device flow, token encrypted never shown/pasted). While the GitHub connector session is primary, the settings-token account is disabled (moved aside encrypted, restored on exit) and work is on the connector account only.
+- Every connector step shows live on the computer screen (real WebView + LiveWork steps), never a static picture. Session survives restart via restore. Tests: crow19957Batch.
