@@ -216,8 +216,13 @@ fun crow19957ArabicAlias(id: String): List<String> = when (id) {
     "meta_ads" -> listOf("اعلانات ميتا", "مدير الاعلانات",
         "ميتا ادز")
     "youtube" -> listOf("يوتيوب")
+    // 1.99.66 root (آرام live + CI): his spelling
+    // «تلجرام» was missing, so «افتح تطبيق تلجرام»
+    // matched no connector at all and fell through to
+    // GitHub/build routing.
     "telegram" -> listOf("تيليغرام", "تلغرام", "تليجرام",
-        "تليغرام")
+        "تليغرام", "تلجرام", "تيليجرام", "تليكرام",
+        "تلكرام")
     "x" -> listOf("تويتر", "اكس")
     "whatsapp" -> listOf("واتساب", "واتس")
     "browser" -> listOf("المتصفح", "متصفحي", "متصفح")
