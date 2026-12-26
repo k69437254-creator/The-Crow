@@ -1191,7 +1191,7 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
     // ready-first step must not silently degrade to a template
     // or a ZIP. Checkpoint and resume when the network returns.
     if (upstream == null && searchTransient194 &&
-        store.secrets.get("github_token").isNotBlank()) {
+        crow19964GithubToken(store).isNotBlank()) {
         store.saveCheckpoint(
             crow194PendingBuildText(appName, feature),
             store.checkpointAttempt + 1)
@@ -1458,8 +1458,28 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
     // then checkpoints and resumes when the network returns —
     // never a ZIP substitute. ZIP is delivered only when
     // GitHub was never linked at all.
-    val github = GitHub { store.secrets.get("github_token") }
-    if (store.secrets.get("github_token").isBlank()) {
+    val github = GitHub { crow19964GithubToken(store) }
+    // 1.99.64 (آرام live): entering the GitHub connector
+    // blanked github_token, so this check read a CONNECTED
+    // build as unlinked, waited for «ربط GitHub» and
+    // delivered a ZIP. Effective token + connector state
+    // decide now; ZIP only when never linked at all.
+    if (crow19964GithubToken(store).isBlank()) {
+        if (crow19964GithubConnected(store)) {
+            // Connected by web session, no API token yet:
+            // honest, no ZIP substitute, no false waiting.
+            Crow196PlanBridge.waiting(store,
+                "GitHub موصّل، بانتظار إكمال تفويض " +
+                    "GitHub Link مرة واحدة لبناء APK",
+                buildToken)
+            return "موصّل GitHub مربوط عندك فعلاً يا آرام، " +
+                "فلن أسلّم ZIP بدل APK ولن أقول بانتظار " +
+                "الربط. البناء الفعلي يحتاج تفويض GitHub " +
+                "Link مرة واحدة من الإعدادات (تسجيلك " +
+                "وموافقتك بيدك)، وبعدها أبني بنفس مستودع " +
+                "هذه الخطة وأسلّم APK. مشروع «$appName» " +
+                "جاهز ومحفوظ عندي حتى يكتمل التفويض."
+        }
         Crow196PlanBridge.waiting(store,
             "بانتظار ربط GitHub لبناء APK فعلياً", buildToken)
         onAttachment(CreatedMedia(zip, "file", ""))
@@ -1656,7 +1676,7 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
     // 1.48 self-repair loop: watch, read the real log on failure,
     // patch ALL causes in one commit, watch again — until green
     // or attempts exhausted. Never ask آرام «أستمر؟».
-    val token = store.secrets.get("github_token")
+    val token = crow19964GithubToken(store)
     var runId = 0L; var conclusion = ""; var attempt = 0
     // 1.99.3 (آرام): repairs actually pushed for THIS task/repo,
     // counted across the fallback too — attempt 2 messages
@@ -2588,7 +2608,7 @@ fun computerInfo(store: CrowStore): String {
  *  without آرام having to ask again. */
 suspend fun githubWatchBuild(store: CrowStore, owner: String, repo: String,
                              maxMinutes: Int = 15): String {
-    val github = GitHub { store.secrets.get("github_token") }
+    val github = GitHub { crow19964GithubToken(store) }
     val deadline = System.currentTimeMillis() + maxMinutes.coerceIn(1, 30) * 60_000L
     var last = ""
     // 1.58: the live window switches from Linux to the computer
@@ -2677,7 +2697,7 @@ fun githubIsDeleteValue(files: JSONObject, path: String): Boolean =
 suspend fun githubPushOneCommit(store: CrowStore, owner: String, repo: String,
                                 branch: String, message: String,
                                 filesJson: String, deletesJson: String = ""): String {
-    val github = GitHub { store.secrets.get("github_token") }
+    val github = GitHub { crow19964GithubToken(store) }
     val files = try { JSONObject(filesJson.ifBlank { "{}" }) } catch (e: Throwable) {
         return "files يجب أن يكون JSON: {\"path\": \"content\", \"path2\": null للحذف}" }
     val deletes = linkedSetOf<String>()
@@ -2775,7 +2795,7 @@ suspend fun githubDeleteFile(store: CrowStore, owner: String, repo: String,
                              branch: String, path: String, message: String): String {
     val clean = githubSafePath(path) ?: return "مسار غير آمن رُفض: $path"
     val ref = branch.ifBlank { "main" }
-    val github = GitHub { store.secrets.get("github_token") }
+    val github = GitHub { crow19964GithubToken(store) }
     val (gc, _) = github.apiRaw("GET", "/repos/$owner/$repo/contents/$clean?ref=$ref")
     if (gc == 404) return "الملف $clean غائب أصلاً في $owner/$repo@$ref — لا حذف يلزم."
     if (gc != 200) return "تعذّر التحقق من $clean قبل الحذف (HTTP $gc)."
@@ -2788,7 +2808,7 @@ suspend fun githubDeleteFile(store: CrowStore, owner: String, repo: String,
 suspend fun githubCleanupEmpty(store: CrowStore, owner: String, repo: String,
                                branch: String, pathsJson: String): String {
     val ref = branch.ifBlank { "main" }
-    val github = GitHub { store.secrets.get("github_token") }
+    val github = GitHub { crow19964GithubToken(store) }
     val wanted = mutableListOf<String>()
     if (pathsJson.isNotBlank()) try {
         val arr = org.json.JSONArray(pathsJson)
@@ -2833,7 +2853,7 @@ suspend fun githubCleanupEmpty(store: CrowStore, owner: String, repo: String,
  *  logs — all secret-redacted. This is the first step of build repair. */
 suspend fun githubActionsLog(store: CrowStore, owner: String, repo: String,
                              runId: Long = 0L): String {
-    val github = GitHub { store.secrets.get("github_token") }
+    val github = GitHub { crow19964GithubToken(store) }
     // 1.58: reading the Actions log shows the real GitHub page
     // in the computer browser, switching from Linux at once.
     crow158ShowGithubBuildPage(store, owner, repo, runId)
@@ -2890,7 +2910,7 @@ suspend fun githubActionsLog(store: CrowStore, owner: String, repo: String,
     }
     // Full logs zip (302 to a signed URL; token only on the API request).
     try {
-        val token = store.secrets.get("github_token")
+        val token = crow19964GithubToken(store)
         val (lc, bytes) = Http.bytesAuth(
             "https://api.github.com/repos/$owner/$repo/actions/runs/$id/logs",
             mapOf("Authorization" to "Bearer $token",
@@ -3060,7 +3080,7 @@ suspend fun buildFromArchive(store: CrowStore, archivePath: String,
     if (kind == "غير معروف" || textFiles.isEmpty())
         return "فككت الأرشيف ($count ملفاً) وفحصته: لا بنية مشروع تطبيق معروفة " +
             "(لا settings.gradle ولا pubspec.yaml ولا package.json). لم أرفع شيئاً؛ أرسل أرشيف مشروع كاملاً."
-    val github = GitHub { store.secrets.get("github_token") }
+    val github = GitHub { crow19964GithubToken(store) }
     val login = github.login()
         ?: return "فككت الأرشيف وفحصته: مشروع $kind فيه $count ملفاً في ${projectRoot.name}/. " +
             "لبنائه اربط GitHub من الإعدادات أولاً، ثم قل «ارفعه واصنع تطبيق» من جديد."

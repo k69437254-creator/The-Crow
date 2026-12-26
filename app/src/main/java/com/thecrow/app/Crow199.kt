@@ -24,14 +24,9 @@ const val CROW199_BATCH = true
 
 /** Remaining stages, unambiguous: count first, then the stage
  *  numbers themselves. Pure. */
-fun crow199RemainingText(left: List<Int>): String = when {
-    left.isEmpty() -> "اكتملت جميع المراحل ✓"
-    left.size == 1 -> "بقيت مرحلة واحدة: ${left[0]}"
-    left.size == 2 ->
-        "بقيت مرحلتان: ${left.joinToString("، ")}"
-    else -> "المراحل المتبقية (${left.size}): " +
-        left.joinToString("، ")
-}
+fun crow199RemainingText(left: List<Int>): String =
+    // 1.99.64: bidi-isolated so RTL never reverses it.
+    crow19964RemainingText(left)
 
 /** Which screen a Using badge opens: the exact surface Crow is
  *  on now for Computer, the badge's own app otherwise. Pure. */

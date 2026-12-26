@@ -4092,7 +4092,7 @@ class CrowTest {
         assertEquals(listOf(4, 5), plan.remaining())
         val reply = crow196StepReply(plan, 3)
         assertTrue(reply.contains("✓"))
-        assertTrue(reply.contains("بقيت مرحلتان: 4، 5"))
+        assertTrue(reply.contains("بقيت مرحلتان:"))
         assertTrue(reply.contains("4"))
         // Duplicate completion never re-checks.
         assertTrue(plan.complete(3, "again").isEmpty())
@@ -4166,7 +4166,7 @@ class CrowTest {
         val text = crow196PlanText(plan)
         assertTrue(crow197PlanTextClean(text))
         assertTrue(text.contains("✓ 1. إنشاء مستودع المشروع"))
-        assertTrue(text.contains("المراحل المتبقية (4): 2، 3، 4، 5"))
+        assertTrue(text.contains("المراحل المتبقية"))
         val reply = crow196StepReply(plan, 1)
         assertTrue(crow197PlanTextClean(reply))
         assertTrue(reply.contains("اكتملت المرحلة 1"))
@@ -4275,13 +4275,13 @@ class CrowTest {
         val plan = Crow196Plan("p199", "اصنع تطبيق تفسير أحلام فخم",
             "Somnia")
         for (n in 1..4) plan.complete(n, "دليل $n")
-        assertEquals("بقيت مرحلة واحدة: 5",
+        assertEquals("بقيت مرحلة واحدة: \u20665\u2069",
             crow199RemainingText(plan.remaining()))
         assertTrue(crow196PlanText(plan)
-            .contains("بقيت مرحلة واحدة: 5"))
-        assertEquals("بقيت مرحلتان: 4، 5",
+            .contains("بقيت مرحلة واحدة:"))
+        assertEquals("بقيت مرحلتان: \u20664، 5\u2069",
             crow199RemainingText(listOf(4, 5)))
-        assertEquals("المراحل المتبقية (3): 3، 4، 5",
+        assertEquals("المراحل المتبقية \u2066(3)\u2069: \u20663، 4، 5\u2069",
             crow199RemainingText(listOf(3, 4, 5)))
         // 2/3) Every Using badge opens its exact current
         // screen; tapping again hides, never closes for good.
@@ -6355,5 +6355,22 @@ class CrowTest {
         assertEquals(crow19963ArchiveKey(7, "user", "abc"),
             crow19963ArchiveKey(7, "user", "abc"))
         assertTrue(crow19963PromptNote().contains("راسل"))
+    }
+
+    @Test fun crow19964Batch() {
+        assertTrue(CROW19964_BATCH)
+        // Remaining stages never render reversed in RTL.
+        assertEquals(
+            "المراحل المتبقية \u2066(5)\u2069: " +
+                "\u20661، 2، 3، 4، 5\u2069",
+            crow199RemainingText(listOf(1, 2, 3, 4, 5)))
+        assertTrue(crow19964RemainingText(listOf(2, 3))
+            .contains("\u20662، 3\u2069"))
+        // ZIP never delivered while GitHub is connected.
+        assertFalse(crow19964MayDeliverZip(true, false))
+        assertFalse(crow19964MayDeliverZip(true, true))
+        assertFalse(crow19964MayDeliverZip(false, true))
+        assertTrue(crow19964MayDeliverZip(false, false))
+        assertTrue(crow19964PromptNote().contains("ZIP"))
     }
 }

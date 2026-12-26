@@ -1918,7 +1918,8 @@ fun CrowApp() {
                         }
                         LazyColumn(state = listState, modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp),
-                            contentPadding = PaddingValues(vertical = 10.dp)) {
+                            contentPadding = PaddingValues(
+                                top = 10.dp, bottom = 118.dp)) {
                             items(messages.size,
                                 key = { i -> messages[i].time
                                     .toString() + ":" + i }) { i ->
@@ -2143,6 +2144,14 @@ fun CrowApp() {
                             }
                         }
                     }
+                    }
+                    // 1.99.64 (آرام live): composer anchored
+                    // to the BOTTOM of the chat box itself,
+                    // outside the header/messages column, so
+                    // no measurement collapse can ride it up
+                    // under Settings / My Computer again.
+                    Column(Modifier.align(Alignment.BottomCenter)
+                        .fillMaxWidth()) {
                     approval?.let { (title, detail) ->
                         ApprovalCard(title, detail,
                             onAllow = {
