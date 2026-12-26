@@ -400,7 +400,18 @@ fun CrowApp() {
     var pendingVpnSite by remember { mutableStateOf("") }
     var vpnPermLauncherRef by remember {
         mutableStateOf<androidx.activity.result.ActivityResultLauncher<Intent>?>(null) }
-    fun persist() { val snapshot = messages.toList(); CrowBackground.scope.launch(Dispatchers.IO) { store.saveChat(snapshot) } }
+    // 1.99.63: coalesce persists — one debounced save of
+    // the latest snapshot, never a full-chat save queued
+    // per call while آرام sends (send hang root).
+    private var persistJob: Job? = null
+    fun persist() {
+        val snapshot = messages.toList()
+        persistJob?.cancel()
+        persistJob = CrowBackground.scope.launch(Dispatchers.IO) {
+            kotlinx.coroutines.delay(250)
+            store.saveChat(snapshot)
+        }
+    }
     // 1.96 pinned work plan (آرام voice spec): each finished
     // step replies to the pinned plan message itself with ✓,
     // its evidence and what remains; the pinned message text
@@ -671,6 +682,10 @@ fun CrowApp() {
     // never show or persist a fake user bubble as if آرام sent it.
     fun send(internalSystem: Boolean = false) {
         val text = input.trim()
+        // 1.99.63: clear the composer at once — routing
+        // checks below never leave آرام staring at his
+        // unsent text (send hang feel).
+        if (text.isNotEmpty()) input = ""
         val atts = pendingAttachments
         val att = atts.firstOrNull()?.first
         val attMime = atts.firstOrNull()?.second ?: ""
@@ -737,7 +752,7 @@ fun CrowApp() {
         // so leaving a session can never be swallowed.
         if (!internalSystem && att == null &&
                 text.isNotEmpty() &&
-                crow19957ExitOrder(text)) {
+                crow19963ExitIntent(text)) {
             input = ""; awaitingConnectorChoice = false
             addUser(userMsg(text)); persist()
             messages.add(Msg("crow", crow19957Exit(store)))
@@ -1508,7 +1523,10 @@ fun CrowApp() {
               .getBottom(LocalDensity.current)
           SideEffect {
               Crow151Keyboard.userKeyboardVisible = imeBottom151 > 0 }
-          Box(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
+          // 1.99.63: adjustResize already resizes for the
+          // keyboard; imePadding subtracted it twice and
+          // collapsed the column (composer rode to top).
+          Box(Modifier.fillMaxSize().systemBarsPadding()) {
             when {
                 loginReq != null -> LoginScreen(store, loginReq!!.first, loginReq!!.second) { done ->
                     loginDeferred?.complete(done); loginReq = null
@@ -1901,7 +1919,11 @@ fun CrowApp() {
                         LazyColumn(state = listState, modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                             contentPadding = PaddingValues(vertical = 10.dp)) {
-                            items(messages) { m -> MessageBubble(m, userName = store.userName,
+                            items(messages.size,
+                                key = { i -> messages[i].time
+                                    .toString() + ":" + i }) { i ->
+                                val m = messages[i]
+                                MessageBubble(m, userName = store.userName,
                                 onOpenLink = { url ->
                                     // Link cards open inside Crow's own
                                     // computer/browser, never external.

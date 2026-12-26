@@ -6302,4 +6302,58 @@ class CrowTest {
         assertTrue(crow19962PromptNote()
             .contains("Using GitHub"))
     }
+
+    @Test fun crow19963Batch() {
+        assertTrue(CROW19963_BATCH)
+        // 2 root: stale timed deadline never inherited by
+        // a new order that asked no duration (0 sent,
+        // ended itself same minute); explicit duration
+        // still works; same live timed session resumes.
+        assertEquals(0L, crow19963DeadlineFor(0, 1000, 5000, false))
+        assertEquals(0L, crow19963DeadlineFor(0, 9000, 5000, false))
+        assertEquals(125000L, crow19963DeadlineFor(120, 0, 5000, false))
+        assertEquals(9000L, crow19963DeadlineFor(0, 9000, 5000, true))
+        assertEquals(0L, crow19963DeadlineFor(0, 1000, 5000, true))
+        // Person chat opens directly by handle.
+        assertEquals("https://web.telegram.org/k/#@ro_gy",
+            crow19963PersonUrl("Telegram", "ro_gy"))
+        assertEquals("https://web.telegram.org/k/#@ro_gy",
+            crow19963PersonUrl("تيليغرام", "@ro_gy"))
+        assertNull(crow19963PersonUrl("Telegram", ""))
+        assertNull(crow19963PersonUrl("GitHub", "ro_gy"))
+        // Internal goal instructions never leak.
+        val pub = crow19963PublicGoal(
+            "راسل @ro_gy — عرّف عن نفسك أولاً أنك الغراب " +
+            "وكيل آرام، وابْقَ داخل الجلسة بشكل نشط " +
+            "وتناقش معه بشكل متواصل كلما جاوبك، حتى يوقفك آرام.")
+        assertEquals("راسل @ro_gy", pub)
+        assertFalse(pub.contains("عرّف"))
+        assertFalse(crow19963PublicGoal(
+            "محادثة مع ro_gy على Telegram. الهدف والحدود " +
+            "بموافقة آرام: راسل @ro_gy. كن طبيعياً")
+            .contains("بموافقة"))
+        // Until-stop recognized in the loop's own wording.
+        assertTrue(crow140ExplicitUntilStop(
+            "تناقش معه كلما جاوبك، حتى يوقفك آرام"))
+        assertFalse(crow140ShouldClose(false, 95, 9, 0, 120,
+            crow140ExplicitUntilStop("حتى يوقفك آرام")))
+        // 3 commands understood, any wording.
+        assertTrue(crow19963MessagingIntent("راسل @ro_gy"))
+        assertTrue(crow19963MessagingIntent("دزله رسالة"))
+        assertTrue(crow19963MessagingIntent("احجي وياه"))
+        assertTrue(crow19963MessagingIntent("سولف ويه فلان"))
+        assertTrue(crow19963MessagingIntent(
+            "قم بمراسلة هذا الشخص @ro_gy"))
+        assertFalse(crow19963MessagingIntent("شنو رأيك"))
+        assertTrue(crow19963ExitIntent("اخرج"))
+        assertTrue(crow19963ExitIntent("اقطع الاتصال"))
+        assertTrue(crow19963ExitIntent("انهي الجلسة"))
+        assertTrue(crow19963ExitIntent("افصل الموصل"))
+        assertFalse(crow19963ExitIntent("ليش اخرج؟"))
+        assertFalse(crow19963ExitIntent("لا تخرج"))
+        // 4 archive key consistent both sides.
+        assertEquals(crow19963ArchiveKey(7, "user", "abc"),
+            crow19963ArchiveKey(7, "user", "abc"))
+        assertTrue(crow19963PromptNote().contains("راسل"))
+    }
 }

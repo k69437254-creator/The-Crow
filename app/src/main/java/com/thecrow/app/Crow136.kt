@@ -872,8 +872,12 @@ private fun crow136Summary(s: Crow136Session, headline: String): String =
         append(headline).append("\n")
         append("المحادثة مع ${s.host}: أرسلت ${s.round} رسالة " +
             "ووصلني ${s.replies} رد مكتمل، دون إبلاغك بكل رسالة.\n")
-        if (s.goal.isNotBlank())
-            append("الهدف: ").append(s.goal.take(400)).append("\n")
+        // 1.99.63: public goal only — internal loop
+        // instructions never leak into chat summaries.
+        val publicGoal1963 = crow19963PublicGoal(s.goal)
+        if (publicGoal1963.isNotBlank())
+            append("الهدف: ").append(publicGoal1963)
+                .append("\n")
         if (s.lastReply.isNotBlank())
             append("آخر رد من النموذج الآخر:\n")
                 .append(s.lastReply.take(1500)).append("\n")
@@ -1043,10 +1047,22 @@ suspend fun crow136Tool(store: CrowStore, name: String,
         return "model_conversation: ما عندي صفحة نموذج مفتوحة ولا " +
             "رابط محدد. افتح ChatGPT/Gemini/DeepSeek بكمبيوتري أو " +
             "أرسل رابطه وهدف المحادثة، وأبدأ الحلقة فوراً."
+    // 1.99.63 root (آرام live: 0 sent, ended itself in
+    // the same minute): a stale timed deadline from an
+    // old session must never be inherited by a new
+    // order that asked no duration. Only THIS order's
+    // explicit duration creates a deadline; resuming
+    // the same live timed session keeps a future one.
+    val resumeSame151 = resume && saved != null &&
+        s === saved && s.phase !in
+        setOf("done", "cap", "blocked", "stopped")
+    s.deadlineAt = crow19963DeadlineFor(durationSec151,
+        s.deadlineAt, System.currentTimeMillis(),
+        resumeSame151)
+    s.durationSec = if (durationSec151 > 0)
+        durationSec151
+        else if (s.deadlineAt > 0) s.durationSec else 0L
     if (durationSec151 > 0) {
-        s.durationSec = durationSec151
-        s.deadlineAt = System.currentTimeMillis() +
-            durationSec151 * 1000L
         LiveWork.log("محادثة بمهلة حقيقية",
             "المدة ${crow151DurationLabel(durationSec151)}؛ " +
             "أنهيها بنفسي عند انتهائها وأرجع لآرام بتقرير ودرس",

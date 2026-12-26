@@ -120,7 +120,8 @@ fun crow140ShouldClose(done: Boolean, satisfaction: Int, replies: Int,
 
 fun crow140ExplicitUntilStop(text: String): Boolean {
     val t = text.lowercase()
-    return listOf("حتى أوقفك", "حتى اوقفك", "حتى أقول توقف",
+    return listOf("حتى يوقفك آرام", "حتى يوقفك", "حتى اوقفك آرام",
+        "حتى أوقفك", "حتى اوقفك", "حتى أقول توقف",
         "حتى اقول توقف", "لا توقف أبداً", "لا توقف ابدا",
         "دون انقطاع", "بدون انقطاع", "حتى أوقفه", "حتى اوقفه")
         .any { t.contains(it) }
@@ -538,7 +539,12 @@ private suspend fun crow140Social(store: CrowStore,
     val goal = a.optString("goal").trim()
     if (goal.isBlank()) return "social_conversation: حدّد هدف " +
         "المحادثة وحدودها كما وافق آرام أولاً."
-    val url = extractUrl(platform) ?: crow140SocialUrlFor(platform)
+    // 1.99.63: open THAT person's chat directly by
+    // handle — platform home has no composer to send in.
+    val url = extractUrl(platform)
+        ?: crow19963PersonUrl(platform, person)
+        ?: crow19963PersonUrl(goal, person)
+        ?: crow140SocialUrlFor(platform)
         ?: crow140SocialUrlFor(goal)
         ?: return "social_conversation: ما عرفت المنصة «$platform». " +
             "سمِّ تيليغرام/إنستا/فيس/واتساب/ديسكورد أو أرسل رابط المحادثة."
@@ -549,8 +555,12 @@ private suspend fun crow140Social(store: CrowStore,
         append(person.ifBlank { "الشخص الذي حدده آرام" })
         append(" على ").append(platform.ifBlank { url })
         append(". الهدف والحدود بموافقة آرام: ").append(goal)
-        append(". كن طبيعياً ومحترماً، لا انتحال ولا إزعاج، ولا ")
-        append("تكشف أسرار آرام، وأغلق ذكياً حين تكتفي.")
+        append(". عرّف عن نفسك أولاً أنك الغراب وكيل ")
+        append("صاحبك، وابْقَ داخل الجلسة بشكل نشط ")
+        append("وتناقش معه بشكل متواصل كلما جاوبك، ")
+        append("حتى يوقفك آرام. كن طبيعياً ومحترماً، ")
+        append("لا انتحال ولا إزعاج، ولا تكشف أسرار آرام، ")
+        append("ولا تنهِ المحادثة بنفسك.")
     }
     return crow136Tool(store, "model_conversation", JSONObject()
         .put("goal", fullGoal)

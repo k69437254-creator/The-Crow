@@ -77,6 +77,9 @@ class CrowStore(ctx: Context) {
      * (same signing key) never erase it; only uninstall/data-clear does.
      */
     val conversationMemoryFile = File(computer, "memory/conversation-memory.jsonl")
+    // 1.99.63: archive seen-set cache (send hang root).
+    @Volatile private var archiveSeenCache: HashSet<String>? = null
+    @Volatile private var archiveSeenLen: Long = -1L
 
     /** Azure endpoint is entered by the owner himself; never hardcoded. */
     var azureEndpoint: String
@@ -161,19 +164,39 @@ class CrowStore(ctx: Context) {
     @Synchronized fun archiveConversation(msgs: List<Msg>) {
         try {
             conversationMemoryFile.parentFile?.mkdirs()
-            val seen = HashSet<String>()
-            if (conversationMemoryFile.exists())
-                conversationMemoryFile.forEachLine { line ->
-                    try {
-                        val o = JSONObject(line)
-                        seen += o.optLong("time").toString() + "|" +
-                            o.optString("role") + "|" +
-                            o.optString("text").hashCode()
-                    } catch (e: Throwable) { }
-                }
+            // 1.99.63 send-hang root: seen keys must use
+            // the SAME redacted hash as fresh keys (raw
+            // vs redacted never matched, so every save
+            // re-appended the whole chat forever), and
+            // the seen set is cached by file length
+            // instead of re-reading the whole permanent
+            // memory file on every save.
+            val len1963 = if (conversationMemoryFile
+                    .exists())
+                conversationMemoryFile.length() else 0L
+            val seen = if (archiveSeenCache != null &&
+                    archiveSeenLen == len1963)
+                archiveSeenCache!!
+            else {
+                val built = HashSet<String>()
+                if (conversationMemoryFile.exists())
+                    conversationMemoryFile.forEachLine { line ->
+                        try {
+                            val o = JSONObject(line)
+                            built += crow19963ArchiveKey(
+                                o.optLong("time"),
+                                o.optString("role"),
+                                redactSecrets(
+                                    o.optString("text")))
+                        } catch (e: Throwable) { }
+                    }
+                archiveSeenCache = built
+                archiveSeenLen = len1963
+                built
+            }
             val fresh = msgs.filter { m ->
-                (m.time.toString() + "|" + m.role + "|" +
-                    redactSecrets(m.text).hashCode()) !in seen &&
+                crow19963ArchiveKey(m.time, m.role,
+                    redactSecrets(m.text)) !in seen &&
                     m.text.isNotBlank()
             }
             if (fresh.isEmpty()) return
@@ -184,6 +207,10 @@ class CrowStore(ctx: Context) {
                     .put("quote", redactSecrets(m.quote))
                     .put("quoteRole", m.quoteRole).toString()
             } + "\n")
+            fresh.forEach { m -> seen += crow19963ArchiveKey(
+                m.time, m.role, redactSecrets(m.text)) }
+            archiveSeenCache = seen
+            archiveSeenLen = conversationMemoryFile.length()
         } catch (e: Throwable) { /* memory must never crash the UI */ }
     }
 
