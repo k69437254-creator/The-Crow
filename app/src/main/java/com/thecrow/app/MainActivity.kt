@@ -700,6 +700,37 @@ fun CrowApp() {
             scope.launch { CrowBrowser.open(ctx, c.homeUrl) }
             messages.add(Msg("crow", entered)); persist()
         }
+        // 1.99.62 (آرام): an app-build order auto-connects
+        // the GitHub connector right after the plan is
+        // posted and says so explicitly in a message below
+        // it; Using GitHub shows while building.
+        fun autoConnectGithubForBuild() {
+            val gh = crow19954Connector("github") ?: return
+            if (crow19954IsConnected(store, gh)) {
+                crow19957Enter(store, gh)
+                LiveWork.currentUsing.value = "Using GitHub"
+                CrowPresence.show("browser", byAgentUse = true)
+                CrowPresence.liveLabel.value =
+                    crow157Isolate("Using GitHub")
+                splitOpen = true
+                scope.launch { CrowBrowser.open(ctx, gh.homeUrl) }
+                messages.add(Msg("crow",
+                    "شغّلت موصّل " + crow157Isolate("GitHub") +
+                    " تلقائياً يا آرام واتصلت به، وأبني " +
+                    "تطبيقك داخله الآن وتظهر شارة " +
+                    crow157Isolate("Using GitHub") + "."))
+            } else {
+                messages.add(Msg("crow",
+                    "موصّل " + crow157Isolate("GitHub") +
+                    " غير مربوط بعد يا آرام، فما أقدر " +
+                    "أتصل به تلقائياً؛ اربطه من الإعدادات > " +
+                    crow157Isolate("Connectors") +
+                    " وسجّل دخولك بنفسك مرة واحدة، وبعدها " +
+                    "يتصل وحده مع كل بناء. أكمل طلبك بما " +
+                    "هو متاح الآن وأرجع بالدليل."))
+            }
+            persist()
+        }
         // 1.99.57/58: connector EXIT order is FIRST in
         // send() — before credentials, close, stop latch,
         // progress, busy side-chat and app-order routing —
@@ -957,6 +988,7 @@ fun CrowApp() {
                     "ألغيت الخطة القديمة يا آرام وبدأت طلبك " +
                     "الجديد وحده دون أسئلة؛ أرجع لك بالدليل."))
                 persist()
+                autoConnectGithubForBuild()
                 scope.launch {
                     kotlinx.coroutines.delay(400)
                     input = text
@@ -1171,6 +1203,7 @@ fun CrowApp() {
                 kind = "plan196", pinned = true,
                 planId = plan196.id))
             persist()
+            autoConnectGithubForBuild()
         }
         busy = true; activities.clear(); LiveWork.start(text)
         CrowTaskState.start(store, text)
@@ -1468,11 +1501,16 @@ fun CrowApp() {
                             ?: ""
                     settingsExpandConnectors =
                         connectorReturnId.isNotBlank()
-                    // Connector tap: official sign-in page in
-                    // Crow's own browser, user-driven, saved
-                    // session — agent works inside after.
+                    // Connector tap: its own private real
+                    // environment window, titled with the
+                    // app's real name (never a generic web
+                    // browser), official sign-in page,
+                    // user-driven, saved session.
                     CrowBrowser.userControl.value = true
-                    CrowDesktopState.show("browser")
+                    CrowDesktopState.show(
+                        if (connectorReturnId.isNotBlank())
+                            "connector:" + connectorReturnId
+                        else "browser")
                     screen = "computer"
                     kotlinx.coroutines.CoroutineScope(
                         kotlinx.coroutines.Dispatchers.Main)
@@ -1566,22 +1604,22 @@ fun CrowApp() {
                             // during actual work — inside
                             // the same busy/working gate,
                             // never for an idle session.
+                            // 1.99.62: badges derive from
+                            // the tool running NOW — Using
+                            // GitHub while building, Using
+                            // Computer while searching the
+                            // web, Using Linux only on the
+                            // real Linux screen, Using
+                            // <app> inside its connector.
                             val netLabels =
-                                crow1994VisibleBadgeLabels(
-                                listOf(Crow19957Session.badge())
-                                    .filter { it.isNotBlank() } +
-                                crow198BadgeLabels(
-                                TorState.active.value, TorState.status.value,
-                                VpnState.activeCountry.value, VpnState.status.value,
-                                LiveWork.linuxActive.value,
-                                LiveWork.computerActive.value ||
-                                    crow198ComputerInUse(busy,
-                                        LiveWork.activeSurface.value,
-                                        CrowDesktopState.openApp.value,
-                                        LiveWork.linuxActive.value)),
+                                crow19962BadgeLabels(
+                                LiveWork.currentUsing.value,
+                                TorState.active.value,
+                                TorState.status.value,
+                                VpnState.activeCountry.value,
+                                VpnState.status.value,
                                 busy || LiveWork.working.value,
                                 LiveWork.stopped.value)
-                                .distinct()
                             if (netLabels.isNotEmpty()) {
                                 Spacer(Modifier.height(8.dp))
                                 Row(Modifier.fillMaxWidth(),
@@ -1605,7 +1643,11 @@ fun CrowApp() {
                                                 // screen; tap again
                                                 // = hide, not close.
                                                 val app199 =
-                                                    crow199BadgeApp(
+                                                    if (label.startsWith("Using ") &&
+                                                        label != "Using Linux" &&
+                                                        label != "Using Computer")
+                                                        "browser"
+                                                    else crow199BadgeApp(
                                                         label,
                                                         LiveWork
                                                             .activeSurface
@@ -1924,9 +1966,40 @@ fun CrowApp() {
                             val popupHeight = if (splitMax == "computer")
                                 maxHeight * 0.96f
                             else maxHeight * splitFraction
+                            // 1.99.62 (آرام): window options
+                            // show only on tap, fade after
+                            // 5 seconds, and so on.
+                            var controlsTappedAt by remember {
+                                mutableStateOf(0L) }
+                            var controlsNow by remember {
+                                mutableStateOf(
+                                    System.currentTimeMillis()) }
+                            LaunchedEffect(controlsTappedAt) {
+                                if (controlsTappedAt > 0) {
+                                    controlsNow =
+                                        System.currentTimeMillis()
+                                    kotlinx.coroutines.delay(
+                                        CROW19962_CONTROLS_MS)
+                                    controlsNow =
+                                        System.currentTimeMillis()
+                                }
+                            }
                             Column(Modifier.fillMaxWidth()) {
                                 Box(Modifier.fillMaxWidth()
                                     .height(popupHeight)
+                                    .pointerInput(Unit) {
+                                        awaitPointerEventScope {
+                                            while (true) {
+                                                val ev =
+                                                    awaitPointerEvent(
+                                                        androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                                                if (ev.changes.any {
+                                                        it.pressed })
+                                                    controlsTappedAt =
+                                                        System.currentTimeMillis()
+                                            }
+                                        }
+                                    }
                                     .shadow(18.dp, RoundedCornerShape(20.dp))
                                     .clip(RoundedCornerShape(20.dp))
                                     .background(Color(0xFF0D0D14))
@@ -1942,7 +2015,15 @@ fun CrowApp() {
                                 // هنا»): controls INSIDE the top of
                                 // the window on a visible pill —
                                 // full size, never clipped above it.
-                                Row(Modifier.align(Alignment.TopCenter)
+                                AnimatedVisibility(
+                                    visible = crow19962ControlsVisible(
+                                        controlsTappedAt,
+                                        controlsNow),
+                                    enter = fadeIn(tween(180)),
+                                    exit = fadeOut(tween(650)),
+                                    modifier = Modifier
+                                        .align(Alignment.TopCenter)) {
+                                Row(Modifier
                                     .padding(top = CROW1997_BUTTONS_TOP_PADDING_DP.dp,
                                         end = CROW1997_BUTTONS_END_PADDING_DP.dp)
                                     .clip(RoundedCornerShape(18.dp))
@@ -1988,6 +2069,7 @@ fun CrowApp() {
                                             "إغلاق الكمبيوتر",
                                             tint = Color(0xFFE8A0B0),
                                             modifier = Modifier.size(CROW1997_BUTTON_ICON_DP.dp)) }
+                                }
                                 }
                                 }
                                 // 1.43 live label below/outside the
@@ -3332,6 +3414,16 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit,
         // opens it.
         Crow193InlineNote(notes193["power"].orEmpty())
         }
+        // 1.99.62 (آرام): Connectors fourth.
+        // 1.99.54: old Social Tokens slot replaced entirely
+        // by app connectors, same 🔗 icon + section design.
+        if (!expandConnectors) {
+            Crow19954ConnectorsSection(store,
+                onOpenConnector) {
+                note193("connectors", it) }
+            Crow193InlineNote(
+                notes193["connectors"].orEmpty())
+        }
         Crow162SettingsSection("👁️", "Vision",
             crow194SettingsDescription("Vision")) {
         // 1.96 item 5: luxurious Vision card.
@@ -3476,15 +3568,6 @@ fun SettingsScreen(store: CrowStore, back: () -> Unit,
             gmailAppPass = ""; note193("mail", "حُفظت كلمة سر تطبيق Gmail مشفرة ✓") }
         }
         Crow193InlineNote(notes193["mail"].orEmpty())
-        }
-        // 1.99.54: old Social Tokens slot replaced entirely
-        // by app connectors, same 🔗 icon + section design.
-        if (!expandConnectors) {
-            Crow19954ConnectorsSection(store,
-                onOpenConnector) {
-                note193("connectors", it) }
-            Crow193InlineNote(
-                notes193["connectors"].orEmpty())
         }
         Crow162SettingsSection("📁", "Device Files",
             crow194SettingsDescription("Device Files")) {

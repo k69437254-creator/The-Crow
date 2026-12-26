@@ -125,11 +125,38 @@ fun crowDesktopConnectorApps(store: CrowStore):
                     Color(0xFFFF0033)
                 "github" -> Icons.Filled.Code to
                     Color(0xFFD8DCE6)
-                "whatsapp", "discord", "slack" ->
-                    Icons.Filled.Chat to Color(0xFF2ECC71)
+                "whatsapp" -> Icons.Filled.Chat to
+                    Color(0xFF25D366)
+                "discord" -> Icons.Filled.Forum to
+                    Color(0xFF5865F2)
+                "slack" -> Icons.Filled.Tag to
+                    Color(0xFFE01E5A)
                 "google_calendar" ->
                     Icons.Filled.CalendarMonth to
                         Color(0xFF5DB9E8)
+                "google_workspace" -> Icons.Filled.Folder to
+                    Color(0xFF34A853)
+                "outlook" -> Icons.Filled.MailOutline to
+                    Color(0xFF0078D4)
+                "x" -> Icons.Filled.Close to Color(0xFF111111)
+                "tiktok" -> Icons.Filled.MusicNote to
+                    Color(0xFFFE2C55)
+                "spotify" -> Icons.Filled.LibraryMusic to
+                    Color(0xFF1DB954)
+                "notion" -> Icons.Filled.Description to
+                    Color(0xFF37352F)
+                "reddit" -> Icons.Filled.Forum to
+                    Color(0xFFFF4500)
+                "linkedin" -> Icons.Filled.Work to
+                    Color(0xFF0A66C2)
+                "twitch" -> Icons.Filled.LiveTv to
+                    Color(0xFF9146FF)
+                "pinterest" -> Icons.Filled.PushPin to
+                    Color(0xFFE60023)
+                "snapchat" -> Icons.Filled.CameraAlt to
+                    Color(0xFFFFFC00)
+                "meta_ads" -> Icons.Filled.Campaign to
+                    Color(0xFF0082FB)
                 else -> Icons.Filled.Language to
                     Color(0xFF7FC8E8)
             }
@@ -150,16 +177,21 @@ fun crowDesktopCatalog(store: CrowStore,
         toolApps: List<String>,
         webApps: List<Pair<String, String>>):
         List<DesktopApp> {
-    val sessionName = Crow19957Session.activeName.value
-    val base = (DESKTOP_APPS + CROW126_DESKTOP_APPS +
-        CROW127_DESKTOP_APPS).map { d ->
-        if (d.id == "browser" && sessionName.isNotBlank())
-            d.copy(label = sessionName) else d }
+    // 1.99.62: the browser window is never renamed to a
+    // stale session name (Telegram title over Discord
+    // content), and connector-like web apps (GitHub,
+    // Gmail, Telegram Web, Spotify…) show ONLY as
+    // actually-linked connectors, once, real name.
+    val base = DESKTOP_APPS + CROW126_DESKTOP_APPS +
+        CROW127_DESKTOP_APPS
     return (crow172Catalog(base) +
         crowDesktopConnectorApps(store) +
-        toolApps.map { DesktopApp("tool:$it", it,
+        toolApps.filter {
+            !crow19962ConnectorLikeLabel(it) }
+            .map { DesktopApp("tool:$it", it,
             Icons.Filled.Extension, Color(0xFFE8B93C)) } +
-        webApps.map { DesktopApp(it.first, it.second,
+        crow19962VisibleWebApps(webApps)
+            .map { DesktopApp(it.first, it.second,
             Icons.Filled.Language, Color(0xFF7FC8E8)) })
         .distinctBy { it.label.lowercase() }
         .distinctBy { it.id }
@@ -466,12 +498,16 @@ fun CrowDesktopScreen(store: CrowStore, back: () -> Unit,
                     val areaH = constraints.maxHeight.toFloat()
                     windows.filter { !it.minimized }
                         .sortedBy { it.z }.forEach { w ->
-                        val d = catalog.firstOrNull { it.id == w.appId }
+                        val d0 = catalog.firstOrNull { it.id == w.appId }
                             ?: DesktopApp(w.appId,
                                 w.appId.removePrefix("tool:")
                                     .removePrefix("web:"),
                                 Icons.Filled.Language,
                                 Color(0xFFB9C4D6))
+                        val d = d0.copy(label =
+                            crow19962WindowTitle(w.appId,
+                                CrowBrowser.url.value)
+                                .ifBlank { d0.label })
                         Box(Modifier.fillMaxSize(),
                             contentAlignment = Alignment.Center) {
                             Crow144WindowFrame(w, d,
@@ -570,11 +606,11 @@ private fun DesktopAppContent(store: CrowStore, app: String,
         app.startsWith("connector:") -> {
             val c = crow19954Connector(
                 app.removePrefix("connector:"))
-            if (c != null && crow19954IsConnected(store, c))
-                DesktopSocialApp(store, c.homeUrl)
-            else Text(crow157Isolate(
-                "هذا الموصّل غير مربوط بعد — اربطه من " +
-                "الإعدادات > Connectors."),
+            if (c != null)
+                DesktopSocialApp(store,
+                    if (crow19954IsConnected(store, c))
+                        c.homeUrl else c.loginUrl)
+            else Text("موصّل غير معروف.",
                 color = Dim, fontSize = 13.sp)
         }
         app.startsWith("web:") -> DesktopWebApp(store, app)
@@ -1744,8 +1780,9 @@ private fun DesktopWebApp(store: CrowStore, id: String) {
 }
 
 
-/** 1.29 social desktop app: the real site in Crow's live browser with a
- *  persistent session; blocked hosts get autonomous verified VPN first. */
+/** 1.99.62: a connector's private real environment —
+ *  its own titled window bound to its real host; another
+ *  site's content is never shown under its name. */
 @Composable
 private fun DesktopSocialApp(store: CrowStore, url: String) {
     val scope = rememberCoroutineScope()
@@ -1753,10 +1790,22 @@ private fun DesktopSocialApp(store: CrowStore, url: String) {
     LaunchedEffect(url) {
         scope.launch {
             note = ensureVpnForBlockedSite(store, url)
-            if (CrowBrowser.url.value != url)
+            if (!crow19962HostMatches(CrowBrowser.url.value, url))
                 CrowBrowser.open(store.appContext, url)
         }
     }
-    // 1.30: no VPN note banner above the app (Aram's red box).
-    CrowBrowserBox(Modifier.fillMaxSize())
+    if (crow19962HostMatches(CrowBrowser.url.value, url) ||
+        CrowBrowser.loading.value)
+        CrowBrowserBox(Modifier.fillMaxSize())
+    else Column(Modifier.fillMaxSize()
+        .background(Color(0xFF0D0D14)).padding(18.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(crow19958ConnectorForUrl(url)?.name ?: "الموصّل",
+            color = Bone, fontSize = 18.sp,
+            fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(8.dp))
+        Text("يفتح بيئته الحقيقية الخاصة الآن…",
+            color = Dim, fontSize = 13.sp)
+    }
 }

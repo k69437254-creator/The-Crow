@@ -396,52 +396,15 @@ fun crow19957OutsideRequest(text: String,
         crow19957MentionStarts(tokens, active).isNotEmpty())
         return false
 
-    // In-connector action/object words, generic + specific.
-    val generic = listOf("مستودع", "ريبو", "كوميت", "فرع",
-        "رسالة", "منشور", "فيديو", "قناة", "بريد", "ايميل",
-        "موعد", "حدث", "ملف", "صفحة", "حساب",
-        "افتح", "ارسل", "انشر", "احذف", "عدل",
-        "رد", "تعليق", "اعجاب", "متابع", "صورة", "رابط",
-        "موقع", "محادثة", "مجموعة", "اجتماع",
-        "حمل", "نزل", "ارفع", "تابع")
-    if (generic.any { hasWord(it) } ||
-        hasPhrase("ابحث داخل")) return false
-    val specific = when (activeId) {
-        "github" -> listOf("كود", "برانش", "بول", "ايشو",
-            "اصدار", "بناء", "ادفع", "بوش", "فورك", "ستار",
-            "نجمة", "نسخ")
-        "gmail", "outlook" -> listOf("وارد", "صادر",
-            "مسودة", "مرفق", "عنوان", "ارشيف")
-        "google_calendar" -> listOf("يوم", "اسبوع", "شهر",
-            "دعوة")
-        "google_workspace" -> listOf("مستند", "جدول",
-            "عرض", "مجلد")
-        "telegram", "whatsapp" -> listOf("ملصق", "صوتية",
-            "مكالمة", "جهة")
-        "instagram", "facebook", "x", "tiktok",
-        "snapchat" -> listOf("ستوري", "ريلز", "بث",
-            "مباشر", "هاشتاغ", "قائمة", "اصدقاء")
-        "youtube", "twitch" -> listOf("اشتراك", "قائمة",
-            "بث", "مباشر", "مشاهدة")
-        "notion", "slack" -> listOf("ملاحظة", "مساحة",
-            "لوحة")
-        "meta_ads" -> listOf("حملة", "اعلان", "اعلانات",
-            "جمهور", "ميزانية", "اداء")
-        "browser" -> listOf("تبويب", "عنوان", "تنزيل")
-        else -> emptyList()
-    }
-    if (specific.any { hasWord(it) }) return false
-
-    // Short continuation/status replies belong to the
-    // session's work, never refused as outside.
-    if (tokens.size <= 4 && hasWord("تمام", "نعم", "اي",
-            "لا", "اوكي", "شكرا", "كمل", "اكمل", "واصل",
-            "استمر", "توقف", "وقف", "مرحبا", "هلا", "تقدم",
-            "الحالة", "وصلت", "سويت", "ok", "yes", "thanks",
-            "continue", "stop", "hello", "hi"))
-        return false
-
-    return true
+    // 1.99.62 (آرام live): inside a connector session ANY
+    // request that is not explicitly outside stays inside
+    // and executes there — «قم بمراسلة هذا الشخص @ro_gy»
+    // inside Telegram was refused by the old default-deny
+    // word list. Explicit outside classes above (app
+    // build, media generation, VPN/Tor, reminders,
+    // another connector) still refuse; everything else
+    // is this connector's own work, in any wording.
+    return false
 }
 
 fun crow19957Refusal(activeName: String,
@@ -462,16 +425,19 @@ fun crow19957Refusal(activeName: String,
 fun crow19957ToolAllowed(tool: String,
                          activeId: String): Boolean {
     if (activeId.isBlank()) return true
-    // App-build tools are outside every connector session,
-    // including the generated-app repair path.
+    // App-build tools run inside the GitHub connector
+    // session (auto-connected on a build order, 1.99.62)
+    // and are outside every other connector session.
     if (tool.startsWith("build_") ||
         tool.startsWith("app_") ||
-        tool == "github_build_repair") return false
+        tool == "github_build_repair")
+        return activeId == "github"
     if (tool == "connector") return activeId != "browser"
     if (tool.startsWith("browser_") ||
         tool.startsWith("real_") ||
         tool in setOf("screenshot", "site_login",
-            "social_browse")) return true
+            "social_browse", "social_conversation",
+            "memory_recall", "crow_see")) return true
     return when (activeId) {
         "github" -> tool.startsWith("github_") ||
             tool == "github"

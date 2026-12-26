@@ -712,7 +712,7 @@ ${crow145PromptNote()}
 ${crow147PromptNote()}
 ${crow149PromptNote()}
 ${crow151PromptNote()}
-${crow159PromptNote()}${crow160PromptNote()}${crow161PromptNote()}${crow162PromptNote()}${crow186PromptNote()}${crow187PromptNote()}${crow196PromptNote()}${crow197PromptNote()}${crow198PromptNote()}${crow199PromptNote()}${crow1992PromptNote()}${crow1993PromptNote()}${crow19915PromptNote()}${crow19921PromptNote()}${crow19926PromptNote()}${crow19917PromptNote()}${crow1994PromptNote()}${crow1995PromptNote()}${crow1996PromptNote()}${crow192PromptNote()}${crow163PromptNote()}${crow19923PromptNote()}${crow19928PromptNote()}${crow19930PromptNote()}${crow19934PromptNote()}${crow19935PromptNote()}${crow19938PromptNote()}${crow19939PromptNote()}${crow19940PromptNote()}${crow19941PromptNote()}${crow19946PromptNote()}${crow19948PromptNote()}${crow19949PromptNote()}${crow19950PromptNote()}${crow19951PromptNote()}${crow19953PromptNote()}${crow19954PromptNote()}${crow19955PromptNote()}${crow19957PromptNote()}${crow19958PromptNote()}${crow19960PromptNote()}
+${crow159PromptNote()}${crow160PromptNote()}${crow161PromptNote()}${crow162PromptNote()}${crow186PromptNote()}${crow187PromptNote()}${crow196PromptNote()}${crow197PromptNote()}${crow198PromptNote()}${crow199PromptNote()}${crow1992PromptNote()}${crow1993PromptNote()}${crow19915PromptNote()}${crow19921PromptNote()}${crow19926PromptNote()}${crow19917PromptNote()}${crow1994PromptNote()}${crow1995PromptNote()}${crow1996PromptNote()}${crow192PromptNote()}${crow163PromptNote()}${crow19923PromptNote()}${crow19928PromptNote()}${crow19930PromptNote()}${crow19934PromptNote()}${crow19935PromptNote()}${crow19938PromptNote()}${crow19939PromptNote()}${crow19940PromptNote()}${crow19941PromptNote()}${crow19946PromptNote()}${crow19948PromptNote()}${crow19949PromptNote()}${crow19950PromptNote()}${crow19951PromptNote()}${crow19953PromptNote()}${crow19954PromptNote()}${crow19955PromptNote()}${crow19957PromptNote()}${crow19958PromptNote()}${crow19960PromptNote()}${crow19962PromptNote()}
 قاعدة السكرين والمطابقة: إن طلب آرام سكريناً من مكان مسمّى (مستودع/موقع/تطبيق/صفحة، مثل «سكرين من مستودع فريدا في غيتهوب») افتح ذلك المكان نفسه أولاً بمتصفحك، تحقق من عنوان الصفحة ورابطها أنه المكان المطلوب فعلاً، ثم التقط screenshot target=browser وأرسله. ممنوع إرسال سكرين محادثتنا أو نتيجة سابقة بدل طلبه، وممنوع ادعاء الإغلاق/الإرسال/أي فعل قبل تنفيذه والتحقق من حالته فعلياً. عمّم: نفّذ الطلب نفسه، تحقق النتيجة مقابله قبل الإرسال، وإن اختلفت صحّح بنفسك.
 تطبيقات سطح مكتبك: الأساسية (Home/File Manager/Code Editor/Terminal/Web Browser/Tor Browser/VPN Client/MCP/Phone/Trash) زائد تطبيقات الموصلات المربوطة فعلاً فقط (Gmail/Telegram/Instagram/Facebook/YouTube/GitHub وغيرها تظهر بسطح المكتب حين تُربط من Connectors، مرة واحدة بلا تكرار، ولا تظهر غير المربوطة)، ومراقبة البناء تظهر صفحته الحقيقية بالنافذة الحية، و12 بقائمة Applications (Code Lab وSecurity Center وProject Dashboard وDatabase Explorer وMedia Studio وNotes & Docs وTask Scheduler وNetwork Tools وPassword Vault وAutomation Studio وLearning Center وScreenshot Manager) و6 تطبيقات ذكاء 1.27 (Self Verify وSkill Lab وKnowledge Graph وAgenda وEncrypted Backup وResource Manager)، وكلها تعمل فعلياً. تثبيت تطبيق جديد على سطح مكتبك بـinstall_desktop_app بموافقة آرام وتحقق بصمة فيظهر أيقونة ويعمل. فتح الكمبيوتر يفتح على سطح المكتب نفسه دائماً.
 """.trimIndent()
@@ -1159,14 +1159,38 @@ class CrowAgent(private val store: CrowStore) {
         // 1.40 item 3: converse with a person on Telegram/Instagram/
         // Facebook/… in the same continuous loop; content/goal go
         // through Aram's approval card inside execute().
-        if (attachment == null && crow140SocialIntent(userText) &&
+        // 1.99.62: inside a connector session, messaging a
+        // person («قم بمراسلة هذا الشخص @ro_gy» in
+        // Telegram) runs HERE in the active connector —
+        // introduce Crow, stay in the session actively,
+        // and keep discussing whenever the other person
+        // replies (the continuous social loop).
+        val inSessionSocial = attachment == null &&
+            Crow19957Session.isActive() &&
+            crow19962MessagingIntent(userText)
+        if (attachment == null &&
+            (crow140SocialIntent(userText) ||
+                inSessionSocial) &&
             !crow141StopLatched(store)) {
             onEvent("waiting-model")
             val args = JSONObject()
-                .put("platform", userText)
-                .put("person", "")
-                .put("goal", userText)
-                .put("first_message", "")
+                .put("platform",
+                    if (inSessionSocial)
+                        Crow19957Session.activeName.value
+                    else userText)
+                .put("person",
+                    crow19962PersonHandle(userText))
+                .put("goal", userText +
+                    " — عرّف عن نفسك أولاً أنك الغراب " +
+                    "وكيل " + store.userName.ifBlank {
+                        "آرام أويال" } +
+                    "، وابْقَ داخل الجلسة بشكل نشط " +
+                    "وتناقش معه بشكل متواصل كلما " +
+                    "جاوبك، حتى يوقفك آرام.")
+                .put("first_message",
+                    if (inSessionSocial)
+                        crow19962IntroMessage(store.userName)
+                    else "")
             crow143ShowForTool("social_conversation", args)
             return try {
                 execute("social_conversation", args, approval,
@@ -1892,6 +1916,10 @@ class CrowAgent(private val store: CrowStore) {
                 // work (computer / Linux terminal / conversation…)
                 // so Aram sees where he is and what he writes.
                 crow143ShowForTool(name, args)
+                LiveWork.currentUsing.value =
+                    crow19962UsingForTool(name,
+                        Crow19957Session.activeName.value,
+                        store.plan196 != null)
                 // 1.52 idempotency: identical external action that
                 // already succeeded in this task is not repeated.
                 val key152 = crow152IdempotencyKey(contract142.id,
@@ -2035,6 +2063,10 @@ suspend fun execute(name: String, a: JSONObject,
         // tool, whoever the turn text was.
         if (crow141StopLatched(store))
             return "$name: " + crow141StoppedReply()
+        LiveWork.currentUsing.value =
+            crow19962UsingForTool(name,
+                Crow19957Session.activeName.value,
+                store.plan196 != null)
         // 1.99.57: connector session = that connector only.
         if (Crow19957Session.isActive() &&
             !crow19957ToolAllowed(name,

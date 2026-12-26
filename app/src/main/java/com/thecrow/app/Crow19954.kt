@@ -236,16 +236,9 @@ fun crow19954MarkConnected(store: CrowStore,
  *  from the service's own favicon; no ownership claimed.
  *  My Browser uses a Chromium icon, never google.com's,
  *  and Meta Ads a Meta icon distinct from Facebook's. */
-fun crow19954LogoUrl(c: Crow19954Connector): String {
-    val domain = when (c.id) {
-        "browser" -> "chromium.org"
-        "meta_ads" -> "meta.com"
-        else -> c.homeUrl.removePrefix("https://")
-            .substringBefore("/")
-    }
-    return "https://www.google.com/s2/favicons?domain=" +
-        domain + "&sz=128"
-}
+fun crow19954LogoUrl(c: Crow19954Connector): String =
+    "https://www.google.com/s2/favicons?domain=" +
+        crow19962LogoDomain(c.id) + "&sz=128"
 
 /** Permissions shown on the detail sheet before sign-in,
  *  in professional Arabic. Pure. */
@@ -619,7 +612,13 @@ fun Crow19954Logo(c: Crow19954Connector) {
         androidx.compose.foundation.Image(
             bitmap = bmp.asImageBitmap(),
             contentDescription = c.name,
-            modifier = Modifier.width(40.dp).height(40.dp))
-    else
-        Text(c.emoji, fontSize = 30.sp)
+            modifier = Modifier.width(40.dp).height(40.dp)
+                .clip(RoundedCornerShape(10.dp)))
+    else Box(Modifier.width(40.dp).height(40.dp)
+        .clip(RoundedCornerShape(10.dp))
+        .background(Color(0xFF2A0E18))
+        .border(1.dp, Blood.copy(alpha = 0.6f),
+            RoundedCornerShape(10.dp)),
+        contentAlignment = Alignment.Center) {
+        Text(c.emoji, fontSize = 22.sp) }
 }

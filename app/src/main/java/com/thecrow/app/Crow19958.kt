@@ -15,8 +15,8 @@ package com.thecrow.app
 const val CROW19958_BATCH = true
 const val CROW19958_SETTINGS_TITLE = "Crow Settings"
 const val CROW19958_SETTINGS_DESC =
-    "Identity, mind, connectors and access — encrypted " +
-    "on this device. Open any section to manage it."
+    "الهوية والعقل والموصلات والوصول — كلها مشفّرة " +
+    "على هذا الجهاز. افتح أي قسم لإدارته."
 const val CROW19958_CONNECTORS_TITLE = "Connectors"
 const val CROW19958_CONNECTORS_DESC =
     "Your linked apps, ready for Crow to use live inside " +

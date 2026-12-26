@@ -74,8 +74,8 @@ const val CROW193_BATCH = true
 
 /** Short luxurious English settings names (items 15+16). */
 val CROW193_SETTINGS_TITLES = listOf(
-    "Identity", "Crow Mind", "Crow Power", "Vision", "GitHub Link", "Consent",
-    "Agent Phone", "Crow Mail", "موصلات التطبيقات", "Device Files",
+    "Identity", "Crow Mind", "Crow Power", "موصلات التطبيقات", "Vision",
+    "GitHub Link", "Consent", "Agent Phone", "Crow Mail", "Device Files",
     "Model Keys", "Media Key", "Local Log", "Crow Skills")
 
 fun crow193HeroSection(title: String): Boolean =

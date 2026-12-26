@@ -6129,7 +6129,7 @@ class CrowTest {
         assertEquals("Crow Settings",
             CROW19958_SETTINGS_TITLE)
         assertTrue(CROW19958_SETTINGS_DESC
-            .contains("encrypted"))
+            .contains("مشفّرة"))
         // Guardian badge only for unopened replies.
         assertTrue(crow19958GuardianBadgeVisible(2))
         assertFalse(crow19958GuardianBadgeVisible(0))
@@ -6198,5 +6198,86 @@ class CrowTest {
             "github_create_repo", "telegram"))
         assertFalse(crow19957ToolAllowed(
             "build_android_app", "github"))
+    }
+
+    @Test fun crow19962Batch() {
+        assertTrue(CROW19962_BATCH)
+        // 1/2/5: messaging a person inside Telegram is
+        // in-session work in any wording, never refused.
+        assertFalse(crow19957OutsideRequest(
+            "قم بمراسلة هذا الشخص @ro_gy", "telegram"))
+        assertFalse(crow19957OutsideRequest(
+            "راسل فلان وكلمه", "telegram"))
+        assertFalse(crow19957OutsideRequest(
+            "شنو رأيك بهذا الموضوع", "telegram"))
+        assertTrue(crow19957OutsideRequest(
+            "ابني تطبيق سينما فخم", "telegram"))
+        assertTrue(crow19962MessagingIntent(
+            "قم بمراسلة هذا الشخص @ro_gy"))
+        assertEquals("ro_gy", crow19962PersonHandle(
+            "قم بمراسلة هذا الشخص @ro_gy"))
+        assertTrue(crow19962IntroMessage("آرام")
+            .contains("أنا الغراب"))
+        assertTrue(crow19957ToolAllowed(
+            "social_conversation", "telegram"))
+        // 3/12/13: build tools inside GitHub session,
+        // Using GitHub while building, Computer searching.
+        assertTrue(crow19957ToolAllowed(
+            "build_android_app", "github"))
+        assertEquals("Using GitHub",
+            crow19962UsingForTool("build_android_app",
+                "GitHub", true))
+        assertEquals("Using GitHub",
+            crow19962UsingForTool("github_push_one_commit"))
+        assertEquals("Using Computer",
+            crow19962UsingForTool("web_search"))
+        assertEquals("Using Computer",
+            crow19962UsingForTool("deep_search"))
+        assertEquals("Using Linux",
+            crow19962UsingForTool("linux_shell"))
+        assertEquals("Using Telegram",
+            crow19962UsingForTool("social_conversation",
+                "Telegram"))
+        // 4: no sticky badge; idle/stopped shows nothing.
+        assertTrue(crow19962BadgeLabels("Using Linux",
+            false, "", "", "", false, false).isEmpty())
+        assertEquals(listOf("Using GitHub"),
+            crow19962BadgeLabels("Using GitHub",
+                false, "", "", "", true, false))
+        // 6/7/10/15: distinct logo domains, desktop
+        // connector-like web apps hidden, title bound
+        // to the real host.
+        val domains = CROW19954_CONNECTORS.map {
+            crow19962LogoDomain(it.id) }
+        assertEquals(domains.size, domains.distinct().size)
+        assertFalse(crow19962ConnectorLikeLabel(
+            "Telegram Web") == false)
+        assertTrue(crow19962VisibleWebApps(listOf(
+            "web:gh" to "GitHub",
+            "web:tg" to "Telegram Web",
+            "web:sp" to "Spotify",
+            "web:x" to "My Notes")).map { it.second } ==
+            listOf("My Notes"))
+        assertEquals("Discord", crow19962WindowTitle(
+            "browser", "https://discord.com/login"))
+        assertEquals("X", crow19962WindowTitle(
+            "connector:x", "https://discord.com/login"))
+        assertFalse(crow19962HostMatches(
+            "https://discord.com/login",
+            "https://web.telegram.org"))
+        assertTrue(crow19962HostMatches(
+            "https://web.telegram.org/k/",
+            "https://web.telegram.org"))
+        // 8/9: Connectors fourth; Arabic description.
+        assertEquals("موصلات التطبيقات",
+            crow19962SettingsOrder()[3])
+        assertTrue(CROW19958_SETTINGS_DESC
+            .contains("الموصلات"))
+        // 16: controls only 5s after tap.
+        assertTrue(crow19962ControlsVisible(1000, 5999))
+        assertFalse(crow19962ControlsVisible(1000, 6000))
+        assertFalse(crow19962ControlsVisible(0, 1000))
+        assertTrue(crow19962PromptNote()
+            .contains("Using GitHub"))
     }
 }

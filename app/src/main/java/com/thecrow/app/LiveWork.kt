@@ -25,6 +25,11 @@ object LiveWork {
     /** الشاشة الحية الحالية: "terminal" حين يستعمل التيرمنال/لينكس،
      *  "browser" حين يتصفح الويب — البطاقة وسطح المكتب يتبعانها. */
     val activeSurface = mutableStateOf("")
+    /** 1.99.62: Using label of the tool running NOW
+     *  (Using GitHub/Linux/Computer/<connector>), set at
+     *  the tool choke point and cleared with the work.
+     *  Badges derive from this, never sticky flags. */
+    val currentUsing = mutableStateOf("")
     private var termBase = ""
 
     fun start(task: String) {
@@ -37,6 +42,7 @@ object LiveWork {
         // earlier work must not show a badge before this task
         // actually uses it; the real tool sets it again.
         linuxActive.value = false; computerActive.value = false
+        currentUsing.value = ""
         lastCommand.value = ""
         activeSurface.value = ""; termBase = ""
         log("بدأ المهمة", task.take(300), "task")
@@ -68,7 +74,9 @@ object LiveWork {
         // 1.99.10: writing code shows the live Linux screen
         // with what he writes + Using Linux badge.
         if (working.value && !stopped.value) {
-            linuxActive.value = true; computerActive.value = true }
+            linuxActive.value = true; computerActive.value = true
+            if (currentUsing.value != "Using GitHub")
+                currentUsing.value = "Using Linux" }
         activeSurface.value = "terminal"
         terminal.value = (terminal.value +
             "\n$ cat > $file\n" + code.take(4000)).takeLast(20000)
@@ -86,6 +94,9 @@ object LiveWork {
         val isLinux = command.startsWith("[linux")
         // 1.99.4: late events after done/stop never resurrect
         // a Using badge — actual work only.
+        if (working.value && !stopped.value)
+            currentUsing.value =
+                if (isLinux) "Using Linux" else "Using Computer"
         if (isLinux && working.value && !stopped.value) {
             linuxActive.value = true; computerActive.value = true }
         activeSurface.value = "terminal"
@@ -103,8 +114,8 @@ object LiveWork {
     fun termActivity(line: String) {
         if (stopped.value || line.isBlank()) return
         if (working.value) {
-            if (line.contains("linux", true) ||
-                line.contains("لينكس")) linuxActive.value = true
+            // A result line mentioning Linux is not the
+            // Linux screen; only real Linux work sets it.
             computerActive.value = true
         }
         activeSurface.value = "terminal"
@@ -115,13 +126,22 @@ object LiveWork {
     fun streamOutput(text: String) {
         if (stopped.value || text.isBlank()) return
         if (working.value) {
-            linuxActive.value = true; computerActive.value = true }
+            linuxActive.value = true; computerActive.value = true
+            if (currentUsing.value != "Using GitHub")
+                currentUsing.value = "Using Linux" }
         activeSurface.value = "terminal"
         terminal.value = (termBase + "\n" + text.trim()).takeLast(20000)
     }
     fun browser(url: String, via: String = "") {
         if (stopped.value) return
-        if (working.value) computerActive.value = true
+        if (working.value) {
+            computerActive.value = true
+            // Browsing/searching: Using Computer, or the
+            // connector whose session is really active.
+            currentUsing.value =
+                if (Crow19957Session.isActive())
+                    "Using " + Crow19957Session.activeName.value
+                else "Using Computer" }
         activeSurface.value = "browser"
         // onPageStarted + onPageFinished fire for the same URL: update the
         // live address every time, but log the step only once per address.
@@ -132,6 +152,7 @@ object LiveWork {
     }
     fun stop() {
         stopped.value = true; working.value = false; linuxActive.value = false; computerActive.value = false
+        currentUsing.value = ""
         activeSurface.value = ""; currentTitle.value = ""
         log("أوقف آرام المهمة", "أُلغي العمل الجاري فوراً بأمان", "done")
     }
@@ -144,6 +165,7 @@ object LiveWork {
         // supersedes the 1.94 keep-while-open behaviour.
         working.value = false
         linuxActive.value = false; computerActive.value = false
+        currentUsing.value = ""
         activeSurface.value = ""
         log("انتهى", summary.take(300), "done")
     }
