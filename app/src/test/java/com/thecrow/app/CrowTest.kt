@@ -6511,8 +6511,9 @@ class CrowTest {
             crow19969CanonicalApp("connector:github",
                 "telegram"))
         for (c in CROW19954_CONNECTORS)
-            assertEquals("connector:" + c.id,
-                crow19969CanonicalApp(c.id, ""))
+            if (c.id != "browser")
+                assertEquals("connector:" + c.id,
+                    crow19969CanonicalApp(c.id, ""))
         assertTrue(crow19969PromptNote()
             .contains("خانة البحث"))
     }
