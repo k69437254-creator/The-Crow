@@ -365,7 +365,8 @@ fun crow19953CoreModule(slug: String): String = when (slug) {
                 it.title to (it.value.toDoubleOrNull() ?: 0.0) }
             return cartItems().entries.sumOf {
                 (prices[it.key] ?: 0.0) * it.value } }
-        private fun renderCore() {
+        private fun renderCore() = renderStats()
+        private fun renderStats() {
             content.addView(label("السلة", 24f, CrowDesign.text, true))
             val cart = cartItems()
             if (cart.isEmpty())
@@ -874,7 +875,8 @@ fun crow19953CoreModule(slug: String): String = when (slug) {
                 15f, CrowDesign.dim)) }
     """
     else -> """
-        private fun renderCore() {
+        private fun renderCore() = renderStats()
+        private fun renderStats() {
             content.addView(label("مساحتك", 24f,
                 CrowDesign.text, true))
             val all = items()

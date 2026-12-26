@@ -4132,12 +4132,14 @@ class CrowTest {
             assertTrue("$name/$feature: $problems",
                 problems.isEmpty())
         }
-        // Single-screen kinds carry the wired navigation shell.
+        // 1.99.53: notes carry the category engine's own
+        // distinct-screen navigation (no second shell).
         val notes = androidProjectFiles("Lumen Notes",
             "تطبيق ملاحظات")
-        assertTrue(notes.keys.any { it.endsWith("CrowNav.kt") })
         assertTrue(notes.values.any {
-            it.contains("CrowNav.wrap(this, root)") })
+            it.contains("renderHome") &&
+                it.contains("renderFavourites") &&
+                it.contains("bottomBar") })
         // Repair injects real navigation into a bare Kotlin
         // base in the same build, idempotently.
         val bare = mapOf(

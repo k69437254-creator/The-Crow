@@ -457,8 +457,6 @@ fun androidProjectFiles(appName: String, feature: String,
     val main = when (kind) {
         "calculator" -> calculatorActivity(safeName)
         "youtube_downloader" -> youtubeDownloaderActivity(safeName)
-        "notes" -> notesActivity(safeName)
-        "timer" -> crow150TimerActivity(safeName)
         "converter" -> crow150ConverterActivity(safeName)
         "image_analysis" -> crow194ImageAnalysisActivity(safeName)
         "cinema" -> crow19940CinemaActivity(safeName)
