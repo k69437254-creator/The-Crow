@@ -403,7 +403,7 @@ fun CrowApp() {
     // 1.99.63: coalesce persists — one debounced save of
     // the latest snapshot, never a full-chat save queued
     // per call while آرام sends (send hang root).
-    private var persistJob: Job? = null
+    var persistJob: Job? = null
     fun persist() {
         val snapshot = messages.toList()
         persistJob?.cancel()
