@@ -2432,6 +2432,7 @@ fun CrowApp() {
         }
     }
 }
+}
 
 @Composable
 fun FeatherBackground() {
