@@ -212,6 +212,9 @@ fun crow187IsAppOrder(text: String,
     // 1.99.23: negation/cancel («انسى التطبيق لا تصنع») is
     // NEVER a build order — mention alone executes nothing.
     if (crow19923IsNegationOrCancel(raw)) return false
+    // 1.99.49: mentioning/questioning the guardian is
+    // talk, never a build order or a plan.
+    if (crow19949IsGuardianMention(raw)) return false
     // 1.99.23: talking ABOUT an app already made («التطبيق
     // اللي سويته امس») is mention, never a new build order.
     if (c187Has(t, "سويته", "بنيته", "صنعته", "اللي سويت",

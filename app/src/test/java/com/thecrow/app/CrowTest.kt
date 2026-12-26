@@ -5748,4 +5748,27 @@ class CrowTest {
         assertTrue(crow19948PromptNote()
             .contains("خاص"))
     }
+
+    @Test fun crow19949Batch() {
+        // آرام live 07:22: «راسلت راعيك؟» denied, then
+        // «راعي الغراب» opened a new work plan.
+        assertTrue(CROW19949_BATCH)
+        assertTrue(crow19949IsGuardianQuestion(
+            "راسلت راعيك؟"))
+        assertTrue(crow19949IsGuardianMention(
+            "راعي الغراب"))
+        assertFalse(crow187IsAppOrder("راعي الغراب",
+            "ابني تطبيق مفكرة فخمة"))
+        assertFalse(crow162IsNewAppRequest(
+            "راعي الغراب", "ابني تطبيق مفكرة فخمة"))
+        assertFalse(crow187IsAppOrder("راسلت راعيك؟",
+            "ابني تطبيق مفكرة فخمة"))
+        // Explicit orders are never hijacked as talk.
+        assertTrue(crow187IsAppOrder(
+            "ابني تطبيق مفكرة احترافية وفخمة"))
+        assertFalse(crow19949IsGuardianMention(
+            "راسل راعي الغراب هسه"))
+        assertTrue(crow19949PromptNote()
+            .contains("سجل الاستشارة الحقيقي"))
+    }
 }

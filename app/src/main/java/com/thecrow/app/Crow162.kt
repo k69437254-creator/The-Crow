@@ -104,6 +104,7 @@ fun crow162RecentShowsBuiltApp(recentContext: String): Boolean =
 fun crow162IsNewAppRequest(userText: String,
                            recentContext: String = ""): Boolean {
     if (crow19923IsNegationOrCancel(userText)) return false
+    if (crow19949IsGuardianMention(userText)) return false
     if (crow162IsExistingAppFix(userText)) return false
     if (crow162NewAppScore(userText) > 0) return true
     val t = crow162Normalize(userText).trim()
