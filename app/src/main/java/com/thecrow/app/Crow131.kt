@@ -846,7 +846,7 @@ object CrowHeadless {
                     "(function(){var e=document.activeElement&&" +
                     "/INPUT|TEXTAREA/.test(document.activeElement.tagName)" +
                     "?document.activeElement:document.querySelector(" +
-                    "'input[type=search],input[type=text],input[type=email]," +
+                    "'input[type=text],input[type=email]," +
                     "input:not([type]),textarea');if(!e)return 'none';" +
                     "e.focus();var proto=e.tagName==='TEXTAREA'?" +
                     "window.HTMLTextAreaElement.prototype:" +

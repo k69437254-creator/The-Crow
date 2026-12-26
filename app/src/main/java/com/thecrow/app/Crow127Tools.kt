@@ -1776,7 +1776,7 @@ private suspend fun c127Type(store: CrowStore, text: String,
         "(function(){var e=$qSel?document.querySelector($qSel):" +
         "(document.activeElement&&/INPUT|TEXTAREA/.test(document.activeElement.tagName)" +
         "?document.activeElement:document.querySelector(" +
-        "'input[type=search],input[type=text],input[type=email],input:not([type]),textarea'));" +
+        "'input[type=text],input[type=email],input:not([type]),textarea'));" +
         "if(!e)return JSON.stringify({s:'no-field'});" +
         "e.scrollIntoView({block:'center'});e.focus();" +
         "var proto=e.tagName==='TEXTAREA'?window.HTMLTextAreaElement.prototype:" +

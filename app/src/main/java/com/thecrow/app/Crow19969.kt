@@ -185,8 +185,13 @@ function crow19969Tag(){
   if(search)search.setAttribute('data-crow-search','1');
   if(composer)composer.setAttribute('data-crow-composer','1');
   var body=document.body?document.body.innerText:'';
+  var head='';
+  [].slice.call(document.querySelectorAll(
+    'header,[class*=header i],[class*=Header]'))
+   .forEach(function(e){if(crow19969Vis(e))
+     head+=' '+(e.innerText||'');});
   return JSON.stringify({
-    url:location.href,
+    url:location.href,head:head.slice(0,500),
     hasSearch:!!search,hasComposer:!!composer,
     searchVal:search?crow19969Val(search):'',
     composerVal:composer?crow19969Val(composer):'',
@@ -263,8 +268,16 @@ suspend fun crow19969OpenPersonChat(store: CrowStore,
         if (tag == null) { delay(1200); continue }
         if (tag.optBoolean("captcha"))
             return "blocked:CAPTCHA ظاهر بالصفحة"
+        val identityOk = run {
+            val u = tag.optString("url").lowercase()
+            val head = tag.optString("head").lowercase()
+            val q = query.lowercase()
+            u.contains("@$q") || u.contains("/$q") ||
+                head.contains("@$q") || head.contains(q) ||
+                !tag.optBoolean("hasSearch")
+        }
         if (tag.optBoolean("hasComposer") &&
-            !tag.optBoolean("login")) {
+            !tag.optBoolean("login") && identityOk) {
             // Chat composer open: if Crow's own mistaken
             // text sits in the search box, clear it first.
             if (tag.optBoolean("hasSearch") &&

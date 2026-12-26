@@ -997,6 +997,20 @@ suspend fun crow136Tool(store: CrowStore, name: String,
             !goalArg.contains("استمر") &&
             !goalArg.contains("كمل")) s.goal = goalArg
         if (urlArg.isNotBlank()) s.url = urlArg
+        // 1.99.69: a new messaging order's first message
+        // is never lost to a saved session, and a new
+        // person on the same platform is a new session.
+        if (firstMessage.isNotBlank())
+            s.pendingText = firstMessage
+        val personArg = a.optString("person").trim()
+        if (personArg.isNotBlank() &&
+            s.person.isNotBlank() &&
+            !personArg.equals(s.person, ignoreCase = true)) {
+            s.round = 0; s.replies = 0
+            s.lastSent = ""; s.lastReply = ""
+            s.baseline = emptyList(); s.exchanges.clear()
+            s.phase = "ready_to_send"
+        }
         if (a.optString("max_rounds").isNotBlank())
             s.maxRounds = crow136ParseCap(
                 a.optString("max_rounds"), 1000, 1, 5000)
@@ -1339,7 +1353,8 @@ suspend fun crow136Tool(store: CrowStore, name: String,
                             s.reason, "step")
                         continue
                     }
-                    if (brain.done && brain.reply.isBlank()) {
+                    if (brain.done && brain.reply.isBlank() &&
+                        !crow140ExplicitUntilStop(s.goal)) {
                         s.phase = "done"
                         s.reason = brain.reason.ifBlank {
                             "اكتمل هدف المحادثة" }
@@ -1351,7 +1366,9 @@ suspend fun crow136Tool(store: CrowStore, name: String,
                     }
                     s.pendingText = brain.reply
                     s.phase = "ready_to_send"
-                    if (brain.done) s.reason = "closing:" +
+                    if (brain.done &&
+                        !crow140ExplicitUntilStop(s.goal))
+                        s.reason = "closing:" +
                         brain.reason.ifBlank { "اكتمل هدف المحادثة" }
                     crow136SaveSession(store, s)
                 }
@@ -1370,8 +1387,9 @@ suspend fun crow136Tool(store: CrowStore, name: String,
                                 "حدّد أول رسالة أو الهدف بدقة وأبدأ.")
                         }
                         s.pendingText = brain.reply
-                        if (brain.done) s.reason = "closing:" +
-                            brain.reason
+                        if (brain.done &&
+                            !crow140ExplicitUntilStop(s.goal))
+                            s.reason = "closing:" + brain.reason
                         crow136SaveSession(store, s)
                     }
                     // 1.39 acceptance (Aram): the long discussion
