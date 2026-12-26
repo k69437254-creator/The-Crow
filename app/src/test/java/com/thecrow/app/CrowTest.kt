@@ -5490,9 +5490,15 @@ class CrowTest {
         assertTrue(poorLuxury.score < 10)
         assertTrue(crow19941LuxuryProblems("تطبيق سينما",
             poor, "My App").any { it.contains("10/10") })
-        // Generic/Crow names never pass the name criterion.
+        // Generic/Crow names never pass the name criterion
+        // when they are what actually ships (no manifest).
         assertTrue(crow19941LuxuryScore("تطبيق سينما",
-            cinema, "Crow Cinema").missing
+            poor, "Crow Cinema").missing
+            .any { it.contains("اسم مميز") })
+        // 1.99.46: the shipped canonical label wins over a
+        // stale model-chosen hint — never rejected for it.
+        assertFalse(crow19941LuxuryScore("تطبيق سينما",
+            cinema, "أثر عابر").missing
             .any { it.contains("اسم مميز") })
         assertTrue(crow19941PromptNote().contains("10/10"))
         assertTrue(crow19941PromptNote()
@@ -5542,5 +5548,93 @@ class CrowTest {
         val stripped = crow19940CodeOnly(huge)
         assertTrue(stripped.contains("VideoView"))
         assertFalse(stripped.contains("أأأ"))
+    }
+
+    @Test fun crow19946Batch() {
+        // آرام live 2026-12-26: name gate rejected 7 names
+        // and even «أثر عابر»/«القرين», agent rebuilt
+        // أثر/سجل/مداد/خاطرة, pinned plan stayed 0/5, then
+        // asked آرام for a name. One luxurious name +
+        // distinctive launcher icon, deterministic from the
+        // category and fixed; gate accepts, never asks,
+        // never rebuilds because of name or icon.
+        assertTrue(CROW19946_BATCH)
+        // Every rejected Arabic name maps to the SAME fixed
+        // category brand — no new name per rebuild.
+        val rejected = listOf("مفكرة", "نبض", "أثر", "سجل",
+            "مداد", "شذى", "خاطرة", "أثر عابر", "القرين")
+        rejected.forEach { hint ->
+            assertEquals(hint, "Lumen Notes",
+                crow19946CanonicalName(
+                    "تطبيق مفكرة وملاحظات فخم", hint)) }
+        assertEquals("Velora Cinema",
+            crow19946CanonicalName("تطبيق سينما", "أثر"))
+        assertEquals("Velora Market",
+            crow19946CanonicalName("تطبيق متجر", "القرين"))
+        // A luxurious brand hint is kept as-is.
+        assertEquals("Velora Studio",
+            crow19946CanonicalName("تطبيق سينما",
+                "Velora Studio"))
+        // No category: stable hash, same request same name.
+        val unknown1 = crow19946CanonicalName(
+            "تطبيق غامض تماماً", "أثر")
+        assertEquals(unknown1, crow19946CanonicalName(
+            "تطبيق غامض تماماً", "مداد"))
+        assertTrue(CROW193_BRAND_TOKENS.any {
+            unknown1.lowercase().contains(it) })
+        // Repair stamps canonical name + icon over an Arabic
+        // label and a generic upstream icon alike.
+        val base = androidProjectFiles("أثر عابر",
+            "تطبيق مفكرة وملاحظات فخم").toMutableMap()
+        val manifestKey = base.keys.first {
+            it.endsWith("AndroidManifest.xml") }
+        base[manifestKey] = base[manifestKey]!!.replace(
+            Regex("android:label=\"[^\"]*\""),
+            "android:label=\"أثر عابر\"")
+        val res = manifestKey.substringBeforeLast(
+            "AndroidManifest.xml") + "res"
+        base["$res/drawable/ic_launcher_foreground.xml"] =
+            "<vector><!-- generic upstream icon --></vector>"
+        val fixed = crow19941Repair(base, "أثر عابر",
+            "تطبيق مفكرة وملاحظات فخم")
+        assertEquals("Lumen Notes",
+            crow19946ManifestLabel(fixed))
+        assertTrue(crow19946HasCanonicalIcon(fixed))
+        assertTrue(fixed.values.any {
+            it.contains("crow19946-icon:notes") })
+        assertFalse(fixed.values.any {
+            it.contains("generic upstream icon") })
+        assertTrue(fixed[manifestKey]!!
+            .contains("android:icon=\"@mipmap/ic_launcher\""))
+        // Gate accepts the pair even with the stale Arabic
+        // hint still passed as appName (the old loop).
+        val luxury = crow19941LuxuryScore(
+            "تطبيق مفكرة وملاحظات فخم", fixed, "أثر عابر")
+        assertFalse(luxury.missing.toString(),
+            luxury.missing.any {
+                it.contains("اسم مميز") ||
+                    it.contains("أيقونات مميزة") })
+        // @string/app_name labels are fixed in strings.xml.
+        val stringBase = fixed.toMutableMap()
+        stringBase[manifestKey] = stringBase[manifestKey]!!
+            .replace("android:label=\"Lumen Notes\"",
+                "android:label=\"@string/app_name\"")
+        val stringsKey = stringBase.keys.firstOrNull {
+            it.endsWith("values/strings.xml") }
+            ?: "$res/values/strings.xml"
+        stringBase[stringsKey] =
+            "<resources><string name=\"app_name\">" +
+                "القرين</string></resources>"
+        val stringFixed = crow19946StampNameAndIcon(
+            stringBase, "تطبيق مفكرة وملاحظات فخم", "القرين")
+        assertEquals("Lumen Notes",
+            crow19946ManifestLabel(stringFixed))
+        // Icon deterministic per category, distinct across.
+        assertEquals(crow19946LauncherForegroundXml("notes"),
+            crow19946LauncherForegroundXml("notes"))
+        assertTrue(crow19946PromptNote()
+            .contains("ممنوع سؤال المستخدم عن الاسم"))
+        assertTrue(crow19946PromptNote()
+            .contains("ممنوع إعادة"))
     }
 }

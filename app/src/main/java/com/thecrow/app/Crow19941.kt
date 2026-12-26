@@ -125,19 +125,30 @@ fun crow19941LuxuryScore(feature: String,
             .findAll(raw).map { it.groupValues[1] } +
         Regex("Icons\\.(\\w+)").findAll(code)
             .map { it.groupValues[1] }).distinct().count()
+    // 1.99.46: the canonical launcher icon (deterministic
+    // from the category, stamped by repair) is accepted
+    // always — the icon is never a reason to rebuild.
     if (iconKinds < 6 ||
+            !crow19946HasCanonicalIcon(files) &&
             !files.keys.any { it.contains("ic_launcher") } &&
             !rawHas("ic_launcher", "Icons."))
         missing += "أيقونات مميزة متنوعة (6 أنواع على الأقل)"
     // 5. Distinctive name: luxurious brand, never Crow/generic.
-    val name = appName.ifBlank {
-        Regex("android:label=\"([^\"]+)\"").find(raw)
-            ?.groupValues?.get(1).orEmpty() }
+    // 1.99.46: judge the label AS SHIPPED in the manifest,
+    // never a stale model-chosen appName — the old order
+    // (appName first) meant repair could stamp the canonical
+    // brand and the gate still rejected the Arabic hint
+    // forever (أثر/سجل/مداد/خاطرة loop, آرام live). The
+    // canonical name generated from the category passes.
+    val canonical = crow19946CanonicalName(feature, appName)
+    val shipped = crow19946ManifestLabel(files)
+    val name = shipped.ifBlank { appName }
     val brand = crow187Category(feature)?.let {
         crow193BrandName(it.slug) }.orEmpty()
     val generic = listOf("my app", "app", "تطبيق", "crow",
         "الغراب", "untitled", "new app", "studio app")
-    if (name.isBlank() ||
+    if (!name.equals(canonical, ignoreCase = true) &&
+            (name.isBlank() ||
             generic.any { name.equals(it, ignoreCase = true) } ||
             name.contains("crow", ignoreCase = true) &&
                 !name.equals(brand, ignoreCase = true) ||
@@ -145,7 +156,7 @@ fun crow19941LuxuryScore(feature: String,
                 !name.contains(brand.substringBefore(' '),
                     ignoreCase = true) &&
                 CROW193_BRAND_TOKENS.none {
-                    name.lowercase().contains(it) })
+                    name.lowercase().contains(it) }))
         missing += "اسم مميز فخم (لا عام ولا اسم الغراب)"
     // 6. Rich varied menus.
     val menus = listOf(
@@ -192,51 +203,17 @@ fun crow19941LuxuryProblems(feature: String,
         " — مرفوضة وتُعاد إعادة البناء، لا تسليم دون 10/10")
 }
 
-/** Luxury repair: purpose rebuild + design layer + a
- *  distinctive adaptive launcher icon when missing. Pure. */
+/** Luxury repair: purpose rebuild + design layer + the
+ *  canonical name/icon pair stamped deterministically from
+ *  the category (1.99.46: always, replacing an Arabic/
+ *  generic label and a generic upstream icon alike — name
+ *  and icon can never be the reason for a rebuild). Pure. */
 fun crow19941Repair(files: Map<String, String>, appName: String,
                     feature: String): Map<String, String> {
-    val out = LinkedHashMap(crow193Enhance(
-        crow19940Repair(files, appName, feature), appName))
-    // Distinctive name repair: a generic/Crow label becomes
-    // the category brand in the manifest itself.
-    val brand19941 = crow187Category(feature)?.let {
-        crow193BrandName(it.slug) } ?: "Velora"
-    val labelKey = out.keys.firstOrNull {
-        it.endsWith("AndroidManifest.xml") }
-    if (labelKey != null) {
-        val label = Regex("android:label=\"([^\"]+)\"")
-            .find(out[labelKey].orEmpty())
-            ?.groupValues?.get(1).orEmpty()
-        val generic19941 = listOf("my app", "app", "تطبيق",
-            "crow", "الغراب", "untitled", "new app", "x")
-        if (label.isBlank() ||
-                generic19941.any {
-                    label.equals(it, ignoreCase = true) } ||
-                label.contains("crow", ignoreCase = true))
-            out[labelKey] = out[labelKey].orEmpty().replace(
-                Regex("android:label=\"[^\"]*\""),
-                "android:label=\"$brand19941\"")
-    }
-    val manifest = out.keys.firstOrNull {
-        it.endsWith("AndroidManifest.xml") }
-    if (manifest != null &&
-            out.keys.none { it.contains("ic_launcher") }) {
-        val res = manifest.substringBeforeLast(
-            "AndroidManifest.xml") + "res"
-        out["$res/drawable/ic_launcher_foreground.xml"] =
-            crow194LauncherForegroundXml()
-        out["$res/values/colors.xml"] =
-            out["$res/values/colors.xml"] ?:
-            "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n" +
-            "<resources><color name=\"ic_launcher_bg\">" +
-            "#14060C</color></resources>\n"
-        out["$res/mipmap-anydpi-v26/ic_launcher.xml"] =
-            crow194AdaptiveIconXml()
-        out["$res/mipmap-anydpi-v26/ic_launcher_round.xml"] =
-            crow194AdaptiveIconXml()
-    }
-    return out
+    val canonical = crow19946CanonicalName(feature, appName)
+    val out = crow193Enhance(
+        crow19940Repair(files, canonical, feature), canonical)
+    return crow19946StampNameAndIcon(out, feature, appName)
 }
 
 fun crow19941PromptNote(): String =

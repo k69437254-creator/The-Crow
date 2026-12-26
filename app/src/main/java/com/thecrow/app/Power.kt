@@ -1058,12 +1058,15 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
                             customFilesJson: String = "",
                             searchKeywords: String = ""): String {
     val feature = request.trim()
-    val appName = appNameHint.ifBlank {
-        when {
-            listOf("حاسبة", "calculator").any { feature.lowercase().contains(it) } -> "Axiom"
-            else -> "Velora Studio"
-        }
-    }
+    // 1.99.46 (آرام live): one luxurious name generated
+    // deterministically from the category and FIXED — an
+    // Arabic model-chosen hint (أثر/سجل/مداد/خاطرة) used to
+    // fail the name gate forever, rebuild after rebuild,
+    // until the agent asked آرام for a name. The canonical
+    // name (and its launcher icon, stamped in repair) is
+    // accepted by the gate always; never ask, never rebuild
+    // because of name or icon.
+    val appName = crow19946CanonicalName(feature, appNameHint)
     if (!approval("build_android_app", "بناء تطبيق: $appName — $feature"))
         return "رفض آرام الموافقة على بناء التطبيق. لم يُبنَ شيء."
     // 1.99.30 (آرام): every new app attempt deletes the
@@ -1280,7 +1283,10 @@ private suspend fun buildAndroidAppLocked(store: CrowStore, request: String,
                     "كود التطبيق الحقيقي بنفسك بوظائف فئته " +
                     "وشاشات مختلفة وأزرار مربوطة وقوائم " +
                     "وتصميم فخم، وارفعه بأداة app_build_custom " +
-                    "بنفس مستودع المهمة حتى تعبر البوابة.]"
+                    "بنفس مستودع المهمة حتى تعبر البوابة. " +
+                    "الاسم والأيقونة محسومان حتمياً من الفئة " +
+                    "ومثبّتان ومقبولان دائماً: ممنوع سؤال آرام " +
+                    "عن الاسم وممنوع إعادة البناء بسببهما.]"
             }
             planned.clear(); planned.putAll(fixed)
             upstream = null
