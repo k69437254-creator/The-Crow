@@ -928,6 +928,8 @@ class CrowAgent(private val store: CrowStore) {
             // stop latch (his «طفيه» was for the VPN, then the
             // dreams-app order got questions instead of work).
             crow141ClearStopLatch(store)
+            // 1.99.47: new app order cancels old pinned plan.
+            crow19946CancelOldPlanForNewOrder(store, userText)
             onEvent("executing")
             val args187 = crow187BuildArgs(userText,
                 turnRecentContext)

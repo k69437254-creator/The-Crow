@@ -72,7 +72,7 @@ val CROW187_CATEGORIES = listOf(
         "smart-clock",
         "الساعة،المنبهات،المؤقت،ساعة الإيقاف،الإعدادات",
         "ساعة حية بتاريخ،منبهات متعددة محفوظة،مؤقت عد تنازلي،ساعة إيقاف بلفات،تنبيه عند الانتهاء"),
-    c187Cat("ملاحظات|مذكره|يوميات|notes|diary",
+    c187Cat("ملاحظات|مذكره|مذكرات|مفكره|دفتر|خواطر|يوميات|notes|diary|notebook|journal",
         "ملاحظات الغراب", "notes diary", "notes",
         "ملاحظاتي،إضافة ملاحظة،البحث،المفضلة",
         "إضافة وتعديل وحذف ملاحظة،بحث فوري،تثبيت ومفضلة،حفظ محلي يبقى بعد الإغلاق"),
@@ -286,7 +286,20 @@ data class Crow187Understanding(
 fun crow187Understand(text: String, recentContext: String = "",
                       nowMs: Long = System.currentTimeMillis()):
     Crow187Understanding {
-    val source = if (crow162NewAppScore(text) > 0 ||
+    // 1.99.47 (آرام live): a NEW app order starts its own
+    // goal alone — old pinned-plan context (Velora Studio)
+    // must never contaminate or be judged for the new app.
+    // «ابني تطبيق مفكرة احترافية وفخمة» matched no category
+    // (مفكرة was not a notes key), fell back to recent
+    // context + Velora Studio, and the purpose gate then
+    // rejected the OLD generic app. Creation order = text
+    // only; context only for a bare name answering a question.
+    val creationOrder = listOf("ابني", "ابن ", "اصنع", "صنع",
+        "سوي", "انشئ", "انشي", "صمم", "برمج", "جهز", "اعمل",
+        "قم ب", "طور", "create", "build", "make")
+        .any { crow162Normalize(text).contains(it) }
+    val source = if (creationOrder ||
+        crow162NewAppScore(text) > 0 ||
         crow187Category(text) != null) text
         else (recentContext.trim() + "\n" + text.trim())
             .takeLast(600)

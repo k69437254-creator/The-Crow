@@ -5571,9 +5571,32 @@ class CrowTest {
             crow19946CanonicalName("تطبيق سينما", "أثر"))
         assertEquals("Velora Market",
             crow19946CanonicalName("تطبيق متجر", "القرين"))
-        // A luxurious brand hint is kept as-is.
-        assertEquals("Velora Studio",
+        // Category wins over a stale brand hint (1.99.47:
+        // default «Velora Studio» must not rename a notes
+        // app); a brand hint with no category is kept.
+        assertEquals("Velora Cinema",
             crow19946CanonicalName("تطبيق سينما",
+                "Velora Studio"))
+        assertEquals("Velora Studio",
+            crow19946CanonicalName("تطبيق غامض",
+                "Velora Studio"))
+        // 1.99.47 آرام live: «ابني تطبيق مفكرة احترافية
+        // وفخمة» — مفكرة is notes, new goal alone, old
+        // Velora Studio plan/context never judged for it.
+        assertEquals("notes",
+            crow187Category("ابني تطبيق مفكرة احترافية وفخمة")
+                ?.slug)
+        val understood47 = crow187Understand(
+            "ابني تطبيق مفكرة احترافية وفخمة",
+            "خطة العمل — Velora Studio\n" +
+                "بوابة الغرض رفضت Velora Studio قالب مهام عام")
+        assertEquals("Lumen Notes", understood47.appName)
+        assertEquals("notes", understood47.category)
+        assertFalse(understood47.feature
+            .contains("Velora Studio"))
+        assertEquals("Lumen Notes",
+            crow19946CanonicalName(
+                "ابني تطبيق مفكرة احترافية وفخمة",
                 "Velora Studio"))
         // No category: stable hash, same request same name.
         val unknown1 = crow19946CanonicalName(

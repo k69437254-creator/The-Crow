@@ -928,11 +928,16 @@ fun CrowApp() {
         if (att == null && !internalSystem &&
             crow187IsAppOrder(text, messages.takeLast(8)
                 .joinToString("\n") { it.text })) {
+            // 1.99.47: new app order cancels the old pinned
+            // plan + goal; the new goal starts alone.
+            crow19946CancelOldPlanForNewOrder(store, text)
             val u196 = crow187Understand(text, messages.takeLast(8)
                 .joinToString("\n") { it.text })
             val plan196 = Crow196Plan(
                 id = "plan-" + System.currentTimeMillis(),
-                goal = text, appName = u196.appName)
+                goal = text,
+                appName = crow19946CanonicalName(text,
+                    u196.appName))
             store.plan196 = plan196
             for (i in messages.indices)
                 if (messages[i].pinned)

@@ -29,14 +29,16 @@ const val CROW19946_BATCH = true
 fun crow19946CanonicalName(feature: String,
                            appNameHint: String = ""): String {
     val hint = appNameHint.trim()
+    // 1.99.47: category wins over any hint — a stale default
+    // «Velora Studio» hint must not rename a notes app.
+    val cat = crow187Category(feature + " " + hint)
+    if (cat != null) return crow193BrandName(cat.slug)
     if (hint.isNotBlank() &&
             !hint.contains("crow", ignoreCase = true) &&
             !hint.contains("الغراب") &&
             CROW193_BRAND_TOKENS.any {
                 hint.lowercase().contains(it) })
         return hint
-    val cat = crow187Category(feature + " " + hint)
-    if (cat != null) return crow193BrandName(cat.slug)
     val stems = listOf("Velora", "Aurelia", "Lumina", "Nova",
         "Aurora", "Meridian", "Prism", "Saffron")
     val suffixes = listOf("Studio", "Atelier", "Suite", "Works")
@@ -220,3 +222,26 @@ fun crow19946PromptNote(): String =
     "دائماً. ممنوع سؤال المستخدم عن الاسم، وممنوع إعادة " +
     "البناء أو تغيير الاسم بسبب الاسم أو الأيقونة أبداً؛ " +
     "أكمل وحدك حتى التسليم."
+
+/** 1.99.47 (آرام live): a new app order CANCELS the old
+ *  pinned plan and its goal outright — old plan, repo lock,
+ *  open task, checkpoint and pending task are cleared, so
+ *  the new goal starts alone and the old app is never
+ *  judged for it. Returns true when an old plan existed. */
+fun crow19946CancelOldPlanForNewOrder(store: CrowStore,
+        newGoal: String = ""): Boolean {
+    // The chat screen already pinned the NEW plan for this
+    // exact goal before the agent runs — never cancel that.
+    val current = store.plan196
+    if (current != null && newGoal.isNotBlank() &&
+            current.goal.trim() == newGoal.trim())
+        return false
+    val hadOld = current != null
+    store.plan196 = null
+    store.plan196UnpinnedId = ""
+    store.lockedRepo194 = ""
+    store.clearOpenTask()
+    store.clearCheckpoint()
+    store.pendingTask = ""
+    return hadOld
+}
