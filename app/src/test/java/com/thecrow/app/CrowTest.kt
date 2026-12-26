@@ -6579,5 +6579,91 @@ class CrowTest {
             true, false, true))
         assertTrue(crow143ShouldAutoClose(
             true, false, false))
+        // Idle/stopped: his correction resumes and is
+        // never a direct talk answer.
+        assertTrue(crow149MayResume(
+            "طلع لك الحساب ترا اختاره"))
+        assertTrue(crow149MayResume(
+            "لازم تنتظر 30 ثانية"))
+        assertFalse(crow149DirectAnswer(
+            "طلع لك الحساب ترا اختاره"))
+        assertFalse(crow149DirectAnswer(
+            "لازم تنتظر 30 ثانية"))
+    }
+
+    @Test fun crow19971Batch() {
+        // آرام live: entered Aram's chat, really sent 1,
+        // then «حد أمان 1 جولة» stopped it asking
+        // «استمر»; «استمر بالحديث دون انقطاع» and
+        // «استمر» after «توقف» opened GitHub + a build.
+        // His orders: no safety cap, keep talking with
+        // the same person without interruption, GitHub
+        // only on his direct order or «ابني تطبيق».
+        assertTrue(CROW19971_BATCH)
+        // No cap for a person's conversation, whatever
+        // was requested or inherited.
+        assertEquals(0, crow19971RoundCap(
+            "محادثة مع Aram على Telegram حتى يوقفك آرام",
+            "1"))
+        assertEquals(0, crow19971RoundCap(
+            "محادثة مع شخص", ""))
+        assertFalse(crow19971CapReached(1, 0))
+        assertFalse(crow19971CapReached(100000, 0))
+        // Only a one-shot consult keeps its one round.
+        assertEquals(1, crow19971RoundCap(
+            "استشارة واحدة: الحل الدقيق فقط", "1"))
+        assertTrue(crow19971CapReached(1, 1))
+        // Continue-conversation orders, his verbatim.
+        assertTrue(crow19971ContinueConversationIntent(
+            "استمر بالحديث دون انقطاع"))
+        assertTrue(crow19971ContinueConversationIntent(
+            "كمل المحادثة وياه"))
+        assertTrue(crow19971ContinueConversationIntent(
+            "واصل الحديث معه"))
+        assertTrue(crow19971BareContinue("استمر"))
+        assertTrue(crow19971BareContinue("كمل"))
+        assertFalse(crow19971ContinueConversationIntent(
+            "ابني تطبيق مذكرة"))
+        // Continue is NEVER an app-build order, even
+        // with build context in recent messages.
+        assertFalse(crow162IsNewAppRequest(
+            "استمر بالحديث دون انقطاع",
+            "ابني تطبيق مذكرة فخمة"))
+        assertFalse(crow162IsNewAppRequest(
+            "استمر", "ابني تطبيق مذكرة فخمة"))
+        assertFalse(crow187IsAppOrder(
+            "استمر بالحديث دون انقطاع",
+            "ابني تطبيق مذكرة فخمة"))
+        assertFalse(crow187IsAppOrder(
+            "استمر", "ابني تطبيق مذكرة فخمة"))
+        // GitHub gate: direct order or build only;
+        // mention/question/negation never opens it.
+        assertTrue(crow19966GithubMayOpen("افتح غيتهوب"))
+        assertTrue(crow19966GithubMayOpen(
+            "ابني تطبيق مذكرة"))
+        assertFalse(crow19966GithubMayOpen(
+            "استمر بالحديث دون انقطاع"))
+        assertFalse(crow19966GithubMayOpen("استمر"))
+        assertFalse(crow19966GithubMayOpen(
+            "شلون افتح غيتهوب؟"))
+        assertFalse(crow19966GithubMayOpen(
+            "لا تفتح غيتهوب"))
+        assertFalse(crow19966GithubMayOpen(
+            "راسل @ro_gy"))
+        // Gate is turn-scoped: stale allowance dies on
+        // a non-qualifying user turn, lives only for an
+        // internal continuation of the same build.
+        assertFalse(crow19971GithubGateForTurn(
+            "استمر", false, "app-build-order"))
+        assertTrue(crow19971GithubGateForTurn(
+            "ابني تطبيق مذكرة", false, ""))
+        assertTrue(crow19971GithubGateForTurn(
+            "افتح غيتهوب", false, ""))
+        assertTrue(crow19971GithubGateForTurn(
+            "استئناف داخلي", true, "app-build-order"))
+        assertFalse(crow19971GithubGateForTurn(
+            "استئناف داخلي", true, ""))
+        assertTrue(crow19971PromptNote()
+            .contains("لا حد أمان"))
     }
 }

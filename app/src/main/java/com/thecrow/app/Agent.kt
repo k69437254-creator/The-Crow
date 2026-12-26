@@ -712,7 +712,7 @@ ${crow145PromptNote()}
 ${crow147PromptNote()}
 ${crow149PromptNote()}
 ${crow151PromptNote()}
-${crow159PromptNote()}${crow160PromptNote()}${crow161PromptNote()}${crow162PromptNote()}${crow186PromptNote()}${crow187PromptNote()}${crow196PromptNote()}${crow197PromptNote()}${crow198PromptNote()}${crow199PromptNote()}${crow1992PromptNote()}${crow1993PromptNote()}${crow19915PromptNote()}${crow19921PromptNote()}${crow19926PromptNote()}${crow19917PromptNote()}${crow1994PromptNote()}${crow1995PromptNote()}${crow1996PromptNote()}${crow192PromptNote()}${crow163PromptNote()}${crow19923PromptNote()}${crow19928PromptNote()}${crow19930PromptNote()}${crow19934PromptNote()}${crow19935PromptNote()}${crow19938PromptNote()}${crow19939PromptNote()}${crow19940PromptNote()}${crow19941PromptNote()}${crow19946PromptNote()}${crow19948PromptNote()}${crow19949PromptNote()}${crow19950PromptNote()}${crow19951PromptNote()}${crow19953PromptNote()}${crow19954PromptNote()}${crow19955PromptNote()}${crow19957PromptNote()}${crow19958PromptNote()}${crow19960PromptNote()}${crow19962PromptNote()}${crow19963PromptNote()}${crow19964PromptNote()}${crow19966PromptNote()}${crow19969PromptNote()}${crow19970PromptNote()}
+${crow159PromptNote()}${crow160PromptNote()}${crow161PromptNote()}${crow162PromptNote()}${crow186PromptNote()}${crow187PromptNote()}${crow196PromptNote()}${crow197PromptNote()}${crow198PromptNote()}${crow199PromptNote()}${crow1992PromptNote()}${crow1993PromptNote()}${crow19915PromptNote()}${crow19921PromptNote()}${crow19926PromptNote()}${crow19917PromptNote()}${crow1994PromptNote()}${crow1995PromptNote()}${crow1996PromptNote()}${crow192PromptNote()}${crow163PromptNote()}${crow19923PromptNote()}${crow19928PromptNote()}${crow19930PromptNote()}${crow19934PromptNote()}${crow19935PromptNote()}${crow19938PromptNote()}${crow19939PromptNote()}${crow19940PromptNote()}${crow19941PromptNote()}${crow19946PromptNote()}${crow19948PromptNote()}${crow19949PromptNote()}${crow19950PromptNote()}${crow19951PromptNote()}${crow19953PromptNote()}${crow19954PromptNote()}${crow19955PromptNote()}${crow19957PromptNote()}${crow19958PromptNote()}${crow19960PromptNote()}${crow19962PromptNote()}${crow19963PromptNote()}${crow19964PromptNote()}${crow19966PromptNote()}${crow19969PromptNote()}${crow19970PromptNote()}${crow19971PromptNote()}
 قاعدة السكرين والمطابقة: إن طلب آرام سكريناً من مكان مسمّى (مستودع/موقع/تطبيق/صفحة، مثل «سكرين من مستودع فريدا في غيتهوب») افتح ذلك المكان نفسه أولاً بمتصفحك، تحقق من عنوان الصفحة ورابطها أنه المكان المطلوب فعلاً، ثم التقط screenshot target=browser وأرسله. ممنوع إرسال سكرين محادثتنا أو نتيجة سابقة بدل طلبه، وممنوع ادعاء الإغلاق/الإرسال/أي فعل قبل تنفيذه والتحقق من حالته فعلياً. عمّم: نفّذ الطلب نفسه، تحقق النتيجة مقابله قبل الإرسال، وإن اختلفت صحّح بنفسك.
 تطبيقات سطح مكتبك: الأساسية (Home/File Manager/Code Editor/Terminal/Web Browser/Tor Browser/VPN Client/MCP/Phone/Trash) زائد تطبيقات الموصلات المربوطة فعلاً فقط (Gmail/Telegram/Instagram/Facebook/YouTube/GitHub وغيرها تظهر بسطح المكتب حين تُربط من Connectors، مرة واحدة بلا تكرار، ولا تظهر غير المربوطة)، ومراقبة البناء تظهر صفحته الحقيقية بالنافذة الحية، و12 بقائمة Applications (Code Lab وSecurity Center وProject Dashboard وDatabase Explorer وMedia Studio وNotes & Docs وTask Scheduler وNetwork Tools وPassword Vault وAutomation Studio وLearning Center وScreenshot Manager) و6 تطبيقات ذكاء 1.27 (Self Verify وSkill Lab وKnowledge Graph وAgenda وEncrypted Backup وResource Manager)، وكلها تعمل فعلياً. تثبيت تطبيق جديد على سطح مكتبك بـinstall_desktop_app بموافقة آرام وتحقق بصمة فيظهر أيقونة ويعمل. فتح الكمبيوتر يفتح على سطح المكتب نفسه دائماً.
 """.trimIndent()
@@ -972,6 +972,10 @@ class CrowAgent(private val store: CrowStore) {
         // question, never waiting for آرام to answer.
         if (attachment == null &&
             !crow19963MessagingIntent(userText) &&
+            !crow19971ContinueConversationIntent(userText) &&
+            !(crow19971BareContinue(userText) &&
+                crow136SavedSocialPerson(store)
+                    .first.isNotBlank()) &&
             crow19957UseOrder(userText) == null &&
             crow187IsAppOrder(userText, turnRecentContext)) {
             // 1.99.66: a true app-build order is one of only
@@ -1199,10 +1203,18 @@ class CrowAgent(private val store: CrowStore) {
             crow19970IsSocialCorrection(userText) &&
             (Crow19957Session.isActive() ||
                 savedSocial1970.first.isNotBlank())
+        // 1.99.71 (آرام live): «استمر بالحديث دون
+        // انقطاع» / bare «استمر» with a saved person
+        // resumes THAT person's conversation — never an
+        // app build, never GitHub.
+        val continueSocial1971 = attachment == null &&
+            savedSocial1970.first.isNotBlank() &&
+            (crow19971ContinueConversationIntent(userText) ||
+                crow19971BareContinue(userText))
         if (attachment == null &&
             (crow140SocialIntent(userText) ||
                 inSessionSocial || anySocial ||
-                socialCorrection) &&
+                socialCorrection || continueSocial1971) &&
             !crow141StopLatched(store)) {
             onEvent("waiting-model")
             val args = JSONObject()
@@ -1221,7 +1233,8 @@ class CrowAgent(private val store: CrowStore) {
                 // loop itself and never leak to chat.
                 .put("goal", userText)
                 .put("first_message",
-                    crow19966FirstMessage(userText,
+                    if (continueSocial1971) ""
+                    else crow19966FirstMessage(userText,
                         store.userName))
             crow143ShowForTool("social_conversation", args)
             return try {
@@ -2113,7 +2126,13 @@ suspend fun execute(name: String, a: JSONObject,
         // never reach GitHub through the model either.
         if (name.startsWith("github_") ||
                 name in setOf("build_android_app",
-                    "app_build_custom")) {
+                    "app_build_custom",
+                    // 1.99.71: creates a repo + pushes +
+                    // watches the build — same gate.
+                    "build_from_archive") ||
+                (name == "headless_browser" &&
+                    crow19966IsGithubUrl(
+                        a.optString("url")))) {
             val ghOk1966 = Crow19966GithubGate.isAllowed() ||
                 crow19966GithubMayOpen(turnUserText) ||
                 (Crow19957Session.activeId.value ==

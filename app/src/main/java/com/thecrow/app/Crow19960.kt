@@ -203,7 +203,10 @@ fun Crow19960ConnectorsPanel(store: CrowStore,
         val newly = crow19960AutoLink(store)
         if (newly.isNotEmpty()) refresh++
         while (true) {
-            delay(3000)
+            // 1.99.71: 12s backoff — auto-link still
+            // catches a finished sign-in, without a
+            // 23-connector JS/cookie sweep every 3s.
+            delay(12000)
             val n = crow19960AutoLink(store)
             if (n.isNotEmpty()) refresh++
         }

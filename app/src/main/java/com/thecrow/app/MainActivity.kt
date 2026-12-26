@@ -358,7 +358,14 @@ fun CrowApp() {
         }
     }
     val activities = remember { mutableStateListOf<String>() }
+    val lastActivityKey1971 = remember {
+        object { var key: String = "" } }
     fun setActivity(key: String) {
+        // 1.99.71: same activity repeated never rewrites
+        // the task file / re-reads the task log.
+        if (key == lastActivityKey1971.key &&
+            status == CrowTaskState.header.value) return
+        lastActivityKey1971.key = key
         // 1.28: header shows the CURRENT real activity only (derived
         // from the actual tool/step), linked to the one open task.
         activities.clear(); activities.add(key)
@@ -419,11 +426,17 @@ fun CrowApp() {
     // 1.99.63: coalesce persists — one debounced save of
     // the latest snapshot, never a full-chat save queued
     // per call while آرام sends (send hang root).
-    var persistJob: Job? = null
+    // 1.99.71 heaviness root: a plain var inside the
+    // composition is recreated on every recomposition,
+    // so cancel() never cancelled the previous save and
+    // full-chat saves piled up on IO while typing/sending.
+    val persistJobRef = remember {
+        object { var job: Job? = null } }
     fun persist() {
         val snapshot = messages.toList()
-        persistJob?.cancel()
-        persistJob = CrowBackground.scope.launch(Dispatchers.IO) {
+        persistJobRef.job?.cancel()
+        persistJobRef.job =
+            CrowBackground.scope.launch(Dispatchers.IO) {
             kotlinx.coroutines.delay(250)
             store.saveChat(snapshot)
         }
@@ -569,6 +582,9 @@ fun CrowApp() {
         // checkpoint, and no later turn/proactive/resume path can
         // reopen what Aram stopped. Popup closes, header idle.
         crow141LatchStop(store, "أوقف آرام المهمة بنفسه")
+        // 1.99.71: stop closes the GitHub gate always,
+        // not only when its session was the active one.
+        Crow19966GithubGate.clear()
         Crow154Inbox.clear()
         // 1.99.23/65: plan bar AND plan bubbles die with
         // the stop; connector session ends, window closes.
@@ -699,6 +715,17 @@ fun CrowApp() {
     // never show or persist a fake user bubble as if آرام sent it.
     fun send(internalSystem: Boolean = false) {
         val text = input.trim()
+        // 1.99.71 (آرام: تعطيل فتح GitHub نهائياً إلا
+        // بطلب مباشر أو ابني تطبيق): the GitHub gate is
+        // scoped to THIS turn — a stale allowance from an
+        // earlier build/direct order never opens GitHub
+        // again on a messaging/continue/talk turn. Only
+        // an internal continuation of that same build
+        // keeps it.
+        if (!crow19971GithubGateForTurn(text,
+                internalSystem,
+                Crow19966GithubGate.allowedReason))
+            Crow19966GithubGate.clear()
         // 1.99.63: clear the composer at once — routing
         // checks below never leave آرام staring at his
         // unsent text (send hang feel).
@@ -1046,6 +1073,8 @@ fun CrowApp() {
             // app-build even while busy («راسل @ro_gy» inside
             // Telegram opened a Nova plan + Using GitHub).
             if (!crow19963MessagingIntent(text) &&
+                !crow19971ContinueConversationIntent(text) &&
+                !crow19971BareContinue(text) &&
                 crow19957UseOrder(text) == null &&
                 crow187IsAppOrder(text, messages.takeLast(8)
                     .joinToString("\n") { it.text })) {
@@ -1153,6 +1182,25 @@ fun CrowApp() {
                         crow154SideKind(text))
                 }
                 messages.add(Msg("crow", answer)); persist()
+            }
+            return
+        }
+        // 1.99.70: an attachment order while busy is
+        // never swallowed — it executes joining the
+        // running task (attachments stay pending for
+        // the internal resend).
+        if (busy && att != null) {
+            addUser(userMsg(text, attMime, att,
+                files = atts.map { it.first },
+                mimes = atts.map { it.second }))
+            persist()
+            Crow149Epoch.bump()
+            workJob?.cancel(); workJob = null
+            busy = false; activities.clear()
+            scope.launch {
+                kotlinx.coroutines.delay(300)
+                input = text
+                send(internalSystem = true)
             }
             return
         }
@@ -1311,6 +1359,8 @@ fun CrowApp() {
         // starts; steps check off on real evidence only.
         if (att == null && !internalSystem &&
             !crow19963MessagingIntent(text) &&
+            !crow19971ContinueConversationIntent(text) &&
+            !crow19971BareContinue(text) &&
             crow19957UseOrder(text) == null &&
             crow187IsAppOrder(text, messages.takeLast(8)
                 .joinToString("\n") { it.text })) {
@@ -1864,8 +1914,11 @@ fun CrowApp() {
                                 Crow19926GuardianState
                                     .refresh(store)
                                 while (true) {
+                                    // 1.99.71: badge poll
+                                    // 15s, not 3s full-file
+                                    // reads on the main thread.
                                     kotlinx.coroutines
-                                        .delay(3000)
+                                        .delay(15000)
                                     Crow19926GuardianState
                                         .refresh(store)
                                 }
@@ -2022,6 +2075,12 @@ fun CrowApp() {
                                 val m = messages[i]
                                 MessageBubble(m, userName = store.userName,
                                 onOpenLink = { url ->
+                                    // 1.99.71: آرام's own tap on
+                                    // a GitHub link IS his direct
+                                    // order; agent paths stay gated.
+                                    if (crow19966IsGithubUrl(url))
+                                        Crow19966GithubGate.allow(
+                                            "direct-order")
                                     // Link cards open inside Crow's own
                                     // computer/browser, never external.
                                     scope.launch {
@@ -3072,11 +3131,17 @@ fun RichText(raw: String, onOpenLink: (String) -> Unit = {},
              userName: String = "") {
     val ctx = LocalContext.current
     val clipboard = LocalClipboardManager.current
-    val rtl = isArabicDominant(raw)
+    // 1.99.71 heaviness root (typing): every keystroke
+    // recomposed the root and re-parsed EVERY visible
+    // bubble (blocks + links + annotated text). Parse
+    // once per message text; typing then skips bubbles.
+    val blocks1971 = remember(raw) { parseBlocks(raw) }
+    val links1971 = remember(raw) { extractLinks(raw) }
+    val rtl = remember(raw) { isArabicDominant(raw) }
     CompositionLocalProvider(
         LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            parseBlocks(raw).forEach { block ->
+            blocks1971.forEach { block ->
                 when (block) {
                     is Block.Heading -> Text(inlineAnnotated(block.text, onOpenLink, userName), color = Color(0xFFE01B3C),
                         fontSize = when (block.level) { 1 -> 19.sp; 2 -> 17.sp; else -> 15.sp },
@@ -3156,7 +3221,7 @@ fun RichText(raw: String, onOpenLink: (String) -> Unit = {},
             }
             // Luxury link cards: short elegant title, one-line address,
             // tap opens inside Crow's computer/browser, copy keeps full URL.
-            extractLinks(raw).take(4).forEach { link ->
+            links1971.take(4).forEach { link ->
                 val accent = if (link.isOnion) Color(0xFFB388E0)
                     else Color(0xFFE8A0B0)
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))

@@ -16,6 +16,7 @@ import javax.crypto.spec.GCMParameterSpec
 data class CrowSkill(val id: String, val name: String, val description: String,
                      val instructions: String, val whenToUse: String, val enabled: Boolean = true)
 
+@androidx.compose.runtime.Immutable
 data class Msg(val role: String, val text: String, val time: Long = System.currentTimeMillis(),
                val kind: String = "text", val file: String = "", val mime: String = "",
                val reaction: String = "",
@@ -273,7 +274,13 @@ class CrowStore(ctx: Context) {
             (if (m.role == "user") "آرام" else "الغراب") + ": " +
             redactSecrets(m.text).replace("\n", " ").take(300)
         val first = all.firstOrNull { it.role == "user" }
-        val hits = searchConversationMemory(userText, 8)
+        val hits = (if (userText.isBlank()) all.takeLast(8)
+            else all.map { it to memoryScore(userText, it.text) }
+                .filter { it.second > 0 }
+                .sortedWith(compareByDescending<Pair<Msg, Int>> {
+                    it.second }.thenByDescending { it.first.time })
+                .take(8).map { it.first }
+                .sortedBy { it.time })
             .filter { it.time != first?.time }
         val sb = StringBuilder()
         sb.append("\n\n[ذاكرة المحادثة الدائمة من ملف كمبيوترك ")
@@ -402,11 +409,23 @@ class CrowStore(ctx: Context) {
         set(v) { prefs.edit()
             .putString("plan_196_unpinned_id", v).apply() }
     /** 1.96 pinned work plan state (steps checked on evidence). */
+    // 1.99.71 heaviness: plan196 was JSON-parsed on
+    // EVERY recomposition (read in composition); cache
+    // the parsed plan, invalidated only on write.
+    private var plan196Cache: Crow196Plan? = null
+    private var plan196CacheRaw: String? = null
     var plan196: Crow196Plan?
-        get() = prefs.getString("plan_196", "")
-            ?.takeIf { it.isNotBlank() }
-            ?.let { Crow196Plan.fromJson(it) }
+        get() {
+            val raw = prefs.getString("plan_196", "") ?: ""
+            if (raw == plan196CacheRaw) return plan196Cache
+            plan196CacheRaw = raw
+            plan196Cache = raw.takeIf { it.isNotBlank() }
+                ?.let { Crow196Plan.fromJson(it) }
+            return plan196Cache
+        }
         set(v) {
+            plan196Cache = v
+            plan196CacheRaw = v?.toJson() ?: ""
             if (v == null) prefs.edit().remove("plan_196").apply()
             else prefs.edit().putString("plan_196", v.toJson())
                 .apply()

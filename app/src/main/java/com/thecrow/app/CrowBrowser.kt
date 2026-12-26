@@ -116,8 +116,24 @@ object CrowBrowser {
                 switchEnv(ctx, envId) }
             return envViews[envId]
         }
+        // 1.99.71 GitHub hard gate at the surface sink:
+        // switching INTO the github environment (which
+        // re-shows its loaded page) is opening GitHub —
+        // only آرام's direct order / app-build order.
+        if (envId == "github" &&
+            !Crow19966GithubGate.isAllowed())
+            return envViews[envId]
         activeEnvId.value = envId
         val wv = obtainEnv(ctx, envId)
+        // 1.99.71 heaviness: non-active environments
+        // onPause instead of running heavy SPAs in the
+        // background against typing; the active one
+        // resumes below. Sessions stay alive.
+        // (pauseTimers is process-global — never used.)
+        envViews.forEach { (id, other) ->
+            if (id != envId) try { other.onPause() }
+            catch (e: Throwable) { }
+        }
         view = wv
         url.value = wv.url.orEmpty()
         title.value = wv.title.orEmpty()

@@ -803,6 +803,14 @@ object CrowHeadless {
                             URLEncoder.encode(query, "UTF-8")
                     else -> return "أعطني رابطاً أو بحثاً للتصفح الخفي."
                 }
+                // 1.99.71 GitHub hard gate at the headless
+                // sink too: no hidden github.com load
+                // without آرام's direct/build order.
+                if (crow19966IsGithubUrl(target) &&
+                    !Crow19966GithubGate.isAllowed())
+                    return "بوابة GitHub: ممنوع فتح GitHub " +
+                        "إلا بطلب آرام المباشر أو بأمر " +
+                        "بناء تطبيق."
                 val ok = withContext(Dispatchers.Main) {
                     val wv = obtain(ctx)
                     val d = kotlinx.coroutines.CompletableDeferred<Boolean>()

@@ -501,12 +501,26 @@ private suspend fun crow140Consult(store: CrowStore,
     val url = crow136ModelUrlFor(a.optString("model"))
         ?: crow136ModelUrlFor(problem)
         ?: "https://chat.deepseek.com/"
-    // A one-shot consult must not destroy a saved long session.
+    // A one-shot consult must not destroy — or pollute —
+    // a saved long session. 1.99.71 root (آرام live
+    // «حد أمان 1 جولة»): only the main file was backed
+    // up and only restored when it already existed, so
+    // the consult's maxRounds=1 session became THE saved
+    // session (and its per-host copy was never restored)
+    // and the person's loop inherited the cap of 1.
+    // Both files are backed up; absent-before means
+    // deleted-after, so a consult leaves no session.
     val sessionFile = File(store.computer,
         "memory/model-conversation.json")
-    val sessionBackup = try {
-        if (sessionFile.exists()) sessionFile.readBytes() else null
+    val hostFile = File(store.computer,
+        "memory/model-sessions/" +
+            crow155SessionKey(CrowBrowser.hostOf(url)) +
+            ".json")
+    fun backupOf(f: File): ByteArray? = try {
+        if (f.exists()) f.readBytes() else null
     } catch (e: Throwable) { null }
+    val sessionBackup = backupOf(sessionFile)
+    val hostBackup = backupOf(hostFile)
     val result = try { crow136Tool(store, "model_conversation", JSONObject()
         .put("goal", "استشارة واحدة: الحل الدقيق فقط لمشكلة: " +
             problem.take(500))
@@ -519,6 +533,10 @@ private suspend fun crow140Consult(store: CrowStore,
         try {
             if (sessionBackup != null)
                 sessionFile.writeBytes(sessionBackup)
+            else sessionFile.delete()
+            if (hostBackup != null)
+                hostFile.writeBytes(hostBackup)
+            else hostFile.delete()
         } catch (e: Throwable) { }
     }
     store.recordLesson("استشارة نموذج: ${problem.take(120)}",

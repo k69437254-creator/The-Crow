@@ -1,6 +1,7 @@
 package com.thecrow.app
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
@@ -116,14 +117,22 @@ fun Crow195LuxuryPanel(title: String, chip: String = "",
             }
         }
         Spacer(Modifier.height(8.dp))
+        // 1.99.71 heaviness root: phase was read in
+        // composition, so every luxury panel (23
+        // connectors) recomposed ~60x/sec. Same sheen,
+        // read in the draw phase only — zero recompose.
         Box(Modifier.fillMaxWidth().height(2.dp)
             .clip(RoundedCornerShape(2.dp))
-            .background(Brush.horizontalGradient(listOf(
-                Color.Transparent,
-                Color(0xFFFF5C74).copy(
-                    alpha = 0.25f + 0.65f * phase),
-                Blood.copy(alpha = 0.9f - 0.55f * phase),
-                Color.Transparent))))
+            .drawWithContent {
+                drawRect(Brush.horizontalGradient(listOf(
+                    Color.Transparent,
+                    Color(0xFFFF5C74).copy(
+                        alpha = 0.25f + 0.65f * phase),
+                    Blood.copy(
+                        alpha = 0.9f - 0.55f * phase),
+                    Color.Transparent)))
+                drawContent()
+            })
         Spacer(Modifier.height(11.dp))
         content()
     }

@@ -64,14 +64,20 @@ object Crow19966GithubGate {
 fun crow19966DirectGithubOrder(text: String): Boolean {
     val t = crow162Normalize(text)
     if (t.isBlank()) return false
+    // 1.99.71: mention/question/negation never opens
+    // GitHub («شلون افتح غيتهوب؟», «لا تفتح غيتهوب»).
+    if (crow19923IsNegationOrCancel(text)) return false
+    if (text.contains('؟') || text.contains('?')) return false
+    if (listOf("شلون", "كيف", "ليش", "شنو", "هل ",
+            "how", "why", "what").any { t.startsWith(it) })
+        return false
     val namesGithub = listOf("غيتهوب", "غيت هب", "جيت هب",
         "قيتهب", "github").any { it in t }
     if (namesGithub) {
         val verbs = listOf("افتح", "استعمل", "استخدم", "شغل",
             "ادخل", "فعل", "روح", "open", "use", "enter",
             "launch", "انشئ", "اصنع", "ابني", "سوي", "ارفع",
-            "ادفع", "push", "commit", "كوميت", "مستودع",
-            "ريبو", "repo")
+            "ادفع", "push", "commit", "كوميت")
         if (verbs.any { it in t }) return true
     }
     // Repo work he explicitly ordered, GitHub unnamed

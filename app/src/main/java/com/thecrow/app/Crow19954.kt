@@ -194,10 +194,14 @@ fun crow19954Connector(id: String): Crow19954Connector? =
  *  real session evidence). Pure-ish. */
 fun crow19954IsConnected(store: CrowStore,
         c: Crow19954Connector): Boolean = when (c.kind) {
+    // 1.99.71: has() never decrypts — composition
+    // checks for 23 connectors were AES-GCM decrypting
+    // on every recomposition. The flag is only ever
+    // written as "1", so presence is the same truth.
     "oauth_device" -> store.secrets.has("github_token") ||
-        store.secrets.get("connector_github_connected") == "1"
+        store.secrets.has("connector_github_connected")
     "browser" -> true
-    else -> store.secrets.get("connector_${c.id}_connected") == "1"
+    else -> store.secrets.has("connector_${c.id}_connected")
 }
 
 /** Real session evidence: a known session-cookie NAME for
@@ -404,7 +408,7 @@ fun Crow19954AutoLinkPoll(store: CrowStore,
         while (true) {
             val newly = crow19960AutoLink(store)
             if (newly.isNotEmpty()) onLinked(newly)
-            kotlinx.coroutines.delay(3000)
+            kotlinx.coroutines.delay(12000)
         }
     }
 }

@@ -108,9 +108,17 @@ fun crow162IsNewAppRequest(userText: String,
     if (crow162IsExistingAppFix(userText)) return false
     if (crow162NewAppScore(userText) > 0) return true
     val t = crow162Normalize(userText).trim()
+    // 1.99.71 (آرام live): «استمر بالحديث دون انقطاع»
+    // and bare «استمر» after «توقف» opened GitHub + an
+    // app build because continue words counted as a
+    // generic build go-ahead. Continue words are
+    // conversation orders, NEVER build orders; only an
+    // explicit execute/push reference remains.
+    if (crow19971ContinueConversationIntent(userText) ||
+        crow19971BareContinue(userText)) return false
     val genericGo = t.length <= 60 && c162Has(t, "يلا نفذ", "نفذ",
-        "واصل", "كمل", "استمر", "ارفعه", "ارفعها", "اي ارفع",
-        "go ahead", "continue", "execute", "build it")
+        "ارفعه", "ارفعها", "اي ارفع",
+        "go ahead", "execute", "build it")
     val refersToApp = c162Has(t, "التطبيق", "المستودع", "ارفعه",
         "ارفعها", "ابنيه", "اصنعه")
     if (!genericGo && !refersToApp) return false
