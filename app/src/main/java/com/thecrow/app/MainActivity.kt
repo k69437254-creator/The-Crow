@@ -1190,8 +1190,9 @@ fun CrowApp() {
         // running task (attachments stay pending for
         // the internal resend).
         if (busy && att != null) {
-            addUser(userMsg(text, attMime, att,
-                files = atts.map { it.first },
+            addUser(userMsg(text, kind = "attachment",
+                file = att.absolutePath, mime = attMime,
+                files = atts.map { it.first.absolutePath },
                 mimes = atts.map { it.second }))
             persist()
             Crow149Epoch.bump()
