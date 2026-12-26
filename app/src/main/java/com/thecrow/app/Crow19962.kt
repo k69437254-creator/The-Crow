@@ -221,3 +221,49 @@ fun crow19962PromptNote(): String =
     "تطبيق ومحتوى تطبيق آخر، وسطح المكتب يعرض فقط " +
     "التطبيقات الموصلة بالفعل. خيارات نافذة الكمبيوتر " +
     "تظهر بالضغط عليها 5 ثوانٍ ثم تتلاشى."
+
+/** Addition during execution (آرام video): questions and
+ *  ordinary talk NEVER open a work plan. «ليش ما تنفذ
+ *  الاوامر» and «شنو هي الاوامر الي اگدر اخليك تنفذها من
+ *  تدخل الموصلات» are questions to answer, not orders.
+ *  Pure. */
+fun crow19962IsQuestionTalk(text: String): Boolean {
+    val t = crow162Normalize(text).trim()
+    if (t.isBlank()) return false
+    val starts = listOf("ليش", "شنو", "شلون", "كيف", "هل",
+        "متى", "وين", "منو", "كم", "لماذا", "شنهي", "شنهو",
+        "why", "what", "how", "when", "where", "who")
+    if (starts.any { t == it || t.startsWith(it + " ") })
+        return true
+    // Complaint/question about execution itself, any wording.
+    if (listOf("ما تنفذ", "متنفذ", "لا تنفذ", "مو تنفذ",
+            "ليش ما", "شنو الاوامر", "شنو هي الاوامر",
+            "الاوامر الي", "الاوامر اللي", "تقدر تنفذ",
+            "تگدر تنفذ", "اگدر اخليك", "اقدر اخليك")
+        .any { crow162Normalize(it) in t }) return true
+    return (text.contains('؟') || text.contains('?')) &&
+        !listOf("ابني", "اصنع", "سوي", "انشئ", "راسل",
+            "مراسلة", "مراسله", "اخرج", "توقف")
+            .any { crow162Normalize(it) in t }
+}
+
+/** Deterministic answer for connector-command questions —
+ *  talk answered at once, no plan, no model invention. */
+fun crow19962ConnectorCommandsAnswer(activeName: String): String {
+    val where = if (activeName.isBlank())
+        "من تدخل أي موصّل" else "وأنت داخل " + activeName
+    return "الأوامر اللي تنفذ $where يا آرام، بأي صياغة " +
+        "تكتبها:\n" +
+        "• «راسل هذا الشخص @الاسم» — أراسله داخل الموصّل " +
+        "نفسه، أعرّف عن نفسي وأبقى أناقشه كلما رد.\n" +
+        "• أي طلب يخص الموصّل: افتح محادثة، ابحث، اقرأ، " +
+        "انشر، رد، تابع — أنفذه داخله وأبقى بالجلسة " +
+        "نشطاً لمدى طويل حتى توقفني.\n" +
+        "• «اخرج» أو «اخرج من التطبيق» بأي صياغة — أنهي " +
+        "الجلسة فوراً.\n" +
+        "• «توقف» — أوقف كل شيء فوراً.\n" +
+        "• «ابني تطبيق…» — أتصل بموصّل GitHub تلقائياً " +
+        "وأبني داخله.\n" +
+        "الأسئلة والكلام العادي أجاوبها كلاماً، ما أفتح " +
+        "بها خطة عمل أبداً."
+}

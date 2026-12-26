@@ -133,6 +133,9 @@ fun crow147ParsePlan(text: String): Crow147Plan? {
     if (listOf("شنو رايك", "هل تقدر", "هل تستطيع", "شلون",
             "كيف", "ليش", "لماذا").any { t.startsWith(it) })
         return null
+    // 1.99.62 addition: any question/talk («شنو هي الاوامر
+    // الي اگدر اخليك تنفذها…») never opens a work plan.
+    if (crow19962IsQuestionTalk(text)) return null
     val found = mutableListOf<Pair<Int, Crow147Step>>()
     fun at(vararg words: String): Int {
         var best = -1

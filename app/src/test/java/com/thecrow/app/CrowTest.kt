@@ -6200,6 +6200,27 @@ class CrowTest {
             "build_android_app", "github"))
     }
 
+    @Test fun crow19962TalkExitStop() {
+        // Addition: bare exit ends the session, any wording.
+        assertTrue(crow19957ExitOrder("اخرج"))
+        assertTrue(crow19957ExitOrder("اخرج من التطبيق"))
+        assertTrue(crow19957ExitOrder("اطلع برا"))
+        assertFalse(crow19957ExitOrder("ليش اخرج؟"))
+        // Questions/talk never open a plan.
+        assertTrue(crow19962IsQuestionTalk("ليش ما تنفذ الاوامر"))
+        assertTrue(crow19962IsQuestionTalk(
+            "شنو هي الاوامر الي اگدر اخليك تنفذها من تدخل الموصلات"))
+        assertNull(crow147ParsePlan(
+            "شنو هي الاوامر الي اگدر اخليك تنفذها من تدخل الموصلات"))
+        assertFalse(crow187IsAppOrder("ليش ما تنفذ الاوامر"))
+        assertFalse(crow19962IsQuestionTalk("ابني تطبيق موسيقى"))
+        // Stop is a stop, repeated too.
+        assertTrue(crow141IsStopRequest("توقف"))
+        assertTrue(crow141IsStopRequest("توقف توقف"))
+        assertTrue(crow19962ConnectorCommandsAnswer("Telegram")
+            .contains("اخرج"))
+    }
+
     @Test fun crow19962Batch() {
         assertTrue(CROW19962_BATCH)
         // 1/2/5: messaging a person inside Telegram is

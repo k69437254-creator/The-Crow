@@ -291,6 +291,14 @@ fun crow19957ExitOrder(text: String): Boolean {
         "app", "connector", "session")
     val cancelTargets = strongTargets -
         setOf("التطبيق", "تطبيق", "app")
+    // 1.99.62 addition (آرام video): bare «اخرج» / «اطلع
+    // برا» IS an exit order — no target word needed. Talk
+    // about exiting («ليش اخرج؟») and build negation never.
+    if (tokens.size <= 3 && tokens.any { tok ->
+            crow19957Variants(tok).any { it in strongVerbs } } &&
+        !crow19962IsQuestionTalk(text) &&
+        tokens.none { it in setOf("تطبيق", "ابني", "اصنع",
+            "سوي", "بناء") }) return true
     val mentionStarts = CROW19954_CONNECTORS
         .flatMap { crow19957MentionStarts(tokens, it) }
         .toSet()

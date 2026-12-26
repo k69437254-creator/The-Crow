@@ -743,6 +743,34 @@ fun CrowApp() {
             messages.add(Msg("crow", crow19957Exit(store)))
             persist(); return
         }
+        // 1.99.62 addition (آرام video): «توقف» stops
+        // EVERYTHING at once — before connectors word,
+        // credentials, busy side-chat and any plan routing;
+        // repeated stop never reopens anything.
+        if (!internalSystem && att == null &&
+                text.isNotEmpty() &&
+                crow141IsStopRequest(text)) {
+            input = ""
+            addUser(userMsg(text)); persist()
+            stopWork(); return
+        }
+        // 1.99.62 addition: questions/ordinary talk are
+        // answered as talk at once — never a new work plan,
+        // never swallowed by a running task. Connector
+        // command questions get the deterministic list.
+        if (!internalSystem && att == null &&
+                text.isNotEmpty() &&
+                crow19962IsQuestionTalk(text) &&
+                (Crow19957Session.isActive() ||
+                    "موصل" in text || "اوامر" in text ||
+                    "تنفذ" in text)) {
+            input = ""
+            addUser(userMsg(text)); persist()
+            messages.add(Msg("crow",
+                crow19962ConnectorCommandsAnswer(
+                    Crow19957Session.activeName.value)))
+            persist(); return
+        }
         // Delete pinned plan messages + plan bar state,
         // deterministically; the plan never reopens.
         if (!internalSystem && att == null &&
