@@ -2247,3 +2247,10 @@ Mail، Instagram، Facebook، Meta Ads Manager، YouTube، Telegram، X.
 - Literal failure: Android Release Signed #296 run 51906117347 on 4b58cf7, testDebugUnitTest, two AssertionErrors: crow19955Batch (CrowTest.kt:5998) and crow19957Batch (CrowTest.kt:6075). No artifacts.
 - Root: the name-alone branch of crow187IsAppOrder treated any short phrase containing an app/category word as a build order, so «اني مطور تطبيقات» (a profession statement) and «انشر منشور جديد بصورة الغروب» (a post order inside a connector session) both counted as app-creation orders.
 - Fix: name-alone builds only for a genuine noun phrase — statement/action tokens (اني/مطور/انشر/ارسل/افتح/استعمل/احب/باجر/post/send/open…) make it talk or an in-connector action, never a build. Explicit creation orders and bare category names («سينما», «تطبيق موسيقى فخم») still build at once. Regression assertions added.
+
+## 1.99.60 — sign-in auto-links; real connectors panel
+
+- آرام's video: Telegram sign-in succeeded in the browser but the card stayed «غير مربوط» and Telegram never appeared in the + list. Roots: Telegram Web auth lives in localStorage/IndexedDB (not the stel_* cookies demanded), and linking depended on a separate manual «تم، تحقق» tap.
+- Auto-link for every connector: session evidence from known cookies OR storage key NAMES (values never read) on the service's own origin OR the logged-in page itself (own domain, not a login page, signed-in UI markers). Polled while the connectors settings section or the panel is open; the card flips to مربوط with the real account name, and the app appears in the + list and the connectors panel. Manual verify button removed.
+- Tapping «الموصلات» in the + menu opens a real connectors panel (خانة الموصلات): every app actually linked with its real logo, account name and Using state; tapping one enters its session live. Empty state explains linking from settings with automatic linking after sign-in.
+- Tests: crow19960Batch (storage-key evidence, logged-in vs login-page signals, foreign-domain rejection).

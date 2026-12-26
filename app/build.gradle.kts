@@ -15,8 +15,8 @@ android {
         applicationId = "com.thecrow.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 174
-        versionName = "1.99.59"
+        versionCode = 175
+        versionName = "1.99.60"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
     androidResources { noCompress += listOf("gz", "tar") }

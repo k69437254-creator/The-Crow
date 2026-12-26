@@ -233,6 +233,21 @@ fun Crow19954ConnectorsSection(store: CrowStore,
         onOpen: (String) -> Unit,
         onNote: (String) -> Unit) {
     var refresh by remember { mutableStateOf(0) }
+    // 1.99.60 (آرام video): a real sign-in auto-links —
+    // poll session evidence while this section is open,
+    // flip the card to مربوط, no manual verify tap.
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        while (true) {
+            val newly = crow19960AutoLink(store)
+            if (newly.isNotEmpty()) {
+                refresh++
+                onNote("ارتبط " + newly.joinToString("، ") +
+                    " ✓ جلستك محفوظة والوكيل يشتغل داخله " +
+                    "طبيعي، ويظهر بقائمة + وخانة الموصلات.")
+            }
+            kotlinx.coroutines.delay(3000)
+        }
+    }
     // 1.99.54: replaces the old Social Tokens slot entirely,
     // keeping its 🔗 icon and professional section design.
     Crow162SettingsSection("🔗", "موصلات التطبيقات",
@@ -273,10 +288,10 @@ fun Crow19954ConnectorsSection(store: CrowStore,
                                 !connected) {
                             onNote("سجّل دخولك بنفسك في " +
                                 "GitHub الرسمي داخل متصفح " +
-                                "الغراب ثم ارجع واضغط «تم، " +
-                                "تحقق» — أو اربط برمز موافقة " +
-                                "من بطاقة GitHub Link. التوكن " +
-                                "مشفر ولا يظهر ولا يُلصق.")
+                                "الغراب وسيُربط تلقائياً — " +
+                                "أو اربط برمز موافقة من بطاقة " +
+                                "GitHub Link. التوكن مشفر " +
+                                "ولا يظهر ولا يُلصق.")
                             onOpen(c.loginUrl)
                         } else {
                             onOpen(if (connected) c.homeUrl
@@ -284,27 +299,11 @@ fun Crow19954ConnectorsSection(store: CrowStore,
                             if (!connected) onNote(
                                 "سجّل دخولك بنفسك في صفحة " +
                                 c.name + " الرسمية داخل " +
-                                "متصفح الغراب، وبعدها ارجع " +
-                                "هنا واضغط «تم، تحقق».")
+                                "متصفح الغراب، وسيُربط " +
+                                "تلقائياً ويظهر هنا مربوطاً " +
+                                "وبقائمة + وخانة الموصلات.")
                         }
                     }
-                    if (!connected &&
-                            c.kind != "browser")
-                        Crow195GhostButton("تم، تحقق",
-                            Modifier.weight(1f)) {
-                            if (crow19954HasSession(c)) {
-                                crow19954MarkConnected(store, c)
-                                crow19958CaptureAccount(store, c)
-                                refresh++
-                                onNote("ارتبط " + c.name +
-                                    " ✓ جلستك محفوظة " +
-                                    "والوكيل يشتغل داخله " +
-                                    "طبيعي بضغطة زر.")
-                            } else onNote(
-                                "ما لكيت جلسة " + c.name +
-                                " بعد — سجّل دخولك أولاً " +
-                                "في صفحته الرسمية ثم تحقق.")
-                        }
                     if (connected && c.kind != "browser")
                         Crow195GhostButton("فك الربط",
                             Modifier.weight(1f)) {

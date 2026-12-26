@@ -634,6 +634,21 @@ object CrowBrowser {
     private fun unquote(raw: String): String =
         runCatching { JSONObject("{\"v\":$raw}").optString("v") }.getOrElse { raw.trim('"') }
 
+    /** 1.99.60: storage key NAMES of the current origin
+     *  only — values are never read, returned or stored.
+     *  Proves a signed-in session for services like
+     *  Telegram Web whose auth lives in localStorage. */
+    suspend fun storageKeyNames(): List<String> {
+        val raw = js("(function(){var k=[];try{" +
+            "for(var i=0;i<localStorage.length;i++)" +
+            "k.push(localStorage.key(i));}catch(e){}" +
+            "try{for(var j=0;j<sessionStorage.length;j++)" +
+            "k.push(sessionStorage.key(j));}catch(e){}" +
+            "return k.join('\\n');})()")
+        return unquote(raw).lines()
+            .map { it.trim() }.filter { it.isNotBlank() }
+    }
+
     suspend fun extractText(): String {
         val raw = js("(function(){return (document.title||'')+'\\n'+(document.body?document.body.innerText:'');})()")
         return unquote(raw).take(12000)

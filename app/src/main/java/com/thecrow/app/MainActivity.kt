@@ -358,6 +358,8 @@ fun CrowApp() {
     var showVpn by remember { mutableStateOf(false) }
     var showTor by remember { mutableStateOf(false) }
     var showCaps by remember { mutableStateOf(false) }
+    var showConnectorsPanel by remember {
+        mutableStateOf(false) }
     var lastComputerTask by remember { mutableStateOf(false) }
     // 1.31 popup computer (Aram's correction of 1.30 split): a small
     // floating window at the TOP of the main chat (~40%), chat stays
@@ -2053,44 +2055,21 @@ fun CrowApp() {
                                                     filesPicker.launch(
                                                         attachMimeTypes("files"))
                                                 }
-                                                // 1.99.57: + ->
-                                                // connectors, only
-                                                // apps actually
-                                                // linked.
+                                                // 1.99.60: + ->
+                                                // «الموصلات» opens
+                                                // the real
+                                                // connectors panel
+                                                // with every app
+                                                // actually linked.
                                                 AttachMenuRow(
                                                     Icons.Outlined
                                                         .AttachFile,
                                                     "الموصلات") {
+                                                    attachMenu = false
                                                     connectorMenu =
-                                                        !connectorMenu
-                                                }
-                                                if (connectorMenu) {
-                                                    val linked =
-                                                        crow19957LinkedConnectors(store)
-                                                    if (linked.isEmpty())
-                                                        Text(
-                                                            "ما عندك تطبيق مربوط بعد — اربط من الإعدادات > موصلات التطبيقات",
-                                                            color = Dim,
-                                                            fontSize = 13.sp,
-                                                            modifier = Modifier.padding(horizontal = 22.dp, vertical = 8.dp))
-                                                    linked.forEach { c ->
-                                                        AttachMenuRow(
-                                                            Icons.Outlined.AttachFile,
-                                                            c.emoji + " " + c.name +
-                                                            if (Crow19957Session.activeId.value == c.id)
-                                                                " • Using" else "") {
-                                                            attachMenu = false
-                                                            connectorMenu = false
-                                                            val entered =
-                                                                crow19957Enter(store, c)
-                                                            CrowPresence.show("browser", byAgentUse = true)
-                                                            splitOpen = true
-                                                            scope.launch {
-                                                                CrowBrowser.open(ctx, c.homeUrl) }
-                                                            messages.add(Msg("crow", entered))
-                                                            persist()
-                                                        }
-                                                    }
+                                                        false
+                                                    showConnectorsPanel =
+                                                        true
                                                 }
                                             }
                                         }
@@ -2146,6 +2125,23 @@ fun CrowApp() {
                     if (showTor) TorCard(onResult = { result ->
                         messages.add(Msg("crow", result)); persist()
                     }) { showTor = false }
+                    if (showConnectorsPanel)
+                        Crow19960ConnectorsPanel(store,
+                            onEnter = { c ->
+                                showConnectorsPanel = false
+                                val entered =
+                                    crow19957Enter(store, c)
+                                CrowPresence.show("browser",
+                                    byAgentUse = true)
+                                splitOpen = true
+                                scope.launch {
+                                    CrowBrowser.open(ctx,
+                                        c.homeUrl) }
+                                messages.add(
+                                    Msg("crow", entered))
+                                persist()
+                            }) {
+                            showConnectorsPanel = false }
                     if (showCaps) CapabilitiesCard(store, busy,
                         onGuardian = {
                             showCaps = false

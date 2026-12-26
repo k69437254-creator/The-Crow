@@ -6147,4 +6147,27 @@ class CrowTest {
         assertTrue(crow187IsAppOrder("تطبيق موسيقى فخم"))
         assertTrue(crow187IsAppOrder("سينما"))
     }
+
+    @Test fun crow19960Batch() {
+        assertTrue(CROW19960_BATCH)
+        // Telegram auth in storage keys, not cookies.
+        assertTrue(crow19960HasStorageSession("telegram",
+            listOf("user_auth", "dc2_auth_key")))
+        assertFalse(crow19960HasStorageSession("telegram",
+            listOf("theme", "lang")))
+        // Logged-in Telegram page signals; login page not.
+        assertTrue(crow19960LoggedInSignal("telegram",
+            "https://web.telegram.org/k/",
+            "Saved Messages Archived Chats"))
+        assertFalse(crow19960LoggedInSignal("telegram",
+            "https://web.telegram.org/k/",
+            "Log in to Telegram Enter your phone number"))
+        assertFalse(crow19960LoggedInSignal("telegram",
+            "https://example.com/",
+            "Saved Messages"))
+        assertTrue(crow19960PromptNote()
+            .contains("تلقائياً"))
+        assertTrue(crow19960PromptNote()
+            .contains("خانة الموصلات"))
+    }
 }
